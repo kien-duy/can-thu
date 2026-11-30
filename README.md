@@ -69,6 +69,7 @@ Giống caro-clone: một server Node (Hono) phục vụ cả API dưới `/api`
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | bật nút "Liên kết Google". OAuth client loại "Web application", redirect URI `<site>/api/auth/google/callback` |
 | `PUBLIC_URL` | địa chỉ công khai của site khi đứng sau proxy |
 | `PORT`, `HOST` | mặc định 8787, 0.0.0.0 |
+| `SWEEP_INTERVAL_MIN` | số phút giữa hai lượt dọn DB (phiên hết hạn; khách chưa có cá, chưa gắn email/Google, quá 30 ngày không mở game). Mặc định 360; `0` tắt. Lượt đầu chạy 5 giây sau khi server khởi động (`server/sweep.ts`, chỉ trong `npm start`, không trong `npm run dev`) |
 
 Quy tắc chống gian lận thô nằm trong `server/game.ts`: cân nặng trong giới hạn của loài, loài có ở hồ đó, cá nằm trong giờ ca, tối đa 6 con mỗi phút, ca vé tối đa 8 tiếng. Server đọc chính `content/*.json` để kiểm tra. Con cá lên bờ nhanh hơn thời gian kéo tối thiểu, ca nặng quá mức hay chỗ ngồi lạ thì vẫn lưu nhưng bị gắn cờ `catches.suspect` và không lên bảng xếp hạng (`server/plausible.ts`, chi tiết ở mục "Gian lận" trong [`replica/architecture.md`](replica/architecture.md)).
 
