@@ -68,46 +68,65 @@ test('kho nhịp phao: giật đúng lúc phao báo ăn thật thì "Dính"', as
   await expect(page.getByTestId('lab-verdict')).toHaveText(/Dính/)
 })
 
-for (const [id, hour] of [
-  ['ho_dong_xanh', 8],
-  ['ben_song_lang', 17],
-  ['ho_nui_may', 21],
-] as const) {
-  test(`ảnh cảnh 3D: ${id} lúc ${hour} giờ`, async ({ page }, info) => {
-    const models: string[] = []
-    page.on('requestfinished', (r) => {
-      if (r.url().endsWith('.glb')) models.push(new URL(r.url()).pathname)
+/**
+ * Các test cảnh 3D có model. Hai điều kiện để kết quả chỉ phản ánh chính game:
+ * - chặn service worker: SW lưu sẵn mọi .glb ngay khi trang mở (để chơi được khi mất mạng); Firefox báo cả các
+ *   lượt tải đó lên trang, nên trước đây test tưởng game tải model khi chưa vào cảnh 3D;
+ * - cần WebGL: Firefox chạy không giao diện trên CI không có WebGL, cảnh 3D lùi về thông báo "không có 3D"
+ *   (không có canvas, không tải model). Khi đó bỏ qua, vì không có gì để kiểm.
+ */
+test.describe('cảnh 3D có model', () => {
+  test.use({ serviceWorkers: 'block' })
+  test.beforeEach(async ({ page }) => {
+    await page.goto('about:blank')
+    const webgl = await page.evaluate(() => {
+      const c = document.createElement('canvas')
+      return !!(c.getContext('webgl2') ?? c.getContext('webgl'))
     })
-    await page.clock.setFixedTime(new Date(2026, 10, 26, hour, 0))
-    await seedPlayer(page, 1000)
-    await page.goto('/?store=local')
-    expect(models).toEqual([]) // chưa vào cảnh 3D thì chưa tải model
-    await page.getByTestId(`loc-${id}`).click()
-    await (id === 'ho_dong_xanh' ? page.getByTestId('ticket-1') : page.getByTestId('go-free')).click()
-    await page.waitForTimeout(1500)
-    await expect.poll(() => models.length).toBeGreaterThan(0)
-    expect(models).toContain('/models/kenney/tree_oak.glb')
-    await page.screenshot({ path: info.outputPath(`${id}.png`) })
+    test.skip(!webgl, 'trình duyệt không có WebGL (vd. Firefox không giao diện trên CI)')
   })
-}
 
-test('model 3D không tải được (mất mạng, file hỏng): cảnh vẫn vẽ bằng hình khối, không sập', async ({ page }, info) => {
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(String(e)))
-  await page.route('**/*.glb', (r) => r.abort())
-  await seedPlayer(page, 1000)
-  await page.goto('/?fast=1&seed=3&store=local')
-  await page.getByTestId('loc-ben_song_lang').click()
-  await page.getByTestId('go-free').click()
-  await expect(app(page)).toHaveAttribute('data-shift', 'on')
-  // gọi trâu ghé qua để thử cả đường lùi của thú có hoạt hình
-  await page.evaluate(() => {
-    const until = 600_000
-    ;(globalThis as unknown as { __canThu: { setState(s: object): void } }).__canThu.setState({ visitor: { creatureId: 'trau', at: Date.now() - until / 2, untilMs: until }, nextVisit: null })
+  for (const [id, hour] of [
+    ['ho_dong_xanh', 8],
+    ['ben_song_lang', 17],
+    ['ho_nui_may', 21],
+  ] as const) {
+    test(`ảnh cảnh 3D: ${id} lúc ${hour} giờ`, async ({ page }, info) => {
+      const models: string[] = []
+      page.on('requestfinished', (r) => {
+        if (r.url().endsWith('.glb')) models.push(new URL(r.url()).pathname)
+      })
+      await page.clock.setFixedTime(new Date(2026, 10, 26, hour, 0))
+      await seedPlayer(page, 1000)
+      await page.goto('/?store=local')
+      expect(models).toEqual([]) // chưa vào cảnh 3D thì chưa tải model
+      await page.getByTestId(`loc-${id}`).click()
+      await (id === 'ho_dong_xanh' ? page.getByTestId('ticket-1') : page.getByTestId('go-free')).click()
+      await page.waitForTimeout(1500)
+      await expect.poll(() => models.length).toBeGreaterThan(0)
+      expect(models).toContain('/models/kenney/tree_oak.glb')
+      await page.screenshot({ path: info.outputPath(`${id}.png`) })
+    })
+  }
+
+  test('model 3D không tải được (mất mạng, file hỏng): cảnh vẫn vẽ bằng hình khối, không sập', async ({ page }, info) => {
+    const errors: string[] = []
+    page.on('pageerror', (e) => errors.push(String(e)))
+    await page.route('**/*.glb', (r) => r.abort())
+    await seedPlayer(page, 1000)
+    await page.goto('/?fast=1&seed=3&store=local')
+    await page.getByTestId('loc-ben_song_lang').click()
+    await page.getByTestId('go-free').click()
+    await expect(app(page)).toHaveAttribute('data-shift', 'on')
+    // gọi trâu ghé qua để thử cả đường lùi của thú có hoạt hình
+    await page.evaluate(() => {
+      const until = 600_000
+      ;(globalThis as unknown as { __canThu: { setState(s: object): void } }).__canThu.setState({ visitor: { creatureId: 'trau', at: Date.now() - until / 2, untilMs: until }, nextVisit: null })
+    })
+    await page.waitForTimeout(2000)
+    await expect(page.locator('canvas')).toHaveCount(1)
+    await expect(page.locator('.scene-fallback')).toHaveCount(0)
+    expect(errors).toEqual([])
+    await page.screenshot({ path: info.outputPath('no-models.png') })
   })
-  await page.waitForTimeout(2000)
-  await expect(page.locator('canvas')).toHaveCount(1)
-  await expect(page.locator('.scene-fallback')).toHaveCount(0)
-  expect(errors).toEqual([])
-  await page.screenshot({ path: info.outputPath('no-models.png') })
 })
