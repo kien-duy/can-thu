@@ -94,6 +94,27 @@ export function playerLook(look: { shirt: string; hat: string; hatRim: string })
 const SCENE_TONE: Record<Theme, string> = { fee_pond: '#7d8a6a', river: '#8a8462', mountain: '#6e7a78' }
 export const sceneColour = (hex: string, theme: Theme) => mixHex(hex, SCENE_TONE[theme], 0.14)
 
+// ---------------------------------------------------------------- cỡ người, ghế, chỗ người chơi
+
+/** Model cao ~3,1 đơn vị (đầu to kiểu chibi). Hàng xóm ở bờ xa ~30 m nên phóng lên cỡ người cao 2 m cho dễ thấy, như hình khối cũ. */
+export const NPC_SCALE = 0.645
+/** Người chơi ở gần (góc rộng): cỡ thật hơn, thấp để tay với tới cần đang cắm ở bờ. */
+export const PLAYER_SCALE = 0.45
+/** Trong tư thế ngồi (khung cuối SitDown), hông ở cao 0,569 và lùi 0,42 đơn vị so với gót chân: ghế đặt dưới hông. */
+export const SIT_HIP = { y: 0.569, z: -0.42 } as const
+/** Ghế đẩu: rộng 0,55 × sâu 0,5 (theo cỡ người) */
+const stoolR = (s: number) => (0.5 * s * 1.1) / 2
+
+/**
+ * Chỗ người chơi ngồi [x, z] (gót chân): mép bờ gần, bên trái gốc cần một chút để cần đi sát sườn phải. Mặt nhìn
+ * ra hồ (-z), nên ghế dưới hông lùi về phía +z.
+ */
+export const PLAYER_SPOT = [0.06, 1.12] as const
+/** Ghế người chơi: [x, z, bán kính] */
+export const PLAYER_STOOL = [PLAYER_SPOT[0], PLAYER_SPOT[1] - SIT_HIP.z * PLAYER_SCALE, stoolR(PLAYER_SCALE)] as const
+/** Ghế hàng xóm so với chỗ ngồi (mặt nhìn ra hồ, +z): [lệch z, bán kính] */
+export const NPC_STOOL = [SIT_HIP.z * NPC_SCALE, stoolR(NPC_SCALE)] as const
+
 // ---------------------------------------------------------------- chỗ đứng, lối đi ở bờ xa
 
 /** Chỗ ngồi của hàng xóm ở bờ xa (theo thứ tự chỗ ngồi trong locations.json). Hai chỗ đầu thấy được cả khi cầm dọc. */

@@ -7,7 +7,7 @@ test('kiểu kéo "rê": chọn trong Cài đặt, rê để dòng cần, một 
   await expect(app(page)).toHaveAttribute('data-fight-style', 'keys')
   await expect(page.getByTestId('controls-hint')).toHaveText('Space · Dòng: A/D · Vớt: E')
 
-  await page.getByText('Thêm').click()
+  await page.getByTestId('more').click() // nút Thêm (getByText còn khớp cả lời hàng xóm có chữ "thêm")
   await page.getByRole('button', { name: 'Cài đặt' }).click()
   await page.getByRole('button', { name: /Rê chuột, ngón tay/ }).click()
   await expect(app(page)).toHaveAttribute('data-fight-style', 'drag')

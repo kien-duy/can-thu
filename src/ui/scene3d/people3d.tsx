@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/immutability -- R3F: cập nhật đối tượng three trong useFrame là cách dùng chuẩn */
 /**
  * Người trong cảnh 3D bằng model có xương của Quaternius (Ultimate Animated Character Pack, CC0): hàng xóm ở bờ xa
- * (ngồi câu, đi đổi chỗ, ra quán, về nhà, đứng dậy mừng khi lên cá) và chính người chơi (chỉ thấy ở góc rộng).
+ * (ngồi câu, đi đổi chỗ, ra quán, về nhà, đứng dậy mừng khi lên cá) và chính người chơi (thấy ở góc rộng và khi xoay camera).
  * Ai mặc gì, ngồi đâu, đi lối nào: scene3d/people.ts. Tải hỏng thì `fallback` (hình khối cũ trong Scene3D).
  *
  * Hiệu năng: model có xương không vẽ gộp được, nhưng chỉ có 2–3 hàng xóm và người chơi. Hình (geometry) dùng chung
@@ -14,19 +14,15 @@ import * as THREE from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { Npc } from '../../content'
+import { ORBIT_PIVOT, seesAngler } from '../../game/camera'
+import { useCamView } from '../../game/cameraView'
 import { lookOf } from '../../game/cosmetics'
 import { type Quality, useGame } from '../../game/store'
 import { useModel } from './kit'
 import { FAR_BANK_Y, NEAR_BANK_Y, type Theme } from './layout'
 import { CHARACTER_MODELS } from './models'
-import { type CharacterLook, npcLook, NPC_WALK_SPEED, playerLook, sceneColour, type Spot, walkPath } from './people'
+import { type CharacterLook, npcLook, NPC_SCALE, NPC_WALK_SPEED, PLAYER_SCALE, PLAYER_SPOT, playerLook, sceneColour, SIT_HIP, type Spot, walkPath } from './people'
 
-/** Model cao ~3,1 đơn vị (đầu to kiểu chibi). Hàng xóm ở bờ xa ~30 m nên phóng lên cỡ người cao 2 m cho dễ thấy, như hình khối cũ. */
-const NPC_SCALE = 0.645
-/** Người chơi ở gần (góc rộng): cỡ thật hơn, thấp để tay với tới cần đang cắm ở bờ. */
-const PLAYER_SCALE = 0.45
-/** Trong tư thế ngồi (khung cuối SitDown), hông ở cao 0,569 và lùi 0,42 đơn vị so với gót chân: ghế đặt dưới hông. */
-const SIT_HIP = { y: 0.569, z: -0.42 }
 /** Nón lá gắn vào xương đầu: đáy ngang đỉnh sọ (đơn vị của model, trục y của xương đầu hướng lên). */
 const HAT = { y: 0.82, radius: 1.0, height: 0.55 }
 const FADE = 0.3
@@ -295,10 +291,13 @@ function NpcRig({ gltf, look, target, wins, theme, quality }: { gltf: GLTF; look
 // ---------------------------------------------------------------- người chơi
 
 /**
- * Chỗ người chơi ngồi: mép bờ gần, bên trái gốc cần một chút để cần đi sát sườn phải. Mặt nhìn ra hồ (-z).
- * Từ góc ngồi câu, người chơi chính là camera (thân nằm dưới, ngoài khung hình), nên chỉ hiện ở góc rộng.
+ * Chỗ người chơi ngồi: PLAYER_SPOT trong people.ts. Từ góc ngồi câu, người chơi chính là camera (thân nằm dưới, ngoài khung hình), nên chỉ hiện khi camera ở xa
+ * (góc rộng, góc "Xem người câu", lúc xoay camera): xem seesAngler trong game/camera.ts.
  */
-const PLAYER_AT = new THREE.Vector3(0.06, NEAR_BANK_Y, 1.12)
+const PLAYER_AT = new THREE.Vector3(PLAYER_SPOT[0], NEAR_BANK_Y, PLAYER_SPOT[1])
+/** khối cầu bao người ngồi, ghế, nón (để biết thân có trong khung hình không) */
+const BODY = new THREE.Sphere(new THREE.Vector3(...ORBIT_PIVOT), 0.8)
+const view = { frustum: new THREE.Frustum(), m: new THREE.Matrix4() }
 const aim = { s: new THREE.Vector3(), f: new THREE.Vector3(), b: new THREE.Vector3(), d: new THREE.Vector3(), t: new THREE.Vector3(), q: new THREE.Quaternion(), pq: new THREE.Quaternion(), base: new THREE.Quaternion() }
 
 /** Người chơi (Casual_Male) ngồi ghế đẩu, tay phải nắm cần: cần, dây, phao vẫn do RodAndLine điều khiển như cũ. */
@@ -321,11 +320,21 @@ function PlayerRig({ gltf, rodRoot, theme, quality }: { gltf: GLTF; rodRoot: Ref
     return r
   }, [gltf, theme])
   useEffect(() => rig.recolour(playerLook({ shirt, hat, hatRim }), theme, seat), [rig, shirt, hat, hatRim, seat, theme])
-  useEffect(() => () => rig.dispose(), [rig])
+  useEffect(
+    () => () => {
+      rig.dispose()
+      useCamView.getState().setAnglerVisible(false)
+    },
+    [rig],
+  )
   const armBase = useRef<THREE.Quaternion | null>(null)
   useFrame(({ camera }, delta) => {
-    // chỉ thấy ở góc rộng (camera lên cao); lúc camera đang lùi ra hay sà vào thì hiện/ẩn theo độ cao
-    rig.root.visible = camera.position.y > 3
+    // vẽ khi camera thật sự thấy thân: không ở chỗ mắt người câu (góc ngồi câu) và thân nằm trong khung hình
+    // (góc rộng, góc "Xem người câu", lúc xoay camera); camera ghé lại gần phao thì thân ở sau lưng camera
+    camera.updateMatrixWorld()
+    view.frustum.setFromProjectionMatrix(view.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    rig.root.visible = seesAngler([camera.position.x, camera.position.y, camera.position.z], view.frustum.intersectsSphere(BODY))
+    useCamView.getState().setAnglerVisible(rig.root.visible)
     if (!rig.root.visible) return
     const arm = rig.upperArm
     const fist = rig.fist

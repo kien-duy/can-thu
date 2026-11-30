@@ -20,14 +20,14 @@ test('mặt cắt 2D: chọn trong Cài đặt, không gắn 3D, quăng, giật,
   }
 
   await enterShift(page)
-  await page.getByText('Thêm').click()
+  await page.getByTestId('more').click()
   await page.getByRole('button', { name: 'Cài đặt' }).click()
   await page.getByRole('button', { name: /Mặt cắt 2D/ }).click()
   await page.keyboard.press('Escape')
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('can-thu:prefs') ?? '{}').scene)).toBe('2d')
 
   // đang ở chế độ văn phòng: chuyển sang cảnh, nút trong menu nay mang tên mặt cắt
-  await page.getByText('Thêm').click()
+  await page.getByTestId('more').click()
   await page.getByRole('button', { name: 'Mặt cắt 2D' }).click()
   await expect(app(page)).toHaveAttribute('data-scene', '2d')
   const cs = page.getByTestId('cross-section')

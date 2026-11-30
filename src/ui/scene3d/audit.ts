@@ -1,0 +1,261 @@
+/**
+ * Bài kiểm tra dựng cảnh 3D: gom mọi thứ được đặt vào cảnh (model cây cỏ đá, đồ dựng bằng khối, người chơi,
+ * hàng xóm, lối đi, đường đi của thú ghé qua) thành một danh sách vật có vị trí, bán kính chân và chỗ được đặt,
+ * rồi hỏi terrain.ts dưới chân mỗi vật là đất hay nước.
+ *
+ * Bắt được các lỗi kiểu "cây mọc giữa hồ", "vật lơ lửng hay lún xuống đất", "hai thân cây đâm vào nhau",
+ * "đá nằm trong ghế", "lấn vào chỗ dây và phao", "hàng xóm đi xuyên gốc cây". Dùng ở scene-audit.test.ts
+ * và lớp gỡ lỗi ?debug=scene (scene3d/debug.tsx). Hàm thuần. Lời báo lỗi viết tiếng Anh như các log khác cho dev
+ * (không phải chuỗi hiển thị cho người chơi, không qua i18n).
+ */
+import { CREATURES, LOCATIONS } from '../../content'
+import type { Quality } from '../../game/prefs'
+import { BRIDGE, baseLayout, CORRIDOR, CULVERT, densityOf, footprint, ICE_BOX, isRock, type PlaceClass, type Placement, sceneryModels, seatModels, solidRadius, STAKE_H, STAKE_Y, STAKES, type Theme } from './layout'
+import { NPC_LANE_Z, NPC_SPOTS, NPC_STOOL, OFFSTAGE_X, PLAYER_SPOT, PLAYER_STOOL } from './people'
+import { FAR_BANK_Y, groundAt, NEAR_BANK_Y, type SeatKind, shoreDistance, WATER_Y } from './terrain'
+import { isWalker, visitorPose, WALKER_RULES } from './visitors'
+
+export const THEMES: readonly Theme[] = ['fee_pond', 'river', 'mountain']
+export const SEAT_KINDS: readonly SeatKind[] = ['open', 'inlet', 'shade', 'deep', 'reeds']
+export const QUALITIES: readonly Quality[] = ['low', 'medium', 'high']
+
+/** Sai số độ cao cho phép (m): lệch hơn là thấy lơ lửng hay lún. */
+export const Y_TOL = 0.05
+/** Vật "mép nước" (lau, cỏ ven bờ, đá bờ) cách mép nước không quá chừng này (m), bên nào cũng được. */
+export const EDGE_REACH = 6
+/** Vật dưới nước: chân không cao hơn mặt nước quá chừng này (lá sen nổi), không sâu quá WATER_DEEPEST. */
+const WATER_LIFT = 0.08
+const WATER_DEEPEST = -1.5
+/** Người đi trên lối: bán kính thân (m). */
+const PERSON_R = 0.3
+
+/**
+ * Một vật trong cảnh để kiểm. r: bán kính chân (m), lấy mẫu tâm và 8 điểm trên vòng này; solid: bán kính phần
+ * cứng (thân cây, đá, người, ghế) để xét đâm vào nhau, 0 = mềm (cỏ, sen, lau) không xét; embed: được lún sâu
+ * chừng này (đá vùi một phần); reach: thay EDGE_REACH; noY: không xét độ cao (sàn cầu, ếch đang nhảy);
+ * walker: điểm trên lối đi của người (xét không đi xuyên vật cứng); person: thân người (lối đi không xét va);
+ * block: vật mềm nhưng người không đi xuyên qua được (bụi cây).
+ */
+export type AuditItem = {
+  name: string
+  x: number
+  y: number
+  z: number
+  r: number
+  cls: PlaceClass
+  solid?: number
+  embed?: number
+  reach?: number
+  noY?: boolean
+  walker?: boolean
+  person?: boolean
+  block?: number
+}
+
+export type Violation = { item: AuditItem; rule: 'land' | 'water' | 'edge' | 'height' | 'corridor' | 'overlap' | 'path'; message: string }
+
+// ---------------------------------------------------------------- model → chỗ được đặt (bán kính chân: footprint trong layout.ts)
+
+const MODEL_CLASS: Record<Placement['m'], PlaceClass> = {
+  tree_default: 'land',
+  tree_oak: 'land',
+  tree_fat: 'land',
+  tree_palmTall: 'land',
+  tree_palmBend: 'land',
+  tree_pineRoundA: 'land',
+  tree_pineTallA: 'land',
+  crops_bambooStageA: 'land',
+  crops_bambooStageB: 'land',
+  plant_bush: 'land',
+  plant_bushLarge: 'land',
+  grass: 'land',
+  grass_large: 'land',
+  plant_flatTall: 'edge',
+  lily_large: 'water',
+  lily_small: 'water',
+  rock_largeA: 'land',
+  rock_smallA: 'land',
+  rock_tallA: 'land',
+  stone_largeB: 'edge',
+  log: 'land',
+  stump_old: 'land',
+}
+
+function fromPlacement(p: Placement, i: number, where: string): AuditItem {
+  const r = footprint(p)
+  // dãy vách đá hồ núi cố ý chen chúc nhau làm phông nền: chỉ xét đứng trên đất, không xét đâm nhau (solidRadius = 0)
+  const backdrop = p.tag === 'cliff'
+  return {
+    name: `${p.m} (${where}${p.tag ? `: ${p.tag}` : ''} #${i})`,
+    x: p.x,
+    y: p.y,
+    z: p.z,
+    r,
+    cls: p.cls ?? MODEL_CLASS[p.m],
+    solid: solidRadius(p),
+    // bụi cây không cứng nhưng người không đi xuyên qua
+    block: p.m === 'plant_bush' || p.m === 'plant_bushLarge' ? r * 0.7 : undefined,
+    embed: backdrop ? 0.5 : isRock(p.m) ? 0.25 : 0,
+  }
+}
+
+// ---------------------------------------------------------------- mọi vật trong cảnh
+
+/** Sinh vật có chân hay bơi ghé địa điểm có theme này. */
+function walkersOf(theme: Theme) {
+  const locs = new Set(LOCATIONS.filter((l) => l.theme === theme).map((l) => l.id))
+  return [...new Set(CREATURES.filter((c) => c.locations.some((l) => locs.has(l))).map((c) => c.visual))].filter(isWalker)
+}
+
+/** Mọi vật đặt trong cảnh của một địa điểm, ở một chỗ ngồi, một mức đồ hoạ. */
+export function sceneItems(theme: Theme, seat: SeatKind, quality: Quality): AuditItem[] {
+  const out: AuditItem[] = []
+  sceneryModels(theme, quality, seat).forEach((p, i) => out.push(fromPlacement(p, i, 'scenery')))
+  seatModels(seat, theme).forEach((p, i) => out.push(fromPlacement(p, i, `seat ${seat}`)))
+
+  // đồ dựng bằng khối
+  baseLayout(theme, densityOf(quality)).umbrellas.forEach((u, i) => out.push({ name: `umbrella #${i}`, x: u.x, y: FAR_BANK_Y, z: u.z, r: 0.12, cls: 'land', solid: 0.12 }))
+  if (theme === 'river') {
+    for (let i = 0; i < BRIDGE.planks; i++) {
+      const z = BRIDGE.z - i * BRIDGE.step
+      // tấm đầu phải gác lên bờ, các tấm sau trên nước; sàn cầu cao hơn mặt nước nên không xét độ cao
+      out.push({ name: `bamboo bridge plank #${i}`, x: BRIDGE.x, y: BRIDGE.y, z, r: BRIDGE.d / 2, cls: i === 0 ? 'edge' : 'water', reach: i === 0 ? 0.5 : undefined, noY: true })
+    }
+  }
+  if (seat === 'inlet') {
+    // ống cống chui ra từ bờ: tâm sát mép nước, phần dưới ống vùi trong đất
+    out.push({ name: 'culvert', x: CULVERT.x, y: CULVERT.y - CULVERT.r, z: CULVERT.z, r: CULVERT.r, cls: 'edge', reach: CULVERT.len / 2, embed: CULVERT.r * 1.4, solid: CULVERT.r })
+    out.push({ name: 'culvert foam', x: CULVERT.x + CULVERT.foamX, y: CULVERT.y - 0.2, z: CULVERT.z, r: CULVERT.foamR * 0.8, cls: 'water' })
+  }
+  if (seat === 'deep') STAKES.forEach(([x, z], i) => out.push({ name: `bamboo stake #${i}`, x, y: STAKE_Y - STAKE_H / 2, z, r: 0.06, cls: 'water', solid: 0.06 }))
+
+  // người chơi, ghế, thùng đá
+  out.push({ name: 'player (heels)', x: PLAYER_SPOT[0], y: NEAR_BANK_Y, z: PLAYER_SPOT[1], r: 0.1, cls: 'land', person: true })
+  out.push({ name: 'player stool', x: PLAYER_STOOL[0], y: NEAR_BANK_Y, z: PLAYER_STOOL[1], r: PLAYER_STOOL[2], cls: 'land', solid: PLAYER_STOOL[2] })
+  out.push({ name: 'ice box', x: ICE_BOX.x, y: NEAR_BANK_Y, z: ICE_BOX.z, r: ICE_BOX.d / 2, cls: 'land', solid: ICE_BOX.w / 2 })
+
+  // hàng xóm: chỗ ngồi, ghế, lối đi sau lưng, chỗ khuất hai đầu
+  NPC_SPOTS.forEach(([x, z], i) => {
+    out.push({ name: `neighbour seat #${i}`, x, y: FAR_BANK_Y, z, r: 0.12, cls: 'land', solid: 0.3, person: true })
+    out.push({ name: `neighbour stool #${i}`, x, y: FAR_BANK_Y, z: z + NPC_STOOL[0], r: NPC_STOOL[1], cls: 'land', solid: NPC_STOOL[1], person: true })
+    for (let k = 1; k <= 4; k++) {
+      const zz = z + ((NPC_LANE_Z - z) * k) / 4
+      out.push({ name: `neighbour step-in to seat #${i} (z=${zz.toFixed(2)})`, x, y: FAR_BANK_Y, z: zz, r: 0.12, cls: 'land', walker: true })
+    }
+  })
+  for (let x = -OFFSTAGE_X; x <= OFFSTAGE_X; x += 0.5) out.push({ name: `neighbour lane (x=${x})`, x, y: FAR_BANK_Y, z: NPC_LANE_Z, r: 0.12, cls: 'land', walker: true })
+
+  // thú ghé qua: lấy mẫu dọc đường đi
+  for (const w of walkersOf(theme)) {
+    const rule = WALKER_RULES[w]
+    for (let k = 0; k <= 20; k++) {
+      const p = k / 20
+      const pose = visitorPose(w, p)
+      const still = pose.action !== 'Walk' && rule.still
+      out.push({ name: `visiting ${w} (p=${p.toFixed(2)}, ${pose.action})`, x: pose.x, y: pose.y, z: pose.z, r: rule.r, cls: still ? still.cls : rule.cls, reach: still ? still.reach : rule.reach, noY: rule.airborne })
+    }
+  }
+  return out
+}
+
+// ---------------------------------------------------------------- kiểm
+
+const f = (n: number) => n.toFixed(2)
+const at = (x: number, z: number) => `(${f(x)}, ${f(z)})`
+
+function ring(it: AuditItem): [number, number][] {
+  const pts: [number, number][] = [[it.x, it.z]]
+  for (let k = 0; k < 8; k++) pts.push([it.x + Math.cos((k / 8) * Math.PI * 2) * it.r, it.z + Math.sin((k / 8) * Math.PI * 2) * it.r])
+  return pts
+}
+
+function heightProblem(it: AuditItem, ground: number, embed: number) {
+  if (it.noY) return null
+  if (it.y > ground + Y_TOL) return `floats ${f(it.y - ground)} m above the ground (y=${f(it.y)}, ground ${f(ground)})`
+  if (it.y < ground - embed - Y_TOL) return `sunk ${f(ground - it.y)} m into the ground (y=${f(it.y)}, ground ${f(ground)}${embed ? `, may sink ${f(embed)}` : ''})`
+  return null
+}
+function waterHeightProblem(it: AuditItem) {
+  if (it.noY) return null
+  if (it.y > WATER_Y + WATER_LIFT) return `floats ${f(it.y - WATER_Y)} m above the water (y=${f(it.y)})`
+  if (it.y < WATER_DEEPEST) return `sunk too deep (y=${f(it.y)})`
+  return null
+}
+
+/** Kiểm từng vật: đúng chỗ (đất, nước, mép nước), đúng độ cao, không lấn hành lang dây và phao, không đâm nhau. */
+export function auditItems(theme: Theme, seat: SeatKind, items: AuditItem[]): Violation[] {
+  const v: Violation[] = []
+  const bad = (item: AuditItem, rule: Violation['rule'], why: string) => v.push({ item, rule, message: `${item.name} at ${at(item.x, item.z)}: ${why}` })
+  for (const it of items) {
+    if (it.cls === 'any') continue
+    const pts = ring(it)
+    const grounds = pts.map(([x, z]) => groundAt(theme, x, z, seat))
+    const centre = grounds[0]!
+    if (it.cls === 'land') {
+      const wet = pts.find((_, k) => grounds[k]!.kind === 'water')
+      if (wet) bad(it, 'land', `needs land under its whole footprint (radius ${f(it.r)}), but ${at(...wet)} is water`)
+      else {
+        const ys = grounds.map((g) => (g.kind === 'land' ? g.y : 0))
+        const g0 = ys[0]!
+        const step = ys.findIndex((y) => Math.abs(y - g0) > Y_TOL)
+        if (step > 0) bad(it, 'height', `straddles a step in the ground: ${f(g0)} at the centre, ${f(ys[step]!)} at ${at(...pts[step]!)}`)
+        const h = heightProblem(it, g0, it.embed ?? 0)
+        if (h) bad(it, 'height', h)
+      }
+    } else if (it.cls === 'water') {
+      const dry = pts.find((_, k) => grounds[k]!.kind === 'land')
+      if (dry) bad(it, 'water', `must be in the water, but ${at(...dry)} is land (${(groundAt(theme, dry[0], dry[1], seat) as { id: string }).id})`)
+      else {
+        const h = waterHeightProblem(it)
+        if (h) bad(it, 'height', h)
+      }
+    } else if (it.cls === 'edge') {
+      const reach = it.reach ?? EDGE_REACH
+      const d = shoreDistance(theme, it.x, it.z, seat, reach + 1)
+      if (d > reach) bad(it, 'edge', `must be at the shoreline (≤ ${f(reach)} m) but is ${d > reach + 0.99 ? `over ${f(reach + 1)}` : f(d)} m from it (${centre.kind === 'land' ? 'on land' : 'in the water'})`)
+      const h = centre.kind === 'land' ? heightProblem(it, centre.y, it.embed ?? 0) : waterHeightProblem(it)
+      if (h) bad(it, 'height', h)
+    }
+    // hành lang dây và phao: vòng chân không chạm hình chữ nhật hành lang
+    if (!it.walker && !it.person) {
+      const cx = Math.max(CORRIDOR.x - CORRIDOR.half, Math.min(CORRIDOR.x + CORRIDOR.half, it.x))
+      const cz = Math.max(CORRIDOR.zFar, Math.min(CORRIDOR.zNear, it.z))
+      if (Math.hypot(it.x - cx, it.z - cz) < it.r) bad(it, 'corridor', `intrudes into the line and float corridor (x ${f(CORRIDOR.x - CORRIDOR.half)}..${f(CORRIDOR.x + CORRIDOR.half)}, z ${CORRIDOR.zFar}..${CORRIDOR.zNear})`)
+    }
+  }
+  // vật cứng đâm vào nhau
+  const solids = items.filter((it) => (it.solid ?? 0) > 0)
+  for (let i = 0; i < solids.length; i++)
+    for (let j = i + 1; j < solids.length; j++) {
+      const a = solids[i]!
+      const b = solids[j]!
+      if (a.person && b.person) continue // người và ghế của chính họ
+      const d = Math.hypot(a.x - b.x, a.z - b.z)
+      if (d < a.solid! + b.solid! - 0.02) bad(a, 'overlap', `overlaps ${b.name} at ${at(b.x, b.z)} (${f(d)} m apart, needs ≥ ${f(a.solid! + b.solid!)})`)
+    }
+  // lối đi của hàng xóm không xuyên qua vật cứng, bụi cây
+  const blockers = items.filter((it) => !it.person && Math.max(it.solid ?? 0, it.block ?? 0) > 0)
+  for (const w of items.filter((it) => it.walker))
+    for (const s of blockers) {
+      const d = Math.hypot(w.x - s.x, w.z - s.z)
+      if (d < Math.max(s.solid ?? 0, s.block ?? 0) + PERSON_R) bad(w, 'path', `a walking neighbour passes through ${s.name} at ${at(s.x, s.z)} (${f(d)} m)`)
+    }
+  return v
+}
+
+/** Hành lang dây và phao không có đất (doi đất, bờ) lấn vào. */
+export function corridorLand(theme: Theme, seat: SeatKind): string[] {
+  const out: string[] = []
+  for (let z = CORRIDOR.zFar; z <= CORRIDOR.zNear; z += 0.25)
+    for (let x = CORRIDOR.x - CORRIDOR.half; x <= CORRIDOR.x + CORRIDOR.half; x += 0.2) {
+      const g = groundAt(theme, x, z, seat)
+      if (g.kind === 'land') out.push(`land "${g.id}" intrudes into the line and float corridor at ${at(x, z)}`)
+    }
+  return out
+}
+
+/** Toàn bộ bài kiểm tra một cảnh. */
+export function auditScene(theme: Theme, seat: SeatKind, quality: Quality) {
+  const items = sceneItems(theme, seat, quality)
+  return { items, violations: auditItems(theme, seat, items), corridor: corridorLand(theme, seat) }
+}

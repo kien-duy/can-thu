@@ -8,13 +8,14 @@
  */
 import { Sky, Stars } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { type ReactNode, type RefObject, Suspense, useMemo, useRef } from 'react'
+import { lazy, type ReactNode, type RefObject, Suspense, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { Line2 } from 'three/examples/jsm/lines/Line2.js'
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js'
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
 import { type Creature, CREATURES, locationOf, type Npc, type Seat } from '../content'
-import { fovFor } from '../game/camera'
+import { anglerPreset, approach, clampOrbit, dragOrbit, fovFor, type Orbit, orbitAllowed, orbitFrom, orbitLook, orbitPosition, settled, type Vec3, zoomOrbit } from '../game/camera'
+import { prefersReducedMotion, useCamView } from '../game/cameraView'
 import { cosmeticOf, DEFAULT_LOOK, lookOf } from '../game/cosmetics'
 import { npcCatchesBetween, npcPlaces } from '../game/neighbours'
 import { snackNow } from '../game/player'
@@ -25,10 +26,19 @@ import { createRng } from '../sim/rng'
 import { seatOf } from '../sim/seat'
 import { localHour } from '../sim/world'
 import { AnimalModel, type AnimalAction, isAnimal, ModelBoundary, ModelGroups, ModelSet } from './scene3d/kit'
-import { baseLayout, densityOf, type Placement, sceneryModels, seatModels, type Theme } from './scene3d/layout'
+import { BRIDGE, baseLayout, CULVERT, densityOf, ICE_BOX, type Placement, sceneryModels, seatModels, STAKE_H, STAKE_Y, STAKES, type Theme } from './scene3d/layout'
 import type { ModelId } from './scene3d/models'
 import { npcTarget } from './scene3d/people'
 import { NpcCharacter, PlayerAngler, VICTORY_MS } from './scene3d/people3d'
+import { FAR_BANK_Y, type Land, LAND_BOTTOM, landOf, NEAR_BANK_Y, type SeatKind, type Surface, WATER_Y } from './scene3d/terrain'
+import { visitorPose } from './scene3d/visitors'
+
+/**
+ * ?debug=scene: vẽ viền đất, vòng chân mỗi vật (xanh: đúng chỗ, đỏ: sai theo scene3d/audit.ts) và hành lang dây,
+ * phao. Chỉ để dev soát cảnh; không bật thì không tải file, không thêm hình nào, không tốn gì.
+ */
+const DEBUG_SCENE = typeof location !== 'undefined' && new URLSearchParams(location.search).get('debug') === 'scene'
+const SceneDebug = lazy(() => import('./scene3d/debug'))
 
 const SEG = 0.06 // m mỗi nấc, phóng to so với thật để nhìn rõ từ bờ
 
@@ -177,24 +187,51 @@ function primitiveFor(id: ModelId, items: Placement[]): ReactNode {
   return null
 }
 
-function Scenery({ theme, quality, night }: { theme: Theme; quality: Quality; night: boolean }) {
-  const t = THEME[theme]
-  // núi xa, ô dù vẫn dựng bằng khối; cây cỏ đá là model (scene3d/layout.ts)
-  const items = useMemo(() => baseLayout(theme, densityOf(quality)), [theme, quality])
-  const models = useMemo(() => sceneryModels(theme, quality), [theme, quality])
+/** Màu khối đất theo kiểu mặt đất (scene3d/terrain.ts). */
+function surfaceColour(theme: Theme, s: Surface) {
+  if (s === 'paved') return '#9a968c' // bờ đắp lát đá của hồ dịch vụ
+  if (s === 'rock') return '#5f6b58' // bờ đá lẫn cỏ của hồ núi
+  return THEME[theme].ground
+}
+
+/** Một mảnh đất: hình chữ nhật thành khối hộp, đa giác thì đùn lên từ đáy tới mặt đất. */
+function LandBlock({ land, colour }: { land: Land; colour: string }) {
+  const geo = useMemo(() => {
+    const h = land.top - LAND_BOTTOM
+    if (land.kind === 'rect') return new THREE.BoxGeometry(land.x1 - land.x0, h, land.z1 - land.z0).translate((land.x0 + land.x1) / 2, h / 2, (land.z0 + land.z1) / 2)
+    // hình vẽ trên mặt phẳng (x, -z), đùn theo trục z rồi xoay nằm xuống: (x, y, z) → (x, z, -y)
+    const shape = new THREE.Shape(land.pts.map(([x, z]) => new THREE.Vector2(x, -z)))
+    return new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false }).rotateX(-Math.PI / 2)
+  }, [land])
+  useEffect(() => () => geo.dispose(), [geo])
+  return (
+    <mesh geometry={geo} position={[0, LAND_BOTTOM, 0]} receiveShadow>
+      <meshStandardMaterial color={colour} flatShading />
+    </mesh>
+  )
+}
+
+/** Đất của cảnh: dựng đúng từ mô tả trong scene3d/terrain.ts (bài kiểm tra cảnh đọc cùng mô tả đó). */
+function Ground({ theme, seat }: { theme: Theme; seat: SeatKind }) {
   return (
     <>
-      <mesh position={[0, -0.2, 3]} receiveShadow>
-        <boxGeometry args={[14, 0.8, 4]} />
-        <meshStandardMaterial color={theme === 'fee_pond' ? '#9a968c' : t.ground} flatShading />
-      </mesh>
-      <mesh position={[0.9, 0.35, 1.4]} castShadow>
-        <boxGeometry args={[0.45, 0.3, 0.35]} />
+      {landOf(theme, seat).map((l) => (
+        <LandBlock key={l.id} land={l} colour={surfaceColour(theme, l.surface)} />
+      ))}
+    </>
+  )
+}
+
+function Scenery({ theme, quality, night, seat }: { theme: Theme; quality: Quality; night: boolean; seat: SeatKind }) {
+  // núi xa, ô dù vẫn dựng bằng khối; cây cỏ đá là model (scene3d/layout.ts)
+  const items = useMemo(() => baseLayout(theme, densityOf(quality)), [theme, quality])
+  const models = useMemo(() => sceneryModels(theme, quality, seat), [theme, quality, seat])
+  return (
+    <>
+      <Ground theme={theme} seat={seat} />
+      <mesh position={[ICE_BOX.x, NEAR_BANK_Y + ICE_BOX.h / 2, ICE_BOX.z]} castShadow>
+        <boxGeometry args={[ICE_BOX.w, ICE_BOX.h, ICE_BOX.d]} />
         <meshStandardMaterial color="#1D5C73" />
-      </mesh>
-      <mesh position={[0, 0.2, -34]} receiveShadow>
-        <boxGeometry args={[110, 0.8, 12]} />
-        <meshStandardMaterial color={t.ground} flatShading />
       </mesh>
       <ModelGroups items={models} theme={theme} fallback={primitiveFor} />
       {items.peaks.map((p, i) => (
@@ -204,7 +241,7 @@ function Scenery({ theme, quality, night }: { theme: Theme; quality: Quality; ni
         </mesh>
       ))}
       {items.umbrellas.map((p, i) => (
-        <group key={`u${i}`} position={[p.x, 0.6, p.z]}>
+        <group key={`u${i}`} position={[p.x, FAR_BANK_Y, p.z]}>
           <mesh position={[0, 1, 0]}>
             <cylinderGeometry args={[0.03, 0.03, 2, 4]} />
             <meshStandardMaterial color="#444" />
@@ -220,10 +257,10 @@ function Scenery({ theme, quality, night }: { theme: Theme; quality: Quality; ni
         </group>
       ))}
       {theme === 'river' && (
-        <group position={[6, 0.15, -1]}>
-          {[0, 1, 2, 3].map((i) => (
-            <mesh key={i} position={[0, 0, -i * 0.9]}>
-              <boxGeometry args={[1.4, 0.12, 0.8]} />
+        <group position={[BRIDGE.x, BRIDGE.y, BRIDGE.z]}>
+          {Array.from({ length: BRIDGE.planks }, (_, i) => (
+            <mesh key={i} position={[0, 0, -i * BRIDGE.step]}>
+              <boxGeometry args={[BRIDGE.w, 0.12, BRIDGE.d]} />
               <meshStandardMaterial color="#7a5b3a" flatShading />
             </mesh>
           ))}
@@ -527,30 +564,24 @@ function Visitor({ creature, startedAt, untilMs }: { creature: Creature; started
         grp.rotation.y = -Math.PI / 2
         break
       case 'duck':
-        grp.position.set(-14 + p * 28, 0.05, -18)
-        break
+      case 'frog':
       case 'buffalo':
       case 'deer':
       case 'monkey': {
-        const walkIn = Math.min(1, p / 0.3)
-        const walkOut = p > 0.8 ? (p - 0.8) / 0.2 : 0
-        const drinking = p > 0.35 && p < 0.75
-        const x = creature.visual === 'monkey' ? -10 : 12 - walkIn * 3 + walkOut * 3
-        const z = -27 + walkIn * 2 - walkOut * 2
+        // đường đi ở scene3d/visitors.ts (bài kiểm tra cảnh lấy mẫu đúng đường này)
+        const pose = visitorPose(creature.visual, p, el)
         if (isAnimal(creature.visual) && usingModel.current) {
-          // model có chân: trâu lội xuống nước ngập nửa chân, nai đứng mép nước; đầu model hướng +z, quay theo hướng đi
-          grp.position.set(x, creature.visual === 'buffalo' ? -0.35 : -0.05, creature.visual === 'deer' ? z - 0.8 : z)
-          grp.rotation.set(0, p > 0.8 ? Math.atan2(3, -2) : Math.atan2(-3, 2), 0)
-          action.current = p < 0.3 || p > 0.8 ? 'Walk' : drinking ? 'Eating' : 'Idle'
+          // model có chân: đầu model hướng +z, quay theo hướng đi
+          grp.position.set(pose.x, pose.y, pose.z)
+          grp.rotation.set(0, pose.ry, 0)
+          action.current = pose.action
         } else {
-          grp.position.set(x, 0.4, z)
-          grp.rotation.x = drinking ? 0.25 : 0 // cúi xuống uống nước
+          // hình khối: tâm khối ở nửa chiều cao trên chỗ chân chạm
+          grp.position.set(pose.x, pose.y + (creature.visual === 'duck' || creature.visual === 'frog' ? 0 : LOOKS[creature.visual].size[1] / 2), pose.z)
+          if (creature.visual !== 'duck' && creature.visual !== 'frog') grp.rotation.x = pose.action === 'Eating' ? 0.25 : 0 // cúi xuống uống nước
         }
         break
       }
-      case 'frog':
-        grp.position.set(-2 + p * 3, 0.15 + Math.abs(Math.sin(el * 4)) * 0.3, 0.8 - p * 0.5)
-        break
       case 'firefly':
         grp.children.forEach((c, i) => {
           c.position.set(Math.sin(el * 0.7 + i) * 6, 0.8 + Math.sin(el * 1.3 + i * 2) * 0.5, -3 - (i % 7) * 2)
@@ -677,13 +708,13 @@ function SeatPropsPrimitive({ kind }: { kind: Seat['kind'] }) {
   }
   if (kind === 'inlet') {
     return (
-      <group position={[-3.2, 0.25, -1.6]}>
+      <group position={[CULVERT.x, CULVERT.y, CULVERT.z]}>
         <mesh rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.35, 0.35, 1.4, 10, 1, true]} />
+          <cylinderGeometry args={[CULVERT.r, CULVERT.r, CULVERT.len, 10, 1, true]} />
           <meshStandardMaterial color="#8f949a" side={THREE.DoubleSide} flatShading />
         </mesh>
-        <mesh position={[1.1, -0.2, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[0.7, 16]} />
+        <mesh position={[CULVERT.foamX, WATER_Y + 0.05 - CULVERT.y, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[CULVERT.foamR, 16]} />
           <meshBasicMaterial color="#eef5ec" transparent opacity={0.55} />
         </mesh>
       </group>
@@ -692,13 +723,9 @@ function SeatPropsPrimitive({ kind }: { kind: Seat['kind'] }) {
   if (kind === 'deep') {
     return (
       <group>
-        {[
-          [-2.4, -4.5],
-          [-2.1, -4.9],
-          [2.8, -6],
-        ].map(([x, z], i) => (
-          <mesh key={i} position={[x!, 0.4, z!]} rotation={[0.05 * i, 0, 0.08 * (i - 1)]}>
-            <cylinderGeometry args={[0.05, 0.06, 1.4, 5]} />
+        {STAKES.map(([x, z], i) => (
+          <mesh key={i} position={[x, STAKE_Y, z]} rotation={[0.05 * i, 0, 0.08 * (i - 1)]}>
+            <cylinderGeometry args={[0.05, 0.06, STAKE_H, 5]} />
             <meshStandardMaterial color="#7a6a3a" flatShading />
           </mesh>
         ))}
@@ -711,7 +738,7 @@ function SeatPropsPrimitive({ kind }: { kind: Seat['kind'] }) {
 /** Hàng xóm dựng bằng khối (như trước khi có model người): chỉ còn dùng khi model không tải được, chỉ vẽ lúc đang ngồi. */
 function ProceduralNpc({ npc, at }: { npc: Npc; at: readonly [number, number] }) {
   return (
-    <group position={[at[0], 0.6, at[1]]} scale={1.6}>
+    <group position={[at[0], FAR_BANK_Y, at[1]]} scale={1.6}>
       <mesh position={[0, 0.25, 0]}>
         <boxGeometry args={[0.4, 0.5, 0.4]} />
         <meshStandardMaterial color="#3b2f22" flatShading />
@@ -780,7 +807,7 @@ function Snack3D() {
   const snack = useGame((s) => snackNow(s.player, Math.floor(s.now / 10_000) * 10_000, SNACK_MS))
   if (!snack) return null
   return (
-    <mesh position={[0.9, 0.58, 1.4]}>
+    <mesh position={[ICE_BOX.x, NEAR_BANK_Y + ICE_BOX.h + 0.08, ICE_BOX.z]}>
       {snack.icon === 'bread' ? <capsuleGeometry args={[0.05, 0.2, 2, 6]} /> : <cylinderGeometry args={[0.05, 0.04, 0.14, 8]} />}
       <meshStandardMaterial color={snack.colour} />
     </mesh>
@@ -800,25 +827,187 @@ function Wildlife() {
 const SEAT = new THREE.Vector3(0.9, 1.55, 2.2)
 const WIDE = new THREE.Vector3(0, 7, 9)
 
-/** Ngồi câu; lúc cá rỉa thì ghé lại gần phao; góc rộng thì lùi xa và cao. Chuyển mượt bằng lerp. */
+/** Góc mặc định lúc này: ngồi câu; lúc cá rỉa thì ghé lại gần phao; góc rộng thì lùi xa và cao. */
+function defaultPose(out: { pos: THREE.Vector3; look: THREE.Vector3 }) {
+  const { game, now, prefs } = useGame.getState()
+  const d = game.cast?.distanceM ?? 7
+  const w = waitStatus(game, now)
+  const close = !prefs.wide && (w === 'nibbling' || w === 'window')
+  if (prefs.wide) out.pos.copy(WIDE)
+  else if (close) out.pos.set(0.5, 1.0, -d + 3.2)
+  else out.pos.copy(SEAT)
+  if (prefs.wide) out.look.set(0, 0, -16)
+  else out.look.set(0.2, close ? 0.05 : 0.3, -d)
+  return out
+}
+
+const v3 = (p: THREE.Vector3): Vec3 => [p.x, p.y, p.z]
+/** lượn về góc mặc định quá lâu (khung hình thưa) thì thôi, đặt thẳng vào chỗ */
+const RETURN_MAX_S = 4
+
+/**
+ * Camera: góc mặc định chuyển mượt bằng lerp như trước. Ngoài trận kéo, rê chuột/ngón tay trên cảnh để xoay quanh
+ * người câu, lăn chuột hay véo hai ngón để lại gần/ra xa, chạm hai lần để về (xem game/camera.ts, game/cameraView.ts).
+ * Lúc xoay và lúc lượn về, camera đi trên mặt cầu quanh người câu, không đi đường thẳng xuyên qua người.
+ */
 function CameraRig() {
-  const { camera } = useThree()
+  const { camera, gl } = useThree()
   const look = useRef(new THREE.Vector3(0, 0.3, -7))
+  const pose = useMemo(() => ({ pos: new THREE.Vector3(), look: new THREE.Vector3(), orbitLook: new THREE.Vector3() }), [])
+  const orbit = useRef({ cur: { yaw: 0, pitch: 0, radius: 2 } as Orbit, goal: { yaw: 0, pitch: 0, radius: 2 } as Orbit, dragging: false, returnFor: 0 })
+  const seen = useRef(useCamView.getState().request?.seq ?? 0)
+
+  // rê, véo, lăn chuột, chạm hai lần: lắng nghe thẳng trên canvas (mặt kéo cá, thanh trên, thanh hành động nằm đè
+  // lên trên nên sự kiện ở đó không bao giờ tới đây)
+  useEffect(() => {
+    const el = gl.domElement
+    const pointers = new Map<number, { x: number; y: number }>()
+    let start: { x: number; y: number; at: number } | null = null
+    let moved = false
+    let pinch = 0
+    let lastTap = { at: -1e9, x: 0, y: 0 }
+    const allowed = () => orbitAllowed(useGame.getState().game.phase)
+    /** bắt đầu xoay từ đúng chỗ camera đang đứng */
+    const grab = () => {
+      const o = orbit.current
+      const cam = useCamView.getState()
+      if (cam.mode !== 'orbit') {
+        o.cur = orbitFrom(v3(camera.position))
+        o.goal = clampOrbit(o.cur)
+        cam.setMode('orbit')
+      }
+    }
+    const down = (e: PointerEvent) => {
+      if (!allowed() || (e.pointerType === 'mouse' && e.button !== 0)) return
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      try {
+        el.setPointerCapture(e.pointerId)
+      } catch {
+        /* thiết bị không hỗ trợ */
+      }
+      if (pointers.size === 1) {
+        start = { x: e.clientX, y: e.clientY, at: performance.now() }
+        moved = false
+      } else {
+        moved = true // hai ngón: véo, không phải chạm
+        const [a, b] = [...pointers.values()]
+        pinch = Math.hypot(a!.x - b!.x, a!.y - b!.y)
+      }
+    }
+    const move = (e: PointerEvent) => {
+      const prev = pointers.get(e.pointerId)
+      if (!prev) return
+      if (!allowed()) return
+      const p = { x: e.clientX, y: e.clientY }
+      pointers.set(e.pointerId, p)
+      const o = orbit.current
+      if (pointers.size >= 2) {
+        const [a, b] = [...pointers.values()]
+        const dist = Math.hypot(a!.x - b!.x, a!.y - b!.y)
+        if (pinch > 0 && dist > 0) {
+          grab()
+          o.goal = zoomOrbit(o.goal, pinch / dist)
+        }
+        pinch = dist
+        return
+      }
+      if (!moved && start && Math.hypot(p.x - start.x, p.y - start.y) < 6) return
+      moved = true
+      grab()
+      o.dragging = true
+      o.goal = dragOrbit(o.goal, p.x - prev.x, p.y - prev.y, el.clientHeight)
+    }
+    const up = (e: PointerEvent) => {
+      if (!pointers.delete(e.pointerId)) return
+      if (pointers.size < 2) pinch = 0
+      if (pointers.size > 0) return
+      orbit.current.dragging = false
+      const now = performance.now()
+      if (!moved && start && now - start.at < 350 && e.type === 'pointerup') {
+        // chạm hai lần (hoặc nháy đúp chuột) thì về góc câu
+        if (now - lastTap.at < 400 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) {
+          useCamView.getState().goBack()
+          lastTap = { at: -1e9, x: 0, y: 0 }
+        } else lastTap = { at: now, x: e.clientX, y: e.clientY }
+      }
+      start = null
+    }
+    const wheel = (e: WheelEvent) => {
+      if (!allowed()) return
+      e.preventDefault()
+      grab()
+      const o = orbit.current
+      o.goal = zoomOrbit(o.goal, Math.exp(THREE.MathUtils.clamp(e.deltaY, -200, 200) * 0.0015))
+    }
+    el.addEventListener('pointerdown', down)
+    el.addEventListener('pointermove', move)
+    el.addEventListener('pointerup', up)
+    el.addEventListener('pointercancel', up)
+    el.addEventListener('wheel', wheel, { passive: false })
+    return () => {
+      el.removeEventListener('pointerdown', down)
+      el.removeEventListener('pointermove', move)
+      el.removeEventListener('pointerup', up)
+      el.removeEventListener('pointercancel', up)
+      el.removeEventListener('wheel', wheel)
+    }
+  }, [gl, camera])
+
   useFrame(({ size }, dt) => {
     const fov = fovFor(size.width / size.height)
     if (camera instanceof THREE.PerspectiveCamera && Math.abs(camera.fov - fov) > 0.01) {
       camera.fov = fov
       camera.updateProjectionMatrix()
     }
-    const { game, now, prefs } = useGame.getState()
-    const d = game.cast?.distanceM ?? 7
-    const w = waitStatus(game, now)
-    const close = !prefs.wide && (w === 'nibbling' || w === 'window')
-    const target = prefs.wide ? WIDE : close ? new THREE.Vector3(0.5, 1.0, -d + 3.2) : SEAT
-    const lookAt = prefs.wide ? new THREE.Vector3(0, 0, -16) : new THREE.Vector3(0.2, close ? 0.05 : 0.3, -d)
-    const k = 1 - Math.exp(-dt * 2.2)
-    camera.position.lerp(target, k)
-    look.current.lerp(lookAt, k)
+    const def = defaultPose(pose)
+    const o = orbit.current
+    const cam = useCamView.getState()
+    const still = prefersReducedMotion()
+    const req = cam.request
+    if (req && req.seq !== seen.current) {
+      seen.current = req.seq
+      if (req.kind === 'angler') {
+        if (!o.dragging) o.cur = orbitFrom(v3(camera.position))
+        o.goal = anglerPreset(size.width / size.height)
+        if (still) {
+          o.cur = { ...o.goal }
+          look.current.set(...orbitLook(o.cur))
+        }
+      } else if (req.kind === 'return') {
+        o.cur = orbitFrom(v3(camera.position))
+        o.returnFor = 0
+        if (still) {
+          camera.position.copy(def.pos)
+          look.current.copy(def.look)
+          cam.setMode('default')
+        }
+      } else {
+        camera.position.copy(def.pos)
+        look.current.copy(def.look)
+      }
+    }
+    const mode = useCamView.getState().mode
+    if (mode === 'default') {
+      const k = 1 - Math.exp(-dt * 2.2)
+      camera.position.lerp(def.pos, k)
+      look.current.lerp(def.look, k)
+    } else {
+      // xoay: bám tay nhanh; tới góc "Xem người câu" hay lượn về thì chậm hơn cho êm
+      const k = o.dragging ? 1 - Math.exp(-dt * 20) : 1 - Math.exp(-dt * 3)
+      const goal = mode === 'orbit' ? o.goal : orbitFrom(v3(def.pos))
+      o.cur = approach(o.cur, goal, k)
+      camera.position.set(...orbitPosition(o.cur))
+      if (mode === 'orbit') look.current.lerp(pose.orbitLook.set(...orbitLook(o.cur)), k)
+      else look.current.lerp(def.look, k)
+      if (mode === 'returning') {
+        o.returnFor += dt
+        if ((settled(o.cur, goal) && look.current.distanceTo(def.look) < 0.05) || o.returnFor > RETURN_MAX_S) {
+          camera.position.copy(def.pos)
+          look.current.copy(def.look)
+          cam.setMode('default')
+        }
+      }
+    }
     camera.lookAt(look.current)
   })
   return null
@@ -864,7 +1053,7 @@ export function Scene3D() {
       <ambientLight intensity={night ? 0.15 : 0.35} />
       <fog attach="fog" args={[fogColour, 25, fogFar]} />
       <Water theme={theme} hour={hour} quality={quality} />
-      <Scenery theme={theme} quality={quality} night={night} />
+      <Scenery theme={theme} quality={quality} night={night} seat={seatKind} />
       <SeatProps kind={seatKind} theme={theme} />
       <Neighbours3D theme={theme} quality={quality} />
       <Snack3D />
@@ -873,6 +1062,11 @@ export function Scene3D() {
       <PlayerAngler rodRoot={rodRoot} theme={theme} quality={quality} />
       <Wildlife />
       <CameraRig />
+      {DEBUG_SCENE && (
+        <Suspense fallback={null}>
+          <SceneDebug theme={theme} seat={seatKind} quality={quality} />
+        </Suspense>
+      )}
     </Canvas>
   )
 }

@@ -1,18 +1,20 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { type Placement, sceneryModels, seatModels, type Theme } from './layout'
+import { CORRIDOR, type Placement, sceneryModels, seatModels, type Theme } from './layout'
+import type { SeatKind } from './terrain'
 import { ANIMAL_MODELS, CHARACTER_MODELS, MODELS } from './models'
 
 const THEMES: Theme[] = ['fee_pond', 'river', 'mountain']
-const SEATS = ['open', 'inlet', 'shade', 'deep', 'reeds']
+const SEATS: SeatKind[] = ['open', 'inlet', 'shade', 'deep', 'reeds']
 const PUBLIC = resolve(import.meta.dirname, '../../../public')
 
 describe('bố cục cảnh vật 3D', () => {
   it('không model nào chắn phao và dây: hành lang giữa từ chân người câu ra tới 16 m để trống', () => {
+    // tâm model cách xa hành lang (bài kiểm tra cảnh, scene-audit.test.ts, xét cả bán kính chân và mọi vật khác)
     for (const theme of THEMES) {
       const all: Placement[] = [...sceneryModels(theme, 'high'), ...SEATS.flatMap((k) => seatModels(k, theme))]
-      const blocking = all.filter((p) => p.z < -0.5 && p.z > -16 && Math.abs(p.x - 0.2) < 1.1)
+      const blocking = all.filter((p) => p.z < CORRIDOR.zNear && p.z > CORRIDOR.zFar && Math.abs(p.x - CORRIDOR.x) < CORRIDOR.half + 0.3)
       expect(blocking, theme).toEqual([])
     }
   })

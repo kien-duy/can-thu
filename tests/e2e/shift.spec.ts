@@ -24,7 +24,7 @@ test('một ca trọn vẹn: vé, dò đáy, trộn mồi, câu, hết ca, bán 
   await expect(page.getByText(/vào rọng/).first()).toBeVisible()
 
   // kết thúc ca sớm, bán cá
-  await page.getByText('Thêm').click()
+  await page.getByTestId('more').click()
   await page.getByTestId('end-shift').click()
   await expect(app(page)).toHaveAttribute('data-shift', 'over')
   await expect(page.getByText(/Rọng có 1 con/)).toBeVisible()

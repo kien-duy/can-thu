@@ -1,5 +1,7 @@
 import { Component, lazy, type ReactNode, Suspense, useEffect, useLayoutEffect, useRef } from 'react'
 import { locationOf } from './content'
+import { orbitAllowed } from './game/camera'
+import { useCamView } from './game/cameraView'
 import { seatIdAt } from './game/player'
 import { useGame } from './game/store'
 import { t as tr, useLang, useT } from './i18n'
@@ -49,6 +51,9 @@ export function App() {
   const fightStyle = useGame((s) => s.prefs.fightStyle)
   const scene = useGame((s) => s.prefs.scene)
   const claimable = useGame(claimableCount)
+  const camMode = useCamView((s) => s.mode)
+  const anglerVisible = useCamView((s) => s.anglerVisible)
+  const scene3d = view === '3d' && scene === '3d'
   const seat = useGame((s) => (s.session ? seatIdAt(s.player, locationOf(s.session.locationId)) : ''))
   useGameLoop()
   useKeyboard()
@@ -60,6 +65,18 @@ export function App() {
   useEffect(() => {
     document.querySelector('meta[name="description"]')?.setAttribute('content', `${tr('brand')}: ${tr('brand.tagline')}`)
   }, [lang])
+  // camera xoay quanh người câu: bắt đầu quăng thì lượn về góc câu; vào trận kéo, rời cảnh 3D, kết thúc ca thì về ngay
+  // (rê để dòng cần và phím A/D phải chạy y như cũ); đổi góc rộng/góc ngồi thì lượn về góc mới
+  useEffect(
+    () =>
+      useGame.subscribe((s, p) => {
+        const cam = useCamView.getState()
+        if (cam.mode === 'default') return
+        if (s.view !== p.view || s.prefs.scene !== p.prefs.scene || s.session !== p.session || s.game.phase === 'fighting' || s.game.phase === 'landable') cam.snapBack()
+        else if ((s.game.phase !== p.game.phase && !orbitAllowed(s.game.phase)) || s.prefs.wide !== p.prefs.wide) cam.goBack()
+      }),
+    [],
+  )
   const open = useGame.getState().openPanel
   const appRef = useRef<HTMLDivElement>(null)
   const topbarRef = useRef<HTMLElement>(null)
@@ -99,6 +116,8 @@ export function App() {
       data-repo={repoKind}
       data-seat={seat}
       data-shift={!booted ? 'loading' : shiftOver ? 'over' : inShift ? 'on' : 'none'}
+      data-camera={scene3d ? camMode : 'default'}
+      data-angler={scene3d && anglerVisible ? 'visible' : 'hidden'}
     >
       {/* Mặt cắt 2D: chỉ SVG, không tải và không gắn Scene3D (đỡ cho máy văn phòng yếu) */}
       {view === '3d' && scene === '2d' && <CrossSection />}
@@ -132,7 +151,7 @@ export function App() {
             {t('app.shop')}
           </button>
           <details className="more">
-            <summary className="ghost">{t('app.more')}</summary>
+            <summary className="ghost" data-testid="more">{t('app.more')}</summary>
             <div className="more__menu card" onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')}>
               {inShift && (
                 <button type="button" className="ghost" data-testid="open-map" onClick={() => open('map')}>
@@ -142,9 +161,21 @@ export function App() {
               <button type="button" className="ghost" onClick={() => useGame.getState().setView(view === '3d' ? 'office' : '3d')}>
                 {view === '3d' ? t('app.office') : scene === '2d' ? t('app.view2d') : t('app.view3d')}
               </button>
-              {view === '3d' && scene === '3d' && (
+              {scene3d && (
                 <button type="button" className="ghost" onClick={() => useGame.getState().setPrefs({ wide: !wide })}>
                   {wide ? t('app.seatCam') : t('app.wideCam')}
+                </button>
+              )}
+              {scene3d && (
+                <button
+                  type="button"
+                  className="ghost"
+                  data-testid="view-angler"
+                  title={t('app.viewAnglerTitle')}
+                  disabled={!orbitAllowed(phase)}
+                  onClick={() => useCamView.getState().viewAngler()}
+                >
+                  {t('app.viewAngler')}
                 </button>
               )}
               {inShift && (
@@ -171,6 +202,11 @@ export function App() {
       <div className={`float-slot float-slot--${view}`}>
         <FloatView size={view === 'office' ? 'full' : 'inset'} />
       </div>
+      {scene3d && camMode === 'orbit' && (
+        <button type="button" className="ghost cam-back" data-testid="cam-back" onClick={() => useCamView.getState().goBack()}>
+          {t('app.backToSeat')}
+        </button>
+      )}
       <ActionBar />
       <NotifyPrompt />
       <Toasts />

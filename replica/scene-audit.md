@@ -1,0 +1,52 @@
+# Soát dựng cảnh 3D
+
+Cây mọc giữa hồ, ô dù cắm trên mặt nước, đá nằm trong ghế: lỗi kiểu này khó thấy trong code và dễ lọt qua khi chỉ xem một
+góc máy. Có ba lớp soát, chạy theo thứ tự.
+
+## 1. Bài kiểm tra tự động (chạy trước mỗi lần đẩy code)
+
+```bash
+npx vitest run src/ui/scene3d
+```
+
+- Đất và nước của từng địa điểm mô tả ở `src/ui/scene3d/terrain.ts` (hình chữ nhật, đa giác, độ cao mặt đất). Khối đất
+  trong `Scene3D.tsx` dựng từ đúng mô tả này, nên hình vẽ và bài kiểm tra không lệch nhau.
+- `src/ui/scene3d/audit.ts` gom mọi vật trong cảnh (model cây cỏ đá, ô dù, cầu tre, cống, cọc, người chơi, ghế, thùng đá,
+  hàng xóm, lối đi của hàng xóm, đường đi của trâu, nai, khỉ, vịt, ếch) và mỗi vật có chỗ được đặt:
+  `land` (trên đất cả bàn chân), `water` (sen, cọc, trâu lội), `edge` (lau, đá bờ, nai uống nước, cống: sát mép nước,
+  bên nào cũng được), `any` (núi xa, không xét).
+- `src/ui/scene3d/scene-audit.test.ts` chạy cả 3 địa điểm × 5 kiểu chỗ ngồi × 3 mức đồ hoạ, xét: đúng chỗ, đúng độ cao
+  (không lơ lửng, không lún quá mức cho phép), không đứng vắt qua bậc đất, không lấn hành lang dây và phao (cả vật lẫn
+  đất), vật cứng không đâm vào nhau, hàng xóm đi lối sau lưng không xuyên qua gốc cây, đá, bụi.
+- Lỗi báo đủ tên vật, địa điểm, chỗ ngồi, mức đồ hoạ và toạ độ, ví dụ
+  `fee_pond [open, inlet, shade, deep, reeds] [medium] — umbrella #2 at (-3.25, -27.50): needs land under its whole footprint (radius 0.12), but (-3.25, -27.50) is water`
+  (lỗi thật của bố cục cũ: chân ô dù cắm trên mặt nước, cách mép bờ xa 0,5 m).
+- Thêm một loại model: khai báo chỗ được đặt (`MODEL_CLASS` trong `audit.ts`) và bán kính chân (`FOOT` trong `layout.ts`).
+  Thêm một đồ dựng bằng khối: đặt toạ độ của nó thành hằng trong `layout.ts` và thêm một dòng vào `sceneItems`.
+
+## 2. Lớp gỡ lỗi `?debug=scene`
+
+Mở game với `?debug=scene` (vd. `http://localhost:5173/?debug=scene`), vào ca ở cảnh 3D:
+
+- viền vàng: mép từng mảnh đất;
+- vòng xanh: chân một vật đặt đúng chỗ; vòng đỏ: vật sai luật (danh sách lỗi in ra console);
+- dải cam mờ: hành lang dây và phao.
+
+Đổi chỗ ngồi, đổi mức đồ hoạ trong Cài đặt thì lớp này vẽ lại theo cảnh mới. Không có cờ thì file của lớp này không được
+tải, không thêm hình nào vào cảnh.
+
+## 3. Xem ảnh chụp (khi đổi bố cục, model, camera)
+
+Chụp cả 3 địa điểm, ban ngày và ban đêm, ở góc ngồi câu, góc rộng và Thêm → "Xem người câu", trên máy bàn và 375×812,
+thêm một ảnh với `?debug=scene` cho mỗi địa điểm. Soát:
+
+- [ ] Cây, bụi, ô dù, người đứng trên đất, không trên mặt nước; sen, cọc, trâu ở dưới nước.
+- [ ] Không vật nào lơ lửng (bóng tách khỏi chân) hay lún mất chân; gốc cây không chìm dưới mép bờ.
+- [ ] Không vật nào đâm xuyên vật khác: thân cây chập nhau, đá trong ghế, hàng xóm đi xuyên gốc cây, cần hàng xóm cắm
+      vào bờ thay vì chìa ra nước.
+- [ ] Tỉ lệ: cây, ô dù, bụi lau so với ghế đẩu và người ngồi câu trông hợp lý; hàng xóm bờ xa phóng to cố ý, nhưng không
+      to hơn ô dù.
+- [ ] Đồ dựng bằng khối nối liền với bờ: cầu tre gác lên bờ, cống chui ra từ bờ.
+- [ ] Giao diện không che người: thông báo, khung phao, thanh hành động không đè lên người câu, hàng xóm, phao.
+- [ ] Ban đêm: phao, dây, người câu, đèn ô dù vẫn thấy; mặt nước không đen kịt.
+- [ ] Mép cảnh: ở góc rộng và lúc xoay camera không thấy rìa khối đất, rìa mặt nước.

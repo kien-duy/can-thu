@@ -237,9 +237,15 @@ test('điện thoại 375×812, mặt cắt 2D: nhiều thông báo cùng lúc c
   await page.goto('/?fast=1&seed=3&store=local')
   await page.getByTestId('ticket-1').tap()
   await expect(app(page)).toHaveAttribute('data-scene', '2d')
+  // Thông báo "Vào ca" tới sau khi lưu ca xong (bất đồng bộ, WebKit chậm hơn): đợi nó trước, kẻo nó chen vào sau
+  // bốn thông báo thử. Sinh vật ghé qua (?fast=1 hẹn theo id ca, ngẫu nhiên) cũng báo "lần đầu thấy": hẹn lượt
+  // ghé thật xa để không thông báo nào khác chen vào.
+  await expect(page.locator('.toast', { hasText: 'Vào ca' })).toBeVisible()
   await page.evaluate(() => {
-    const st = (globalThis as unknown as { __canThu: { getState(): { toast(t: string): void } } }).__canThu.getState()
-    for (const t of ['Một', 'Hai', 'Ba', 'Bốn']) st.toast(`Thông báo ${t}`)
+    type St = { toast(t: string): void }
+    const store = (globalThis as unknown as { __canThu: { getState(): St; setState(s: object): void } }).__canThu
+    store.setState({ nextVisit: { creatureId: 'buom_vang', at: Date.now() + 3_600_000, untilMs: 1000 }, visitor: undefined })
+    for (const t of ['Một', 'Hai', 'Ba', 'Bốn']) store.getState().toast(`Thông báo ${t}`)
   })
   const visible = page.locator('.toast:visible')
   await expect(visible).toHaveCount(2)
