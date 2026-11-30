@@ -24,12 +24,12 @@ export interface Orbit {
 export type Vec3 = readonly [number, number, number]
 
 /**
- * Tâm xoay: giữa thân người câu đang ngồi. Người ngồi ở (0,06; 0,2; 1,12) (bờ gần cao 0,2 m), hông lùi về sau
- * ~0,2 m, đầu đội nón cao ~1,35 m (xem PLAYER_AT trong scene3d/people3d.tsx).
+ * Tâm xoay: giữa thân người câu đang ngồi. Người ngồi ở (0,04; 0,2; 1,5) (bờ gần cao 0,2 m; PLAYER_SPOT trong
+ * scene3d/people.ts), hông lùi về sau ~0,2 m, lưng cúi về trước, đầu đội nón cao ~1,3 m.
  */
-export const ORBIT_PIVOT: Vec3 = [0.1, 0.7, 1.25]
-/** Đỉnh đầu (dưới nón): camera gần hơn chừng này là đang ở chỗ mắt người câu (góc ngồi câu), không vẽ thân. */
-export const ANGLER_HEAD: Vec3 = [0.06, 1.1, 1.3]
+export const ORBIT_PIVOT: Vec3 = [0.08, 0.65, 1.6]
+/** Đầu (dưới nón): camera gần hơn chừng này là đang ở chỗ mắt người câu (góc ngồi câu), không vẽ thân. */
+export const ANGLER_HEAD: Vec3 = [0.04, 1.05, 1.54]
 export const FIRST_PERSON_M = 1.4
 
 /**

@@ -11,7 +11,7 @@
 import { CREATURES, LOCATIONS } from '../../content'
 import type { Quality } from '../../game/prefs'
 import { BRIDGE, baseLayout, CORRIDOR, CULVERT, densityOf, footprint, ICE_BOX, isRock, type PlaceClass, type Placement, sceneryModels, seatModels, solidRadius, STAKE_H, STAKE_Y, STAKES, type Theme } from './layout'
-import { NPC_LANE_Z, NPC_SPOTS, NPC_STOOL, OFFSTAGE_X, PLAYER_SPOT, PLAYER_STOOL } from './people'
+import { NPC_LANE_Z, NPC_SPOTS, NPC_STOOL, OFFSTAGE_X, PLAYER_FEET, PLAYER_STOOL, PLAYER_STOOL_LEGS } from './people'
 import { FAR_BANK_Y, groundAt, NEAR_BANK_Y, type SeatKind, shoreDistance, WATER_Y } from './terrain'
 import { isWalker, visitorPose, WALKER_RULES } from './visitors'
 
@@ -26,6 +26,8 @@ export const EDGE_REACH = 6
 /** Vật dưới nước: chân không cao hơn mặt nước quá chừng này (lá sen nổi), không sâu quá WATER_DEEPEST. */
 const WATER_LIFT = 0.08
 const WATER_DEEPEST = -1.5
+/** Bàn chân, chân ghế người chơi cách mép nước ít nhất chừng này (m): không trông như sắp bước xuống hồ. */
+export const PLAYER_INLAND = 0.3
 /** Người đi trên lối: bán kính thân (m). */
 const PERSON_R = 0.3
 
@@ -34,7 +36,7 @@ const PERSON_R = 0.3
  * cứng (thân cây, đá, người, ghế) để xét đâm vào nhau, 0 = mềm (cỏ, sen, lau) không xét; embed: được lún sâu
  * chừng này (đá vùi một phần); reach: thay EDGE_REACH; noY: không xét độ cao (sàn cầu, ếch đang nhảy);
  * walker: điểm trên lối đi của người (xét không đi xuyên vật cứng); person: thân người (lối đi không xét va);
- * block: vật mềm nhưng người không đi xuyên qua được (bụi cây).
+ * block: vật mềm nhưng người không đi xuyên qua được (bụi cây); inland: trên bờ và cách mép nước ít nhất chừng này (m).
  */
 export type AuditItem = {
   name: string
@@ -50,9 +52,10 @@ export type AuditItem = {
   walker?: boolean
   person?: boolean
   block?: number
+  inland?: number
 }
 
-export type Violation = { item: AuditItem; rule: 'land' | 'water' | 'edge' | 'height' | 'corridor' | 'overlap' | 'path'; message: string }
+export type Violation = { item: AuditItem; rule: 'land' | 'water' | 'edge' | 'height' | 'corridor' | 'overlap' | 'path' | 'inland'; message: string }
 
 // ---------------------------------------------------------------- model → chỗ được đặt (bán kính chân: footprint trong layout.ts)
 
@@ -130,7 +133,9 @@ export function sceneItems(theme: Theme, seat: SeatKind, quality: Quality): Audi
   if (seat === 'deep') STAKES.forEach(([x, z], i) => out.push({ name: `bamboo stake #${i}`, x, y: STAKE_Y - STAKE_H / 2, z, r: 0.06, cls: 'water', solid: 0.06 }))
 
   // người chơi, ghế, thùng đá
-  out.push({ name: 'player (heels)', x: PLAYER_SPOT[0], y: NEAR_BANK_Y, z: PLAYER_SPOT[1], r: 0.1, cls: 'land', person: true })
+  // bàn chân (gót, mũi chân hai bên) và bốn chân ghế: trên bờ, lùi khỏi mép nước PLAYER_INLAND
+  PLAYER_FEET.forEach(([x, z], i) => out.push({ name: `player ${i % 2 ? 'toe' : 'heel'} ${i < 2 ? 'R' : 'L'}`, x, y: NEAR_BANK_Y, z, r: 0.04, cls: 'land', person: true, inland: PLAYER_INLAND }))
+  PLAYER_STOOL_LEGS.forEach(([x, z], i) => out.push({ name: `player stool leg #${i}`, x, y: NEAR_BANK_Y, z, r: 0.03, cls: 'land', person: true, inland: PLAYER_INLAND }))
   out.push({ name: 'player stool', x: PLAYER_STOOL[0], y: NEAR_BANK_Y, z: PLAYER_STOOL[1], r: PLAYER_STOOL[2], cls: 'land', solid: PLAYER_STOOL[2] })
   out.push({ name: 'ice box', x: ICE_BOX.x, y: NEAR_BANK_Y, z: ICE_BOX.z, r: ICE_BOX.d / 2, cls: 'land', solid: ICE_BOX.w / 2 })
 
@@ -215,6 +220,10 @@ export function auditItems(theme: Theme, seat: SeatKind, items: AuditItem[]): Vi
       if (d > reach) bad(it, 'edge', `must be at the shoreline (≤ ${f(reach)} m) but is ${d > reach + 0.99 ? `over ${f(reach + 1)}` : f(d)} m from it (${centre.kind === 'land' ? 'on land' : 'in the water'})`)
       const h = centre.kind === 'land' ? heightProblem(it, centre.y, it.embed ?? 0) : waterHeightProblem(it)
       if (h) bad(it, 'height', h)
+    }
+    if (it.inland !== undefined && centre.kind === 'land') {
+      const d = shoreDistance(theme, it.x, it.z, seat, it.inland + 1)
+      if (d < it.inland) bad(it, 'inland', `must stay ≥ ${f(it.inland)} m from the water's edge, but is ${f(d)} m from it`)
     }
     // hành lang dây và phao: vòng chân không chạm hình chữ nhật hành lang
     if (!it.walker && !it.person) {

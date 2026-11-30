@@ -16,6 +16,8 @@ interface CamView {
   request: CamRequest | null
   /** cảnh 3D đang vẽ thân người chơi (để e2e và nút biết) */
   anglerVisible: boolean
+  /** ghế của người chơi đang hiện và nằm trong khung hình (e2e: thấy rõ người câu ngồi ghế) */
+  anglerStool: boolean
   /** góc "Xem người câu" */
   viewAngler(): void
   /** lượn về góc mặc định */
@@ -24,6 +26,7 @@ interface CamView {
   snapBack(): void
   setMode(mode: CamMode): void
   setAnglerVisible(v: boolean): void
+  setAnglerStool(v: boolean): void
 }
 
 export const useCamView = create<CamView>((set, get) => {
@@ -32,6 +35,7 @@ export const useCamView = create<CamView>((set, get) => {
     mode: 'default',
     request: null,
     anglerVisible: false,
+    anglerStool: false,
     viewAngler: () => set({ mode: 'orbit', request: ask('angler') }),
     goBack: () => {
       if (get().mode === 'default') return
@@ -46,6 +50,9 @@ export const useCamView = create<CamView>((set, get) => {
     },
     setAnglerVisible: (v) => {
       if (get().anglerVisible !== v) set({ anglerVisible: v })
+    },
+    setAnglerStool: (v) => {
+      if (get().anglerStool !== v) set({ anglerStool: v })
     },
   }
 })

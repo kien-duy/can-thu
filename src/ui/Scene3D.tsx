@@ -26,7 +26,7 @@ import { createRng } from '../sim/rng'
 import { seatOf } from '../sim/seat'
 import { localHour } from '../sim/world'
 import { AnimalModel, type AnimalAction, isAnimal, ModelBoundary, ModelGroups, ModelSet } from './scene3d/kit'
-import { BRIDGE, baseLayout, CULVERT, densityOf, ICE_BOX, type Placement, sceneryModels, seatModels, STAKE_H, STAKE_Y, STAKES, type Theme } from './scene3d/layout'
+import { BRIDGE, baseLayout, CULVERT, densityOf, ICE_BOX, type Placement, ROD, sceneryModels, seatModels, STAKE_H, STAKE_Y, STAKES, type Theme } from './scene3d/layout'
 import type { ModelId } from './scene3d/models'
 import { npcTarget } from './scene3d/people'
 import { NpcCharacter, PlayerAngler, VICTORY_MS } from './scene3d/people3d'
@@ -319,8 +319,8 @@ function Float() {
 }
 
 /** Cần tay 3 khúc, gốc ở tay người ngồi câu (xoay quanh gốc, không quanh giữa cần). */
-const ROD_BUTT = new THREE.Vector3(0.35, 0.05, 1.95)
-const ROD_PITCH = -1.05 // nghiêng về phía hồ
+const ROD_BUTT = new THREE.Vector3(...ROD.butt)
+const ROD_PITCH = ROD.pitch // nghiêng về phía hồ
 const ROD_PIECE = 1.2 // m mỗi khúc, 3 khúc = cần 3m6
 const ROD_RADII = [0.022, 0.016, 0.011, 0.006] // gốc → ngọn
 /** dòng cần sang một bên: góc xoay quanh gốc (rad) */

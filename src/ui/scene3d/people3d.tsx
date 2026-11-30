@@ -12,6 +12,7 @@ import { useFrame } from '@react-three/fiber'
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { Npc } from '../../content'
 import { ORBIT_PIVOT, seesAngler } from '../../game/camera'
@@ -21,7 +22,8 @@ import { type Quality, useGame } from '../../game/store'
 import { useModel } from './kit'
 import { FAR_BANK_Y, NEAR_BANK_Y, type Theme } from './layout'
 import { CHARACTER_MODELS } from './models'
-import { type CharacterLook, npcLook, NPC_SCALE, NPC_WALK_SPEED, PLAYER_SCALE, PLAYER_SPOT, playerLook, sceneColour, SIT_HIP, type Spot, walkPath } from './people'
+import { type CharacterLook, npcLook, NPC_SCALE, NPC_WALK_SPEED, PLAYER_SCALE, PLAYER_SPOT, PLAYER_YAW, playerLook, sceneColour, type Spot, STOOL_RED, STOOL_Z, stoolSize, walkPath } from './people'
+import { SeatedPose, seatedWeight } from './seatedPose'
 
 /** Nón lá gắn vào xương đầu: đáy ngang đỉnh sọ (đơn vị của model, trục y của xương đầu hướng lên). */
 const HAT = { y: 0.82, radius: 1.0, height: 0.55 }
@@ -52,11 +54,39 @@ function geometries() {
       rim: new THREE.TorusGeometry(1, 0.05, 4, 28).rotateX(Math.PI / 2),
       // cần tre: thon dần từ gốc (y = 0) tới ngọn (y = 1)
       rod: new THREE.CylinderGeometry(0.004, 0.016, 1, 5).translate(0, 0.5, 0),
-      stool: new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
+      stool: stoolGeometry(),
     }
   }
   return shared
 }
+/**
+ * Ghế nhựa thấp (kiểu ghế đẩu nhựa đỏ quán cóc): mặt ghế vuông dày, diềm dưới mặt ghế, bốn chân choãi ra, vòng
+ * giằng gần đất. Một khối gộp (một lệnh vẽ), rộng 1 × sâu 1 × cao 1, đáy ở y = 0; CharacterRig co theo cỡ người.
+ */
+function stoolGeometry() {
+  const parts: THREE.BufferGeometry[] = []
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, rx = 0, rz = 0) =>
+    parts.push(new THREE.BoxGeometry(w, h, d).rotateX(rx).rotateZ(rz).translate(x, y, z))
+  box(1, 0.12, 1, 0, 0.94, 0) // mặt ghế
+  for (const sgn of [-1, 1]) {
+    box(0.9, 0.2, 0.06, 0, 0.8, sgn * 0.44) // diềm trước, sau
+    box(0.06, 0.2, 0.9, sgn * 0.44, 0.8, 0) // diềm hai bên
+  }
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) {
+      // chân choãi ra ngoài: đỉnh ở góc mặt ghế, chân đất lùi ra thêm ~0,06
+      box(0.13, 0.92, 0.13, sx * 0.43, 0.46, sz * 0.43, -sz * 0.07, sx * 0.07)
+    }
+  for (const sgn of [-1, 1]) {
+    box(0.86, 0.05, 0.05, 0, 0.22, sgn * 0.45) // giằng
+    box(0.05, 0.05, 0.86, sgn * 0.45, 0.22, 0)
+  }
+  const g = mergeGeometries(parts)!
+  for (const p of parts) p.dispose()
+  g.computeBoundingSphere()
+  return g
+}
+
 const LINE_MATERIAL = new THREE.LineBasicMaterial({ color: '#cfcab4', transparent: true, opacity: 0.45 })
 
 // ---------------------------------------------------------------- một người có xương
@@ -75,7 +105,10 @@ class CharacterRig {
   private readonly mixer: THREE.AnimationMixer
   private readonly actions = new Map<string, THREE.AnimationAction>()
   private hat: THREE.Group | null = null
-  private readonly stool: THREE.Mesh
+  readonly stool: THREE.Mesh
+  private readonly pose: SeatedPose
+  /** độ của tư thế ngồi câu đang áp (0..1): tăng theo clip SitDown, giảm dần khi đứng dậy đi hay mừng cá */
+  private poseW = 0
   mode: Mode | null = null
   /** còn bao nhiêu giây hoạt hình phải chạy (ngồi xong: 0, thôi cập nhật) */
   private busyFor = 0
@@ -98,11 +131,13 @@ class CharacterRig {
     this.head = this.model.getObjectByName('Head')
     this.mixer = new THREE.AnimationMixer(this.model)
     for (const clip of gltf.animations) this.actions.set(clip.name, this.mixer.clipAction(clip))
-    // ghế đẩu dưới hông (ngồi câu ghế thấp)
-    const seatH = SIT_HIP.y * s - 0.02
-    this.stool = new THREE.Mesh(geometries().stool, material('#5b4630'))
-    this.stool.scale.set(0.5 * s * 1.1, seatH, 0.5 * s)
-    this.stool.position.set(0, 0, SIT_HIP.z * s)
+    this.pose = new SeatedPose(this.model)
+    // ghế nhựa thấp dưới hông (ngồi câu), rộng hơn hông
+    const size = stoolSize(s)
+    this.stool = new THREE.Mesh(geometries().stool, material(STOOL_RED))
+    this.stool.name = 'stool'
+    this.stool.scale.set(size.w, size.h, size.d)
+    this.stool.position.set(0, 0, STOOL_Z * s)
     this.root.add(this.stool)
     this.recolour(look, theme)
   }
@@ -128,7 +163,7 @@ class CharacterRig {
       this.head.add(hat)
       this.hat = hat
     }
-    this.stool.material = material(sceneColour(seatColour ?? '#5b4630', theme))
+    this.stool.material = material(sceneColour(seatColour ?? look.stool, theme))
   }
 
   /** Đổi hoạt hình (chuyển mượt). instant: vào thẳng khung cuối (vd. mở cảnh đã thấy người ngồi sẵn). */
@@ -147,6 +182,7 @@ class CharacterRig {
     }
     const d = next.getClip().duration
     if (instant && mode !== 'walk') next.time = d
+    if (instant) this.poseW = 0
     this.mode = mode
     this.busyFor = mode === 'walk' ? Infinity : instant ? 0.05 : d + FADE + 0.1
     this.stool.visible = mode !== 'walk'
@@ -157,7 +193,12 @@ class CharacterRig {
     if (this.busyFor <= 0) return false
     this.acc += delta
     if (hz > 0 && this.acc < 1 / hz) return false
+    // tư thế ngồi câu chỉnh trên khung hoạt hình: gỡ phần chỉnh cũ, chạy hoạt hình, chỉnh lại theo độ mới
+    this.pose.restore()
     this.mixer.update(this.acc)
+    const sit = this.mode === 'sit' ? this.actions.get(CLIP.sit) : undefined
+    this.poseW = sit ? seatedWeight(sit.time / sit.getClip().duration) : Math.max(0, this.poseW - this.acc / FADE)
+    this.pose.apply(this.poseW)
     this.busyFor -= this.acc
     this.acc = 0
     return true
@@ -297,10 +338,10 @@ function NpcRig({ gltf, look, target, wins, theme, quality }: { gltf: GLTF; look
 const PLAYER_AT = new THREE.Vector3(PLAYER_SPOT[0], NEAR_BANK_Y, PLAYER_SPOT[1])
 /** khối cầu bao người ngồi, ghế, nón (để biết thân có trong khung hình không) */
 const BODY = new THREE.Sphere(new THREE.Vector3(...ORBIT_PIVOT), 0.8)
-const view = { frustum: new THREE.Frustum(), m: new THREE.Matrix4() }
+const view = { frustum: new THREE.Frustum(), m: new THREE.Matrix4(), stool: new THREE.Sphere() }
 const aim = { s: new THREE.Vector3(), f: new THREE.Vector3(), b: new THREE.Vector3(), d: new THREE.Vector3(), t: new THREE.Vector3(), q: new THREE.Quaternion(), pq: new THREE.Quaternion(), base: new THREE.Quaternion() }
 
-/** Người chơi (Casual_Male) ngồi ghế đẩu, tay phải nắm cần: cần, dây, phao vẫn do RodAndLine điều khiển như cũ. */
+/** Người chơi (Casual_Male) ngồi ghế nhựa thấp, cúi người về phía phao, tay phải nắm cần: cần, dây, phao vẫn do RodAndLine điều khiển như cũ. */
 export function PlayerAngler({ rodRoot, theme, quality }: { rodRoot: RefObject<THREE.Group | null>; theme: Theme; quality: Quality }) {
   const gltf = useModel(CHARACTER_MODELS.male)
   if (!gltf) return null // trước đây không có thân người: tải hỏng thì thôi, cần vẫn ở đó
@@ -315,7 +356,7 @@ function PlayerRig({ gltf, rodRoot, theme, quality }: { gltf: GLTF; rodRoot: Ref
   const rig = useMemo(() => {
     const r = new CharacterRig(gltf, playerLook(lookOf(useGame.getState().player)), theme, PLAYER_SCALE)
     r.root.position.copy(PLAYER_AT)
-    r.root.rotation.y = Math.PI
+    r.root.rotation.y = Math.PI + PLAYER_YAW
     r.setMode('sit', true)
     return r
   }, [gltf, theme])
@@ -324,6 +365,7 @@ function PlayerRig({ gltf, rodRoot, theme, quality }: { gltf: GLTF; rodRoot: Ref
     () => () => {
       rig.dispose()
       useCamView.getState().setAnglerVisible(false)
+      useCamView.getState().setAnglerStool(false)
     },
     [rig],
   )
@@ -335,6 +377,13 @@ function PlayerRig({ gltf, rodRoot, theme, quality }: { gltf: GLTF; rodRoot: Ref
     view.frustum.setFromProjectionMatrix(view.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     rig.root.visible = seesAngler([camera.position.x, camera.position.y, camera.position.z], view.frustum.intersectsSphere(BODY))
     useCamView.getState().setAnglerVisible(rig.root.visible)
+    // ghế có hiện và nằm trong khung hình không (e2e: data-angler-stool)
+    const stool = rig.stool
+    if (rig.root.visible && stool.visible) {
+      stool.updateWorldMatrix(true, false)
+      view.stool.copy(stool.geometry.boundingSphere!).applyMatrix4(stool.matrixWorld)
+    }
+    useCamView.getState().setAnglerStool(rig.root.visible && stool.visible && view.frustum.intersectsSphere(view.stool))
     if (!rig.root.visible) return
     const arm = rig.upperArm
     const fist = rig.fist

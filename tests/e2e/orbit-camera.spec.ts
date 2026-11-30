@@ -4,7 +4,8 @@ import { app, castLine, enterShift, strikeOnWindow } from './helpers'
 /**
  * Camera xoay quanh người câu (ngoài trận kéo): Thêm → "Xem người câu", nút "Về góc câu", rê/lăn/chạm hai lần trên
  * cảnh 3D; vào trận kéo thì camera về góc mặc định và mặt kéo cá "rê" chạy như cũ.
- * App ghi data-camera (default | orbit | returning) và data-angler (visible | hidden: cảnh 3D có vẽ thân người chơi).
+ * App ghi data-camera (default | orbit | returning), data-angler (visible | hidden: cảnh 3D có vẽ thân người chơi) và
+ * data-angler-stool (visible | hidden: ghế nhựa người chơi ngồi có hiện và nằm trong khung hình).
  * Cần WebGL (như các test cảnh 3D trong m3.spec.ts): không có thì bỏ qua.
  */
 test.use({ serviceWorkers: 'block' })
@@ -15,6 +16,11 @@ test.beforeEach(async ({ page }) => {
     return !!(c.getContext('webgl2') ?? c.getContext('webgl'))
   })
   test.skip(!webgl, 'trình duyệt không có WebGL (vd. Firefox không giao diện trên CI)')
+  // Ép cảnh 3D: máy cảm ứng ≤4 nhân thì game mặc định cảnh 2D (deviceDefaults), mà máy CI chỉ có 2–4 nhân, nên
+  // test điện thoại trên CI rơi vào 2D và không có nút "Xem người câu" (trên máy nhiều nhân thì vẫn qua).
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('can-thu:prefs')) localStorage.setItem('can-thu:prefs', JSON.stringify({ scene: '3d' }))
+  })
 })
 
 const URL = '/?fast=1&seed=3&store=local'
@@ -27,6 +33,8 @@ async function openAnglerView(page: Page) {
   await expect(page.getByRole('button', { name: 'Về góc câu' })).toBeVisible()
   await expect(app(page)).toHaveAttribute('data-camera', 'orbit')
   await expect(app(page)).toHaveAttribute('data-angler', 'visible', SLOW)
+  // người câu ngồi ghế: ghế hiện trong khung hình
+  await expect(app(page)).toHaveAttribute('data-angler-stool', 'visible', SLOW)
 }
 
 async function canvasCentre(page: Page) {
@@ -39,8 +47,9 @@ test('"Xem người câu" thấy thân người chơi, "Về góc câu" quay v�
   await enterShift(page, URL, '3d')
   await expect(page.locator('canvas')).toHaveCount(1, SLOW)
   await expect(app(page)).toHaveAttribute('data-camera', 'default')
-  // góc ngồi câu: camera là mắt người chơi, không vẽ thân
+  // góc ngồi câu: camera là mắt người chơi, không vẽ thân (cả ghế)
   await expect(app(page)).toHaveAttribute('data-angler', 'hidden', SLOW)
+  await expect(app(page)).toHaveAttribute('data-angler-stool', 'hidden')
   await expect(page.getByTestId('cam-back')).toHaveCount(0)
 
   await openAnglerView(page)

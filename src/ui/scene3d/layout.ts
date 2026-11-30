@@ -30,6 +30,9 @@ export { FAR_BANK_Y, NEAR_BANK_Y } from './terrain'
 /** Hành lang của dây và phao: từ chân người câu ra tới 16 m, rộng 2 × half quanh x = 0,2. Không vật, không đất nào được lấn vào. */
 export const CORRIDOR = { x: 0.2, half: 0.8, zNear: -0.5, zFar: -16 } as const
 
+/** Cần tay của người chơi: gốc cần (m) và độ nghiêng về phía hồ quanh trục ngang (rad). Scene3D.tsx dựng cần từ đây; people.test.ts kiểm tay người câu với tới. */
+export const ROD = { butt: [0.35, 0.05, 1.95], pitch: -1.05 } as const
+
 /** Thùng đá cạnh ghế người chơi (món mua ở quán để trên nắp). */
 export const ICE_BOX = { x: 0.9, z: 1.4, w: 0.45, h: 0.3, d: 0.35 } as const
 

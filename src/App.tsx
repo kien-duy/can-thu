@@ -53,6 +53,7 @@ export function App() {
   const claimable = useGame(claimableCount)
   const camMode = useCamView((s) => s.mode)
   const anglerVisible = useCamView((s) => s.anglerVisible)
+  const anglerStool = useCamView((s) => s.anglerStool)
   const scene3d = view === '3d' && scene === '3d'
   const seat = useGame((s) => (s.session ? seatIdAt(s.player, locationOf(s.session.locationId)) : ''))
   useGameLoop()
@@ -118,6 +119,7 @@ export function App() {
       data-shift={!booted ? 'loading' : shiftOver ? 'over' : inShift ? 'on' : 'none'}
       data-camera={scene3d ? camMode : 'default'}
       data-angler={scene3d && anglerVisible ? 'visible' : 'hidden'}
+      data-angler-stool={scene3d && anglerVisible && anglerStool ? 'visible' : 'hidden'}
     >
       {/* Mặt cắt 2D: chỉ SVG, không tải và không gắn Scene3D (đỡ cho máy văn phòng yếu) */}
       {view === '3d' && scene === '2d' && <CrossSection />}

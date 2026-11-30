@@ -41,6 +41,13 @@ describe('kiểm dựng cảnh 3D', () => {
     expect(collect(['water', 'edge'])).toEqual([])
   })
 
+  it('người chơi ngồi lùi vào bờ: gót, mũi chân và bốn chân ghế cách mép nước ≥ 0,3 m', () => {
+    expect(collect(['inland'])).toEqual([])
+    // có kiểm thật: đủ bàn chân và chân ghế trong danh sách
+    const items = auditScene('river', 'open', 'medium').items.filter((it) => it.inland !== undefined)
+    expect(items.map((it) => it.name)).toEqual(expect.arrayContaining(['player toe L', 'player toe R', 'player heel L', 'player heel R', 'player stool leg #0', 'player stool leg #3']))
+  })
+
   it('không vật nào, không mảnh đất nào lấn vào hành lang dây và phao', () => {
     expect(collect(['corridor'])).toEqual([])
   })
@@ -53,7 +60,7 @@ describe('kiểm dựng cảnh 3D', () => {
 describe('đất và nước (terrain.ts)', () => {
   it('chỗ người chơi và hàng xóm ngồi đúng độ cao bờ gần, bờ xa; phao rơi xuống nước', () => {
     for (const theme of THEMES) {
-      expect(groundAt(theme, 0.06, 1.3)).toMatchObject({ kind: 'land', y: NEAR_BANK_Y })
+      expect(groundAt(theme, 0.04, 1.5)).toMatchObject({ kind: 'land', y: NEAR_BANK_Y })
       expect(groundAt(theme, 0, -29)).toMatchObject({ kind: 'land', y: FAR_BANK_Y })
       for (const d of [3, 7, 12, 16]) expect(groundAt(theme, 0.2, -d).kind, `${theme} phao ${d} m`).toBe('water')
     }

@@ -44,7 +44,7 @@ thêm một ảnh với `?debug=scene` cho mỗi địa điểm. Soát:
 - [ ] Không vật nào lơ lửng (bóng tách khỏi chân) hay lún mất chân; gốc cây không chìm dưới mép bờ.
 - [ ] Không vật nào đâm xuyên vật khác: thân cây chập nhau, đá trong ghế, hàng xóm đi xuyên gốc cây, cần hàng xóm cắm
       vào bờ thay vì chìa ra nước.
-- [ ] Tỉ lệ: cây, ô dù, bụi lau so với ghế đẩu và người ngồi câu trông hợp lý; hàng xóm bờ xa phóng to cố ý, nhưng không
+- [ ] Tỉ lệ: cây, ô dù, bụi lau so với ghế nhựa và người ngồi câu trông hợp lý; hàng xóm bờ xa phóng to cố ý, nhưng không
       to hơn ô dù.
 - [ ] Đồ dựng bằng khối nối liền với bờ: cầu tre gác lên bờ, cống chui ra từ bờ.
 - [ ] Giao diện không che người: thông báo, khung phao, thanh hành động không đè lên người câu, hàng xóm, phao.

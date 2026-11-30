@@ -20,6 +20,8 @@ export interface CharacterLook {
   nonLa: { hat: string; rim: string } | null
   /** so với người lớn (trẻ con nhỏ hơn) */
   size: number
+  /** màu ghế nhựa (người chơi: đồ trang trí "Ghế" đè lên) */
+  stool: string
 }
 
 export const SKIN = '#b98058'
@@ -44,6 +46,8 @@ const CAST: Record<string, { model: CharacterId; hair: keyof typeof HAIR; size?:
   bac_lam: { model: 'male2', hair: 'grey' },
   chi_mai: { model: 'female', hair: 'black' },
 }
+/** Ghế của hàng xóm: nhựa đỏ, nhựa xanh, gỗ sáng màu */
+const STOOLS = ['#c8352c', '#2f6fa8', '#c49a62'] as const
 const MODEL_ORDER: readonly CharacterId[] = ['male', 'male2', 'bald', 'female']
 
 function hash(s: string): number {
@@ -77,6 +81,7 @@ export function npcLook(npc: Pick<Npc, 'id' | 'shirt' | 'hat'>): CharacterLook {
     colours: { Skin: SKIN, Face: EYES, Belt: BELT, Shirt: npc.shirt, Pants: PANTS[(h >>> 8) % PANTS.length]!, Hair: HAIR[cast.hair] },
     nonLa: wearsNonLa(npc.hat) ? { hat: npc.hat, rim: darker(npc.hat, 0.3) } : null,
     size: cast.size ?? 1,
+    stool: STOOLS[(h >>> 12) % STOOLS.length]!,
   }
 }
 
@@ -87,6 +92,7 @@ export function playerLook(look: { shirt: string; hat: string; hatRim: string })
     colours: { Skin: SKIN, Face: EYES, Belt: BELT, Shirt: look.shirt, Pants: PANTS[0], Hair: HAIR.black },
     nonLa: { hat: look.hat, rim: look.hatRim },
     size: 1,
+    stool: STOOL_RED,
   }
 }
 
@@ -102,18 +108,66 @@ export const NPC_SCALE = 0.645
 export const PLAYER_SCALE = 0.45
 /** Trong tư thế ngồi (khung cuối SitDown), hông ở cao 0,569 và lùi 0,42 đơn vị so với gót chân: ghế đặt dưới hông. */
 export const SIT_HIP = { y: 0.569, z: -0.42 } as const
-/** Ghế đẩu: rộng 0,55 × sâu 0,5 (theo cỡ người) */
-const stoolR = (s: number) => (0.5 * s * 1.1) / 2
 
 /**
- * Chỗ người chơi ngồi [x, z] (gót chân): mép bờ gần, bên trái gốc cần một chút để cần đi sát sườn phải. Mặt nhìn
- * ra hồ (-z), nên ghế dưới hông lùi về phía +z.
+ * Tư thế ngồi câu chỉnh thêm lên khung cuối SitDown (scene3d/pose.ts), đơn vị của model (gót chân ở gốc, mặt nhìn +z):
+ * drop: hạ hông xuống ghế thấp; lean: lưng cúi về phía trước (radian, từ hông tới cổ); roll: nghiêng người sang phải (về phía cần); lookUp: cổ ngẩng lại cho
+ * mắt nhìn ra phao; footZ: bàn chân đặt trước mặt, cách gót chân gốc chừng này; splay: hai gối mở ra (×);
+ * fistL, fistR: nắm tay đưa tới chỗ này (cả cánh tay xoay quanh vai, khuỷu tay ra trước): tay trái đặt hờ
+ * trên gối trái, tay phải trước gối phải (người chơi còn xoay tiếp tới trục cần).
  */
-export const PLAYER_SPOT = [0.06, 1.12] as const
+export const SEATED = {
+  drop: 0.14,
+  lean: 0.42,
+  roll: 0.14,
+  lookUp: 0.45,
+  footZ: 0.15,
+  splay: 1.15,
+  fistL: [0.32, 0.7, 0.02],
+  fistR: [-0.36, 0.72, 0.12],
+} as const
+/** Mặt ghế: dưới mông (thấp hơn xương hông đã hạ ~0,09 đơn vị), đơn vị model */
+export const SEAT_TOP = SIT_HIP.y - SEATED.drop - 0.09
+/** Bàn chân trong tư thế ngồi câu, đơn vị model: gót và mũi chân (z) so với gốc */
+export const SEATED_FEET = { heel: SEATED.footZ - 0.25, toe: SEATED.footZ + 0.1, x: 0.36 } as const
+
+/**
+ * Ghế nhựa đỏ thấp (ghế đẩu nhựa quán cóc), theo cỡ người s (= scale của model): mặt ghế rộng hơn hông
+ * (hông và đùi ~0,8 đơn vị) để nhìn từ trước, từ bên đều thấy ghế lòi ra hai bên. Mét.
+ */
+export const stoolSize = (s: number) => ({ w: 1.15 * s, d: 0.75 * s, h: SEAT_TOP * s })
+/** Tâm ghế (z, đơn vị model): dưới mông, lùi sau xương hông một chút để mép trước ghế không chạm bắp chân */
+export const STOOL_Z = SIT_HIP.z - 0.05
+/** bán kính chân ghế (nửa đường chéo) */
+const stoolR = (s: number) => Math.hypot(stoolSize(s).w, stoolSize(s).d) / 2
+export const STOOL_RED = STOOLS[0]
+
+/**
+ * Chỗ người chơi ngồi [x, z] (gót chân trong tư thế gốc của SitDown): lùi vào bờ để bàn chân đặt trước mặt vẫn
+ * cách mép bờ gần (z = 1) hơn 0,35 m. Mặt nhìn ra hồ (-z), nên ghế dưới hông lùi về phía +z.
+ *
+ * Cần (ROD trong layout.ts) đứng yên; người lùi vào thì xa cần hơn, nên chỗ ngồi chọn sao cho vai phải vẫn với tới
+ * trục cần (tay phải nắm được cần) mà ghế không chạm gốc cần: ngồi sát trái gốc cần một chút và xoay người
+ * PLAYER_YAW về phía tay phải (phía cần). people.test.ts kiểm cả hai điều này trên model thật.
+ */
+export const PLAYER_SPOT = [0.04, 1.5] as const
+/** Người chơi xoay về phía tay phải (radian, quanh trục đứng) so với nhìn thẳng ra hồ */
+export const PLAYER_YAW = 0.08
+/** Điểm (x, z) trong hệ người chơi (đơn vị model: x sang trái, z ra trước mặt) ra toạ độ thế giới [x, z] */
+export function playerPoint(lx: number, lz: number, s = PLAYER_SCALE): [number, number] {
+  const a = Math.PI + PLAYER_YAW // mặt nhìn -z, xoay thêm về phía tay phải
+  return [PLAYER_SPOT[0] + s * (lx * Math.cos(a) + lz * Math.sin(a)), PLAYER_SPOT[1] + s * (-lx * Math.sin(a) + lz * Math.cos(a))]
+}
 /** Ghế người chơi: [x, z, bán kính] */
-export const PLAYER_STOOL = [PLAYER_SPOT[0], PLAYER_SPOT[1] - SIT_HIP.z * PLAYER_SCALE, stoolR(PLAYER_SCALE)] as const
+export const PLAYER_STOOL = [...playerPoint(0, STOOL_Z), stoolR(PLAYER_SCALE)] as const
+/** Bàn chân người chơi (thế giới) trong tư thế ngồi câu: gót và mũi chân hai bên [x, z] */
+export const PLAYER_FEET: readonly (readonly [number, number])[] = [-1, 1].flatMap((side) => [SEATED_FEET.heel, SEATED_FEET.toe].map((z) => playerPoint(side * SEATED_FEET.x, z)))
+/** Bốn chân ghế người chơi (thế giới) [x, z] */
+export const PLAYER_STOOL_LEGS: readonly (readonly [number, number])[] = [-1, 1].flatMap((sx) =>
+  [-1, 1].map((sz) => playerPoint((sx * stoolSize(PLAYER_SCALE).w * 0.48) / PLAYER_SCALE, STOOL_Z + (sz * stoolSize(PLAYER_SCALE).d * 0.48) / PLAYER_SCALE)),
+)
 /** Ghế hàng xóm so với chỗ ngồi (mặt nhìn ra hồ, +z): [lệch z, bán kính] */
-export const NPC_STOOL = [SIT_HIP.z * NPC_SCALE, stoolR(NPC_SCALE)] as const
+export const NPC_STOOL = [STOOL_Z * NPC_SCALE, stoolR(NPC_SCALE)] as const
 
 // ---------------------------------------------------------------- chỗ đứng, lối đi ở bờ xa
 
