@@ -96,6 +96,12 @@ Mobile:
 
 - [x] Giao diện chiếm gần nửa màn điện thoại (thanh trên cao 126 px, lời gợi ý, nút quăng, dòng mồi, nút xả mồi); khung phao che thêm khoảng 1/3 bên phải. Lúc tải cảnh 3D màn đen vài giây, không có gì báo đang tải (xong 2026-11-30: thẻ trạng thái một hàng (chạm để xem thêm), khung phao nhỏ hơn và thu gọn được thành nút tròn, nút xả mồi tròn cạnh nút chính, màn chờ có logo và vòng quay tới khi cảnh 3D vẽ khung đầu)
 
+Rà lại sau khi gộp (2026-11-30):
+
+- [ ] Ảnh bìa hồ ở màn chọn chỗ luôn vẽ trời nắng có mặt trời, kể cả lúc 21:37 (đêm); nên theo giờ như `skyAt`
+- [ ] 🙋 Mốc trải nghiệm do agent tự chọn, cần duyệt: thôi nhắc dò đáy sau 3 con cá; ẩn dòng phím tắt sau 12 lần bấm (`src/game/tips.ts`)
+- [ ] e2e cảnh 3D/camera (`orbit-camera.spec.ts`, `m3.spec.ts` model hỏng) chập chờn khi máy tải nặng: chạy song song thì có lần hỏng, chạy một worker thì pass
+
 ## Ghi chú cho lần làm tiếp
 
 - Chạy trước mỗi lần push: `npm run typecheck && npm run lint && npm test && npm run build && npx playwright test --project=chromium --project=webkit`. Firefox không mở được trong Playwright trên máy này (lỗi môi trường); CI có chạy Firefox.
