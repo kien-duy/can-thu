@@ -62,7 +62,7 @@ export function ShiftPicker() {
                 onClick={() => setPick(l.id)}
               >
                 <span className="art-loc__img">
-                  <LocationArt theme={l.theme} label={t(`art.${l.theme}`)} />
+                  <LocationArt theme={l.theme} label={t(`art.${l.theme}`)} hour={localHour(now)} weather={weatherFor(now, l).kind} />
                   {locked && (
                     <span className="art-loc__lock" title={t('art.locked')}>
                       <LockBadge />

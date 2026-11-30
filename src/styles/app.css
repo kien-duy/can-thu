@@ -2404,6 +2404,30 @@ button:focus-visible {
   transform-origin: 50% 100%;
   animation: art-sway 3.2s ease-in-out infinite alternate;
 }
+.art-anim-twinkle {
+  animation: art-shimmer 1.8s ease-in-out infinite alternate;
+}
+.art-anim-flicker {
+  transform-origin: center;
+  animation: art-flicker 1.3s ease-in-out infinite alternate;
+}
+.art-anim-rain {
+  animation: art-rain 0.6s linear infinite;
+}
+@keyframes art-flicker {
+  to {
+    opacity: 0.65;
+    transform: scale(0.9);
+  }
+}
+@keyframes art-rain {
+  from {
+    transform: translate(1.5px, -8px);
+  }
+  to {
+    transform: translate(-1.5px, 8px);
+  }
+}
 @keyframes art-drift {
   from {
     transform: translateX(-10px);
