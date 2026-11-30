@@ -21,13 +21,15 @@ import { npcCatchesBetween, npcPlaces } from '../game/neighbours'
 import { snackNow } from '../game/player'
 import { floatPose } from '../game/pose'
 import { type Quality, SNACK_MS, useGame, worldClock } from '../game/store'
-import { waitStatus } from '../sim/game'
+import { isSurging } from '../sim/fight'
+import { type GameState, waitStatus } from '../sim/game'
 import { createRng } from '../sim/rng'
 import { seatOf } from '../sim/seat'
 import { localHour } from '../sim/world'
 import { riverReaches, skyPalette, type SkyPalette } from './scene3d/backdrop'
 import { SkyAndBackdrop } from './scene3d/backdrop3d'
 import { reachGeometry } from './scene3d/backdropMesh'
+import { CAST_FLIGHT_MS, castFlight, FIGHT_FISH_M, fightFish, fightHeading, FLOAT_X, seatLook } from './scene3d/cast'
 import { LandedFish3D, LIFT } from './scene3d/fish3d'
 import { liftedFish } from './scene3d/fish'
 import { AnimalModel, type AnimalAction, isAnimal, ModelBoundary, ModelGroups, ModelSet, PropGroups } from './scene3d/kit'
@@ -96,7 +98,7 @@ const waterFrag = /* glsl */ `
     vec3 col = mix(mix(uShallow, uDeep, depthMix), uSky, fres * 0.65);
     vec3 h = normalize(uSunDir + viewDir);
     col += vec3(1.0, 0.95, 0.8) * pow(max(dot(n, h), 0.0), 120.0) * 0.8 * (1.0 - uNight);
-    col *= mix(1.0, 0.55, uNight);
+    col *= mix(1.0, 0.7, uNight); // đêm: tối đi nhưng còn phân biệt được nước với bờ, phao, cần
     gl_FragColor = vec4(col, 1.0);
   }
 `
@@ -110,7 +112,7 @@ function Water({ theme, hour, quality, palette }: { theme: Theme; hour: number; 
       uDeep: { value: new THREE.Color(t.deep) },
       uShallow: { value: new THREE.Color(t.shallow) },
       // mặt nước phản chiếu chân trời (cùng màu sương, scene3d/backdrop.ts)
-      uSky: { value: new THREE.Color(isNight(hour) ? '#1b2c35' : palette.horizon) },
+      uSky: { value: new THREE.Color(isNight(hour) ? '#26404c' : palette.horizon) },
       uSunDir: { value: new THREE.Vector3(...sunPosition(hour)).normalize() },
       uNight: { value: isNight(hour) ? 1 : 0 },
     }),
@@ -293,50 +295,130 @@ function Scenery({ theme, quality, night, seat }: { theme: Theme; quality: Quali
 
 // ---------------------------------------------------------------- phao, cần, dây, gợn nước
 
-function Float() {
+/** Ngọn cần trong thế giới, RodAndLine ghi mỗi khung hình: phao bay ra từ đây lúc quăng. */
+const ROD_TIP = new THREE.Vector3(0.4, 2.4, -0.8)
+const tipArr = (): [number, number, number] => [ROD_TIP.x, ROD_TIP.y, ROD_TIP.z]
+
+/**
+ * Chỗ đầu dây buộc vào phao (đỉnh phao) lúc này: phao bay theo đường vồng từ ngọn cần tới chỗ rơi ngay sau khi quăng
+ * (scene3d/cast.ts), rồi nằm trên mặt nước như floatPose. Phao và dây cùng đọc hàm này nên luôn khớp nhau.
+ */
+function floatTop(game: GameState, now: number, out: THREE.Vector3) {
+  const pose = floatPose(game, now)
+  out.set(FLOAT_X, (2 - pose.sink) * SEG + 0.02, -(game.cast?.distanceM ?? 7))
+  let airborne = false
+  if (pose.visible && game.cast) {
+    const f = castFlight(tipArr(), [out.x, out.y, out.z], now - game.cast.at)
+    if (f.airborne) {
+      out.set(...f.pos)
+      airborne = true
+    }
+  }
+  return { pose, airborne }
+}
+
+/** Nấc phao có que phát sáng (đếm từ đỉnh): ban đêm sáng hẳn lên như phao đêm gắn que dạ quang. */
+const GLOW_SEGS = 3
+
+function Float({ night }: { night: boolean }) {
   const group = useRef<THREE.Group>(null)
   const ring = useRef<THREE.Mesh>(null)
-  const last = useRef({ off: 0, ringAt: -10 })
+  const splash = useRef<THREE.Mesh>(null)
+  const glow = useRef<THREE.Sprite>(null)
+  const last = useRef({ off: 0, ringAt: -10, splashAt: -10, airborne: false })
+  const top = useMemo(() => new THREE.Vector3(), [])
   // đồ trang trí "Màu phao": chỉ đổi màu nấc
   const skin = useGame((s) => lookOf(s.player).floatId)
   const colours = cosmeticOf(skin)?.colours ?? DEFAULT_LOOK.floatColours
+  const glowTex = useMemo(() => glowTexture(), [])
+  useEffect(() => () => glowTex.dispose(), [glowTex])
   useFrame(({ clock }) => {
     const { game, now } = useGame.getState()
     const g = group.current
     if (!g) return
-    const pose = floatPose(game, now)
+    const { pose, airborne } = floatTop(game, now, top)
     g.visible = pose.visible
     const d = game.cast?.distanceM ?? 7
-    g.position.set(0.2, (2 - pose.sink) * SEG - 10 * SEG, -d)
-    g.rotation.z = pose.tilt
+    // đỉnh phao ở chỗ buộc dây; thân phao 10 nấc treo bên dưới
+    g.position.set(top.x, top.y - 0.02 - 10 * SEG, top.z)
+    g.rotation.z = airborne ? 0 : pose.tilt
+    const el = clock.elapsedTime
+    // phao vừa chạm nước: bắn bọt và nổi gợn
+    if (last.current.airborne && !airborne && pose.visible) {
+      last.current.splashAt = el
+      last.current.ringAt = el
+    }
+    last.current.airborne = airborne
     // phao động mạnh thì nổi một vòng gợn nước
-    if (pose.visible && Math.abs(pose.sink - last.current.off) > 0.08 && clock.elapsedTime - last.current.ringAt > 0.6) last.current.ringAt = clock.elapsedTime
+    if (pose.visible && !airborne && Math.abs(pose.sink - last.current.off) > 0.08 && el - last.current.ringAt > 0.6) last.current.ringAt = el
     last.current.off = pose.sink
     const r = ring.current
     if (r) {
-      const age = clock.elapsedTime - last.current.ringAt
-      r.visible = pose.visible && age < 1.2
-      r.position.set(0.2, 0.02, -d)
-      r.scale.setScalar(0.2 + age * 1.6)
+      const age = el - last.current.ringAt
+      r.visible = pose.visible && !airborne && age < 1.2
+      r.position.set(FLOAT_X, 0.02, -d)
+      r.scale.setScalar(0.4 + age * 1.8)
       ;(r.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.6 - age * 0.5)
+    }
+    const sp = splash.current
+    if (sp) {
+      const age = el - last.current.splashAt
+      sp.visible = pose.visible && age < 0.5
+      sp.position.set(FLOAT_X, 0.04, -d)
+      sp.scale.setScalar(0.7 + age * 2.4)
+      ;(sp.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.85 * (1 - age / 0.5))
+    }
+    const gl = glow.current
+    if (gl) {
+      // quầng sáng quanh đỉnh phao ban đêm (đứng yên trên mặt nước, cả lúc bay)
+      gl.visible = night && pose.visible
+      gl.position.set(top.x, top.y - GLOW_SEGS * SEG * 0.5, top.z)
     }
   })
   return (
     <>
       <group ref={group}>
-        {Array.from({ length: 10 }, (_, i) => (
-          <mesh key={i} position={[0, (9.5 - i) * SEG, 0]}>
-            <cylinderGeometry args={[0.018, 0.018, SEG * 0.92, 8]} />
-            <meshStandardMaterial color={colours[i % colours.length]} emissive={i < 2 ? colours[i] : '#000000'} emissiveIntensity={0.25} />
-          </mesh>
-        ))}
+        {Array.from({ length: 10 }, (_, i) => {
+          const lit = night && i < GLOW_SEGS
+          return (
+            <mesh key={i} position={[0, (9.5 - i) * SEG, 0]}>
+              <cylinderGeometry args={[lit ? 0.022 : 0.018, lit ? 0.022 : 0.018, SEG * 0.92, 8]} />
+              <meshStandardMaterial color={colours[i % colours.length]} emissive={lit || i < 2 ? colours[i % colours.length] : '#000000'} emissiveIntensity={lit ? 2.2 : 0.25} toneMapped={!lit} />
+            </mesh>
+          )
+        })}
       </group>
+      <sprite ref={glow} scale={[0.5, 0.5, 1]} visible={false}>
+        <spriteMaterial map={glowTex} color="#fff1b8" transparent depthWrite={false} blending={THREE.AdditiveBlending} opacity={0.75} />
+      </sprite>
       <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[0.18, 0.22, 24]} />
         <meshBasicMaterial color="#ffffff" transparent opacity={0.5} />
       </mesh>
+      <mesh ref={splash} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
+        <circleGeometry args={[0.3, 16]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={0.8} depthWrite={false} />
+      </mesh>
     </>
   )
+}
+
+/** Vệt sáng tròn mờ dần ra mép (quầng phao đêm, đèn lồng). */
+function glowTexture() {
+  const c = document.createElement('canvas')
+  c.width = c.height = 64
+  const ctx = c.getContext('2d')
+  if (ctx) {
+    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
+    g.addColorStop(0, 'rgba(255,255,255,1)')
+    g.addColorStop(0.35, 'rgba(255,255,255,0.45)')
+    g.addColorStop(1, 'rgba(255,255,255,0)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, 64, 64)
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  return t
 }
 
 /** Cần tay 3 khúc, gốc ở tay người ngồi câu (xoay quanh gốc, không quanh giữa cần). */
@@ -354,11 +436,16 @@ const BROKEN_TIP_HANG = -2.2
 const BROKEN_TIP_SWING = -0.6
 const LINE_POINTS = 16
 
-function RodPiece({ i }: { i: number }) {
+/**
+ * Ban đêm cần sẫm màu chìm vào nước tối thành một nét đen: đổi sang màu tre khô sáng, tự sáng nhẹ (như ánh đèn lồng
+ * hắt lên), để vẫn đọc được dáng cần mà không làm cảnh đêm sáng như ngày.
+ */
+function RodPiece({ i, night }: { i: number; night: boolean }) {
+  const colour = night ? (i === 2 ? '#c9a46a' : '#b8925a') : i === 2 ? '#4a3826' : '#5b4630'
   return (
     <mesh position={[0, ROD_PIECE / 2, 0]}>
       <cylinderGeometry args={[ROD_RADII[i + 1] ?? 0.006, ROD_RADII[i] ?? 0.02, ROD_PIECE, 6]} />
-      <meshStandardMaterial color={i === 2 ? '#4a3826' : '#5b4630'} />
+      <meshStandardMaterial color={colour} emissive={night ? '#6a4a22' : '#000000'} emissiveIntensity={night ? 0.6 : 0} />
     </mesh>
   )
 }
@@ -377,8 +464,11 @@ function Splinters() {
   )
 }
 
+/** Cá đang dính câu: RodAndLine ghi chỗ đầu dây (miệng cá) mỗi khung hình, FightFish3D vẽ bóng cá ở đó. */
+const HOOKED = { active: false, mouth: new THREE.Vector3(), fishDir: 0 as -1 | 0 | 1, surging: false, calm: false }
+
 /** rootRef: gốc cần (để người câu ở góc rộng đặt tay lên cần); chỉ đọc, không đổi cách cần chạy. */
-function RodAndLine({ rootRef }: { rootRef: RefObject<THREE.Group | null> }) {
+function RodAndLine({ rootRef, night }: { rootRef: RefObject<THREE.Group | null>; night: boolean }) {
   const line = useMemo(() => {
     const geo = new LineGeometry()
     geo.setPositions(new Array(LINE_POINTS * 3).fill(0))
@@ -402,6 +492,8 @@ function RodAndLine({ rootRef }: { rootRef: RefObject<THREE.Group | null> }) {
   const brokenFold = useRef(0)
   /** cần nhấc lên thêm lúc vớt cá (rad), trượt dần */
   const landedLift = useRef(0)
+  /** cần ngả ra sau lúc gồng quăng, thả nút thì vụt về trước (trượt nhanh, không giật) */
+  const castCharge = useRef(0)
   /** chỗ cá lúc cuối trận: cần gãy thì dây chùng từ khúc ngọn rũ về đó */
   const lastFish = useRef(new THREE.Vector3(0.2, 0, -7))
   const tmp = useMemo(() => ({ start: new THREE.Vector3(), p: new THREE.Vector3() }), [])
@@ -435,16 +527,25 @@ function RodAndLine({ rootRef }: { rootRef: RefObject<THREE.Group | null> }) {
     } else if (broken || landed) {
       end = tmp.p.copy(lastFish.current)
     } else {
-      const pose = floatPose(game, now)
-      end = tmp.p.set(0.2, (2 - pose.sink) * SEG + 0.02, -(game.cast?.distanceM ?? 7))
+      // phao (đang bay hoặc đã nằm trên mặt nước): cùng chỗ với Float
+      end = tmp.p
+      floatTop(game, now, end)
       lineX.current = end.x
+    }
+    HOOKED.active = fighting
+    if (fighting && game.fight) {
+      HOOKED.mouth.copy(end)
+      HOOKED.fishDir = game.fight.fishDir
+      HOOKED.surging = isSurging(game.fight)
+      HOOKED.calm = game.phase === 'landable'
     }
     const r = root.current
     if (r) {
       landedLift.current += ((landed ? 0.06 : 0) - landedLift.current) * k
       const lift = tension * 0.35 + landedLift.current
       const charge = game.phase === 'charging' && game.chargeStartedAt ? Math.min(1, (now - game.chargeStartedAt) / 1200) * 0.6 : 0
-      r.rotation.x = ROD_PITCH + lift + charge
+      castCharge.current += (charge - castCharge.current) * Math.min(1, delta * (charge > castCharge.current ? 30 : 9))
+      r.rotation.x = ROD_PITCH + lift + castCharge.current
       const side = fighting && game.fight ? game.fight.rodSide : 0
       rodTilt.current += (-side * ROD_STEER_TILT - rodTilt.current) * k
       r.rotation.z = rodTilt.current
@@ -474,6 +575,11 @@ function RodAndLine({ rootRef }: { rootRef: RefObject<THREE.Group | null> }) {
       }
       if (splinter.current) splinter.current.visible = broken
       if (tipSplinter.current) tipSplinter.current.visible = broken
+      // ngọn cần cho phao bay ra lúc quăng (Float đọc ở khung hình sau)
+      if (tipAnchor.current) {
+        r.updateMatrixWorld(true)
+        tipAnchor.current.getWorldPosition(ROD_TIP)
+      }
     }
 
     // ---- cá vớt lên: miệng cá theo đường nhấc từ chỗ cá cuối trận lên dưới ngọn cần; đầu dây ở miệng cá
@@ -494,7 +600,8 @@ function RodAndLine({ rootRef }: { rootRef: RefObject<THREE.Group | null> }) {
     if (line.visible && tipAnchor.current) {
       root.current?.updateMatrixWorld(true)
       tipAnchor.current.getWorldPosition(tmp.start)
-      const sag = broken ? 0.9 : landed ? 0.02 : fighting ? 0.4 * Math.max(0, 1 - tension) : 0.25
+      const flying = game.phase === 'sinking' && !!game.cast && now - game.cast.at < CAST_FLIGHT_MS
+      const sag = broken ? 0.9 : landed ? 0.02 : fighting ? 0.4 * Math.max(0, 1 - tension) : flying ? 0.05 : 0.25
       const arr = (line.geometry.attributes.instanceStart as THREE.InterleavedBufferAttribute).data.array as Float32Array
       for (let i = 0; i < LINE_POINTS; i++) {
         const u = i / (LINE_POINTS - 1)
@@ -527,14 +634,14 @@ function RodAndLine({ rootRef }: { rootRef: RefObject<THREE.Group | null> }) {
       <primitive object={line} />
       <group ref={root} position={ROD_BUTT} rotation={[ROD_PITCH, 0, 0]}>
         <group ref={piece0}>
-          <RodPiece i={0} />
+          <RodPiece i={0} night={night} />
           <group ref={piece1} position={[0, ROD_PIECE, 0]}>
-            <RodPiece i={1} />
+            <RodPiece i={1} night={night} />
             <group ref={splinter} position={[0, ROD_PIECE, 0]} visible={false}>
               <Splinters />
             </group>
             <group ref={piece2} position={[0, ROD_PIECE, 0]}>
-              <RodPiece i={2} />
+              <RodPiece i={2} night={night} />
               <group ref={tipSplinter} rotation={[Math.PI, 0, 0]} visible={false}>
                 <Splinters />
               </group>
@@ -546,7 +653,7 @@ function RodAndLine({ rootRef }: { rootRef: RefObject<THREE.Group | null> }) {
       <group ref={wake} visible={false}>
         <mesh rotation={[-Math.PI / 2, 0, 0]}>
           <circleGeometry args={[0.3, 16]} />
-          <meshBasicMaterial color="#ffffff" transparent opacity={0.55} />
+          <meshBasicMaterial color="#ffffff" transparent opacity={0.4} depthWrite={false} />
         </mesh>
         <mesh ref={wakeRing} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[0.38, 0.46, 28]} />
@@ -556,6 +663,115 @@ function RodAndLine({ rootRef }: { rootRef: RefObject<THREE.Group | null> }) {
     </>
   )
 }
+
+/** Bóng cá trên nền trong suốt, mõm ở mép dưới ảnh (đặt nằm trên mặt nước thì mõm quay về +z), viền mờ. */
+function fishShadowTexture() {
+  const c = document.createElement('canvas')
+  c.width = 64
+  c.height = 160
+  const ctx = c.getContext('2d')
+  if (ctx) {
+    ctx.filter = 'blur(5px)' // trình duyệt không hỗ trợ thì viền sắc, vẫn dùng được
+    ctx.fillStyle = '#ffffff'
+    ctx.beginPath()
+    ctx.ellipse(32, 98, 17, 50, 0, 0, Math.PI * 2) // thân
+    ctx.fill()
+    ctx.beginPath() // đuôi chẻ ở mép trên
+    ctx.moveTo(32, 54)
+    ctx.lineTo(12, 14)
+    ctx.lineTo(32, 30)
+    ctx.lineTo(52, 14)
+    ctx.closePath()
+    ctx.fill()
+  }
+  return new THREE.CanvasTexture(c)
+}
+
+/**
+ * Cá đang kéo: một bóng cá mờ ngay dưới mặt nước ở cuối dây, đầu quay theo hướng cá chạy, quẫy đuôi, kèm vệt bọt
+ * sau đuôi (dài hơn lúc cá vùng chạy). Mọi loài cùng một bóng, cùng một cỡ (scene3d/cast.ts): không lộ loài, cân nặng.
+ * Ban ngày bóng sẫm trên nước sáng; ban đêm nước tối nên bóng là ánh lưng cá bạc mờ dưới trăng.
+ */
+function FightFish3D({ night }: { night: boolean }) {
+  const group = useRef<THREE.Group>(null)
+  const body = useRef<THREE.Mesh>(null)
+  const fin = useRef<THREE.Mesh>(null)
+  const finRise = useRef(0)
+  const foam = useRef<(THREE.Mesh | null)[]>([])
+  const heading = useRef(0)
+  const tex = useMemo(() => fishShadowTexture(), [])
+  useEffect(() => () => tex.dispose(), [tex])
+  useFrame(({ clock }, delta) => {
+    const g = group.current
+    if (!g) return
+    g.visible = HOOKED.active
+    if (!HOOKED.active) return
+    // quay đầu từ từ (cá không xoay ngoắt một khung hình)
+    const goal = fightHeading(HOOKED.fishDir, HOOKED.surging)
+    let diff = goal - heading.current
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff))
+    heading.current += diff * Math.min(1, delta * 3)
+    const surging = HOOKED.surging && !HOOKED.calm
+    const f = fightFish([HOOKED.mouth.x, 0, HOOKED.mouth.z], heading.current, surging, clock.elapsedTime)
+    const b = body.current
+    if (b) {
+      b.position.set(f.body[0], 0.085, f.body[2])
+      // quay quanh trục đứng theo hướng đầu (kèm quẫy), rồi nằm xuống mặt nước
+      YAW.y = heading.current + (HOOKED.calm ? f.wiggle * 0.3 : f.wiggle)
+      b.quaternion.setFromEuler(YAW).multiply(FLAT)
+    }
+    // vây lưng rẽ nước: nhìn từ bờ (góc thấp) bóng dưới nước bị dẹt thành một vệt, vây đứng thì vẫn thấy rõ.
+    // Vùng chạy thì cá lên sát mặt nước, vây nhô cao; bị dắt thì chỉ chớm khỏi mặt nước; đuối hẳn thì nổi hẳn.
+    const fm = fin.current
+    if (fm) {
+      const goal = HOOKED.calm ? 1 : surging ? 1 : 0.55
+      finRise.current += (goal - finRise.current) * Math.min(1, delta * 4)
+      fm.position.set(f.body[0], -0.04 + finRise.current * 0.08 + Math.sin(clock.elapsedTime * 5) * 0.012, f.body[2])
+      // mũi vây (+x của hình) theo hướng đầu cá
+      fm.rotation.set(0, heading.current - Math.PI / 2, 0)
+      fm.scale.setScalar(0.6 + finRise.current * 0.4)
+    }
+    foam.current.forEach((m, i) => {
+      if (!m) return
+      const p = f.foam[i]
+      m.visible = !!p
+      if (!p) return
+      m.position.set(p.pos[0], 0.1, p.pos[2])
+      m.scale.setScalar(p.scale)
+      ;(m.material as THREE.MeshBasicMaterial).opacity = p.opacity
+    })
+  })
+  return (
+    <group ref={group} visible={false}>
+      {/* vẽ sau vệt bọt ở đầu dây (RodAndLine) để bọt trắng không che mất bóng */}
+      <mesh ref={body} renderOrder={3}>
+        <planeGeometry args={[FIGHT_FISH_M * 0.42, FIGHT_FISH_M]} />
+        <meshBasicMaterial map={tex} color={night ? '#b8cdd4' : '#0b2328'} transparent opacity={night ? 0.45 : 0.72} depthWrite={false} />
+      </mesh>
+      <mesh ref={fin}>
+        <shapeGeometry args={[FIN_SHAPE]} />
+        <meshBasicMaterial color={night ? '#8fa2ab' : '#1d2b2e'} side={THREE.DoubleSide} />
+      </mesh>
+      {Array.from({ length: 5 }, (_, i) => (
+        <mesh
+          key={i}
+          ref={(m) => {
+            foam.current[i] = m
+          }}
+          rotation={[-Math.PI / 2, 0, 0]}
+          renderOrder={2}
+        >
+          <circleGeometry args={[1, 10]} />
+          <meshBasicMaterial color="#f4f8f6" transparent opacity={0.5} depthWrite={false} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+const FLAT = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0))
+const YAW = new THREE.Euler()
+/** Vây lưng chung cho mọi loài (tam giác ngả về phía đuôi), gốc vây ở y = 0, mũi trước ở x = +0.12. */
+const FIN_SHAPE = new THREE.Shape([new THREE.Vector2(0.12, 0), new THREE.Vector2(-0.02, 0.14), new THREE.Vector2(-0.14, 0)])
 
 // ---------------------------------------------------------------- sinh vật ghé qua
 
@@ -874,12 +1090,21 @@ function Wildlife() {
 
 // ---------------------------------------------------------------- camera
 
-const SEAT = new THREE.Vector3(0.9, 1.55, 2.2)
+/**
+ * Góc ngồi câu: sau vai phải người câu, đủ cao để nhìn xuống mặt hồ (phao gần nằm thấp, phao xa nằm cao trên màn
+ * hình), vẫn gần đầu người câu hơn FIRST_PERSON_M (game/camera.ts) nên không vẽ thân.
+ */
+const SEAT = new THREE.Vector3(0.9, 1.9, 2.05)
+/** Góc ngồi câu thu hẹp góc nhìn chừng này (ống kính dài hơn): tầm quăng chiếm nhiều màn hình hơn, gần/xa rõ hơn. */
+const SEAT_ZOOM = 0.8
 const WIDE = new THREE.Vector3(0, 7, 9)
 
-/** Góc mặc định lúc này: ngồi câu; lúc cá rỉa thì ghé lại gần phao; góc rộng thì lùi xa và cao. */
-function defaultPose(out: { pos: THREE.Vector3; look: THREE.Vector3 }) {
-  const { game, now, prefs } = useGame.getState()
+/**
+ * Góc mặc định lúc này: ngồi câu thì nhìn vào giữa tầm quăng của địa điểm (cố định, không theo phao: quăng nhẹ thấy
+ * phao rơi gần, quăng mạnh thấy rơi xa); lúc cá rỉa thì ghé lại gần phao; góc rộng thì lùi xa và cao.
+ */
+function defaultPose(out: { pos: THREE.Vector3; look: THREE.Vector3; zoom: number }) {
+  const { game, now, prefs, cfg } = useGame.getState()
   const d = game.cast?.distanceM ?? 7
   const w = waitStatus(game, now)
   const close = !prefs.wide && (w === 'nibbling' || w === 'window')
@@ -887,7 +1112,9 @@ function defaultPose(out: { pos: THREE.Vector3; look: THREE.Vector3 }) {
   else if (close) out.pos.set(0.5, 1.0, -d + 3.2)
   else out.pos.copy(SEAT)
   if (prefs.wide) out.look.set(0, 0, -16)
-  else out.look.set(0.2, close ? 0.05 : 0.3, -d)
+  else if (close) out.look.set(FLOAT_X, 0.05, -d)
+  else out.look.set(...seatLook(cfg.location.castDistanceM))
+  out.zoom = prefs.wide || close ? 1 : SEAT_ZOOM
   return out
 }
 
@@ -903,7 +1130,9 @@ const RETURN_MAX_S = 4
 function CameraRig() {
   const { camera, gl } = useThree()
   const look = useRef(new THREE.Vector3(0, 0.3, -7))
-  const pose = useMemo(() => ({ pos: new THREE.Vector3(), look: new THREE.Vector3(), orbitLook: new THREE.Vector3() }), [])
+  const pose = useMemo(() => ({ pos: new THREE.Vector3(), look: new THREE.Vector3(), orbitLook: new THREE.Vector3(), zoom: 1 }), [])
+  /** hệ số góc nhìn đang dùng, trượt dần về đích (ngồi câu thì hẹp lại, xoay hay ghé phao thì như cũ) */
+  const zoom = useRef(SEAT_ZOOM)
   const orbit = useRef({ cur: { yaw: 0, pitch: 0, radius: 2 } as Orbit, goal: { yaw: 0, pitch: 0, radius: 2 } as Orbit, dragging: false, returnFor: 0 })
   const seen = useRef(useCamView.getState().request?.seq ?? 0)
 
@@ -1004,12 +1233,14 @@ function CameraRig() {
   }, [gl, camera])
 
   useFrame(({ size }, dt) => {
-    const fov = fovFor(size.width / size.height)
+    const def = defaultPose(pose)
+    const zoomGoal = useCamView.getState().mode === 'default' ? def.zoom : 1
+    zoom.current = prefersReducedMotion() ? zoomGoal : zoom.current + (zoomGoal - zoom.current) * (1 - Math.exp(-dt * 2.2))
+    const fov = fovFor(size.width / size.height) * zoom.current
     if (camera instanceof THREE.PerspectiveCamera && Math.abs(camera.fov - fov) > 0.01) {
       camera.fov = fov
       camera.updateProjectionMatrix()
     }
-    const def = defaultPose(pose)
     const o = orbit.current
     const cam = useCamView.getState()
     const still = prefersReducedMotion()
@@ -1065,6 +1296,28 @@ function CameraRig() {
 
 // ---------------------------------------------------------------- cảnh
 
+/** Trăng ở sau bờ xa, chếch trái (cùng phía quả trăng trên trời): chiếu vào mặt người câu và cần. */
+const MOON_DIR: [number, number, number] = [-40, 60, -80]
+/** Đèn lồng cắm trên cọc bên trái ghế (đêm): hắt ánh vàng lên chỗ ngồi, cần, mép nước trước mặt. */
+const LANTERN = { x: -0.55, z: 1.15, h: 0.9 } as const
+
+function Lantern() {
+  const y = NEAR_BANK_Y + LANTERN.h
+  return (
+    <group>
+      <mesh position={[LANTERN.x, NEAR_BANK_Y + LANTERN.h / 2, LANTERN.z]}>
+        <cylinderGeometry args={[0.015, 0.02, LANTERN.h, 5]} />
+        <meshStandardMaterial color="#6b5434" />
+      </mesh>
+      <mesh position={[LANTERN.x, y + 0.08, LANTERN.z]}>
+        <cylinderGeometry args={[0.07, 0.07, 0.16, 8]} />
+        <meshStandardMaterial color="#ffcf7a" emissive="#ffb24a" emissiveIntensity={2.5} toneMapped={false} />
+      </mesh>
+      <pointLight position={[LANTERN.x, y + 0.1, LANTERN.z - 0.1]} intensity={4} distance={9} decay={1.6} color="#ffbf73" />
+    </group>
+  )
+}
+
 export function Scene3D() {
   const hour = useGame((s) => localHour(Math.floor(s.now / 600_000) * 600_000)) // đổi trời mỗi 10 phút
   const theme = useGame((s) => s.cfg.location.theme)
@@ -1097,12 +1350,14 @@ export function Scene3D() {
             <meshBasicMaterial color="#f3efd8" fog={false} />
           </mesh>
           <pointLight position={[-40, 35, -60]} intensity={0.6} distance={400} decay={0} color="#c8d4ff" />
+          <Lantern />
         </>
       )}
       <SkyAndBackdrop theme={theme} quality={quality} palette={palette} sunDir={sunDir} ground={THEME[theme].ground} bank="#6b5a40" />
-      <hemisphereLight args={[night ? '#4a5a80' : palette.horizon, '#3f6b3a', night ? 0.5 : 0.8]} />
-      <directionalLight position={sunDir} intensity={night ? 0.25 : grey ? 1.15 : palette.phase === 'dusk' ? 1.3 : 1.6} color={night ? '#ffffff' : palette.sunColour} castShadow={quality === 'high'} />
-      <ambientLight intensity={night ? 0.15 : grey ? 0.42 : 0.35} />
+      {/* đêm: ánh trăng xanh nhạt sáng hơn trước để còn đọc được bờ, người, cần; vẫn tối hẳn so với ngày */}
+      <hemisphereLight args={[night ? '#5a6c96' : palette.horizon, night ? '#2c3a2c' : '#3f6b3a', night ? 0.75 : 0.8]} />
+      <directionalLight position={night ? MOON_DIR : sunDir} intensity={night ? 0.5 : grey ? 1.15 : palette.phase === 'dusk' ? 1.3 : 1.6} color={night ? '#c6d4f2' : palette.sunColour} castShadow={quality === 'high'} />
+      <ambientLight intensity={night ? 0.22 : grey ? 0.42 : 0.35} />
       <fog attach="fog" args={[palette.horizon, palette.fogNear, palette.fogFar]} />
       <Water theme={theme} hour={hour} quality={quality} palette={palette} />
       <Scenery theme={theme} quality={quality} night={night} seat={seatKind} />
@@ -1110,8 +1365,9 @@ export function Scene3D() {
       <Neighbours3D theme={theme} quality={quality} />
       <Stall theme={theme} night={night} />
       <Snack3D theme={theme} />
-      <Float />
-      <RodAndLine rootRef={rodRoot} />
+      <Float night={night} />
+      <RodAndLine rootRef={rodRoot} night={night} />
+      <FightFish3D night={night} />
       <LandedFish3D theme={theme} />
       <PlayerAngler rodRoot={rodRoot} theme={theme} quality={quality} />
       <Wildlife />
