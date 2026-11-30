@@ -1165,7 +1165,7 @@ function CameraRig() {
         /* thiết bị không hỗ trợ */
       }
       if (pointers.size === 1) {
-        start = { x: e.clientX, y: e.clientY, at: performance.now() }
+        start = { x: e.clientX, y: e.clientY, at: e.timeStamp }
         moved = false
       } else {
         moved = true // hai ngón: véo, không phải chạm
@@ -1201,7 +1201,9 @@ function CameraRig() {
       if (pointers.size < 2) pinch = 0
       if (pointers.size > 0) return
       orbit.current.dragging = false
-      const now = performance.now()
+      // giờ của chính sự kiện (lúc ngón tay chạm/nhấc), không phải lúc xử lý: khung hình nặng chen giữa hai lần
+      // xử lý không được làm một lần chạm nhanh thành "giữ lâu" hay hai lần chạm thành quá xa nhau
+      const now = e.timeStamp
       if (!moved && start && now - start.at < 350 && e.type === 'pointerup') {
         // chạm hai lần (hoặc nháy đúp chuột) thì về góc câu
         if (now - lastTap.at < 400 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) {

@@ -112,6 +112,7 @@ test.describe('cảnh 3D có model', () => {
   }
 
   test('model 3D không tải được (mất mạng, file hỏng): cảnh, thú, hàng xóm vẫn vẽ bằng hình khối, không sập', async ({ page }, info) => {
+    test.setTimeout(60_000) // cảnh 3D vẽ bằng phần mềm trên máy test: như các test cảnh 3D khác, cho dư thời gian
     const errors: string[] = []
     page.on('pageerror', (e) => errors.push(String(e)))
     const tried: string[] = []
@@ -131,17 +132,26 @@ test.describe('cảnh 3D có model', () => {
       const until = 600_000
       ;(globalThis as unknown as { __canThu: { setState(s: object): void } }).__canThu.setState({ visitor: { creatureId: 'trau', at: Date.now() - until / 2, untilMs: until }, nextVisit: null })
     })
-    await page.waitForTimeout(2000)
+    // chờ tín hiệu thay vì chờ 2 s: máy tải nặng thì 2 s chưa đủ để tải phần cảnh 3D và thử tải hết các model.
+    // Thử tải xong (bị chặn) rồi thì đợi thêm vài khung hình để đường lùi về hình khối thật sự được vẽ.
+    const SLOW = { timeout: 30_000 }
+    const frames = (n: number) =>
+      page.evaluate((n) => new Promise<void>((ok) => requestAnimationFrame(function f() {
+        if (--n <= 0) ok()
+        else requestAnimationFrame(f)
+      })), n)
+    await expect(page.locator('canvas')).toHaveCount(1, SLOW)
+    await expect.poll(() => tried, SLOW).toEqual(expect.arrayContaining(['/models/quaternius/Bull.glb', '/models/quaternius-characters/Casual_Male.glb', '/models/quaternius-characters/Casual_Female.glb']))
+    await frames(2)
     await page.screenshot({ path: info.outputPath('no-models.png') })
     // góc rộng: có cả thân người chơi (cũng hỏng, thì chỉ còn cần như trước)
     await page.evaluate(() => {
       const s = (globalThis as unknown as { __canThu: { getState(): { prefs: object }; setState(s: object): void } }).__canThu
       s.setState({ prefs: { ...s.getState().prefs, wide: true } })
     })
-    await page.waitForTimeout(2000)
+    await frames(2)
     await expect(page.locator('canvas')).toHaveCount(1)
     await expect(page.locator('.scene-fallback')).toHaveCount(0)
-    expect(tried).toEqual(expect.arrayContaining(['/models/quaternius/Bull.glb', '/models/quaternius-characters/Casual_Male.glb', '/models/quaternius-characters/Casual_Female.glb']))
     expect(errors).toEqual([])
     await page.screenshot({ path: info.outputPath('no-models-wide.png') })
   })

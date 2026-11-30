@@ -26,6 +26,29 @@ test.beforeEach(async ({ page }) => {
 const URL = '/?fast=1&seed=3&store=local'
 /** máy test vẽ 3D bằng phần mềm, có khi vài khung hình mỗi giây: chờ camera lượn xong lâu hơn mặc định */
 const SLOW = { timeout: 20_000 }
+/**
+ * Vé 4 giờ (?fast=1: 4 phút thật), dài hơn thời hạn của mọi test ở đây. Vé 1 giờ chỉ 60 s thật: máy tải nặng thì
+ * test chạy quá 60 s, ca hết giữa chừng, bảng hết ca che nút quăng (locator.hover chờ tới hết giờ test).
+ */
+const enter = (page: Page) => enterShift(page, URL, '3d', 4)
+
+/**
+ * Chạm (nháy) hai lần ở (x, y) trên canvas: cả bốn sự kiện gửi liền trong một lần chạy JS của trang, nên khoảng
+ * cách giữa chúng gần 0 ms dù máy chậm cỡ nào. Chờ bằng setTimeout giữa các lần chạm thì máy tải nặng có khi trễ
+ * 300–570 ms, quá ngưỡng chạm đúp (giữ < 350 ms, hai lần nhấc cách nhau < 400 ms) và test hỏng ngẫu nhiên.
+ * Với chuột, page.mouse.dblclick cũng gửi từng sự kiện một qua giao thức điều khiển, có độ trễ như vậy.
+ */
+const doubleTap = (page: Page, x: number, y: number, pointerType: 'mouse' | 'touch') =>
+  page.locator('canvas').evaluate(
+    (el, [x, y, pointerType]) => {
+      const init = { pointerId: 9, pointerType, isPrimary: true, button: 0, clientX: x, clientY: y, bubbles: true }
+      for (let i = 0; i < 2; i++) {
+        el.dispatchEvent(new PointerEvent('pointerdown', { ...init, buttons: 1 }))
+        el.dispatchEvent(new PointerEvent('pointerup', { ...init, buttons: 0 }))
+      }
+    },
+    [x, y, pointerType] as const,
+  )
 
 async function openAnglerView(page: Page) {
   await page.locator('summary', { hasText: 'Thêm' }).click()
@@ -37,14 +60,40 @@ async function openAnglerView(page: Page) {
   await expect(app(page)).toHaveAttribute('data-angler-stool', 'visible', SLOW)
 }
 
+/**
+ * Test trận kéo dưới đây kiểm camera và mặt kéo cá, không kiểm phản xạ giật hay kỹ năng kéo; nhưng lượt câu chạy theo
+ * giờ thật: cửa sổ giật chưa tới 1 s, và không ai kéo thì cá chạy xa rồi sổng sau vài giây. Máy tải nặng vẽ 3D bằng
+ * phần mềm có khi chặn trang lâu hơn thế, nên test hỏng ngẫu nhiên (lỡ hết cửa sổ giật, hoặc cá sổng trước khi kịp
+ * thử rê). Móc vào store (?fast=1) ngay khi trạng thái đổi, trước mọi khung hình sau đó: lượt câu vừa lên kế hoạch thì
+ * nới cửa sổ giật đợt đầu ra 60 s (bỏ các đợt sau), đang kéo thì giữ cá trong 10 m.
+ */
+async function holdFish(page: Page) {
+  await page.evaluate(() => {
+    type Round = { nibbleStart: number; strikeOpen: number; strikeClose: number }
+    type Game = { phase: string; bite?: Round & { empty?: boolean; rounds?: Round[] }; fight?: { distanceM: number } }
+    type Store = { getState(): { game: Game }; setState(s: object): void; subscribe(f: (s: { game: Game }) => void): () => void }
+    const store = (globalThis as unknown as { __canThu: Store }).__canThu
+    store.subscribe(({ game }) => {
+      const b = game.bite
+      if (b && !b.empty && b.strikeClose - b.strikeOpen < 60_000) {
+        const first = { ...(b.rounds?.[0] ?? b) }
+        first.strikeClose = first.strikeOpen + 60_000
+        store.setState({ game: { ...game, bite: { ...b, strikeClose: first.strikeClose, rounds: [first] } } })
+      } else if (game.phase === 'fighting' && game.fight && game.fight.distanceM > 10) {
+        store.setState({ game: { ...game, fight: { ...game.fight, distanceM: 10 } } })
+      }
+    })
+  })
+}
+
 async function canvasCentre(page: Page) {
   const box = (await page.locator('canvas').boundingBox())!
   return { x: box.x + box.width * 0.5, y: box.y + box.height * 0.45, w: box.width }
 }
 
 test('"Xem người câu" thấy thân người chơi, "Về góc câu" quay về; rê trên cảnh xoay camera mà không quăng', async ({ page }) => {
-  test.setTimeout(90_000)
-  await enterShift(page, URL, '3d')
+  test.setTimeout(120_000) // nhiều bước chờ camera lượn trên cảnh 3D vẽ bằng phần mềm, như test trận kéo bên dưới
+  await enter(page)
   await expect(page.locator('canvas')).toHaveCount(1, SLOW)
   await expect(app(page)).toHaveAttribute('data-camera', 'default')
   // góc ngồi câu: camera là mắt người chơi, không vẽ thân (cả ghế)
@@ -72,7 +121,7 @@ test('"Xem người câu" thấy thân người chơi, "Về góc câu" quay v�
   await expect(app(page)).toHaveAttribute('data-camera', 'orbit')
   await expect(app(page)).toHaveAttribute('data-phase', 'ready')
   // nháy đúp: về góc câu
-  await page.mouse.dblclick(c.x, c.y)
+  await doubleTap(page, c.x, c.y, 'mouse')
   await expect(app(page)).toHaveAttribute('data-camera', 'default', SLOW)
   await expect(app(page)).toHaveAttribute('data-phase', 'ready')
 
@@ -88,14 +137,27 @@ test('"Xem người câu" thấy thân người chơi, "Về góc câu" quay v�
 test('góc rộng vẫn thấy thân người chơi; giảm chuyển động thì camera nhảy thẳng về, không lượn', async ({ page }) => {
   test.setTimeout(60_000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await enterShift(page, URL, '3d')
+  await enter(page)
   await page.locator('summary', { hasText: 'Thêm' }).click()
   await page.getByRole('button', { name: 'Góc rộng toàn cảnh' }).click()
   await expect(app(page)).toHaveAttribute('data-angler', 'visible', SLOW)
   await openAnglerView(page)
-  await page.getByRole('button', { name: 'Về góc câu' }).click()
-  // không lượn: về ngay ở khung hình kế tiếp (lượn thì mất ~1,5 s)
-  await expect(app(page)).toHaveAttribute('data-camera', 'default', { timeout: 1500 })
+  // không lượn: về ngay ở khung hình kế tiếp (lượn thì mất ~1,5 s, cả trăm khung hình). Đếm khung hình trong trang
+  // thay vì chờ 1,5 s thật: máy tải nặng vẽ 3D bằng phần mềm có khi một khung hình đã quá 1,5 s.
+  const frames = await page.getByRole('button', { name: 'Về góc câu' }).evaluate(
+    (btn) =>
+      new Promise<number>((done) => {
+        const root = document.querySelector<HTMLElement>('[data-testid=app]')!
+        let n = 0
+        btn.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+        requestAnimationFrame(function f() {
+          if (root.dataset.camera === 'default' || ++n > 60) done(n)
+          else requestAnimationFrame(f)
+        })
+      }),
+  )
+  expect(frames).toBeLessThanOrEqual(3)
+  await expect(app(page)).toHaveAttribute('data-camera', 'default')
   await expect(app(page)).toHaveAttribute('data-angler', 'visible', SLOW) // về góc rộng, không phải góc ngồi
 })
 
@@ -107,8 +169,9 @@ test('vào trận kéo thì camera về góc mặc định, mặt kéo cá "rê"
       sessionStorage.setItem('e2e-prefs', '1')
     }
   })
-  await enterShift(page, URL, '3d')
+  await enter(page)
   await expect(app(page)).toHaveAttribute('data-fight-style', 'drag')
+  await holdFish(page)
   await openAnglerView(page)
   // đang lượn về sau khi quăng: xoay lại camera trong lúc chờ cá (vẫn được phép), rồi giật
   await castLine(page)
@@ -151,7 +214,7 @@ test.describe('điện thoại 375×812', () => {
 
   test('nút "Về góc câu" to ít nhất 44 px, không tràn; ngón tay rê để xoay, chạm hai lần để về', async ({ page }) => {
     test.setTimeout(90_000)
-    await enterShift(page, URL, '3d')
+    await enter(page)
     await openAnglerView(page)
     const m = await page.evaluate(() => {
       const r = (sel: string) => document.querySelector(sel)!.getBoundingClientRect()
@@ -182,16 +245,7 @@ test.describe('điện thoại 375×812', () => {
     await touch('pointerup', c.x - 90, c.y)
     await expect(app(page)).toHaveAttribute('data-camera', 'orbit')
     await expect(app(page)).toHaveAttribute('data-phase', 'ready')
-    // chạm hai lần (trong một lần gọi: độ trễ của Playwright giữa hai lần chạm có thể quá khoảng chạm đúp)
-    await page.locator('canvas').evaluate(async (el, [x, y]) => {
-      const init = { pointerId: 9, pointerType: 'touch', isPrimary: true, button: 0, clientX: x, clientY: y, bubbles: true }
-      for (let i = 0; i < 2; i++) {
-        el.dispatchEvent(new PointerEvent('pointerdown', { ...init, buttons: 1 }))
-        await new Promise((ok) => setTimeout(ok, 40))
-        el.dispatchEvent(new PointerEvent('pointerup', { ...init, buttons: 0 }))
-        await new Promise((ok) => setTimeout(ok, 80))
-      }
-    }, [c.x, c.y] as const)
+    await doubleTap(page, c.x, c.y, 'touch')
     await expect(app(page)).toHaveAttribute('data-camera', 'default', SLOW)
     await expect(app(page)).toHaveAttribute('data-phase', 'ready')
   })
