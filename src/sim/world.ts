@@ -41,3 +41,36 @@ export function weatherFor(ms: number, loc: Location, timeZone = DEVICE_TZ): Wea
     waterTempC: Math.round((tempC - between(rng, 1, 3)) * 10) / 10,
   }
 }
+
+/** Đêm theo đồng hồ game (19h–5h), cùng mốc với cảnh 3D và mặt cắt 2D (`skyPhase` ở `src/game/crossSection.ts`). */
+export function isNightHour(hour: number): boolean {
+  const h = ((hour % 24) + 24) % 24
+  return h < 5 || h >= 19
+}
+
+/** Trời nhìn thấy lúc này. Ngày "nắng" thì ban đêm là "trời quang". Chỉ để hiển thị: sim vẫn dùng `Weather.kind`. */
+export type SkyLook = WeatherKind | 'clear'
+
+export function skyAt(kind: WeatherKind, hour: number): SkyLook {
+  return kind === 'sunny' && isNightHour(hour) ? 'clear' : kind
+}
+
+/** Chênh lệch ngày đêm của nhiệt độ không khí (°C): trời nắng chênh nhiều, mưa chênh ít. */
+const AIR_SWING_C: Record<WeatherKind, number> = { sunny: 8, cloudy: 5, fog: 5, rain: 3, storm: 4 }
+const AIR_LOW_HOUR = 5
+const AIR_PEAK_HOUR = 14
+
+/**
+ * Nhiệt độ không khí lúc `hour` (0–24, lẻ cũng được), chỉ để hiển thị. `tempC` của ngày là nhiệt độ cao nhất,
+ * lúc 14h; thấp nhất lúc 5h sáng (thấp hơn `AIR_SWING_C` độ); giữa hai mốc đi theo nửa chu kỳ cosin.
+ * Sim không dùng nhiệt độ không khí (cá cắn theo `waterTempC`), nên hàm này không đổi gì của sim.
+ */
+export function airTempAt(w: Pick<Weather, 'kind' | 'tempC'>, hour: number): number {
+  const h = ((hour % 24) + 24) % 24
+  const rising = h >= AIR_LOW_HOUR && h <= AIR_PEAK_HOUR
+  const fallLen = 24 - (AIR_PEAK_HOUR - AIR_LOW_HOUR)
+  // x: 0 ở lúc mát nhất, 1 ở lúc nóng nhất
+  const x = rising ? (h - AIR_LOW_HOUR) / (AIR_PEAK_HOUR - AIR_LOW_HOUR) : 1 - ((h - AIR_PEAK_HOUR + 24) % 24) / fallLen
+  const k = (1 - Math.cos(Math.PI * x)) / 2
+  return Math.round(w.tempC - AIR_SWING_C[w.kind] * (1 - k))
+}

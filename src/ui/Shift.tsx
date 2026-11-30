@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { LOCATIONS, locationOf, speciesOf } from '../content'
 import { canFishAt, levelOf, salePrice } from '../game/player'
 import { HOUR_MS, kg, useGame } from '../game/store'
-import { weatherLabel } from '../game/labels'
+import { weatherNow } from '../game/labels'
+import { missedOf, shiftVerdict } from '../game/shiftStats'
 import { nm, num, tc, useT, xu } from '../i18n'
-import { weatherFor } from '../sim/world'
+import { localHour, weatherFor } from '../sim/world'
 import { LangSwitch } from './SettingsPanel'
 
 /** Chọn chỗ câu (S03 làm lại): mỗi địa điểm một thẻ, vé cho hồ dịch vụ, câu tự do cho sông, hồ núi. */
@@ -67,7 +68,7 @@ export function ShiftPicker() {
           })}
         </div>
         <p>{tc(loc, 'summary')}</p>
-        <p className="muted">{t('pick.today', { sky: weatherLabel(w.kind), air: num(w.tempC, { max: 1 }), water: num(w.waterTempC, { max: 1 }), n: loc.species.length })}</p>
+        <p className="muted">{t('pick.today', { ...weatherNow(w, localHour(now)), water: num(w.waterTempC, { max: 1 }), n: loc.species.length })}</p>
         {!open ? (
           <p className="warn">{t('pick.needLevel', { n: loc.minLevel, level })}</p>
         ) : loc.tickets.length > 0 ? (
@@ -105,6 +106,8 @@ export function ShiftSummary() {
   const keepnet = useGame((s) => s.keepnet)
   const session = useGame((s) => s.session)!
   const finish = useGame((s) => s.finishShift)
+  const stats = useGame((s) => s.shiftStats)
+  const verdict = shiftVerdict(stats, keepnet.length)
   const factor = locationOf(session.locationId).saleFactor
   const paid = session.kind === 'paid_shift'
   const total = keepnet.reduce((a, c) => a + c.weightG, 0)
@@ -139,9 +142,15 @@ export function ShiftSummary() {
           ) : (
             <p>{t('sum.dealer', { value: xu(value), pct: Math.round(factor * 100) })}</p>
           )
-        ) : (
-          <p className="muted">{t('sum.blank')}</p>
+        ) : null}
+        {verdict && (
+          <p className="muted" data-testid="shift-verdict">
+            {verdict.key === 'sum.blank' ? t('sum.blank') : t(verdict.key, { n: verdict.n })}
+          </p>
         )}
+        <p className="muted small" data-testid="shift-stats">
+          {t('sum.stats', { bites: stats.bites, hooked: stats.hooked, missed: missedOf(stats) })}
+        </p>
         {keepnet.length === 0 ? (
           <button type="button" className="primary" data-testid="sell" onClick={() => void finish('sell')}>
             {t('sum.tomorrow')}

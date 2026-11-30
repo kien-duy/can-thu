@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
+const PORT = Number(process.env.E2E_PORT ?? 4173)
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -11,7 +12,7 @@ export default defineConfig({
   // timezoneId: trình duyệt dùng đúng múi giờ của tiến trình chạy test (WebKit không tự đọc biến TZ như Chromium),
   // để giờ trong test (vd. world.spec.ts đặt đồng hồ trang về 10:00) và giờ trong trang là một.
   use: {
-    baseURL: 'http://localhost:4173',
+    baseURL: `http://localhost:${PORT}`,
     trace: 'retain-on-failure',
     locale: 'vi-VN',
     timezoneId: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -23,8 +24,8 @@ export default defineConfig({
   ],
   webServer: {
     // Bản production thật (API + dist trên một cổng), DB PGlite trong bộ nhớ: mỗi lần chạy là DB trống.
-    command: 'npm run build && PORT=4173 PGLITE_DIR=memory npm start',
-    url: 'http://localhost:4173/healthz',
+    command: `npm run build && PORT=${PORT} PGLITE_DIR=memory npm start`,
+    url: `http://localhost:${PORT}/healthz`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },

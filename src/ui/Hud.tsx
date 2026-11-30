@@ -3,7 +3,7 @@ import { activeTitle } from '../game/achievements'
 import { actionFor, announceFor } from '../game/hints'
 import { chumLevel, levelOf } from '../game/player'
 import { readDevice } from '../game/prefs'
-import { bowlLabel, clockLabel, dayPart, weatherLabel } from '../game/labels'
+import { bowlLabel, clockLabel, dayPart, weatherNow } from '../game/labels'
 import { kg, useGame } from '../game/store'
 import { nm, num, t as tr, useT } from '../i18n'
 import { chargePower } from '../sim/game'
@@ -42,7 +42,7 @@ export function StatusCard() {
       </div>
       {w && (
         <div className="muted">
-          {t('hud.weather', { sky: weatherLabel(w.kind), air: num(w.tempC, { max: 1 }), water: num(w.waterTempC, { max: 1 }) })}
+          {t('hud.weather', { ...weatherNow(w, localHour(at)), water: num(w.waterTempC, { max: 1 }) })}
         </div>
       )}
       <div className="muted">
