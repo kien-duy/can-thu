@@ -8,6 +8,7 @@ import { t as tr, useLang, useT } from './i18n'
 import { waitStatus } from './sim/game'
 import { AccountPanel } from './ui/AccountPanel'
 import { AchievementsPanel } from './ui/AchievementsPanel'
+import { CatchCard } from './ui/CatchCard'
 import { CrossSection } from './ui/CrossSection'
 import { useGameLoop, useKeyboard } from './ui/controls'
 import { FightPad } from './ui/FightPad'
@@ -212,6 +213,7 @@ export function App() {
       <ActionBar />
       <NotifyPrompt />
       <Toasts />
+      <CatchCard />
       <UpdateToast />
       {booted && !inShift && <ShiftPicker />}
       {shiftOver && <ShiftSummary />}

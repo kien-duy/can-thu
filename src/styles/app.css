@@ -1667,3 +1667,363 @@ button:focus-visible {
 .sheet [data-testid='board-profile'] > .ghost {
   justify-self: start;
 }
+
+/* ===== Hình minh hoạ (src/ui/art/): ảnh bìa chỗ câu, hình cá, thẻ "Câu được!". Mọi lớp mang tiền tố art- ===== */
+
+/* Thẻ chỗ câu có ảnh bìa: ảnh ở trên, chữ ở dưới trên nền màu cũ của thẻ */
+.loc-card.art-loc {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  align-content: start;
+}
+.art-loc__img {
+  position: relative;
+  display: block;
+  aspect-ratio: 12 / 7;
+  overflow: hidden;
+}
+.art-loc__img .art-scene {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 60%;
+  transition: transform 0.45s ease;
+}
+.art-loc__text {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px 12px;
+}
+.loc-card.art-loc:hover .art-scene,
+.loc-card.art-loc:focus-visible .art-scene {
+  transform: scale(1.08);
+}
+.loc-card.is-locked .art-scene {
+  filter: grayscale(1) blur(0.6px) brightness(0.85);
+}
+.art-loc__lock {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.art-lock {
+  width: 34px;
+  height: 34px;
+}
+
+/* Chuyển động trong ảnh bìa: dừng sẵn, chạy khi rê chuột / focus vào thẻ (máy cảm ứng: thẻ đang chọn) */
+.art-scene [class*='art-anim'] {
+  transform-box: fill-box;
+  animation-play-state: paused;
+}
+.loc-card.art-loc:hover [class*='art-anim'],
+.loc-card.art-loc:focus-visible [class*='art-anim'] {
+  animation-play-state: running;
+}
+@media (hover: none) {
+  .loc-card.art-loc.is-active [class*='art-anim'] {
+    animation-play-state: running;
+  }
+}
+.art-anim-cloud {
+  animation: art-drift 7s ease-in-out infinite alternate;
+}
+.art-anim-mist {
+  animation: art-drift 9s ease-in-out infinite alternate;
+}
+.art-anim-mist--low {
+  animation-duration: 6s;
+  animation-direction: alternate-reverse;
+}
+.art-anim-ripple {
+  transform-origin: center;
+  animation: art-ripple 2.4s ease-out infinite;
+}
+.art-anim-ripple--late {
+  animation-delay: -1.2s;
+}
+.art-anim-bob {
+  animation: art-bob 1.5s ease-in-out infinite alternate;
+}
+.art-anim-flow {
+  animation: art-flow 3s linear infinite;
+}
+.art-anim-shimmer {
+  animation: art-shimmer 2.2s ease-in-out infinite alternate;
+}
+.art-anim-sway {
+  transform-origin: 50% 100%;
+  animation: art-sway 3.2s ease-in-out infinite alternate;
+}
+@keyframes art-drift {
+  from {
+    transform: translateX(-10px);
+  }
+  to {
+    transform: translateX(14px);
+  }
+}
+@keyframes art-ripple {
+  from {
+    transform: scale(0.4);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+@keyframes art-bob {
+  from {
+    transform: translateY(-1px);
+  }
+  to {
+    transform: translateY(1.6px);
+  }
+}
+@keyframes art-flow {
+  to {
+    stroke-dashoffset: -48;
+  }
+}
+@keyframes art-shimmer {
+  to {
+    opacity: 0.15;
+  }
+}
+@keyframes art-sway {
+  from {
+    transform: rotate(-2deg);
+  }
+  to {
+    transform: rotate(2.5deg);
+  }
+}
+
+/* Mô tả chỗ câu rút gọn */
+.art-blurb .link {
+  font-size: 14px;
+}
+
+/* Sổ tay: hình cá bên trái, chữ bên phải */
+.art-species {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  column-gap: 14px;
+  align-items: start;
+}
+.art-species > :not(.art-species__pic) {
+  grid-column: 2;
+}
+.art-species__pic {
+  grid-column: 1;
+  grid-row: 1 / span 8;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 2 / 1;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgb(29 92 115 / 0.12), rgb(29 92 115 / 0.22));
+}
+.art-fish {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.art-fish--shadow {
+  color: var(--text);
+  opacity: 0.42;
+}
+@media (max-width: 480px) {
+  .art-species {
+    grid-template-columns: 88px minmax(0, 1fr);
+    column-gap: 10px;
+  }
+  /* loài đã câu: trang dài, hình nằm trên cho chữ đủ rộng */
+  .art-species:not(.species--unknown) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .art-species:not(.species--unknown) > * {
+    grid-column: 1;
+  }
+  .art-species:not(.species--unknown) > .art-species__pic {
+    grid-row: auto;
+    width: min(220px, 100%);
+    margin-bottom: 8px;
+  }
+}
+
+/* Thẻ "Câu được!": nổi giữa màn, không chặn thao tác bên dưới (chỉ thẻ nhận chuột) */
+.art-catch-live {
+  position: fixed;
+  z-index: 6;
+  left: 50%;
+  top: calc(var(--hud-bottom, 72px) + 64px);
+  transform: translateX(-50%);
+  width: min(300px, calc(100% - 32px));
+  pointer-events: none;
+}
+.art-catch {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 14px 16px 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 3px solid var(--leaf);
+  box-shadow: var(--shadow), 0 0 0 6px rgb(255 255 255 / 0.25);
+  text-align: center;
+  pointer-events: auto;
+  cursor: pointer;
+  animation: art-pop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.art-catch--new {
+  border-color: #d9a52b;
+}
+.art-catch__title {
+  margin: -30px 0 0;
+  padding: 4px 16px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 700;
+  font-size: 18px;
+  box-shadow: var(--shadow);
+}
+.art-catch__fish {
+  width: 220px;
+  max-width: 100%;
+  margin: 4px 0 -4px;
+  animation: art-wiggle 1.2s ease-in-out 0.3s 2;
+}
+.art-catch__name {
+  margin: 0;
+  font-size: 20px;
+}
+.art-catch__weight {
+  margin: 0;
+  color: var(--text-muted);
+}
+.art-catch__tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 6px 0 0;
+}
+.art-catch__tag {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgb(63 107 58 / 0.14);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+.art-catch__tag--new {
+  background: #f7e3a8;
+  color: #4a3510;
+}
+.art-catch__tag small {
+  font-weight: 400;
+}
+.art-catch__close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-muted);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.art-catch__burst {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.art-catch__burst i {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--primary);
+  opacity: 0;
+  transform: rotate(var(--a)) translateY(0);
+  animation: art-burst 0.9s ease-out var(--d) both;
+}
+.art-catch__burst i:nth-child(3n + 1) {
+  background: #d9a52b;
+}
+.art-catch__burst i:nth-child(3n + 2) {
+  background: var(--leaf);
+}
+@keyframes art-pop {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes art-wiggle {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(-4deg);
+  }
+  75% {
+    transform: rotate(4deg);
+  }
+}
+@keyframes art-burst {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--a)) translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(-150px) scale(0.6);
+  }
+}
+@media (max-width: 640px) {
+  .art-catch-live {
+    top: calc(var(--hud-bottom, 120px) + 28px);
+  }
+  .art-catch__fish {
+    width: 180px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art-scene [class*='art-anim'],
+  .art-catch,
+  .art-catch__fish {
+    animation: none !important;
+  }
+  .art-catch__burst {
+    display: none;
+  }
+  .art-loc__img .art-scene {
+    transition: none;
+  }
+  .loc-card.art-loc:hover .art-scene,
+  .loc-card.art-loc:focus-visible .art-scene {
+    transform: none;
+  }
+}
