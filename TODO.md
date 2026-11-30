@@ -73,28 +73,28 @@ Quá nhiều chữ, thiếu hình:
 - [x] 🙋 Hình cho món đồ trong Cửa hàng, Mồi, Đồ nghề (cần, dây, phao, lưỡi, nguyên liệu mồi); hiện là danh sách thẻ chữ (xong 2026-11-30: hình riêng từng món, cả kiểu cân, bài mồi và đồ trang trí theo màu thật; dấu tick món đã có/đang lắp; chỉ số thành thanh ngắn, lời giải thích dài ẩn sau nút ⓘ)
 - [x] 🙋 Khoảnh khắc câu được cá: thẻ lớn có hình con cá, cân nặng, hiệu ứng ăn mừng. Hiện chỉ có ba dòng thông báo chữ chồng nhau ("… vào rọng", "Trang mới trong sổ tay", "Thành tích mới…") — xong 2026-11-30: thẻ "Câu được!" (`src/ui/CatchCard.tsx`) có hình cá, tên, cân nặng, nhãn loài mới / kỷ lục / lên cấp, pháo giấy; tự ẩn sau 6 giây, bấm để đóng, không chặn nút chính; gộp các dòng "vào rọng", "Trang mới", "kỷ lục", "Lên cấp" (thông báo thành tích vẫn riêng)
 - [x] 🙋 Sổ tay: loài chưa câu nên có bóng cá mờ riêng từng loài; hiện mọi thẻ giống hệt nhau "Chưa câu được" — xong 2026-11-30: hình cá vẽ theo tham số cho 15 loài (`src/ui/art/fish.ts`); loài đã câu hiện hình, loài chưa câu là bóng mờ đúng dáng loài
-- [ ] 🙋 Khung phao bên phải: hai số "2", "1" không rõ nghĩa, chữ "Chưa quăng" nhỏ
+- [x] Khung phao bên phải: hai số "2", "1" không rõ nghĩa, chữ "Chưa quăng" nhỏ (xong 2026-11-30: số "2", "1" thay bằng vạch nấc câu kèm chữ "2 nấc" và chú thích khi rê chuột; chữ trạng thái to, có biểu tượng)
 - [x] 🙋 Menu Thêm có 9 mục; một nút lấy cả câu hướng dẫn dài làm nhãn ("Ngoài trận kéo: rê trên cảnh để xoay quanh người câu…") (xong 2026-11-30: mỗi mục có icon, chữ không xuống dòng; nút "Xem người câu" giữ nhãn ngắn, câu hướng dẫn chỉ nằm ở `title`; đường kẻ chia nhóm cảnh/góc nhìn, tiến độ, cài đặt/tài khoản; Kết thúc ca để riêng cuối)
-- [ ] 🙋 Dòng cuối màn hình nhồi quá nhiều: "Mồi: Rô phi (tanh, hơi chua), còn 38 lần móc · Ổ: chưa có · Space · Dòng: A/D · Vớt: E"
+- [x] Dòng cuối màn hình nhồi quá nhiều: "Mồi: Rô phi (tanh, hơi chua), còn 38 lần móc · Ổ: chưa có · Space · Dòng: A/D · Vớt: E" (xong 2026-11-30: chip mồi (tên + lưỡi câu × số lần móc), chip ổ; phím tắt dạng phím chỉ hiện trên máy có bàn phím, tự ẩn sau 12 lần bấm)
 
 Cảm giác chơi:
 
 - [ ] 🙋 Quăng câu: lực có đổi khoảng cách (Hồ Đồng Xanh 5–9 m, sông 6–11 m, núi 7–13 m; `src/sim/game.ts:112`) nhưng người chơi không thấy vì `defaultPose` (`src/ui/Scene3D.tsx`) luôn quay camera nhìn thẳng vào phao, phao luôn ở giữa màn hình. Phao chỉ đi trên một đường thẳng (`x = 0.2`, không có hướng trái/phải), camera thấp 1,55 m nên 5 m với 9 m trông như nhau. Lực cũng gần như không ảnh hưởng lối chơi: chỉ làm trận kéo dài hơn, không đổi loài, tỉ lệ cắn hay ổ; chỉ có tác dụng khi dưới 15% (quăng hỏng). Hướng sửa: giữ camera đứng yên lúc quăng, cho chọn hướng, cho vị trí phao có ý nghĩa (ví dụ quăng trúng ổ mồi xả thì cá tới nhanh hơn: đây là đổi cân bằng). Một phần xong 2026-11-30: góc ngồi câu nhìn vào điểm cố định giữa tầm quăng, camera cao hơn và hẹp góc hơn, phao bay vồng từ ngọn cần rồi bắn bọt khi rơi, nên thấy rõ quăng gần/xa; còn chọn hướng quăng và cho vị trí phao có ý nghĩa (đổi cân bằng)
-- [ ] 🙋 Bấm nhanh "Giữ để quăng" như nút thường là hỏng ngay ("Thả vội quá"): người mới thất bại lần quăng đầu, chỉ có chữ cho biết phải giữ
+- [x] Bấm nhanh "Giữ để quăng" như nút thường là hỏng ngay ("Thả vội quá"): người mới thất bại lần quăng đầu, chỉ có chữ cho biết phải giữ (xong 2026-11-30: thanh lực luôn hiện trong nút, đoạn đỏ dưới MIN_POWER; lần đầu thả vội hiện hình ngón tay ấn giữ và vòng lực nạp, tới khi quăng được một lần)
 - [x] 🙋 Cảnh đêm gần như không thấy gì: cần là nét đen mảnh, phao và người câu khó nhìn. Game theo giờ thật nên ai chơi buổi tối sau giờ làm luôn gặp cảnh tối này (xong 2026-11-30: trăng sáng hơn, nước bớt tối, đèn lồng cạnh ghế, cần màu tre sáng, ba nấc phao phát sáng có quầng; ban ngày giữ nguyên)
 - [x] 🙋 Trận kéo không thấy con cá trong cảnh, chỉ có hai thanh "Sức cá", "Độ căng dây" (xong 2026-11-30: bóng cá mờ ở cuối dây, vây lưng rẽ nước, vệt bọt sau đuôi theo hướng cá chạy; mọi loài cùng một bóng, không lộ loài, cân nặng)
-- [ ] Trận kéo: câu "Cá chạy sang trái" hiện hai lần cùng lúc (lời gợi ý và giữa hai nút mũi tên); trong cây accessibility lời gợi ý lúc chờ cũng có hai bản giống nhau
-- [ ] 🙋 Lời gợi ý "Chưa dò đáy: mở Chuẩn bị → Cân phao…" hiện mãi, kể cả sau khi đã câu được cá; hướng dẫn chỉ bằng chữ, không chỉ vào nút
+- [x] Trận kéo: câu "Cá chạy sang trái" hiện hai lần cùng lúc (lời gợi ý và giữa hai nút mũi tên); trong cây accessibility lời gợi ý lúc chờ cũng có hai bản giống nhau (xong 2026-11-30: giữa hai nút dòng là hình con cá chạy; lời gợi ý ngoài trận kéo đặt aria-hidden vì vùng đọc ẩn đã đọc đúng câu đó)
+- [x] Lời gợi ý "Chưa dò đáy: mở Chuẩn bị → Cân phao…" hiện mãi, kể cả sau khi đã câu được cá; hướng dẫn chỉ bằng chữ, không chỉ vào nút (xong 2026-11-30: thôi nhắc khi đã mở Chuẩn bị một lần, câu được 3 con, hoặc bấm ×; lúc nhắc thì nút Chuẩn bị có viền và chấm nhấp nháy)
 
 Nội dung sai hoặc gây hiểu lầm:
 
-- [ ] Thời tiết hiện "Nắng · 32°C" lúc 20:14, khi đồng hồ ghi "Tối"
-- [ ] 🙋 Hết ca báo "Hôm nay cá không ăn" trong khi có cá cắn (chim trắng ăn hết mồi rồi bỏ đi): người chơi không biết mình đã lỡ
+- [x] Thời tiết hiện "Nắng · 32°C" lúc 20:14, khi đồng hồ ghi "Tối" (xong 2026-11-30: trời và nhiệt độ không khí hiển thị theo giờ, `skyAt`, `airTempAt` trong `src/sim/world.ts`; đêm nắng hiện "Trời quang"; sim không đổi. Nhiệt độ nước vẫn cố định cả ngày nên đêm nước có thể ấm hơn không khí)
+- [x] 🙋 Hết ca báo "Hôm nay cá không ăn" trong khi có cá cắn (chim trắng ăn hết mồi rồi bỏ đi): người chơi không biết mình đã lỡ (xong 2026-11-30: đếm lượt cắn, giật dính, lỡ trong ca, `src/game/shiftStats.ts`; lời tổng kết theo kiểu lỡ nhiều nhất; "cá không ăn" chỉ khi không có lượt cắn nào)
 - [x] 🙋 Nút "Nhận" ở Nhiệm vụ chưa bấm được (disabled) nhưng vẫn màu cam, chỉ mờ 45%, trông như bấm được (xong 2026-11-30: chưa nhận được thì xám, viền đứt; nhận được thì cam, thẻ viền cam, nút nhấp nháy nhẹ; thanh tiến độ thay chữ "0/1")
 
 Mobile:
 
-- [ ] 🙋 Giao diện chiếm gần nửa màn điện thoại (thanh trên cao 126 px, lời gợi ý, nút quăng, dòng mồi, nút xả mồi); khung phao che thêm khoảng 1/3 bên phải. Lúc tải cảnh 3D màn đen vài giây, không có gì báo đang tải
+- [x] Giao diện chiếm gần nửa màn điện thoại (thanh trên cao 126 px, lời gợi ý, nút quăng, dòng mồi, nút xả mồi); khung phao che thêm khoảng 1/3 bên phải. Lúc tải cảnh 3D màn đen vài giây, không có gì báo đang tải (xong 2026-11-30: thẻ trạng thái một hàng (chạm để xem thêm), khung phao nhỏ hơn và thu gọn được thành nút tròn, nút xả mồi tròn cạnh nút chính, màn chờ có logo và vòng quay tới khi cảnh 3D vẽ khung đầu)
 
 ## Ghi chú cho lần làm tiếp
 

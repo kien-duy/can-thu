@@ -133,7 +133,7 @@ test('English: picker, full shift, handbook, shop, achievements, map, leaderboar
   await castLine(page)
   await strikeOnWindow(page)
   await expect(page.getByTestId('fight')).toContainText('Line tension')
-  await expect(page.getByTestId('fish-dir')).toHaveText(/Running left|Running right|Pulling straight/)
+  await expect(page.getByTestId('fish-dir')).toHaveAttribute('title', /Running left|Running right|Pulling straight/)
   await shot(page, 'desktop-fight')
   await expectEnglish(page)
   await fightUntilLandable(page)
@@ -241,7 +241,8 @@ test.describe('English on a 375×812 phone', () => {
     await page.getByTestId('ticket-1').tap()
     await expect(app(page)).toHaveAttribute('data-shift', 'on')
     await expect(page.locator('.topbar__actions > *')).toHaveCount(5)
-    await expect(page.getByTestId('controls-hint')).toHaveText('Fight: hold a finger to reel, drag sideways to steer')
+    // máy cảm ứng: không hiện dòng phím tắt (lời gợi ý trong trận kéo đã nói cách rê ngón tay)
+    await expect(page.getByTestId('controls-hint')).toHaveCount(0)
     await expectEnglish(page)
     await expectNoOverflow(page)
 
