@@ -25,6 +25,7 @@ import { advanceQuests, dailyQuests, type Quest, type QuestEvent } from './quest
 import * as P from './player'
 import { errorText, isLang, kgNum, nm, setLang, t as tr, tc } from '../i18n'
 import { deviceDefaults, parsePrefs, type Prefs, readDevice } from './prefs'
+import { noteFightStart, noteShiftStart } from './tips'
 
 const params = new URLSearchParams(location.search)
 /** `?fast=1`: thu nhỏ thời gian (để test, để thử nhanh): 1 "giờ" vé = 60 giây. `?seed=n`: lượt câu tái hiện được. */
@@ -54,11 +55,18 @@ export interface ChatMsg {
   at: number
 }
 
+/** Hình bên trái thông báo: sinh vật, cúp thành tích, nhiệm vụ; không ghi thì theo tone (lỗi: dấu chấm than, còn lại: chữ i). */
+export type ToastIcon = 'creature' | 'trophy' | 'quest'
+
 export interface Toast {
   id: number
+  /** câu đầy đủ: trình đọc màn hình đọc câu này */
   text: string
   /** 'ach' = mở thành tích (viền vàng) */
   tone?: 'ok' | 'error' | 'ach'
+  /** chữ ngắn hiện trên màn hình (có hình đi kèm nói thay phần còn lại); không có thì hiện `text` */
+  short?: string
+  icon?: ToastIcon
 }
 
 /** Thẻ "Câu được!" (src/ui/CatchCard.tsx): con cá vừa vớt lên; id đổi mỗi con. */
@@ -119,7 +127,7 @@ interface Store {
   tick(t: number, paused?: boolean): void
   setView(v: ViewMode): void
   openPanel(p: Panel): void
-  toast(text: string, tone?: Toast['tone']): void
+  toast(text: string, tone?: Toast['tone'], more?: Pick<Toast, 'short' | 'icon'>): void
   /** áp một thao tác lên tiến độ; lỗi thì báo bằng toast. Trả về true nếu thành công. */
   apply(op: (p: P.PlayerState) => P.Op | P.PlayerState): boolean
   /** free: chủ hồ cho ghi sổ (khi hết xu), để người chơi không bị kẹt */
@@ -249,10 +257,10 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     if (p === 'handbook') void get().refreshJournal()
   },
 
-  toast(text, tone = 'ok') {
+  toast(text, tone = 'ok', more) {
     const id = ++toastId
-    set((s) => ({ toasts: [...s.toasts.slice(-3), { id, text, tone }] }))
-    setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), 4500)
+    set((s) => ({ toasts: [...s.toasts.slice(-3), { id, text, tone, ...more }] }))
+    setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), TOAST_MS)
   },
 
   apply(op) {
@@ -290,6 +298,7 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     }
     set({ player: r.state, session, keepnet: [], shiftOver: false, shiftStats: emptyStats(), game: initialState(now), cfg: { ...get().cfg, location: seatedFor(r.state, loc.id) }, visitor: undefined, nextVisit: undefined, chat: undefined, chatLog: [] })
     scheduleSave(0)
+    noteShiftStart()
     try {
       await repo.startSession(session)
     } catch (e) {
@@ -437,6 +446,8 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
   },
 }))
 
+/** Thông báo góc trên hiện bao lâu (chữ đã ngắn, có hình đi kèm, nên không cần lâu). */
+const TOAST_MS = 3800
 /** Lời hàng xóm hiện bao lâu trong bong bóng. */
 export const CHAT_SHOW_MS = 7000
 /** Món mua ở quán để cạnh người câu bao lâu (ăn uống xong thì cất). */
@@ -530,7 +541,7 @@ function questEvent(e: QuestEvent) {
   const qs = P.questsToday(st.player, date).quests
   const r = advanceQuests(qs, quests, e)
   st.apply((p) => P.setQuests(P.questsToday(p, date), r.state))
-  for (const q of r.completed) st.toast(tr('store.questDone', { quest: q.text }))
+  for (const q of r.completed) st.toast(tr('store.questDone', { quest: q.text }), 'ok', { short: tr('toast.questDone', { quest: q.text }), icon: 'quest' })
 }
 
 /** Sinh vật ghé qua: hẹn lượt kế tiếp, hiện khi tới giờ, ghi vào sổ "Sinh vật đã gặp". */
@@ -559,7 +570,7 @@ function tickWildlife(t: number) {
         : s.sightings.map((x) => (x.creatureId === creature.id ? { ...x, lastSeenAt: t, timesSeen: x.timesSeen + 1 } : x)),
     }))
     if (isNew) {
-      st.toast(tr('store.firstSighting', { name: nm(creature) }))
+      st.toast(tr('store.firstSighting', { name: nm(creature) }), 'ok', { short: tr('toast.newSighting', { name: nm(creature) }), icon: 'creature' })
       checkAchievements()
     }
     questEvent({ type: 'sighting' })
@@ -680,7 +691,7 @@ function checkAchievements(when: 'boot' | 'play' = 'play') {
     when === 'boot' && r.unlocked.length > 2
       ? tr('store.achBoot', { n: r.unlocked.length })
       : A.unlockText(r.unlocked, name)
-  st.toast(text, 'ach')
+  st.toast(text, 'ach', { short: when === 'boot' && r.unlocked.length > 2 ? undefined : A.unlockShort(r.unlocked), icon: 'trophy' })
   const say = { id: ++toastId, text }
   useGame.setState({ unlockSay: say })
   setTimeout(() => {
@@ -705,6 +716,7 @@ function onTransition(prev: GameState, next: GameState) {
     )
   }
   if (next.phase === 'fighting' && prev.phase !== 'fighting' && prev.phase !== 'landable' && prev.bite) {
+    noteFightStart()
     hookedRound = Math.max(0, roundsOf(prev.bite).indexOf(roundAt(prev.bite, next.lastTick)))
   }
   if (next.phase === 'fighting' || next.phase === 'result') st.alerts.clear()

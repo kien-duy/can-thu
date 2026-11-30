@@ -1,4 +1,5 @@
 import { type PointerEvent, useRef, useState } from 'react'
+import { steerCue } from '../game/hints'
 import { useGame } from '../game/store'
 import { primaryDown, primaryUp, steer } from './controls'
 import { aimAt, DRAG_DEAD_ZONE, sideFromAim } from './dragSteer'
@@ -12,6 +13,8 @@ export function FightPad() {
   const style = useGame((s) => s.prefs.fightStyle)
   const phase = useGame((s) => s.game.phase)
   const rodSide = useGame((s) => s.game.fight?.rodSide ?? 0)
+  // phía cần rê sang lúc này (ngược hướng cá chạy): vùng đó sáng nhấp nháy, cùng tín hiệu với nút ◀/▶
+  const cue = useGame((s) => steerCue(s.game))
   const [aim, setAim] = useState(0)
   /** ngón (hoặc chuột) chạm sau cùng; chỉ nhấc ngón này mới là thả tay */
   const pressed = useRef<number | null>(null)
@@ -61,8 +64,8 @@ export function FightPad() {
       onLostPointerCapture={lift}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <span className={`fight-pad__zone fight-pad__zone--left${rodSide === -1 ? ' is-active' : ''}`} style={{ width: zone }} />
-      <span className={`fight-pad__zone fight-pad__zone--right${rodSide === 1 ? ' is-active' : ''}`} style={{ width: zone }} />
+      <span className={`fight-pad__zone fight-pad__zone--left${rodSide === -1 ? ' is-active' : ''}${cue === -1 ? ' is-cue' : ''}`} style={{ width: zone }} />
+      <span className={`fight-pad__zone fight-pad__zone--right${rodSide === 1 ? ' is-active' : ''}${cue === 1 ? ' is-cue' : ''}`} style={{ width: zone }} />
       <span className="fight-pad__aim" style={{ left: `${(aim + 1) * 50}%` }} />
     </div>
   )

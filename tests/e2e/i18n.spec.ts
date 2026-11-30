@@ -132,7 +132,7 @@ test('English: picker, full shift, handbook, shop, achievements, map, leaderboar
 
   await castLine(page)
   await strikeOnWindow(page)
-  await expect(page.getByTestId('fight')).toContainText('Line tension')
+  await expect(page.getByTestId('fight').getByRole('meter', { name: 'Line tension' })).toBeVisible()
   await expect(page.getByTestId('fish-dir')).toHaveAttribute('title', /Running left|Running right|Pulling straight/)
   await shot(page, 'desktop-fight')
   await expectEnglish(page)
@@ -141,7 +141,7 @@ test('English: picker, full shift, handbook, shop, achievements, map, leaderboar
   await page.keyboard.press('KeyE')
   await expect(app(page)).toHaveAttribute('data-phase', 'result')
   await expect(page.getByText(/into the keepnet/)).toBeVisible()
-  await expect(page.getByText(/Keepnet: 1 ·/)).toBeVisible()
+  await expect(page.getByTestId('status-details')).toContainText(/Keepnet: 1 ·/)
   await expect(page.getByTestId('primary')).toHaveText('Cast again')
   await shot(page, 'desktop-shift')
   await expectEnglish(page)

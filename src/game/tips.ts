@@ -1,6 +1,7 @@
 /**
  * Hướng dẫn người mới (localStorage `can-thu:tips`, riêng máy này): đã được chỉ cách quăng chưa, đã mở Chuẩn bị
- * chưa, đã tắt lời nhắc dò đáy chưa, đã bấm phím tắt bao nhiêu lần. Hàm thuần ở trên để test được ngoài trình duyệt.
+ * chưa, đã tắt lời nhắc dò đáy chưa, đã bấm phím tắt bao nhiêu lần, đã vào bao nhiêu ca và kéo bao nhiêu trận
+ * (để thôi hiện chữ hướng dẫn khi đã quen). Hàm thuần ở trên để test được ngoài trình duyệt.
  */
 import { create } from 'zustand'
 
@@ -15,20 +16,38 @@ export interface Tips {
   keyUses: number
   /** khung phao thu nhỏ (chỉ có nút thu gọn trên điện thoại) */
   floatCollapsed: boolean
+  /** số ca đã vào trên máy này (tính lúc bắt đầu ca, ca đang câu cũng tính) */
+  shifts: number
+  /** số trận kéo cá đã bắt đầu (tính lúc cá cắn câu, trận đang kéo cũng tính) */
+  fights: number
 }
 
-export const DEFAULT_TIPS: Tips = { castCoached: false, prepOpened: false, soundTipOff: false, keyUses: 0, floatCollapsed: false }
+export const DEFAULT_TIPS: Tips = { castCoached: false, prepOpened: false, soundTipOff: false, keyUses: 0, floatCollapsed: false, shifts: 0, fights: 0 }
 
 /** Câu được chừng này con thì thôi nhắc dò đáy (người chơi đã quen, nhắc nữa thành phiền). */
 export const SOUND_TIP_CATCHES = 3
 /** Bấm phím tắt chừng này lần thì ẩn dòng phím tắt dưới nút chính. */
 export const KBD_HIDE_AFTER = 12
+/** Nút Chuẩn bị hiện cả chữ trong chừng này ca đầu, sau đó chỉ còn icon. */
+export const PREP_LABEL_SHIFTS = 3
+/** Lời hướng dẫn dòng cần bằng chữ trong trận kéo chỉ hiện ở chừng này trận đầu, sau đó chỉ còn tín hiệu hình. */
+export const FIGHT_TEXT_FIGHTS = 2
+/** Đếm tới đây thì thôi (đủ để mọi ngưỡng ở trên đã qua, khỏi ghi localStorage mãi). */
+const COUNT_CAP = 99
 
 export function parseTips(raw: unknown): Tips {
   const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   const bool = (v: unknown) => v === true
-  const n = typeof r.keyUses === 'number' && Number.isFinite(r.keyUses) ? Math.max(0, Math.floor(r.keyUses)) : 0
-  return { castCoached: bool(r.castCoached), prepOpened: bool(r.prepOpened), soundTipOff: bool(r.soundTipOff), keyUses: n, floatCollapsed: bool(r.floatCollapsed) }
+  const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0)
+  return {
+    castCoached: bool(r.castCoached),
+    prepOpened: bool(r.prepOpened),
+    soundTipOff: bool(r.soundTipOff),
+    keyUses: count(r.keyUses),
+    floatCollapsed: bool(r.floatCollapsed),
+    shifts: count(r.shifts),
+    fights: count(r.fights),
+  }
 }
 
 /** Có nhắc dò đáy không: chưa dò đáy ở hồ này, chưa mở Chuẩn bị lần nào, chưa tắt nhắc, chưa câu được vài con. */
@@ -36,8 +55,17 @@ export function soundTipDue(tips: Tips, sounded: boolean, caught: number): boole
   return !sounded && !tips.prepOpened && !tips.soundTipOff && caught < SOUND_TIP_CATCHES
 }
 
-/** Còn hiện dòng phím tắt không. */
-export const showKeys = (tips: Tips) => tips.keyUses < KBD_HIDE_AFTER
+/** Còn hiện dòng phím tắt không: chỉ trong ca đầu tiên, và thôi sớm hơn nếu đã bấm phím đủ KBD_HIDE_AFTER lần. */
+export const showKeys = (tips: Tips) => tips.keyUses < KBD_HIDE_AFTER && tips.shifts <= 1
+
+/** Nút Chuẩn bị còn hiện chữ không (trong PREP_LABEL_SHIFTS ca đầu, kể cả trước ca đầu tiên). */
+export const showPrepLabel = (tips: Tips) => tips.shifts <= PREP_LABEL_SHIFTS
+
+/** Trận kéo đang diễn ra còn hiện lời hướng dẫn bằng chữ không (trong FIGHT_TEXT_FIGHTS trận đầu). */
+export const showFightText = (tips: Tips) => tips.fights <= FIGHT_TEXT_FIGHTS
+
+/** Cộng một vào bộ đếm ca hoặc trận (dừng ở COUNT_CAP). */
+export const bump = (tips: Tips, k: 'shifts' | 'fights'): Tips => (tips[k] >= COUNT_CAP ? tips : { ...tips, [k]: tips[k] + 1 })
 
 const KEY = 'can-thu:tips'
 
@@ -69,4 +97,14 @@ export function setTips(p: Partial<Tips>) {
 export function noteKeyUse() {
   const n = useTips.getState().keyUses
   if (n < KBD_HIDE_AFTER) setTips({ keyUses: n + 1 })
+}
+
+/** Vừa vào một ca mới (không tính lúc tải lại trang giữa ca). */
+export function noteShiftStart() {
+  setTips({ shifts: bump(useTips.getState(), 'shifts').shifts })
+}
+
+/** Cá vừa cắn câu, bắt đầu một trận kéo. */
+export function noteFightStart() {
+  setTips({ fights: bump(useTips.getState(), 'fights').fights })
 }

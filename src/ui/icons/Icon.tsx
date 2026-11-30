@@ -209,3 +209,162 @@ export const IconGift = (p: Props) => (
     <path d="M3 9h18M12 9v11M12 9c-1.5-3.5-5.5-4-5.5-1.5C6.5 9 9.5 9 12 9Zm0 0c1.5-3.5 5.5-4 5.5-1.5C17.5 9 14.5 9 12 9Z" />
   </Svg>
 )
+
+/* ---- thẻ trạng thái, trận kéo, thông báo ---- */
+
+/** Giờ: mặt đồng hồ. */
+export const IconClock = (p: Props) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 7.5V12l3 2" />
+  </Svg>
+)
+
+/** Thời gian ca còn lại: đồng hồ cát. */
+export const IconHourglass = (p: Props) => (
+  <Svg {...p}>
+    <path d="M6.5 3.5h11M6.5 20.5h11" />
+    <path d="M7.5 3.5c0 4 4.5 5.5 4.5 8.5s-4.5 4.5-4.5 8.5M16.5 3.5c0 4-4.5 5.5-4.5 8.5s4.5 4.5 4.5 8.5" />
+    <path d="M10 18.5h4" />
+  </Svg>
+)
+
+/** Rọng: con cá trong lưới. */
+export const IconKeepnet = (p: Props) => (
+  <Svg {...p}>
+    <path d="M4 6.5h16l-2 12.5a1.5 1.5 0 0 1-1.5 1.3h-9A1.5 1.5 0 0 1 6 19Z" />
+    <path d="M9 6.5 10 20M15 6.5 14 20M5 12h14" strokeOpacity=".45" />
+    <path d="M8.5 3.5c1.6-1.3 4-1.3 5.6 0l1.4-1v3l-1.4-1c-1.6 1.3-4 1.3-5.6 0Z" />
+  </Svg>
+)
+
+/** Xu: đồng xu có lỗ vuông. */
+export const IconCoin = (p: Props) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <rect x="10" y="10" width="4" height="4" rx=".5" />
+  </Svg>
+)
+
+/** Cấp: ngôi sao. */
+export const IconLevel = (p: Props) => (
+  <Svg {...p}>
+    <path d="m12 3.5 2.5 5.2 5.6.8-4 4 1 5.6-5.1-2.7-5 2.7 1-5.6-4.1-4 5.7-.8Z" />
+  </Svg>
+)
+
+/** Trời nắng. */
+export const IconSun = (p: Props) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" />
+  </Svg>
+)
+
+/** Trời quang ban đêm: trăng khuyết. */
+export const IconMoon = (p: Props) => (
+  <Svg {...p}>
+    <path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5Z" />
+  </Svg>
+)
+
+/** Nhiều mây. */
+export const IconCloud = (p: Props) => (
+  <Svg {...p}>
+    <path d="M7 18.5a4 4 0 0 1-.4-8 5.5 5.5 0 0 1 10.6 1.2A3.4 3.4 0 0 1 17 18.5Z" />
+  </Svg>
+)
+
+/** Mưa. */
+export const IconRain = (p: Props) => (
+  <Svg {...p}>
+    <path d="M7 14.5a4 4 0 0 1-.4-8 5.5 5.5 0 0 1 10.6 1.2A3.4 3.4 0 0 1 17 14.5Z" />
+    <path d="m8.5 17.5-1 2.5M12.5 17.5l-1 2.5M16.5 17.5l-1 2.5" />
+  </Svg>
+)
+
+/** Giông: mây và tia sét. */
+export const IconStorm = (p: Props) => (
+  <Svg {...p}>
+    <path d="M7 14.5a4 4 0 0 1-.4-8 5.5 5.5 0 0 1 10.6 1.2A3.4 3.4 0 0 1 17 14.5" />
+    <path d="m12.5 12-2.5 4.5h3.5L11 21" />
+  </Svg>
+)
+
+/** Sương mù: các vệt ngang. */
+export const IconFog = (p: Props) => (
+  <Svg {...p}>
+    <path d="M4 8h12M7 12h13M4 16h11M9 20h8" />
+  </Svg>
+)
+
+/** Chưa lưu được: mây gạch chéo. */
+export const IconCloudOff = (p: Props) => (
+  <Svg {...p}>
+    <path d="M9.5 6.3a5.5 5.5 0 0 1 7.7 5.4 3.4 3.4 0 0 1 1.9 5.6M15.5 18.5H7a4 4 0 0 1-1.3-7.8" />
+    <path d="m3.5 3.5 17 17" />
+  </Svg>
+)
+
+/** Sức cá: con cá. */
+export const IconFish = (p: Props) => (
+  <Svg {...p}>
+    <path d="M3 12c2.5-4 6-5.5 9.5-5.5S18 9 19 12c-1 3-3 5.5-6.5 5.5S5.5 16 3 12Z" />
+    <path d="M19 12 22 8.5v7Z" />
+    <circle cx="8" cy="11" r=".8" fill="currentColor" />
+  </Svg>
+)
+
+/** Độ căng dây: sợi dây căng giữa ngọn cần và lưỡi. */
+export const IconLineTension = (p: Props) => (
+  <Svg {...p}>
+    <path d="M3 4.5 9 9" />
+    <path d="M9 9c3 2 5 2 7.5 5.5" />
+    <path d="M16.5 14.5v3.2a2 2 0 1 1-4 0" />
+    <path d="M18 5.5v3M16.5 7h3" strokeOpacity=".55" />
+  </Svg>
+)
+
+/** Cách bờ: mũi tên đôi tới mép bờ. */
+export const IconDistance = (p: Props) => (
+  <Svg {...p}>
+    <path d="M20.5 5v14" />
+    <path d="M3.5 12h14M6.5 9 3.5 12l3 3M14.5 9l3 3-3 3" />
+  </Svg>
+)
+
+/** Sinh vật ghé bờ: dấu chân. */
+export const IconCreature = (p: Props) => (
+  <Svg {...p}>
+    <path d="M12 12.5c-2.8 0-5 2.6-5 4.6 0 1.8 1.6 2.6 3 2.2 1.3-.4 2.7-.4 4 0 1.4.4 3-.4 3-2.2 0-2-2.2-4.6-5-4.6Z" />
+    <ellipse cx="6" cy="9.5" rx="1.6" ry="2" />
+    <ellipse cx="9.8" cy="6" rx="1.6" ry="2.1" />
+    <ellipse cx="14.2" cy="6" rx="1.6" ry="2.1" />
+    <ellipse cx="18" cy="9.5" rx="1.6" ry="2" />
+  </Svg>
+)
+
+/** Hàng xóm nói: mặt người đội nón. */
+export const IconFace = (p: Props) => (
+  <Svg {...p}>
+    <path d="M3 10.5h18L12 4Z" />
+    <path d="M6.5 10.5a5.5 5.5 0 1 0 11 0" />
+    <path d="M10 15.5c1.2.8 2.8.8 4 0" />
+  </Svg>
+)
+
+/** Lỗi, cảnh báo: dấu chấm than trong tam giác. */
+export const IconAlert = (p: Props) => (
+  <Svg {...p}>
+    <path d="M10.3 4.5a2 2 0 0 1 3.4 0l7 12A2 2 0 0 1 19 19.5H5a2 2 0 0 1-1.7-3Z" />
+    <path d="M12 9.5v4" />
+    <circle cx="12" cy="16.5" r=".6" fill="currentColor" />
+  </Svg>
+)
+
+/** Chỉ lên nút ở thanh trên. */
+export const IconArrowUp = (p: Props) => (
+  <Svg {...p}>
+    <path d="M12 19.5V5M6.5 10.5 12 5l5.5 5.5" />
+  </Svg>
+)

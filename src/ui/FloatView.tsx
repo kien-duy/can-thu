@@ -34,7 +34,7 @@ export function FloatSvg({
 }: {
   pose: FloatPose
   label?: string
-  /** biểu tượng đi kèm chữ trạng thái (khi phao chưa quăng hoặc cá đang kéo) */
+  /** biểu tượng trạng thái (khi phao chưa quăng hoặc cá đang kéo); chữ `label` chỉ ở tooltip và cho trình đọc màn hình */
   labelIcon?: ReactNode
   alert?: boolean
   xray?: XRay
@@ -93,10 +93,11 @@ export function FloatSvg({
           </text>
         </g>
       </svg>
+      {/* trạng thái khung phao chỉ bằng icon (chưa quăng: cần; cá đang kéo: cá); chữ ở tooltip và trình đọc màn hình */}
       {!pose.visible && label && (
-        <figcaption className="float-view__status" data-testid="float-status">
+        <figcaption className="float-view__status" data-testid="float-status" title={label}>
           {labelIcon}
-          <span>{label}</span>
+          <span className="sr-only">{label}</span>
         </figcaption>
       )}
     </figure>

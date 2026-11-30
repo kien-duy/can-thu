@@ -6,7 +6,7 @@ import { app, castLine, enterShift, fightUntilLandable, strikeOnWindow } from '.
  * rồi đăng nhập ở "máy khác" (một trình duyệt mới, không chung cookie) và thấy cùng sổ tay.
  */
 async function openAccount(page: Page) {
-  await page.getByText('Thêm', { exact: true }).click()
+  await page.getByTestId('more').click()
   await page.getByRole('button', { name: 'Tài khoản' }).click()
 }
 
@@ -22,7 +22,11 @@ test('khách câu được cá, tạo tài khoản, đăng nhập ở máy khác
   await fightUntilLandable(page)
   await page.keyboard.press('KeyE')
   await expect(app(page)).toHaveAttribute('data-phase', 'result')
-  await expect(page.getByText('Đang lưu lên server')).toBeVisible()
+  // nơi lưu chỉ hiện trong phần chi tiết của thẻ trạng thái (ngoài thẻ chỉ hiện khi đang lỗi lưu hoặc mất mạng)
+  await expect(page.getByTestId('save-warn')).toHaveCount(0)
+  await page.getByTestId('status-toggle').click()
+  await expect(page.getByTestId('status-details')).toContainText('Đang lưu lên server')
+  await page.getByTestId('status-toggle').click()
 
   await openAccount(page)
   const reg = page.getByTestId('register-form')

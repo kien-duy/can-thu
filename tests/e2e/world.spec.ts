@@ -137,7 +137,7 @@ test('sơ đồ hồ: đi dạo, đổi chỗ, ghé quán nước mua trà đá,
   await page.keyboard.press('KeyE')
   await expect(app(page)).toHaveAttribute('data-phase', 'result')
   await expect(page.getByText(/vào rọng/)).toBeVisible()
-  await expect(page.getByText(/Rọng: 1 con/)).toBeVisible()
+  await expect(page.getByTestId('hud-keepnet')).toHaveText('1')
   // server nhận con cá này (không có lỗi lưu), sổ tay lấy từ server có một dòng
   await page.waitForTimeout(500)
   expect((await state(page)).repoError).toBeUndefined()

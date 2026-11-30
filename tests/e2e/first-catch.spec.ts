@@ -33,7 +33,7 @@ test('câu được con cá đầu tiên và thấy nó trong sổ tay', async (
   // tải lại trang: sổ tay vẫn còn, ca câu và rọng được khôi phục
   await page.reload()
   await expect(app(page)).toHaveAttribute('data-shift', 'on')
-  await expect(page.getByText(/Rọng: 1 con/)).toBeVisible()
+  await expect(page.getByTestId('hud-keepnet')).toHaveText('1')
   await page.getByTestId('open-handbook').click()
   await expect(page.locator('[data-caught="yes"]')).toHaveCount(1)
   await page.getByRole('tab', { name: 'Nhật ký câu' }).click()

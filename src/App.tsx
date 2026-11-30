@@ -4,6 +4,7 @@ import { orbitAllowed } from './game/camera'
 import { useCamView } from './game/cameraView'
 import { seatIdAt } from './game/player'
 import { useGame } from './game/store'
+import { showPrepLabel, useTips } from './game/tips'
 import { t as tr, useLang, useT } from './i18n'
 import { waitStatus } from './sim/game'
 import { AccountPanel } from './ui/AccountPanel'
@@ -60,6 +61,8 @@ export function App() {
   const scene3d = view === '3d' && scene === '3d'
   // nhắc dò đáy đang hiện (lúc chờ quăng): chấm sáng trên nút Chuẩn bị chỉ chỗ cần bấm
   const soundTip = useSoundTip() && (phase === 'ready' || phase === 'result')
+  // nút Chuẩn bị hiện cả chữ trong vài ca đầu; các nút khác chỉ icon (tên ở tooltip, chữ ẩn cho trình đọc màn hình)
+  const prepLabel = useTips(showPrepLabel)
   const seat = useGame((s) => (s.session ? seatIdAt(s.player, locationOf(s.session.locationId)) : ''))
   useGameLoop()
   useKeyboard()
@@ -142,31 +145,39 @@ export function App() {
       <header className="topbar" ref={topbarRef}>
         <StatusCard />
         <nav className="topbar__actions" aria-label={t('app.menu')}>
-          <button type="button" className="ghost ico-btn" onClick={() => open('tray')} data-testid="open-tray" data-attention={soundTip ? 'on' : undefined}>
+          <button
+            type="button"
+            className={`ghost ico-btn${prepLabel ? '' : ' ico-btn--icon'}`}
+            onClick={() => open('tray')}
+            data-testid="open-tray"
+            data-label={prepLabel ? 'on' : 'off'}
+            title={t('app.prep')}
+            data-attention={soundTip ? 'on' : undefined}
+          >
             <IconPrep />
-            <span className="ico-btn__label">{t('app.prep')}</span>
+            <span className={prepLabel ? 'ico-btn__label' : 'sr-only'}>{t('app.prep')}</span>
           </button>
-          <button type="button" className="ghost ico-btn" onClick={() => open('handbook')} data-testid="open-handbook">
+          <button type="button" className="ghost ico-btn ico-btn--icon" onClick={() => open('handbook')} data-testid="open-handbook" title={t('app.handbook')}>
             <IconBook />
-            <span className="ico-btn__label">{t('app.handbook')}</span>
+            <span className="sr-only">{t('app.handbook')}</span>
           </button>
-          <button type="button" className="ghost ico-btn" onClick={() => open('quests')} data-testid="open-quests">
+          <button type="button" className="ghost ico-btn ico-btn--icon" onClick={() => open('quests')} data-testid="open-quests" title={t('app.quests')}>
             <IconQuest />
-            <span className="ico-btn__label">{t('app.quests')}</span>
+            <span className="sr-only">{t('app.quests')}</span>
             {claimable > 0 && (
               <span className="badge" aria-label={t('app.claimable', { n: claimable })}>
                 {claimable}
               </span>
             )}
           </button>
-          <button type="button" className="ghost ico-btn" onClick={() => open('shop')} data-testid="open-shop">
+          <button type="button" className="ghost ico-btn ico-btn--icon" onClick={() => open('shop')} data-testid="open-shop" title={t('app.shop')}>
             <IconShop />
-            <span className="ico-btn__label">{t('app.shop')}</span>
+            <span className="sr-only">{t('app.shop')}</span>
           </button>
           <details className="more">
-            <summary className="ghost ico-btn" data-testid="more">
+            <summary className="ghost ico-btn ico-btn--icon" data-testid="more" title={t('app.more')}>
               <IconMore />
-              <span className="ico-btn__label">{t('app.more')}</span>
+              <span className="sr-only">{t('app.more')}</span>
             </summary>
             {/* ba nhóm: cảnh và góc nhìn; tiến độ; cài đặt và tài khoản. Kết thúc ca để riêng cuối cùng */}
             <div className="more__menu card ico-menu" onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')}>

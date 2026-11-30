@@ -24,7 +24,8 @@ test('câu tự do ở bến sông: không mất vé, sinh vật ghé qua đư�
   await page.getByTestId('go-free').click()
   await expect(app(page)).toHaveAttribute('data-shift', 'on')
   await expect(page.getByTestId('hud-coins')).toHaveText('500 xu')
-  await expect(page.getByText('câu tự do')).toBeVisible()
+  await expect(page.getByTestId('status-details')).toContainText('câu tự do') // trong phần chi tiết của thẻ trạng thái
+  await expect(page.getByTestId('shift-left')).toHaveCount(0)
   // ở chế độ nhanh, sinh vật ghé sau vài giây (nếu giờ hiện tại có loài phù hợp)
   await page.waitForTimeout(16_000)
   await page.screenshot({ path: info.outputPath('river.png') })

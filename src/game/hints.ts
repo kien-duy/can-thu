@@ -11,12 +11,22 @@ export interface HintContext {
   fightStyle?: FightStyle
   /** máy cảm ứng, không chuột, không phím (điện thoại, máy tính bảng): lời gợi ý chỉ nói tới ngón tay và nút trên màn hình */
   touch?: boolean
+  /**
+   * trận kéo còn hiện lời hướng dẫn bằng chữ không (mặc định có). Đã quen (sau vài trận đầu, `showFightText`) thì
+   * chỉ còn tín hiệu hình: nút ◀/▶ cần bấm sáng lên; riêng lời cảnh báo dây sắp đứt vẫn hiện chữ.
+   */
+  fightText?: boolean
 }
 
 /** Nút hành động chính và dòng gợi ý theo tình huống (giọng văn: thong thả, rành nghề, gần gũi). */
 export interface ActionHint {
   label: string
+  /** câu đầy đủ: trình đọc màn hình đọc câu này (ngoài trận kéo) */
   hint: string
+  /** chữ ngắn hiện trong bong bóng (có hình đi kèm nói thay phần còn lại); không có thì hiện `hint` */
+  short?: string
+  /** bong bóng có mũi tên chỉ lên nút Chuẩn bị (nút đó cũng có chấm sáng) */
+  point?: 'prep'
   /** 'hold' = giữ rồi thả; 'tap' = bấm */
   mode: 'hold' | 'tap' | 'none'
   urgent?: boolean
@@ -25,31 +35,31 @@ export interface ActionHint {
 export function actionFor(s: GameState, now: number, ctx: HintContext = { hasBait: true, sounded: true }): ActionHint {
   switch (s.phase) {
     case 'ready':
-      if (!ctx.hasBait) return { label: t('act.holdCast'), hint: t('hint.noBait'), mode: 'hold' }
-      if (!ctx.sounded) return { label: t('act.holdCast'), hint: t('hint.notSounded'), mode: 'hold' }
-      return { label: t('act.holdCast'), hint: t('hint.ready'), mode: 'hold' }
+      if (!ctx.hasBait) return { label: t('act.holdCast'), hint: t('hint.noBait'), short: t('hint.noBaitShort'), point: 'prep', mode: 'hold' }
+      if (!ctx.sounded) return { label: t('act.holdCast'), hint: t('hint.notSounded'), short: t('hint.notSoundedShort'), point: 'prep', mode: 'hold' }
+      return { label: t('act.holdCast'), hint: t('hint.ready'), short: t('hint.readyShort'), mode: 'hold' }
     case 'charging':
       return { label: t('act.releaseCast'), hint: t('hint.charging'), mode: 'hold' }
     case 'sinking':
-      return { label: t('act.lift'), hint: t('hint.sinking'), mode: 'tap' }
+      return { label: t('act.lift'), hint: t('hint.sinking'), short: t('hint.sinkingShort'), mode: 'tap' }
     case 'waiting': {
       const w = waitStatus(s, now)
       if (w === 'nibbling') return { label: t('act.strike'), hint: t('hint.nibbling'), mode: 'tap' }
       if (w === 'window') return { label: t('act.strike'), hint: t('hint.window'), mode: 'tap', urgent: true }
       if (w === 'after') return { label: t('act.strike'), hint: t('hint.after'), mode: 'tap' }
-      return { label: t('act.strike'), hint: t('hint.waiting'), mode: 'tap' }
+      return { label: t('act.strike'), hint: t('hint.waiting'), short: t('hint.waitingShort'), mode: 'tap' }
     }
     case 'fighting':
       return {
         label: s.reeling ? t('act.reeling') : t('act.holdReel'),
-        hint: fightHint(s, ctx.fightStyle ?? 'keys', ctx.touch ?? false),
+        hint: fightHint(s, ctx.fightStyle ?? 'keys', ctx.touch ?? false, ctx.fightText ?? true),
         mode: 'hold',
         urgent: (s.fight?.tension ?? 0) > 0.8,
       }
     case 'landable':
-      return { label: t('act.land'), hint: t('hint.landable'), mode: 'tap', urgent: true }
+      return { label: t('act.land'), hint: t('hint.landable'), short: t('hint.landableShort'), mode: 'tap', urgent: true }
     case 'result':
-      return { label: t('act.again'), hint: resultText(s), mode: 'tap' }
+      return { label: t('act.again'), hint: resultText(s), short: s.result?.kind === 'bait_gone' ? t('res.baitGoneShort') : undefined, mode: 'tap' }
   }
 }
 
@@ -79,15 +89,28 @@ export function announceFor(s: GameState, now: number, ctx: HintContext | undefi
  */
 export const hintIsAnnounced = (s: GameState) => s.phase !== 'fighting'
 
-function fightHint(s: GameState, style: FightStyle, touch: boolean): string {
+/**
+ * Nút dòng cần nên sáng lên (tín hiệu hình trong trận kéo): cá chạy một bên mà cần chưa dòng ngược lại thì là nút
+ * phía ngược hướng cá chạy; cần đã dòng đúng, cá ghì thẳng hay dây sắp đứt (lúc đó phải thả tay) thì không nút nào.
+ */
+export function steerCue(s: GameState): -1 | 0 | 1 {
   const f = s.fight
+  if (s.phase !== 'fighting' || !f || f.tension > 0.8 || f.fishDir === 0) return 0
+  const want = f.fishDir === -1 ? 1 : -1
+  return f.rodSide === want ? 0 : want
+}
+
+function fightHint(s: GameState, style: FightStyle, touch: boolean, text: boolean): string {
+  const f = s.fight
+  if ((f?.tension ?? 0) > 0.8) return t('say.tight')
+  // đã quen: chỉ còn tín hiệu hình (nút cần bấm sáng lên, hình cá chạy), không có chữ
+  if (!text) return ''
   const drag = style === 'drag'
   // máy cảm ứng không có phím A/D: chỉ nhắc nút ◀ ▶ trên màn hình
   const right = drag ? t('fight.dragRight') : touch ? t('fight.touchRight') : t('fight.keyRight')
   const left = drag ? t('fight.dragLeft') : touch ? t('fight.touchLeft') : t('fight.keyLeft')
-  if ((f?.tension ?? 0) > 0.8) return t('say.tight')
-  if (f?.fishDir === -1) return f.rodSide === 1 ? t('fight.goodLeft') : t('fight.runLeft', { how: right })
-  if (f?.fishDir === 1) return f.rodSide === -1 ? t('fight.goodRight') : t('fight.runRight', { how: left })
+  if (f?.fishDir === -1) return f.rodSide === 1 ? t('fight.good') : t('fight.runLeft', { how: right })
+  if (f?.fishDir === 1) return f.rodSide === -1 ? t('fight.good') : t('fight.runRight', { how: left })
   if (drag) return touch ? t('fight.dragTouch') : t('fight.dragMouse')
   return t('fight.keys')
 }

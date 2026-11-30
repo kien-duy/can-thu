@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { speciesOf } from '../content'
 import { initFight } from '../sim/fight'
 import { initialState, type GameState } from '../sim/game'
-import { actionFor, announceFor, announceTight, hintIsAnnounced } from './hints'
+import { actionFor, announceFor, announceTight, hintIsAnnounced, steerCue } from './hints'
 
 /** trận kéo đang diễn ra, chỉnh vài thông số của cá */
 function fighting(over: Partial<NonNullable<GameState['fight']>> = {}, reeling = false): GameState {
@@ -68,5 +68,50 @@ describe('lời gợi ý trùng lời đọc', () => {
     const f = fighting({ fishDir: -1, rodSide: 0, tension: 0.5 })
     expect(hintIsAnnounced(f)).toBe(false)
     expect(announceFor(f, 0, undefined, '')).not.toBe(actionFor(f, 0).hint)
+  })
+})
+
+describe('tín hiệu hình trong trận kéo', () => {
+  it('nút cần bấm là nút ngược hướng cá chạy; cần đã dòng đúng, cá ghì thẳng, dây sắp đứt thì không nút nào', () => {
+    expect(steerCue(fighting({ fishDir: -1, rodSide: 0, tension: 0.4 }))).toBe(1)
+    expect(steerCue(fighting({ fishDir: 1, rodSide: 0, tension: 0.4 }))).toBe(-1)
+    expect(steerCue(fighting({ fishDir: 1, rodSide: 1, tension: 0.4 }))).toBe(-1) // dòng sai phía: vẫn nhắc
+    expect(steerCue(fighting({ fishDir: -1, rodSide: 1, tension: 0.4 }))).toBe(0)
+    expect(steerCue(fighting({ fishDir: 0, rodSide: 0, tension: 0.4 }))).toBe(0)
+    expect(steerCue(fighting({ fishDir: -1, rodSide: 0, tension: 0.9 }))).toBe(0)
+    expect(steerCue({ ...initialState(0), phase: 'ready' })).toBe(0)
+  })
+  it('đã quen (hết vài trận đầu): không còn chữ hướng dẫn, chỉ còn lời cảnh báo dây sắp đứt', () => {
+    const ctx = { hasBait: true, sounded: true, fightText: false }
+    expect(actionFor(fighting({ fishDir: -1, rodSide: 0, tension: 0.4 }), 0, ctx).hint).toBe('')
+    expect(actionFor(fighting({ fishDir: 0, tension: 0.4 }), 0, ctx).hint).toBe('')
+    expect(actionFor(fighting({ fishDir: -1, tension: 0.9 }), 0, ctx).hint).toBe(announceTight())
+    // lời đọc cho trình đọc màn hình không đổi
+    expect(announceFor(fighting({ fishDir: -1, rodSide: 0, tension: 0.4 }), 0, ctx, '')).toBe('Cá chạy sang trái, dòng cần sang phải.')
+  })
+  it('trận đầu: câu chữ ngắn nói hướng cá và nút cần giữ', () => {
+    const h = actionFor(fighting({ fishDir: -1, rodSide: 0, tension: 0.4 }), 0, { hasBait: true, sounded: true }).hint
+    expect(h).toBe('Cá chạy trái: giữ D hoặc ▶.')
+  })
+})
+
+describe('bong bóng gợi ý ngắn', () => {
+  it('chưa dò đáy: bong bóng chỉ "Chưa dò đáy" và chỉ lên nút Chuẩn bị; câu đầy đủ vẫn để trình đọc màn hình đọc', () => {
+    const ready: GameState = { ...initialState(0), phase: 'ready' }
+    const a = actionFor(ready, 0, { hasBait: true, sounded: false })
+    expect(a.short).toBe('Chưa dò đáy')
+    expect(a.point).toBe('prep')
+    expect(a.hint).toContain('Cân phao')
+    expect(announceFor(ready, 0, { hasBait: true, sounded: false }, '')).toBe(a.hint)
+  })
+  it('kết quả quan trọng (giật sớm, đứt dây, tuột lưỡi) giữ nguyên câu, không có bản ngắn', () => {
+    for (const result of [
+      { kind: 'too_early', speciesId: 'chep' },
+      { kind: 'broke', speciesId: 'chep', weightG: 1500 },
+      { kind: 'escaped', speciesId: 'chep', weightG: 1500, reason: 'unhooked' },
+    ] as const) {
+      const s = { ...initialState(0), phase: 'result', result } as GameState
+      expect(actionFor(s, 0).short).toBeUndefined()
+    }
   })
 })

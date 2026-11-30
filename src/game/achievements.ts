@@ -223,6 +223,11 @@ export function rewardText(t: Achievement['tiers'][number], cosmeticName: (id: s
 }
 
 /** Một dòng báo cho các bậc vừa mở (gộp lại để không đẩy mất thông báo con cá). */
+/** Bản ngắn cho thông báo trên màn hình (đã có hình cúp nói thay "Thành tích mới"): chỉ tên và bậc. */
+export function unlockShort(us: readonly Unlock[]): string {
+  return us.map((u) => tr('ach.item', { name: nm(u.achievement), medal: medal(u.tier - 1) })).join(', ')
+}
+
 export function unlockText(us: readonly Unlock[], cosmeticName: (id: string) => string): string {
   const items = us.map((u) => tr('ach.item', { name: nm(u.achievement), medal: medal(u.tier - 1) }))
   const gifts = us.flatMap((u) => [u.title ? tr('ach.rewardTitle', { name: nm(u.title) }) : null, u.cosmetic ? tr('ach.quoted', { name: cosmeticName(u.cosmetic) }) : null]).filter(Boolean)

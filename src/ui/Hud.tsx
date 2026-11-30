@@ -1,19 +1,84 @@
-import { type CSSProperties, useEffect, useState } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useState } from 'react'
 import { activeTitle } from '../game/achievements'
-import { actionFor, announceFor, hintIsAnnounced } from '../game/hints'
+import { actionFor, announceFor, hintIsAnnounced, steerCue } from '../game/hints'
 import { chumLevel, levelOf } from '../game/player'
 import { readDevice } from '../game/prefs'
 import { bowlLabel, clockLabel, dayPart, weatherNow } from '../game/labels'
 import { kg, useGame } from '../game/store'
-import { setTips, showKeys, soundTipDue, useTips } from '../game/tips'
+import { setTips, showFightText, showKeys, soundTipDue, useTips } from '../game/tips'
 import { nm, num, t as tr, useT } from '../i18n'
 import { CHARGE_FULL_MS, chargePower, MIN_POWER } from '../sim/game'
-import { localHour } from '../sim/world'
+import { localHour, type SkyLook, skyAt } from '../sim/world'
 import { primaryDown, primaryUp, steer } from './controls'
 import { BaitIcon, ChumIcon, FishDirIcon, HookIcon } from './HudIcons'
+import {
+  IconAlert,
+  IconArrowUp,
+  IconClock,
+  IconCloud,
+  IconCloudOff,
+  IconCoin,
+  IconCreature,
+  IconDistance,
+  IconFace,
+  IconFish,
+  IconFog,
+  IconHourglass,
+  IconInfo,
+  IconKeepnet,
+  IconLevel,
+  IconLineTension,
+  IconMoon,
+  IconPrep,
+  IconQuest,
+  IconRain,
+  IconStorm,
+  IconSun,
+  IconTrophy,
+} from './icons'
+import type { Toast } from '../game/store'
 import { xu } from '../i18n'
 import { shiftRemaining } from './Shift'
 
+/** Icon trời theo cái nhìn thấy lúc này (đêm của ngày nắng là trời quang: vẽ trăng). */
+function SkyIcon({ look }: { look: SkyLook }) {
+  switch (look) {
+    case 'sunny':
+      return <IconSun size={16} />
+    case 'clear':
+      return <IconMoon size={16} />
+    case 'cloudy':
+      return <IconCloud size={16} />
+    case 'rain':
+      return <IconRain size={16} />
+    case 'storm':
+      return <IconStorm size={16} />
+    case 'fog':
+      return <IconFog size={16} />
+  }
+}
+
+/** Trình duyệt đang có mạng không (để chỉ hiện dòng "đang lưu…" khi có chuyện). */
+function useOnline(): boolean {
+  const [on, setOn] = useState(() => typeof navigator === 'undefined' || navigator.onLine !== false)
+  useEffect(() => {
+    const up = () => setOn(true)
+    const down = () => setOn(false)
+    addEventListener('online', up)
+    addEventListener('offline', down)
+    return () => {
+      removeEventListener('online', up)
+      removeEventListener('offline', down)
+    }
+  }, [])
+  return on
+}
+
+/**
+ * Thẻ trạng thái: một hàng icon + số (giờ, ca còn, rọng, xu, trời và nhiệt độ, cấp). Rê chuột hoặc bấm (chạm) vào
+ * thẻ thì mở phần chi tiết: nơi câu, buổi, thời tiết đủ chữ (cả nhiệt độ nước), rọng có kg, cấp và danh hiệu, nơi lưu.
+ * Dòng nơi lưu chỉ hiện ngoài phần chi tiết khi đang lỗi lưu hoặc mất mạng.
+ */
 export function StatusCard() {
   const t = useT()
   const minute = useGame((s) => Math.floor(s.now / 1000)) // vẽ lại mỗi giây là đủ
@@ -24,38 +89,91 @@ export function StatusCard() {
   const xp = useGame((s) => s.player.xp)
   const title = useGame((s) => activeTitle(s.player))
   const repoKind = useGame((s) => s.repo.kind)
-  // điện thoại: thẻ gọn một hàng (giờ, hồ, ca còn, xu); chạm vào thẻ để xem thời tiết, rọng, cấp (máy tính luôn hiện đủ)
+  const repoError = useGame((s) => s.repoError)
+  const online = useOnline()
+  const saveTrouble = !!repoError || !online
   const [open, setOpen] = useState(false)
   const at = minute * 1000
   const w = session?.weather
+  const hour = localHour(at)
   const totalG = keepnet.reduce((a, c) => a + c.weightG, 0)
+  const keepnetText = t('hud.keepnet', { n: keepnet.length, kg: kg(totalG) })
+  const weather = w ? t('hud.weather', { ...weatherNow(w, hour), water: num(w.waterTempC, { max: 1 }) }) : ''
+  const left = session?.plannedEndAt ? shiftRemaining(session.plannedEndAt, at) : ''
+  const save = repoKind === 'server' ? t('hud.saveServer') : t('hud.saveLocal')
+  const level = levelOf(xp)
   return (
     <section className={`card status${open ? ' is-open' : ''}`} aria-label={t('hud.status')}>
-      <button type="button" className="status__toggle" data-testid="status-toggle" aria-expanded={open} aria-label={t('hud.statusMore')} onClick={() => setOpen(!open)} />
-      <div className="status__time">
-        <strong>{clockLabel(at)}</strong> <span className="status__more">{dayPart(localHour(at))}</span>
-      </div>
-      <div>
-        {nm(loc)}
-        {session?.plannedEndAt && (
-          <span className="muted">
-            {' · '}
-            {t('hud.left')} <span data-testid="shift-left">{shiftRemaining(session.plannedEndAt, at)}</span>
+      <button
+        type="button"
+        className="status__toggle"
+        data-testid="status-toggle"
+        aria-expanded={open}
+        aria-controls="status-details"
+        aria-label={t('hud.statusMore')}
+        title={t('hud.statusMore')}
+        onClick={() => setOpen(!open)}
+      />
+      <div className="status__row">
+        <span className="stat stat--time">
+          <IconClock size={16} />
+          <strong>{clockLabel(at)}</strong>
+        </span>
+        {left && (
+          <span className="stat">
+            <IconHourglass size={16} />
+            <span className="sr-only">{t('hud.left')}</span>
+            <span data-testid="shift-left">{left}</span>
           </span>
         )}
-        {session && !session.plannedEndAt && <span className="muted"> · {t('hud.free')}</span>}
+        <span className="stat">
+          <IconKeepnet size={16} />
+          <span className="sr-only">{keepnetText}</span>
+          <span aria-hidden="true" data-testid="hud-keepnet">
+            {num(keepnet.length)}
+          </span>
+        </span>
+        <span className="stat">
+          <IconCoin size={16} />
+          <span aria-hidden="true">{num(coins, { max: 0 })}</span>
+          <span className="sr-only" data-testid="hud-coins">
+            {xu(coins)}
+          </span>
+        </span>
+        {w && (
+          <span className="stat" data-testid="hud-sky" data-sky={skyAt(w.kind, hour)}>
+            <SkyIcon look={skyAt(w.kind, hour)} />
+            <span className="sr-only">{weather}</span>
+            <span aria-hidden="true">{t('hud.airTemp', { air: weatherNow(w, hour).air })}</span>
+          </span>
+        )}
+        <span className="stat">
+          <IconLevel size={16} />
+          <span className="sr-only">{t('hud.level', { n: level })}</span>
+          <span aria-hidden="true">{num(level)}</span>
+        </span>
       </div>
-      {w && (
-        <div className="muted status__more">
-          {t('hud.weather', { ...weatherNow(w, localHour(at)), water: num(w.waterTempC, { max: 1 }) })}
+      {saveTrouble && (
+        <div className="status__warn small" data-testid="save-warn">
+          <IconCloudOff size={16} />
+          <span>{save}</span>
         </div>
       )}
-      <div className="muted status__more">{t('hud.keepnet', { n: keepnet.length, kg: kg(totalG) })}</div>
-      <div className="muted">
-        <span data-testid="hud-coins">{xu(coins)}</span>
-        <span className="status__more">
-          {' · '}
-          {t('hud.level', { n: levelOf(xp) })}
+      <div className="status__details card" id="status-details" data-testid="status-details">
+        <div>
+          <strong>{nm(loc)}</strong> · {dayPart(hour)}
+          {session && !session.plannedEndAt && <span className="muted"> · {t('hud.free')}</span>}
+          {left && (
+            <span className="muted">
+              {' · '}
+              {t('hud.left')} {left}
+            </span>
+          )}
+        </div>
+        {w && <div className="muted">{weather}</div>}
+        <div className="muted">{keepnetText}</div>
+        <div className="muted">
+          {t('hud.level', { n: level })}
           {title && (
             <>
               {' · '}
@@ -64,9 +182,9 @@ export function StatusCard() {
               </span>
             </>
           )}
-        </span>
+        </div>
+        <div className="muted small status__save">{save}</div>
       </div>
-      <div className="muted small status__save">{repoKind === 'server' ? t('hud.saveServer') : t('hud.saveLocal')}</div>
     </section>
   )
 }
@@ -86,7 +204,8 @@ export function ActionBar() {
   const tips = useTips()
   const canChum = game.phase === 'ready' || game.phase === 'result'
   // nút xả mồi đứng yên chỗ cũ (chỉ mờ đi) lúc đang nạp, đang chờ phao, để nút chính không nhảy chỗ
-  const a = actionFor(game, now, { hasBait, sounded: !soundTip, fightStyle, touch: TOUCH })
+  const a = actionFor(game, now, { hasBait, sounded: !soundTip, fightStyle, touch: TOUCH, fightText: showFightText(tips) })
+  const shown = a.short ?? a.hint
   const charging = game.phase === 'charging'
   const power = charging && game.chargeStartedAt ? chargePower(game.chargeStartedAt, now) : 0
   const fighting = game.phase === 'fighting' || game.phase === 'landable'
@@ -101,6 +220,7 @@ export function ActionBar() {
       }),
     [],
   )
+  const chumText = t('hud.chum', { v: chum < 0.05 ? t('hud.chumNone') : `${Math.round(chum * 100)}%` })
   const baitName = bowl ? bowlLabel(bowl.label) : ''
   const baitFull = bowl ? t('hud.bait', { name: baitName, n: bowl.uses }) : ''
   return (
@@ -109,9 +229,17 @@ export function ActionBar() {
       <div className="action__hint-row">
         {/* lời gợi ý đổi liên tục trong trận kéo nên không đặt trong vùng aria-live; trình đọc màn hình nghe Announcer.
             Ngoài trận kéo Announcer đọc đúng câu này, nên bản trên màn hình ẩn khỏi trình đọc để không gặp hai lần. */}
-        <p className={`action__hint${a.urgent ? ' is-urgent' : ''}`} data-testid="hint" aria-hidden={hintIsAnnounced(game) || undefined}>
-          {a.hint}
-        </p>
+        {shown && (
+          <p className={`action__hint${a.urgent ? ' is-urgent' : ''}`} data-testid="hint" aria-hidden={hintIsAnnounced(game) || undefined}>
+            {a.point === 'prep' && (
+              <span className="action__hint-point" title={t('app.prep')}>
+                <IconArrowUp size={16} />
+                <IconPrep size={18} />
+              </span>
+            )}
+            {shown}
+          </p>
+        )}
         {soundTip && game.phase === 'ready' && hasBait && (
           <button type="button" className="ghost action__hint-x" data-testid="sound-tip-off" aria-label={t('hud.soundTipOff')} title={t('hud.soundTipOff')} onClick={() => setTips({ soundTipOff: true })}>
             ×
@@ -173,11 +301,14 @@ export function ActionBar() {
             <BaitIcon /> {t('hud.noBait')}
           </span>
         )}
-        <span className="chip" data-testid="chum-level">
-          <ChumIcon /> {t('hud.chum', { v: chum < 0.05 ? t('hud.chumNone') : `${Math.round(chum * 100)}%` })}
+        {/* ổ mồi: icon mờ khi chưa có ổ, có ổ thì icon đậm kèm độ đậm; chữ đầy đủ ở tooltip và trình đọc màn hình */}
+        <span className={`chip chip--chum${chum < 0.05 ? ' is-empty' : ''}`} data-testid="chum-level" data-chum={chum < 0.05 ? 'none' : 'on'} title={chumText}>
+          <ChumIcon />
+          {chum >= 0.05 && <span aria-hidden="true">{`${Math.round(chum * 100)}%`}</span>}
+          <span className="sr-only">{chumText}</span>
         </span>
-        {/* phím tắt chỉ có nghĩa trên máy có bàn phím; quen tay (bấm đủ vài lần) thì ẩn */}
-        {!TOUCH && fightStyle === 'drag' && (
+        {/* phím tắt chỉ có nghĩa trên máy có bàn phím; chỉ hiện ở ca đầu tiên, quen tay (bấm đủ vài lần) thì ẩn sớm hơn */}
+        {!TOUCH && fightStyle === 'drag' && showKeys(tips) && (
           <span className="muted small" data-testid="controls-hint">
             {t('hud.ctlDrag')}
           </span>
@@ -269,15 +400,21 @@ const TOUCH = readDevice().coarse
 
 function FightBars() {
   const f = useGame((s) => s.game.fight)!
+  const cue = useGame((s) => steerCue(s.game))
   const t = useT()
+  const dist = num(f.distanceM, { min: 1, max: 1 })
   return (
     <div className="fight" data-testid="fight">
-      <Meter label={t('fight.stamina')} value={f.stamina} tone="leaf" />
-      <Meter label={t('fight.tension')} value={f.tension} tone={f.tension > 0.8 ? 'alert' : 'primary'} />
-      <div className="muted small">{t('fight.distance', { m: num(f.distanceM, { min: 1, max: 1 }) })}</div>
+      <Meter label={t('fight.stamina')} icon={<IconFish size={18} />} value={f.stamina} tone="leaf" />
+      <Meter label={t('fight.tension')} icon={<IconLineTension size={18} />} value={f.tension} tone={f.tension > 0.8 ? 'alert' : 'primary'} />
+      <div className="fight__dist small" title={t('fight.distance', { m: dist })} data-testid="fight-distance">
+        <IconDistance size={16} />
+        <span className="sr-only">{t('fight.distance', { m: dist })}</span>
+        <span aria-hidden="true">{t('fight.metres', { m: dist })}</span>
+      </div>
       <div className="fight__steer">
-        <SteerButton side={-1} active={f.rodSide === -1} />
-        {/* hướng cá chạy bằng hình: chữ đã có ở lời gợi ý, trình đọc màn hình nghe Announcer */}
+        <SteerButton side={-1} active={f.rodSide === -1} cue={cue === -1} />
+        {/* hướng cá chạy bằng hình: nút cần bấm sáng lên; trình đọc màn hình nghe Announcer */}
         <span
           className="fight__dir"
           data-testid="fish-dir"
@@ -287,21 +424,24 @@ function FightBars() {
         >
           <FishDirIcon dir={f.fishDir} />
         </span>
-        <SteerButton side={1} active={f.rodSide === 1} />
+        <SteerButton side={1} active={f.rodSide === 1} cue={cue === 1} />
       </div>
     </div>
   )
 }
 
-/** Nút dòng cá: giữ để nghiêng cần, nhả ra cần về thẳng. */
-function SteerButton({ side, active }: { side: -1 | 1; active: boolean }) {
+/** Nút dòng cá: giữ để nghiêng cần, nhả ra cần về thẳng. `cue`: đây là nút cần bấm lúc này (viền sáng nhấp nháy). */
+function SteerButton({ side, active, cue }: { side: -1 | 1; active: boolean; cue: boolean }) {
   const release = () => steer(0)
+  const label = side < 0 ? tr('fight.steerLeft') : tr('fight.steerRight')
   return (
     <button
       type="button"
-      className={`ghost fight__steer-btn${active ? ' is-active' : ''}`}
+      className={`ghost fight__steer-btn${active ? ' is-active' : ''}${cue ? ' is-cue' : ''}`}
       data-testid={side < 0 ? 'steer-left' : 'steer-right'}
-      aria-label={side < 0 ? tr('fight.steerLeft') : tr('fight.steerRight')}
+      data-cue={cue ? 'on' : undefined}
+      aria-label={label}
+      title={label}
       aria-pressed={active}
       onPointerDown={(e) => {
         try {
@@ -320,15 +460,25 @@ function SteerButton({ side, active }: { side: -1 | 1; active: boolean }) {
   )
 }
 
-function Meter({ label, value, tone }: { label: string; value: number; tone: 'leaf' | 'primary' | 'alert' }) {
+/** Thanh đo có icon thay nhãn chữ; tên thanh nằm ở aria-label (trình đọc màn hình) và title (tooltip). */
+function Meter({ label, icon, value, tone }: { label: string; icon: ReactNode; value: number; tone: 'leaf' | 'primary' | 'alert' }) {
   return (
-    <div className="meter">
-      <span>{label}</span>
+    <div className="meter" title={label}>
+      <span className="meter__icon">{icon}</span>
       <span className="meter__track" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value * 100)}>
         <span className={`meter__fill meter__fill--${tone}`} style={{ width: `${Math.min(1, value) * 100}%` }} />
       </span>
     </div>
   )
+}
+
+/** Hình bên trái thông báo. */
+function ToastArt({ m }: { m: Toast }) {
+  if (m.icon === 'creature') return <IconCreature size={22} />
+  if (m.icon === 'trophy' || m.tone === 'ach') return <IconTrophy size={22} />
+  if (m.icon === 'quest') return <IconQuest size={22} />
+  if (m.tone === 'error') return <IconAlert size={22} />
+  return <IconInfo size={22} />
 }
 
 export function Toasts() {
@@ -340,16 +490,40 @@ export function Toasts() {
     <div className="toasts">
       <div className="toasts__live" aria-live="polite">
         {toasts.map((m) => (
-          <div key={m.id} className={`toast${m.tone === 'error' ? ' toast--error' : m.tone === 'ach' ? ' toast--ach' : ''}`} data-testid={m.tone === 'ach' ? 'toast-ach' : undefined}>
-            {m.text}
+          <div key={m.id} className={`toast${m.tone === 'error' ? ' toast--error' : m.tone === 'ach' ? ' toast--ach' : ''}`} data-testid={m.tone === 'ach' ? 'toast-ach' : undefined} data-icon={m.icon}>
+            <span className="toast__art">
+              <ToastArt m={m} />
+            </span>
+            {m.short && m.short !== m.text ? (
+              <>
+                <span className="toast__text" aria-hidden="true">
+                  {m.short}
+                </span>
+                <span className="sr-only">{m.text}</span>
+              </>
+            ) : (
+              <span className="toast__text">{m.text}</span>
+            )}
           </div>
         ))}
-        {err && <div className="toast toast--error">{err}</div>}
+        {err && (
+          <div className="toast toast--error">
+            <span className="toast__art">
+              <IconAlert size={22} />
+            </span>
+            <span className="toast__text">{err}</span>
+          </div>
+        )}
       </div>
       {/* lời hàng xóm: chỉ hiện trên màn hình, không đặt trong vùng aria-live để trình đọc màn hình không đọc chuyện phiếm */}
       {chat && (
         <div key={chat.id} className="npc-chat" data-testid="npc-chat">
-          <strong>{chat.who}:</strong> {chat.text}
+          <span className="toast__art">
+            <IconFace size={20} />
+          </span>
+          <span className="toast__text">
+            <strong className="npc-chat__who">{chat.who}:</strong> {chat.text}
+          </span>
         </div>
       )}
     </div>
