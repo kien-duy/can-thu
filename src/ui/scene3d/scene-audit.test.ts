@@ -52,6 +52,12 @@ describe('kiểm dựng cảnh 3D', () => {
     expect(collect(['corridor'])).toEqual([])
   })
 
+  it('phông xa (nhà, cây, núi, ruộng, dây điện) nằm ngoài khu chơi, không trên mặt hồ hay sông chảy tiếp', () => {
+    expect(collect(['distant'])).toEqual([])
+    // có kiểm thật: phông xa có trong danh sách, ở mọi địa điểm
+    for (const theme of THEMES) expect(auditScene(theme, 'open', 'low').items.filter((it) => it.distant).length, theme).toBeGreaterThan(50)
+  })
+
   it('vật cứng không đâm vào nhau (thân cây, đá, ghế, người, ô dù), hàng xóm không đi xuyên qua chúng', () => {
     expect(collect(['overlap', 'path'])).toEqual([])
   })

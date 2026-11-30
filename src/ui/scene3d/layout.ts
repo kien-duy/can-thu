@@ -15,7 +15,7 @@ export type Theme = 'fee_pond' | 'river' | 'mountain'
 
 /**
  * Chỗ được đặt (bài kiểm tra cảnh, scene3d/audit.ts): `land` trên đất cả bàn chân, `water` dưới nước (sen, đá
- * giữa hồ), `edge` sát mép nước bên nào cũng được (lau, cỏ ven bờ, đá bờ), `any` không kiểm (núi xa).
+ * giữa hồ), `edge` sát mép nước bên nào cũng được (lau, cỏ ven bờ, đá bờ), `any` không kiểm kiểu thường (phông xa, scene3d/backdrop.ts: luật riêng `distant` trong audit.ts).
  */
 export type PlaceClass = 'land' | 'water' | 'edge' | 'any'
 
@@ -45,7 +45,9 @@ function scatter(rng: Rng, n: number, f: (rng: Rng, i: number) => Spot) {
 
 /**
  * Bố cục gốc từ thời còn dựng bằng khối (giữ nguyên thứ tự gọi RNG để cây, núi, ô dù nằm đúng chỗ cũ).
- * far/side: cây bờ xa và hai bên; lotus: đám sen hồ dịch vụ; reeds: lau bờ sông; peaks: núi xa; umbrellas: ô dù bờ xa.
+ * far/side: cây bờ xa và hai bên; lotus: đám sen hồ dịch vụ; reeds: lau bờ sông; umbrellas: ô dù bờ xa.
+ * (Núi xa của hồ núi giờ ở phông xa, scene3d/backdrop.ts; không còn rút số ngẫu nhiên cho núi, mà sau núi cũng
+ * chỉ còn ô dù, hồ núi không có ô dù, nên các vật khác vẫn nằm đúng chỗ cũ.)
  */
 export function baseLayout(theme: Theme, density: number) {
   const rng = createRng(theme.length * 977 + 3)
@@ -61,7 +63,6 @@ export function baseLayout(theme: Theme, density: number) {
     }),
     lotus: scatter(rng, theme === 'fee_pond' ? 14 : 0, (r) => ({ x: -8 + r() * 5, z: -6 - r() * 8, h: 0.4 + r() * 0.4 })),
     reeds: scatter(rng, theme === 'river' ? Math.round(30 * density) : 0, (r, i) => ({ x: (i % 2 ? 1 : -1) * (4 + r() * 8), z: -1.5 - r() * 3, h: 0.6 + r() * 0.7 })),
-    peaks: scatter(rng, theme === 'mountain' ? 7 : 0, (r, i) => ({ x: -70 + i * 22 + r() * 8, z: -60 - r() * 20, h: 25 + r() * 25 })),
     // ô dù cắm trên bờ xa, giữa các chỗ ngồi của hàng xóm (trước đây z -27,5: chân ô đứng trên mặt nước)
     umbrellas: scatter(rng, theme === 'fee_pond' ? 6 : 0, (r, i) => ({ x: -20 + i * 8 + r(), z: -28.7, h: 2 })),
   }

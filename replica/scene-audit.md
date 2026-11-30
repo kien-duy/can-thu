@@ -14,7 +14,12 @@ npx vitest run src/ui/scene3d
 - `src/ui/scene3d/audit.ts` gom mọi vật trong cảnh (model cây cỏ đá, ô dù, cầu tre, cống, cọc, người chơi, ghế, thùng đá,
   hàng xóm, lối đi của hàng xóm, đường đi của trâu, nai, khỉ, vịt, ếch) và mỗi vật có chỗ được đặt:
   `land` (trên đất cả bàn chân), `water` (sen, cọc, trâu lội), `edge` (lau, đá bờ, nai uống nước, cống: sát mép nước,
-  bên nào cũng được), `any` (núi xa, không xét).
+  bên nào cũng được), `any` (phông xa, không xét đất/nước kiểu thường).
+- Phông xa quanh hồ (`src/ui/scene3d/backdrop.ts`: rặng cây, nhà ống, tháp nước, cột điện, ruộng, làng, mái đình, đồi
+  núi, thác, mây vắt núi, rào và xe máy sau lưng) vào bài kiểm tra với cờ `distant`: cả vòng chân phải nằm ngoài khu
+  chơi (khung bao các mảnh đất, x ±80, z -48..9), không trên mặt hồ, không trên sông chảy tiếp của bến sông (luật
+  `distant`). `backdrop.test.ts` kiểm thêm: tất định, máy yếu ít khối hơn và không mây, sau lưng người câu lùi quá
+  z = 14 (camera xoay xa nhất tới z ≈ 13,6), mặt đất nối dài và vòm trời trùm hết phông.
 - `src/ui/scene3d/scene-audit.test.ts` chạy cả 3 địa điểm × 5 kiểu chỗ ngồi × 3 mức đồ hoạ, xét: đúng chỗ, đúng độ cao
   (không lơ lửng, không lún quá mức cho phép), không đứng vắt qua bậc đất, không lấn hành lang dây và phao (cả vật lẫn
   đất), vật cứng không đâm vào nhau, hàng xóm đi lối sau lưng không xuyên qua gốc cây, đá, bụi.
@@ -50,3 +55,6 @@ thêm một ảnh với `?debug=scene` cho mỗi địa điểm. Soát:
 - [ ] Giao diện không che người: thông báo, khung phao, thanh hành động không đè lên người câu, hàng xóm, phao.
 - [ ] Ban đêm: phao, dây, người câu, đèn ô dù vẫn thấy; mặt nước không đen kịt.
 - [ ] Mép cảnh: ở góc rộng và lúc xoay camera không thấy rìa khối đất, rìa mặt nước.
+- [ ] Phông xa: xoay camera trái, phải, nhìn ngược về bờ, lùi xa và ngẩng cao nhất: không thấy khoảng trống, mép mặt đất
+      hay vòm trời; lớp càng xa càng nhạt, càng ngả màu chân trời; không gì của phông xa che phao, dây hay người câu.
+- [ ] Trời theo giờ và thời tiết: ngày, chiều tà (18h), đêm (21h), mưa, sương mù: chân trời, sương và phông xa cùng tông.

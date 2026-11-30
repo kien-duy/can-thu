@@ -20,6 +20,7 @@ import {
   type SceneLayout,
   shadowSize,
   type ShadowPose,
+  skyline,
   splash,
   surfaceY,
 } from '../game/crossSection'
@@ -144,6 +145,12 @@ function Shadow({ p, k, t, calm, testId }: { p: ShadowPose; k: number; t: number
 const pt = (x: number, y: number) => `${x.toFixed(1)} ${y.toFixed(1)}`
 const rad = (deg: number) => (deg * Math.PI) / 180
 
+/** Trộn hai màu hex (#rrggbb) theo t (0 = a, 1 = b). */
+function mixHex(a: string, b: string, t: number) {
+  const c = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16)
+  return `#${[0, 1, 2].map((i) => Math.round(c(a, i) + (c(b, i) - c(a, i)) * t).toString(16).padStart(2, '0')).join('')}`
+}
+
 export function CrossSection() {
   const phase = useGame((s) => s.game.phase)
   const bite = useGame((s) => s.game.bite)
@@ -171,6 +178,7 @@ export function CrossSection() {
   // đồ trang trí: chỉ đổi màu, không đổi gì trong sim
   const look = useMemo(() => lookOf(player), [player])
   const { k, waterY } = l
+  const far = useMemo(() => skyline(loc.theme), [loc.theme])
 
   const sinceResult = result && resultSeen.result === result ? Math.max(0, t - resultSeen.at) : 1e9
   const resultAt = t - sinceResult
@@ -350,8 +358,13 @@ export function CrossSection() {
           </filter>
         </defs>
 
-        {/* trời, hàng cây bờ xa */}
+        {/* trời, phông xa (đồi núi, mái nhà theo địa điểm), hàng cây bờ xa */}
         <rect x="0" y="0" width={w} height={waterY} fill="url(#cs-sky)" />
+        <g data-testid="skyline-2d" data-theme={loc.theme}>
+          {far.map((layer, i) => (
+            <path key={i} d={`M0 ${waterY} ${layer.pts.map(([u, v]) => `L${pt(u * w, waterY - v * k)}`).join(' ')} L${w} ${waterY} Z`} fill={mixHex(mood.skyLow, mood.trees, layer.tone)} />
+          ))}
+        </g>
         <path
           d={`M${l.bankX} ${waterY} ${Array.from({ length: 14 }, (_, i) => {
             const x = l.bankX + ((w - l.bankX) * (i + 0.5)) / 14

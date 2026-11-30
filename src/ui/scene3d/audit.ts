@@ -10,6 +10,7 @@
  */
 import { CREATURES, LOCATIONS } from '../../content'
 import type { Quality } from '../../game/prefs'
+import { backdropOf, footprints, inPlay, inPolygon } from './backdrop'
 import { BRIDGE, baseLayout, CORRIDOR, CULVERT, densityOf, footprint, ICE_BOX, isRock, type PlaceClass, type Placement, sceneryModels, seatModels, solidRadius, STAKE_H, STAKE_Y, STAKES, type Theme } from './layout'
 import { NPC_LANE_Z, NPC_SPOTS, NPC_STOOL, OFFSTAGE_X, PLAYER_FEET, PLAYER_STOOL, PLAYER_STOOL_LEGS } from './people'
 import { FAR_BANK_Y, groundAt, NEAR_BANK_Y, type SeatKind, shoreDistance, WATER_Y } from './terrain'
@@ -36,7 +37,8 @@ const PERSON_R = 0.3
  * cứng (thân cây, đá, người, ghế) để xét đâm vào nhau, 0 = mềm (cỏ, sen, lau) không xét; embed: được lún sâu
  * chừng này (đá vùi một phần); reach: thay EDGE_REACH; noY: không xét độ cao (sàn cầu, ếch đang nhảy);
  * walker: điểm trên lối đi của người (xét không đi xuyên vật cứng); person: thân người (lối đi không xét va);
- * block: vật mềm nhưng người không đi xuyên qua được (bụi cây); inland: trên bờ và cách mép nước ít nhất chừng này (m).
+ * block: vật mềm nhưng người không đi xuyên qua được (bụi cây); inland: trên bờ và cách mép nước ít nhất chừng này (m);
+ * distant: khối của phông xa (scene3d/backdrop.ts, cls 'any'): phải nằm ngoài khu chơi, không trên mặt hồ hay sông.
  */
 export type AuditItem = {
   name: string
@@ -53,9 +55,10 @@ export type AuditItem = {
   person?: boolean
   block?: number
   inland?: number
+  distant?: boolean
 }
 
-export type Violation = { item: AuditItem; rule: 'land' | 'water' | 'edge' | 'height' | 'corridor' | 'overlap' | 'path' | 'inland'; message: string }
+export type Violation = { item: AuditItem; rule: 'land' | 'water' | 'edge' | 'height' | 'corridor' | 'overlap' | 'path' | 'inland' | 'distant'; message: string }
 
 // ---------------------------------------------------------------- model → chỗ được đặt (bán kính chân: footprint trong layout.ts)
 
@@ -150,6 +153,9 @@ export function sceneItems(theme: Theme, seat: SeatKind, quality: Quality): Audi
   })
   for (let x = -OFFSTAGE_X; x <= OFFSTAGE_X; x += 0.5) out.push({ name: `neighbour lane (x=${x})`, x, y: FAR_BANK_Y, z: NPC_LANE_Z, r: 0.12, cls: 'land', walker: true })
 
+  // phông xa: nhà, cây, núi, ruộng, dây điện ở ngoài khu chơi (không xét độ cao, xét không nằm trên nước)
+  for (const p of footprints(backdropOf(theme, quality))) out.push({ name: `backdrop ${p.name}`, x: p.x, y: 0, z: p.z, r: p.r, cls: 'any', distant: true })
+
   // thú ghé qua: lấy mẫu dọc đường đi
   for (const w of walkersOf(theme)) {
     const rule = WALKER_RULES[w]
@@ -191,7 +197,22 @@ function waterHeightProblem(it: AuditItem) {
 export function auditItems(theme: Theme, seat: SeatKind, items: AuditItem[]): Violation[] {
   const v: Violation[] = []
   const bad = (item: AuditItem, rule: Violation['rule'], why: string) => v.push({ item, rule, message: `${item.name} at ${at(item.x, item.z)}: ${why}` })
+  const reaches = backdropOf(theme, 'high').water
   for (const it of items) {
+    if (it.distant) {
+      // phông xa: cả vòng chân ngoài khu chơi (sau bờ xa, ngoài hai bên, sau lưng), không trên mặt hồ, không trên sông chảy tiếp
+      for (const [x, z] of ring(it)) {
+        const lake = inPlay(x, z) && groundAt(theme, x, z, seat).kind === 'water'
+        if (lake || reaches.some((r) => inPolygon(r, x, z))) {
+          bad(it, 'distant', `distant scenery must not stand on the ${lake ? 'lake' : 'river'} water, but ${at(x, z)} is water`)
+          break
+        }
+        if (inPlay(x, z)) {
+          bad(it, 'distant', `distant scenery must stay outside the playable area (beyond the far bank, the side banks or behind the angler), but ${at(x, z)} is inside it`)
+          break
+        }
+      }
+    }
     if (it.cls === 'any') continue
     const pts = ring(it)
     const grounds = pts.map(([x, z]) => groundAt(theme, x, z, seat))

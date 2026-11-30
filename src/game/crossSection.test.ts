@@ -13,6 +13,7 @@ import {
   GENERIC_SIZE,
   hookedShadow,
   moodFor,
+  skyline,
   peckAt,
   ringsAt,
   sceneLayout,
@@ -226,5 +227,28 @@ describe('mặt cắt 2D trên điện thoại cầm dọc', () => {
       expect(p.seatX).toBeGreaterThan(0)
       expect(p.bottomY).toBeGreaterThan(p.waterY)
     }
+  })
+})
+
+describe('phông xa trên trời của mặt cắt 2D', () => {
+  it('mỗi địa điểm một kiểu bóng phông xa, tất định, nằm gọn trong bề ngang và thấp hơn nửa trời', () => {
+    for (const theme of ['fee_pond', 'river', 'mountain'] as const) {
+      const layers = skyline(theme)
+      expect(layers).toEqual(skyline(theme))
+      expect(layers.length).toBeGreaterThanOrEqual(2)
+      for (const l of layers) {
+        expect(l.tone).toBeGreaterThan(0)
+        expect(l.tone).toBeLessThan(1)
+        for (const [u, v] of l.pts) {
+          expect(u).toBeGreaterThanOrEqual(-0.05)
+          expect(u).toBeLessThanOrEqual(1.15)
+          expect(v).toBeGreaterThanOrEqual(0)
+          expect(v).toBeLessThanOrEqual(120)
+        }
+      }
+    }
+    // hồ núi cao hơn hẳn đồi của hai địa điểm kia
+    const top = (t: 'fee_pond' | 'river' | 'mountain') => Math.max(...skyline(t)[0]!.pts.map((p) => p[1]))
+    expect(top('mountain')).toBeGreaterThan(top('river') * 1.8)
   })
 })

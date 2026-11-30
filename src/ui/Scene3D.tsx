@@ -6,7 +6,7 @@
  * nguồn ghi trong ASSETS.md); cần, dây, phao, ô dù, cầu tre, thú nhỏ vẫn dựng bằng khối. Model tải hỏng thì nhóm đó
  * quay về hình khối cũ bên dưới.
  */
-import { Sky, Stars } from '@react-three/drei'
+import { Stars } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { lazy, type ReactNode, type RefObject, Suspense, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -25,6 +25,9 @@ import { waitStatus } from '../sim/game'
 import { createRng } from '../sim/rng'
 import { seatOf } from '../sim/seat'
 import { localHour } from '../sim/world'
+import { riverReaches, skyPalette, type SkyPalette } from './scene3d/backdrop'
+import { SkyAndBackdrop } from './scene3d/backdrop3d'
+import { reachGeometry } from './scene3d/backdropMesh'
 import { AnimalModel, type AnimalAction, isAnimal, ModelBoundary, ModelGroups, ModelSet } from './scene3d/kit'
 import { BRIDGE, baseLayout, CULVERT, densityOf, ICE_BOX, type Placement, ROD, sceneryModels, seatModels, STAKE_H, STAKE_Y, STAKES, type Theme } from './scene3d/layout'
 import type { ModelId } from './scene3d/models'
@@ -94,7 +97,7 @@ const waterFrag = /* glsl */ `
   }
 `
 
-function Water({ theme, hour, quality }: { theme: Theme; hour: number; quality: Quality }) {
+function Water({ theme, hour, quality, palette }: { theme: Theme; hour: number; quality: Quality; palette: SkyPalette }) {
   const t = THEME[theme]
   const uniforms = useMemo(
     () => ({
@@ -102,21 +105,32 @@ function Water({ theme, hour, quality }: { theme: Theme; hour: number; quality: 
       uFlow: { value: theme === 'river' ? 1 : 0 },
       uDeep: { value: new THREE.Color(t.deep) },
       uShallow: { value: new THREE.Color(t.shallow) },
-      uSky: { value: new THREE.Color(isNight(hour) ? '#1b2c35' : t.fog) },
+      // mặt nước phản chiếu chân trời (cùng màu sương, scene3d/backdrop.ts)
+      uSky: { value: new THREE.Color(isNight(hour) ? '#1b2c35' : palette.horizon) },
       uSunDir: { value: new THREE.Vector3(...sunPosition(hour)).normalize() },
       uNight: { value: isNight(hour) ? 1 : 0 },
     }),
-    [t, theme, hour],
+    [t, theme, hour, palette],
   )
+  // bến sông: sông chảy tiếp ra ngoài khu chơi, uốn đi hai phía (cùng shader, ít đỉnh)
+  const reach = useMemo(() => reachGeometry(riverReaches(theme)), [theme])
+  useEffect(() => () => reach?.dispose(), [reach])
   useFrame(({ clock }) => {
     uniforms.uTime.value = clock.elapsedTime
   })
   const segs = quality === 'low' ? 24 : quality === 'medium' ? 64 : 128
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -25]}>
-      <planeGeometry args={[160, 70, segs, segs / 2]} />
-      <shaderMaterial vertexShader={waterVert} fragmentShader={waterFrag} uniforms={uniforms} />
-    </mesh>
+    <>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -25]}>
+        <planeGeometry args={[160, 70, segs, segs / 2]} />
+        <shaderMaterial vertexShader={waterVert} fragmentShader={waterFrag} uniforms={uniforms} />
+      </mesh>
+      {reach && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} geometry={reach}>
+          <shaderMaterial vertexShader={waterVert} fragmentShader={waterFrag} uniforms={uniforms} />
+        </mesh>
+      )}
+    </>
   )
 }
 
@@ -223,7 +237,7 @@ function Ground({ theme, seat }: { theme: Theme; seat: SeatKind }) {
 }
 
 function Scenery({ theme, quality, night, seat }: { theme: Theme; quality: Quality; night: boolean; seat: SeatKind }) {
-  // núi xa, ô dù vẫn dựng bằng khối; cây cỏ đá là model (scene3d/layout.ts)
+  // ô dù vẫn dựng bằng khối; cây cỏ đá là model (scene3d/layout.ts); núi xa, phông xa ở scene3d/backdrop.ts
   const items = useMemo(() => baseLayout(theme, densityOf(quality)), [theme, quality])
   const models = useMemo(() => sceneryModels(theme, quality, seat), [theme, quality, seat])
   return (
@@ -234,12 +248,6 @@ function Scenery({ theme, quality, night, seat }: { theme: Theme; quality: Quali
         <meshStandardMaterial color="#1D5C73" />
       </mesh>
       <ModelGroups items={models} theme={theme} fallback={primitiveFor} />
-      {items.peaks.map((p, i) => (
-        <mesh key={`p${i}`} position={[p.x, p.h / 2 - 1, p.z]}>
-          <coneGeometry args={[p.h * 0.7, p.h, 6]} />
-          <meshStandardMaterial color={i % 2 ? '#5d7a66' : '#6f8a78'} flatShading />
-        </mesh>
-      ))}
       {items.umbrellas.map((p, i) => (
         <group key={`u${i}`} position={[p.x, FAR_BANK_Y, p.z]}>
           <mesh position={[0, 1, 0]}>
@@ -1023,8 +1031,10 @@ export function Scene3D() {
   const covered = useGame((s) => s.panel !== null || s.shiftOver || !s.session) // có bảng che: vẽ thưa lại
   const weather = useGame((s) => s.session?.weather.kind ?? 'sunny')
   const night = isNight(hour)
-  const fogColour = night ? '#16242e' : THEME[theme].fog
-  const fogFar = weather === 'fog' || (theme === 'mountain' && hour < 8) ? 45 : 120
+  // trời, sương theo giờ và thời tiết (cùng cách chia ngày/hoàng hôn/đêm với mặt cắt 2D)
+  const palette = useMemo(() => skyPalette(theme, hour, weather), [theme, hour, weather])
+  const sunDir = useMemo(() => sunPosition(night ? 12 : hour), [night, hour])
+  const grey = weather !== 'sunny'
   const rodRoot = useRef<THREE.Group>(null)
   return (
     <Canvas
@@ -1035,24 +1045,24 @@ export function Scene3D() {
       frameloop={covered ? 'demand' : 'always'}
       gl={{ antialias: quality !== 'low', powerPreference: quality === 'low' ? 'low-power' : 'default' }}
     >
-      {night ? (
+      <color attach="background" args={[palette.horizon]} />
+      {night && (
         <>
-          <color attach="background" args={['#0b1620']} />
-          <Stars radius={150} depth={40} count={quality === 'low' ? 800 : 2500} factor={4} fade />
-          <mesh position={[-40, 35, -120]}>
-            <sphereGeometry args={[4, 16, 12]} />
-            <meshBasicMaterial color="#f3efd8" />
+          {/* sao, trăng ở sau dãy núi xa nhất (phông xa tới ~380 m), trong vòm trời */}
+          {!grey && <Stars radius={400} depth={30} count={quality === 'low' ? 800 : 2500} factor={10} fade />}
+          <mesh position={[-120, 190, -380]}>
+            <sphereGeometry args={[13, 16, 12]} />
+            <meshBasicMaterial color="#f3efd8" fog={false} />
           </mesh>
           <pointLight position={[-40, 35, -60]} intensity={0.6} distance={400} decay={0} color="#c8d4ff" />
         </>
-      ) : (
-        <Sky sunPosition={sunPosition(hour)} turbidity={weather === 'cloudy' || weather === 'rain' ? 12 : 6} rayleigh={1.2} />
       )}
-      <hemisphereLight args={[night ? '#4a5a80' : '#dfe9ee', '#3f6b3a', night ? 0.5 : 0.8]} />
-      <directionalLight position={sunPosition(night ? 12 : hour)} intensity={night ? 0.25 : 1.6} castShadow={quality === 'high'} />
-      <ambientLight intensity={night ? 0.15 : 0.35} />
-      <fog attach="fog" args={[fogColour, 25, fogFar]} />
-      <Water theme={theme} hour={hour} quality={quality} />
+      <SkyAndBackdrop theme={theme} quality={quality} palette={palette} sunDir={sunDir} ground={THEME[theme].ground} bank="#6b5a40" />
+      <hemisphereLight args={[night ? '#4a5a80' : palette.horizon, '#3f6b3a', night ? 0.5 : 0.8]} />
+      <directionalLight position={sunDir} intensity={night ? 0.25 : grey ? 1.15 : palette.phase === 'dusk' ? 1.3 : 1.6} color={night ? '#ffffff' : palette.sunColour} castShadow={quality === 'high'} />
+      <ambientLight intensity={night ? 0.15 : grey ? 0.42 : 0.35} />
+      <fog attach="fog" args={[palette.horizon, palette.fogNear, palette.fogFar]} />
+      <Water theme={theme} hour={hour} quality={quality} palette={palette} />
       <Scenery theme={theme} quality={quality} night={night} seat={seatKind} />
       <SeatProps kind={seatKind} theme={theme} />
       <Neighbours3D theme={theme} quality={quality} />
