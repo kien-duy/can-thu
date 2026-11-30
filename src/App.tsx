@@ -12,6 +12,7 @@ import { CrossSection } from './ui/CrossSection'
 import { useGameLoop, useKeyboard } from './ui/controls'
 import { FightPad } from './ui/FightPad'
 import { FloatView } from './ui/FloatView'
+import { IconBook, IconCube, IconExit, IconMap, IconMore, IconOffice, IconOrbit, IconPodium, IconPrep, IconQuest, IconSeat, IconSection, IconShop, IconSliders, IconTrophy, IconUser, IconWide } from './ui/icons'
 import { Handbook } from './ui/Handbook'
 import { ActionBar, NotifyPrompt, StatusCard, Toasts, UpdateToast } from './ui/Hud'
 import { LakeMap } from './ui/LakeMap'
@@ -135,37 +136,48 @@ export function App() {
       <header className="topbar" ref={topbarRef}>
         <StatusCard />
         <nav className="topbar__actions" aria-label={t('app.menu')}>
-          <button type="button" className="ghost" onClick={() => open('tray')} data-testid="open-tray">
-            {t('app.prep')}
+          <button type="button" className="ghost ico-btn" onClick={() => open('tray')} data-testid="open-tray">
+            <IconPrep />
+            <span className="ico-btn__label">{t('app.prep')}</span>
           </button>
-          <button type="button" className="ghost" onClick={() => open('handbook')} data-testid="open-handbook">
-            {t('app.handbook')}
+          <button type="button" className="ghost ico-btn" onClick={() => open('handbook')} data-testid="open-handbook">
+            <IconBook />
+            <span className="ico-btn__label">{t('app.handbook')}</span>
           </button>
-          <button type="button" className="ghost" onClick={() => open('quests')} data-testid="open-quests">
-            {t('app.quests')}
+          <button type="button" className="ghost ico-btn" onClick={() => open('quests')} data-testid="open-quests">
+            <IconQuest />
+            <span className="ico-btn__label">{t('app.quests')}</span>
             {claimable > 0 && (
               <span className="badge" aria-label={t('app.claimable', { n: claimable })}>
                 {claimable}
               </span>
             )}
           </button>
-          <button type="button" className="ghost" onClick={() => open('shop')} data-testid="open-shop">
-            {t('app.shop')}
+          <button type="button" className="ghost ico-btn" onClick={() => open('shop')} data-testid="open-shop">
+            <IconShop />
+            <span className="ico-btn__label">{t('app.shop')}</span>
           </button>
           <details className="more">
-            <summary className="ghost" data-testid="more">{t('app.more')}</summary>
-            <div className="more__menu card" onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')}>
+            <summary className="ghost ico-btn" data-testid="more">
+              <IconMore />
+              <span className="ico-btn__label">{t('app.more')}</span>
+            </summary>
+            {/* ba nhóm: cảnh và góc nhìn; tiến độ; cài đặt và tài khoản. Kết thúc ca để riêng cuối cùng */}
+            <div className="more__menu card ico-menu" onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')}>
               {inShift && (
                 <button type="button" className="ghost" data-testid="open-map" onClick={() => open('map')}>
-                  {t('app.map')}
+                  <IconMap />
+                  <span>{t('app.map')}</span>
                 </button>
               )}
               <button type="button" className="ghost" onClick={() => useGame.getState().setView(view === '3d' ? 'office' : '3d')}>
-                {view === '3d' ? t('app.office') : scene === '2d' ? t('app.view2d') : t('app.view3d')}
+                {view === '3d' ? <IconOffice /> : scene === '2d' ? <IconSection /> : <IconCube />}
+                <span>{view === '3d' ? t('app.office') : scene === '2d' ? t('app.view2d') : t('app.view3d')}</span>
               </button>
               {scene3d && (
                 <button type="button" className="ghost" onClick={() => useGame.getState().setPrefs({ wide: !wide })}>
-                  {wide ? t('app.seatCam') : t('app.wideCam')}
+                  {wide ? <IconSeat /> : <IconWide />}
+                  <span>{wide ? t('app.seatCam') : t('app.wideCam')}</span>
                 </button>
               )}
               {scene3d && (
@@ -177,26 +189,35 @@ export function App() {
                   disabled={!orbitAllowed(phase)}
                   onClick={() => useCamView.getState().viewAngler()}
                 >
-                  {t('app.viewAngler')}
+                  <IconOrbit />
+                  <span>{t('app.viewAngler')}</span>
                 </button>
               )}
-              {inShift && (
-                <button type="button" className="ghost" data-testid="end-shift" onClick={() => useGame.getState().endShiftEarly()}>
-                  {paidShift ? t('app.endEarly') : t('app.goHome')}
-                </button>
-              )}
+              <hr className="ico-sep" />
               <button type="button" className="ghost" data-testid="open-achievements" onClick={() => open('achievements')}>
-                {t('app.achievements')}
+                <IconTrophy />
+                <span>{t('app.achievements')}</span>
               </button>
               <button type="button" className="ghost" data-testid="open-leaderboard" onClick={() => open('leaderboard')}>
-                {t('app.leaderboard')}
+                <IconPodium />
+                <span>{t('app.leaderboard')}</span>
               </button>
+              <hr className="ico-sep" />
               <button type="button" className="ghost" data-testid="open-settings" onClick={() => open('settings')}>
-                {t('app.settings')}
+                <IconSliders />
+                <span>{t('app.settings')}</span>
               </button>
               <button type="button" className="ghost" data-testid="open-account" onClick={() => open('account')}>
-                {t('app.account')}
+                <IconUser />
+                <span>{t('app.account')}</span>
               </button>
+              {inShift && <hr className="ico-sep" />}
+              {inShift && (
+                <button type="button" className="ghost" data-testid="end-shift" onClick={() => useGame.getState().endShiftEarly()}>
+                  <IconExit />
+                  <span>{paidShift ? t('app.endEarly') : t('app.goHome')}</span>
+                </button>
+              )}
             </div>
           </details>
         </nav>

@@ -5,6 +5,9 @@ import * as C from '../game/cosmetics'
 import * as P from '../game/player'
 import { useGame } from '../game/store'
 import { nm, t as tr, tc, useT, xu } from '../i18n'
+import { AxisStats, GearArt, GearStats } from './gearView'
+import { CosmeticArt, IconCheck, IconLock, IngredientArt } from './icons'
+import { Chip, ItemRow } from './ItemRow'
 import { Sheet, Tabs } from './Sheet'
 
 type Tab = 'gear' | 'bait' | 'looks'
@@ -40,50 +43,65 @@ export function Shop() {
         groups.map((g) => (
           <section key={g.kind}>
             <h3>{g.title}</h3>
-            <ul className="choice-list">
+            <ul className="choice-list ico-list">
               {g.items.map((i) => {
                 const owned = player.owned[g.kind].includes(i.id)
                 const locked = P.levelOf(player.xp) < i.minLevel
                 const risk = owned ? null : P.shopRisk(player, g.kind, i.id)
                 const riskId = `shop-risk-${i.id}`
                 return (
-                  <li key={i.id} className="shop-item">
-                    <div>
-                      <strong>{nm(i)}</strong>
-                      <div className="muted small">{tc(i, 'note')}</div>
-                      {risk && (
-                        <div className="warn small" role="note" id={riskId} data-testid={riskId}>
+                  <ItemRow
+                    key={i.id}
+                    art={<GearArt kind={g.kind} item={i} checked={owned} />}
+                    title={nm(i)}
+                    meta={<GearStats kind={g.kind} item={i} />}
+                    note={tc(i, 'note')}
+                    extra={
+                      risk && (
+                        <div className="warn small ico-row__extra" role="note" id={riskId} data-testid={riskId}>
                           {risk}
                         </div>
-                      )}
-                    </div>
-                    {owned ? (
-                      <span className="muted">{t('shop.owned')}</span>
-                    ) : locked ? (
-                      <span className="muted">{t('hud.level', { n: i.minLevel })}</span>
-                    ) : (
-                      <button type="button" className="primary" disabled={player.coins < i.priceXu} aria-describedby={risk ? riskId : undefined} onClick={() => buy((p) => P.buyGear(p, g.kind, i.id), nm(i).toLowerCase())}>
-                        {xu(i.priceXu)}
-                      </button>
-                    )}
-                  </li>
+                      )
+                    }
+                    action={
+                      owned ? (
+                        <span className="ico-state good">
+                          <IconCheck size={16} />
+                          {t('shop.owned')}
+                        </span>
+                      ) : locked ? (
+                        <span className="ico-state muted">
+                          <IconLock size={16} />
+                          {t('hud.level', { n: i.minLevel })}
+                        </span>
+                      ) : (
+                        <button type="button" className="primary" disabled={player.coins < i.priceXu} aria-describedby={risk ? riskId : undefined} onClick={() => buy((p) => P.buyGear(p, g.kind, i.id), nm(i).toLowerCase())}>
+                          {xu(i.priceXu)}
+                        </button>
+                      )
+                    }
+                  />
                 )
               })}
             </ul>
           </section>
         ))}
       {tab === 'bait' && (
-        <ul className="choice-list">
+        <ul className="choice-list ico-list">
           {BAIT.ingredients.map((i) => (
-            <li key={i.id} className="shop-item">
-              <div>
-                <strong>{nm(i)}</strong> <span className="muted small">· {t('shop.stock', { n: player.stock[i.id] ?? 0 })}</span>
-                <div className="muted small">{tc(i, 'note')}</div>
-              </div>
-              <button type="button" className="primary" disabled={player.coins < i.packXu} onClick={() => buy((p) => P.buyIngredient(p, i.id), t('shop.scoopsOf', { n: i.packScoops, name: nm(i).toLowerCase() }))}>
-                +{i.packScoops} · {xu(i.packXu)}
-              </button>
-            </li>
+            <ItemRow
+              key={i.id}
+              art={<IngredientArt id={i.id} />}
+              title={nm(i)}
+              badge={<Chip tone={(player.stock[i.id] ?? 0) > 0 ? undefined : 'muted'}>{t('shop.stock', { n: player.stock[i.id] ?? 0 })}</Chip>}
+              meta={<AxisStats axes={i.axes} />}
+              note={tc(i, 'note')}
+              action={
+                <button type="button" className="primary" disabled={player.coins < i.packXu} onClick={() => buy((p) => P.buyIngredient(p, i.id), t('shop.scoopsOf', { n: i.packScoops, name: nm(i).toLowerCase() }))}>
+                  +{i.packScoops} · {xu(i.packXu)}
+                </button>
+              }
+            />
           ))}
         </ul>
       )}
@@ -114,66 +132,58 @@ function Looks() {
       {C.SLOTS.map((slot) => (
         <section key={slot}>
           <h3>{C.slotLabel(slot)}</h3>
-          <ul className="choice-list">
+          <ul className="choice-list ico-list">
             {COSMETICS.filter((c) => c.slot === slot).map((c) => {
               const owned = player.cosmetics.owned.includes(c.id)
               const on = owned && player.cosmetics.equipped[slot] === c.id
               const from = c.priceXu === undefined ? rewardOf(c.id) : null
               return (
-                <li key={c.id} className="shop-item" data-testid={`cosmetic-${c.id}`} data-owned={owned ? 'yes' : 'no'} data-equipped={on ? 'yes' : 'no'}>
-                  <Swatch id={c.id} />
-                  <div className="shop-item__body">
-                    <strong>{nm(c)}</strong>
-                    <div className="muted small">{tc(c, 'note')}</div>
-                    {!owned && from && <div className="small ach-reward">{t('shop.unlockBy', { from })}</div>}
-                  </div>
-                  {owned ? (
-                    <button
-                      type="button"
-                      className={on ? 'primary' : 'ghost'}
-                      aria-pressed={on}
-                      data-testid={`cosmetic-use-${c.id}`}
-                      onClick={() => {
-                        if (apply((p) => C.equipCosmetic(p, slot, on ? null : c.id))) toast(on ? t('shop.unequipped', { name: nm(c).toLowerCase() }) : t('shop.equipped', { name: nm(c).toLowerCase() }))
-                      }}
-                    >
-                      {on ? t('shop.inUse') : t('shop.use')}
-                    </button>
-                  ) : c.priceXu !== undefined ? (
-                    <button
-                      type="button"
-                      className="primary"
-                      disabled={player.coins < c.priceXu}
-                      data-testid={`cosmetic-buy-${c.id}`}
-                      onClick={() => {
-                        if (apply((p) => C.buyCosmetic(p, c.id))) toast(t('shop.boughtUsing', { name: nm(c).toLowerCase() }))
-                      }}
-                    >
-                      {xu(c.priceXu)}
-                    </button>
-                  ) : (
-                    <span className="muted small">{t('shop.locked')}</span>
-                  )}
-                </li>
+                <ItemRow
+                  key={c.id}
+                  testId={`cosmetic-${c.id}`}
+                  data={{ 'data-owned': owned ? 'yes' : 'no', 'data-equipped': on ? 'yes' : 'no' }}
+                  art={<CosmeticArt c={c} checked={on} />}
+                  title={nm(c)}
+                  meta={!owned && from ? <span className="small ach-reward">{t('shop.unlockBy', { from })}</span> : owned && !on ? <Chip tone="good">{t('shop.owned')}</Chip> : undefined}
+                  note={tc(c, 'note')}
+                  action={
+                    owned ? (
+                      <button
+                        type="button"
+                        className={on ? 'primary' : 'ghost'}
+                        aria-pressed={on}
+                        data-testid={`cosmetic-use-${c.id}`}
+                        onClick={() => {
+                          if (apply((p) => C.equipCosmetic(p, slot, on ? null : c.id))) toast(on ? t('shop.unequipped', { name: nm(c).toLowerCase() }) : t('shop.equipped', { name: nm(c).toLowerCase() }))
+                        }}
+                      >
+                        {on ? t('shop.inUse') : t('shop.use')}
+                      </button>
+                    ) : c.priceXu !== undefined ? (
+                      <button
+                        type="button"
+                        className="primary"
+                        disabled={player.coins < c.priceXu}
+                        data-testid={`cosmetic-buy-${c.id}`}
+                        onClick={() => {
+                          if (apply((p) => C.buyCosmetic(p, c.id))) toast(t('shop.boughtUsing', { name: nm(c).toLowerCase() }))
+                        }}
+                      >
+                        {xu(c.priceXu)}
+                      </button>
+                    ) : (
+                      <span className="ico-state muted small">
+                        <IconLock size={16} />
+                        {t('shop.locked')}
+                      </span>
+                    )
+                  }
+                />
               )
             })}
           </ul>
         </section>
       ))}
     </>
-  )
-}
-
-/** Ô màu nhỏ xem trước món đồ. */
-function Swatch({ id }: { id: string }) {
-  const c = C.cosmeticOf(id)
-  if (!c) return null
-  const colours = c.colours ?? (c.slot === 'outfit' ? [c.hat!, c.shirt!] : [c.colour!, c.stripe ?? c.colour!])
-  return (
-    <span className="swatch" aria-hidden="true">
-      {colours.map((col, i) => (
-        <span key={i} style={{ background: col }} />
-      ))}
-    </span>
   )
 }

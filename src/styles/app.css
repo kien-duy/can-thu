@@ -1667,3 +1667,322 @@ button:focus-visible {
 .sheet [data-testid='board-profile'] > .ghost {
   justify-self: start;
 }
+
+/* ---------------------------------------------------------------- Icon và hình món đồ (src/ui/icons, ItemRow.tsx) */
+
+.ico {
+  flex: none;
+  display: block;
+}
+
+/* Thanh menu trên: icon cạnh chữ; điện thoại dọc: icon to, chữ nhỏ bên dưới */
+.topbar__actions .ico-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+@media (max-width: 640px) {
+  .topbar__actions .ico-btn {
+    flex-direction: column;
+    gap: 1px;
+    padding: 3px 2px;
+    font-size: 11px;
+    line-height: 1.15;
+  }
+  .topbar__actions .ico-btn .ico {
+    width: 22px;
+    height: 22px;
+  }
+  .ico-btn__label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* Menu Thêm: icon đầu dòng, đường kẻ chia nhóm */
+.ico-menu .ghost {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+.ico-menu .ghost .ico {
+  color: var(--text-muted);
+}
+.ico-sep {
+  margin: 2px 6px;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--text-muted) 30%, transparent);
+}
+
+/* Ô hình món đồ, dấu tick khi đã có / đang lắp */
+.ico-tile {
+  position: relative;
+  flex: none;
+  display: inline-block;
+  padding: 3px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--water) 9%, var(--bg));
+  color: var(--text);
+}
+.ico-tile > svg {
+  display: block;
+}
+.ico-tile__tick {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: var(--leaf);
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+/* Dòng món đồ: hình | tên + chỉ số | ⓘ | nút */
+.ico-list {
+  gap: 8px;
+}
+.ico-row {
+  background: var(--surface);
+  border: 2px solid transparent;
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.ico-row.is-active {
+  border-color: var(--primary);
+}
+.ico-row__main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ico-row__pick {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.ico-row__text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.ico-row__title {
+  font-size: 15px;
+  line-height: 1.25;
+}
+.ico-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.ico-row__action {
+  flex: none;
+}
+.ico-row__note {
+  margin: 6px 0 0 56px;
+  line-height: 1.45;
+}
+.ico-row__extra {
+  display: block;
+  margin: 4px 0 0 56px;
+}
+.ico-info {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-muted);
+}
+.ico-info[aria-expanded='true'] {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text-muted) 16%, transparent);
+}
+@media (pointer: coarse), (max-width: 640px) {
+  .ico-info {
+    width: 44px;
+    height: 44px;
+  }
+  .ico-row__pick {
+    min-height: 44px;
+  }
+}
+
+/* Chỉ số dạng thanh ngắn */
+.ico-stat {
+  --ico-fill: var(--water);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.ico-stat__track {
+  display: block;
+  width: 42px;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--text-muted) 22%, transparent);
+}
+.ico-stat__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ico-fill);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .ico-stat {
+    --ico-fill: #6fb3c9;
+  }
+}
+:root[data-theme='dark'] .ico-stat {
+  --ico-fill: #6fb3c9;
+}
+
+/* Nhãn viên nhỏ */
+.ico-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-muted) 13%, transparent);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.ico-chip--good {
+  color: var(--leaf);
+}
+.ico-chip--muted {
+  color: var(--text-muted);
+}
+.ico-chip--glyph {
+  padding-left: 4px;
+}
+.ico-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.ico-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.ico-cell .ico-row__note {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* Nhiệm vụ: thanh tiến độ; nút Nhận xám khi chưa nhận được, nổi bật khi nhận được */
+.quest {
+  border: 2px solid transparent;
+}
+.quest--ready {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 7%, var(--surface));
+}
+.quest--claimed {
+  opacity: 0.75;
+}
+.quest__progress {
+  margin: 6px 0 4px;
+  max-width: 260px;
+}
+.quest__reward {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted);
+}
+.quest__claim {
+  flex: none;
+  white-space: nowrap;
+}
+.quest__claim--off,
+.quest__claim--off:disabled {
+  border: 1px dashed color-mix(in srgb, var(--text-muted) 55%, transparent);
+  border-radius: 999px;
+  padding: 8px 16px;
+  background: color-mix(in srgb, var(--text-muted) 12%, var(--surface));
+  color: var(--text-muted);
+  font-weight: 600;
+  opacity: 1;
+  cursor: not-allowed;
+}
+.quest__claim.primary {
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 45%, transparent);
+  animation: ico-pulse 1.8s ease-out infinite;
+}
+@keyframes ico-pulse {
+  70% {
+    box-shadow: 0 0 0 8px transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quest__claim.primary {
+    animation: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 35%, transparent);
+  }
+}
+@media (pointer: coarse), (max-width: 640px) {
+  .quest__claim--off {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+.ico-row__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+.ico-menu {
+  min-width: 240px;
+}
+.ico-menu .ghost > span {
+  white-space: nowrap;
+}
+.ico-table td {
+  vertical-align: middle;
+}
+.ico-table .ico-cell {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.ico-table .ico-cell .ico-row__note {
+  grid-column: 1 / -1;
+}
+.quest__claim {
+  min-height: 38px;
+}

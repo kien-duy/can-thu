@@ -5,6 +5,9 @@ import * as P from '../game/player'
 import { useGame } from '../game/store'
 import { nm, num, tc, useT } from '../i18n'
 import { baitMatch, baitOffsetCm, mixAxes, signalScale, UNSOUNDED_SHORT_CM } from '../sim/setup'
+import { GearArt, GearStats, RigArt, RigStats } from './gearView'
+import { BowlArt, IngredientArt, IngredientGlyph } from './icons'
+import { Chip, InfoNote, ItemRow } from './ItemRow'
 import { Sheet, Tabs } from './Sheet'
 
 type Tab = 'rig' | 'bait' | 'gear'
@@ -75,15 +78,25 @@ function RigTab() {
         </button>
       </div>
       <h3>{t('rig.rigs')}</h3>
-      <ul className="choice-list">
-        {GEAR.rigs.map((r) => (
-          <li key={r.id}>
-            <button type="button" className={`choice${player.equipped.rig === r.id ? ' is-active' : ''}`} onClick={() => apply((p) => P.setRig(p, loc, r.id))} aria-pressed={player.equipped.rig === r.id}>
-              <strong>{nm(r)}</strong> <span className="tag">{tc(r, 'tag')}</span>
-              <span className="muted">{tc(r, 'note')}</span>
-            </button>
-          </li>
-        ))}
+      <ul className="choice-list ico-list">
+        {GEAR.rigs.map((r) => {
+          const on = player.equipped.rig === r.id
+          return (
+            <ItemRow
+              key={r.id}
+              art={<RigArt rig={r} checked={on} />}
+              title={nm(r)}
+              meta={
+                <>
+                  <Chip>{tc(r, 'tag')}</Chip>
+                  <RigStats rig={r} />
+                </>
+              }
+              note={tc(r, 'note')}
+              pick={{ pressed: on, onClick: () => apply((p) => P.setRig(p, loc, r.id)) }}
+            />
+          )
+        })}
       </ul>
     </div>
   )
@@ -136,26 +149,32 @@ function BaitTab() {
       </section>
       {player.bowl && <Axes axes={player.bowl.axes} />}
       <h3>{t('bait.recipes')}</h3>
-      <ul className="choice-list">
+      <ul className="choice-list ico-list">
         {BAIT.recipes.map((r) => {
           const missing = Object.entries(r.scoops).filter(([id, n]) => (player.stock[id] ?? 0) < n)
           return (
-            <li key={r.id}>
-              <button type="button" className="choice" data-testid={`recipe-${r.id}`} onClick={() => mix(r.scoops, r.nameVi)}>
-                <strong>{nm(r)}</strong>
-                <span className="muted">
-                  {Object.entries(r.scoops)
-                    .map(([id, n]) => `${nm(ingredientOf(id))} ${n}`)
-                    .join(' · ')}
-                </span>
-                {missing.length > 0 && <span className="warn small">{t('bait.missing', { list: missing.map(([id]) => nm(ingredientOf(id))).join(', ') })}</span>}
-              </button>
-            </li>
+            <ItemRow
+              key={r.id}
+              art={<BowlArt />}
+              title={nm(r)}
+              meta={
+                <>
+                  {Object.entries(r.scoops).map(([id, n]) => (
+                    <span key={id} className="ico-chip ico-chip--glyph" title={nm(ingredientOf(id))}>
+                      <IngredientGlyph id={id} />
+                      <span className="sr-only">{nm(ingredientOf(id))}</span> {n}
+                    </span>
+                  ))}
+                </>
+              }
+              extra={missing.length > 0 && <span className="warn small ico-row__extra">{t('bait.missing', { list: missing.map(([id]) => nm(ingredientOf(id))).join(', ') })}</span>}
+              pick={{ onClick: () => mix(r.scoops, r.nameVi), testId: `recipe-${r.id}` }}
+            />
           )
         })}
       </ul>
       <h3>{t('bait.custom')}</h3>
-      <table className="table">
+      <table className="table ico-table">
         <thead>
           <tr>
             <th>{t('bait.ingredient')}</th>
@@ -167,8 +186,11 @@ function BaitTab() {
           {BAIT.ingredients.map((i) => (
             <tr key={i.id}>
               <td>
-                <strong>{nm(i)}</strong>
-                <div className="muted small">{tc(i, 'note')}</div>
+                <div className="ico-cell">
+                  <IngredientArt id={i.id} size={34} />
+                  <strong>{nm(i)}</strong>
+                  <InfoNote note={tc(i, 'note')} />
+                </div>
               </td>
               <td>{player.stock[i.id] ?? 0}</td>
               <td>
@@ -226,16 +248,18 @@ function GearTab() {
       {groups.map((g) => (
         <section key={g.kind}>
           <h3>{g.title}</h3>
-          <ul className="choice-list">
+          <ul className="choice-list ico-list">
             {g.items
               .filter((i) => player.owned[g.kind].includes(i.id))
               .map((i) => (
-                <li key={i.id}>
-                  <button type="button" className={`choice${g.cur === i.id ? ' is-active' : ''}`} aria-pressed={g.cur === i.id} onClick={() => apply((p) => P.equip(p, g.kind, i.id))}>
-                    <strong>{nm(i)}</strong>
-                    <span className="muted">{tc(i, 'note')}</span>
-                  </button>
-                </li>
+                <ItemRow
+                  key={i.id}
+                  art={<GearArt kind={g.kind} item={i} checked={g.cur === i.id} />}
+                  title={nm(i)}
+                  meta={<GearStats kind={g.kind} item={i} />}
+                  note={tc(i, 'note')}
+                  pick={{ pressed: g.cur === i.id, onClick: () => apply((p) => P.equip(p, g.kind, i.id)) }}
+                />
               ))}
           </ul>
         </section>

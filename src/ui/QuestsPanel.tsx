@@ -1,6 +1,7 @@
 import { canClaim } from '../game/quests'
 import { dayKey, useGame } from '../game/store'
 import { useT, xu } from '../i18n'
+import { IconCheck, IconGift } from './icons'
 import { Sheet } from './Sheet'
 
 export function QuestsPanel() {
@@ -16,18 +17,39 @@ export function QuestsPanel() {
         {quests.map((q) => {
           const done = Math.min(q.target, st.progress[q.id] ?? 0)
           const claimed = st.claimed.includes(q.id)
+          const ready = !claimed && canClaim(st, q)
           return (
-            <li key={q.id} className="shop-item" data-testid={`quest-${q.templateId}`}>
-              <div>
+            <li key={q.id} className={`shop-item quest${ready ? ' quest--ready' : ''}${claimed ? ' quest--claimed' : ''}`} data-testid={`quest-${q.templateId}`}>
+              <div className="shop-item__body">
                 <strong>{q.text}</strong>
-                <div className="muted small">
-                  {t('quest.progress', { done, target: q.target, xu: xu(q.rewardXu), xp: q.rewardXp })}
+                <div className="ach-progress quest__progress">
+                  <span
+                    className="ach-bar"
+                    role="progressbar"
+                    aria-label={t('quest.progressOf', { name: q.text })}
+                    aria-valuemin={0}
+                    aria-valuemax={q.target}
+                    aria-valuenow={done}
+                    aria-valuetext={t('quest.of', { done, target: q.target })}
+                  >
+                    <span className={`ach-bar__fill${done >= q.target ? ' is-full' : ''}`} style={{ width: `${(done / q.target) * 100}%` }} />
+                  </span>
+                  <span className="small muted ach-progress__num" aria-hidden="true">
+                    {done}/{q.target}
+                  </span>
+                </div>
+                <div className="small quest__reward">
+                  <IconGift size={14} />
+                  {t('quest.reward', { xu: xu(q.rewardXu), xp: q.rewardXp })}
                 </div>
               </div>
               {claimed ? (
-                <span className="good">{t('quest.claimed')}</span>
+                <span className="ico-state good">
+                  <IconCheck size={16} />
+                  {t('quest.claimed')}
+                </span>
               ) : (
-                <button type="button" className="primary" disabled={!canClaim(st, q)} onClick={() => claim(q)}>
+                <button type="button" className={ready ? 'primary quest__claim' : 'quest__claim quest__claim--off'} disabled={!ready} onClick={() => claim(q)}>
                   {t('quest.claim')}
                 </button>
               )}
