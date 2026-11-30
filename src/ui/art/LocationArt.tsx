@@ -1,26 +1,239 @@
-/**
- * Ảnh bìa từng chỗ câu ở màn "Hôm nay câu ở đâu?": tranh SVG phẳng, low-poly, cùng bảng màu với cảnh 3D.
- * Các phần có lớp `art-anim-*` (mây trôi, nước gợn, phao nhấp nhô, sương bay, tre đưa) chỉ chạy khi rê chuột
- * hoặc focus vào thẻ (xem khối `.art-` cuối app.css), tắt hẳn khi người chơi chọn giảm chuyển động.
- */
+import { useId } from 'react'
+import type { WeatherKind } from '../../data/types'
+import { artLook, type ArtLook } from './look'
+
 export type LocTheme = 'fee_pond' | 'river' | 'mountain'
 
-export function LocationArt({ theme, label }: { theme: string; label?: string }) {
+type Pt = readonly [x: number, y: number]
+/** Phần trời và ánh sáng riêng từng cảnh: màu trời ngày nắng, chỗ mặt trời / trăng, mây, đèn, vệt trăng trên nước. */
+interface SkySpec {
+  day: readonly [string, string]
+  sun: { at: Pt; r: number; fill: string; opacity?: number }
+  lowSun: Pt
+  moon: Pt
+  clouds: readonly (readonly [x: number, y: number, s: number])[]
+  lamps: readonly Pt[]
+  /** Vệt trăng trên mặt nước: x giữa, các y từ gần chân trời ra. */
+  glint: { x: number; ys: readonly number[] }
+}
+
+const SKY: Record<LocTheme, SkySpec> = {
+  fee_pond: {
+    day: ['#8fc3d6', '#d9ecef'],
+    sun: { at: [200, 24], r: 10, fill: '#f7d27a' },
+    lowSun: [206, 50],
+    moon: [190, 22],
+    clouds: [
+      [30, 16, 1],
+      [130, 28, 0.7],
+    ],
+    lamps: [
+      [32, 72],
+      [198, 72],
+    ],
+    glint: { x: 172, ys: [88, 94, 102, 112] },
+  },
+  river: {
+    day: ['#f2c987', '#f6e6c4'],
+    sun: { at: [56, 30], r: 11, fill: '#f9e2a4' },
+    lowSun: [118, 54],
+    moon: [150, 22],
+    clouds: [
+      [110, 14, 0.85],
+      [176, 30, 0.6],
+    ],
+    lamps: [
+      [92, 56],
+      [100, 57],
+      [160, 54],
+    ],
+    glint: { x: 150, ys: [70, 74, 79] },
+  },
+  mountain: {
+    day: ['#b9cfd8', '#f2dcc8'],
+    sun: { at: [170, 40], r: 9, fill: '#fbe3c4', opacity: 0.9 },
+    lowSun: [118, 56],
+    moon: [104, 18],
+    clouds: [
+      [30, 12, 0.7],
+      [150, 8, 0.6],
+    ],
+    lamps: [[129, 89]],
+    glint: { x: 100, ys: [90, 97, 106, 118] },
+  },
+}
+
+const STARS: readonly Pt[] = [
+  [14, 10],
+  [36, 24],
+  [58, 8],
+  [80, 30],
+  [96, 12],
+  [124, 26],
+  [138, 8],
+  [162, 34],
+  [176, 12],
+  [212, 30],
+  [228, 10],
+  [8, 38],
+  [70, 42],
+  [230, 44],
+]
+
+/** Mây thêm khi trời u ám, mưa: trời kín hơn ngày nắng. */
+const MORE_CLOUDS = [
+  [70, 4, 1.1],
+  [186, 10, 1],
+  [-6, 26, 0.9],
+] as const
+
+/**
+ * Ảnh bìa từng chỗ câu ở màn "Hôm nay câu ở đâu?": tranh SVG phẳng, low-poly, cùng bảng màu với cảnh 3D.
+ * Trời, ánh sáng và mưa theo giờ và thời tiết hiện tại của hồ (`artLook`, cùng nguồn với thanh trạng thái);
+ * phong cảnh vẽ một lần, phủ bộ lọc màu cho chiều tà, đêm, trời u ám.
+ * Các phần có lớp `art-anim-*` (mây trôi, nước gợn, phao nhấp nhô, sương bay, tre đưa, mưa rơi) chỉ chạy khi rê chuột
+ * hoặc focus vào thẻ (xem khối `.art-` trong app.css), tắt hẳn khi người chơi chọn giảm chuyển động.
+ */
+export function LocationArt({ theme, label, hour = 9, weather = 'sunny' }: { theme: string; label?: string; hour?: number; weather?: WeatherKind }) {
   const a11y = label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true as const }
+  const look = artLook(hour, weather)
+  const id = `art-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+  const key: LocTheme = theme === 'river' || theme === 'mountain' ? theme : 'fee_pond'
+  const spec = SKY[key]
+  const g = look.grade
+  const sky = look.sky ?? spec.day
+  const clouds = look.weather === 'fair' ? spec.clouds : [...spec.clouds, ...MORE_CLOUDS]
   return (
-    <svg viewBox="0 0 240 140" preserveAspectRatio="xMidYMid slice" className={`art-scene art-scene--${theme}`} data-art={theme} {...a11y}>
-      {theme === 'river' ? <River /> : theme === 'mountain' ? <Mountain /> : <FeePond />}
+    <svg
+      viewBox="0 0 240 140"
+      preserveAspectRatio="xMidYMid slice"
+      className={`art-scene art-scene--${theme}`}
+      data-art={theme}
+      data-art-time={look.time}
+      data-art-weather={look.weather}
+      {...a11y}
+    >
+      <defs>
+        <linearGradient id={`${id}-sky`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={sky[0]} />
+          <stop offset="1" stopColor={sky[1]} />
+        </linearGradient>
+        <radialGradient id={`${id}-glow`}>
+          <stop offset="0" stopColor="#ffd88a" stopOpacity={0.75} />
+          <stop offset="1" stopColor="#ffd88a" stopOpacity={0} />
+        </radialGradient>
+        {look.weather === 'fog' && (
+          <filter id={`${id}-soft`} x="-20%" y="-100%" width="140%" height="300%">
+            <feGaussianBlur stdDeviation="2.5" />
+          </filter>
+        )}
+        {g && (
+          <filter id={`${id}-grade`} colorInterpolationFilters="sRGB">
+            <feColorMatrix type="saturate" values={String(g.sat)} />
+            <feComponentTransfer>
+              <feFuncR type="linear" slope={g.r[0]} intercept={g.r[1]} />
+              <feFuncG type="linear" slope={g.g[0]} intercept={g.g[1]} />
+              <feFuncB type="linear" slope={g.b[0]} intercept={g.b[1]} />
+            </feComponentTransfer>
+          </filter>
+        )}
+      </defs>
+      <rect width="240" height="140" fill={`url(#${id}-sky)`} />
+      {look.stars && (
+        <g className="art-anim-twinkle" fill="#f6f1e7">
+          {STARS.map(([x, y], i) => (
+            <circle key={i} cx={x} cy={y} r={i % 3 ? 0.6 : 0.9} opacity={i % 2 ? 0.6 : 0.95} />
+          ))}
+        </g>
+      )}
+      <Orb look={look} spec={spec} />
+      {look.cloud && clouds.map(([x, y, s], i) => <Cloud key={i} x={x} y={y} s={s} fill={look.cloud!} />)}
+      <g filter={g ? `url(#${id}-grade)` : undefined}>{key === 'river' ? <River /> : key === 'mountain' ? <Mountain /> : <FeePond />}</g>
+      {look.weather === 'fog' && (
+        <g className="art-anim-mist" fill={look.time === 'night' ? '#6b757b' : '#ffffff'} filter={`url(#${id}-soft)`}>
+          <rect x="-30" y="50" width="170" height="10" rx="5" opacity={0.6} />
+          <rect x="100" y="62" width="170" height="9" rx="4.5" opacity={0.55} />
+          <rect x="-20" y="84" width="160" height="8" rx="4" opacity={0.45} />
+          <rect x="120" y="102" width="150" height="7" rx="3.5" opacity={0.35} />
+        </g>
+      )}
+      {look.orb === 'moon' && look.weather === 'fair' && (
+        <g stroke="#f3ecd2" strokeLinecap="round" className="art-anim-shimmer">
+          {spec.glint.ys.map((y, i) => (
+            <line key={y} x1={spec.glint.x - 3 - i * 2} y1={y} x2={spec.glint.x + 3 + i * 2} y2={y} strokeWidth={0.9} opacity={0.75 - i * 0.12} />
+          ))}
+        </g>
+      )}
+      {look.lamps &&
+        spec.lamps.map(([x, y], i) => (
+          <g key={i}>
+            <circle className="art-anim-flicker" cx={x} cy={y} r={key === 'river' ? 5 : 8} fill={`url(#${id}-glow)`} style={{ animationDelay: `${-i * 0.6}s` }} />
+            {key === 'river' ? <rect x={x - 0.9} y={y - 0.9} width={1.8} height={1.8} fill="#ffcf6e" /> : <Lantern x={x} y={y} />}
+          </g>
+        ))}
+      {look.rain > 0 && <Rain n={look.rain} night={look.time === 'night'} />}
     </svg>
   )
 }
 
-function Cloud({ x, y, s = 1, cls = 'art-anim-cloud' }: { x: number; y: number; s?: number; cls?: string }) {
-  return (
-    <g className={cls}>
-      <g transform={`translate(${x} ${y}) scale(${s})`} fill="#ffffff" opacity={0.92}>
-        <polygon points="0,10 8,3 18,4 24,-2 34,2 40,10" />
-        <polygon points="6,10 40,10 36,13 10,13" fill="#e7eef2" />
+function Orb({ look, spec }: { look: ArtLook; spec: SkySpec }) {
+  if (look.orb === 'sun') return <circle cx={spec.sun.at[0]} cy={spec.sun.at[1]} r={spec.sun.r} fill={spec.sun.fill} opacity={spec.sun.opacity} />
+  if (look.orb === 'low-sun') {
+    const [x, y] = spec.lowSun
+    return (
+      <g>
+        <circle cx={x} cy={y} r={22} fill="#ffcf8a" opacity={0.35} />
+        <circle cx={x} cy={y} r={12} fill="#f59a4f" />
       </g>
+    )
+  }
+  if (look.orb === 'moon') {
+    const [x, y] = spec.moon
+    return (
+      <g opacity={look.weather === 'fair' ? 1 : 0.4}>
+        <circle cx={x} cy={y} r={14} fill="#f3ecd2" opacity={0.12} />
+        <circle cx={x} cy={y} r={7.5} fill="#f3ecd2" />
+        <circle cx={x + 2.5} cy={y - 1.5} r={1.6} fill="#ddd3b4" />
+        <circle cx={x - 2.2} cy={y + 2.4} r={1.1} fill="#ddd3b4" />
+      </g>
+    )
+  }
+  return null
+}
+
+function Cloud({ x, y, s = 1, fill }: { x: number; y: number; s?: number; fill: { top: string; base: string } }) {
+  return (
+    <g className="art-anim-cloud">
+      <g transform={`translate(${x} ${y}) scale(${s})`} fill={fill.top} opacity={0.92}>
+        <polygon points="0,10 8,3 18,4 24,-2 34,2 40,10" />
+        <polygon points="6,10 40,10 36,13 10,13" fill={fill.base} />
+      </g>
+    </g>
+  )
+}
+
+/** Đèn lồng đỏ treo dưới mái chòi / mũi thuyền, thắp khi trời tối. */
+function Lantern({ x, y }: { x: number; y: number }) {
+  return (
+    <g>
+      <line x1={x} y1={y - 3.5} x2={x} y2={y - 2} stroke="#3b2f25" strokeWidth={0.5} />
+      <rect x={x - 1.6} y={y - 2} width={3.2} height={4} rx={1.2} fill="#e2602a" />
+      <rect x={x - 0.9} y={y - 1.2} width={1.8} height={2.4} rx={0.6} fill="#ffd27a" />
+    </g>
+  )
+}
+
+/** Vệt mưa xiên: vị trí tất định (không ngẫu nhiên), hai lớp lệch nhau cho dày. */
+function Rain({ n, night }: { n: number; night: boolean }) {
+  const drops = Array.from({ length: n }, (_, i) => [(i * 53 + 17) % 250, (i * 29 + 7) % 130] as const)
+  return (
+    <g className="art-anim-rain" stroke={night ? '#9fb0ba' : '#eef3f5'} strokeWidth={0.8} strokeLinecap="round" opacity={night ? 0.5 : 0.7}>
+      {drops.map(([x, y], i) => (
+        <line key={i} x1={x} y1={y - 10} x2={x - 3} y2={y} />
+      ))}
+      {drops.map(([x, y], i) => (
+        <line key={`b${i}`} x1={x - 14} y1={y + 6} x2={x - 17} y2={y + 16} opacity={0.6} />
+      ))}
     </g>
   )
 }
@@ -44,16 +257,6 @@ function Float({ x, y }: { x: number; y: number }) {
 function FeePond() {
   return (
     <>
-      <defs>
-        <linearGradient id="art-sky-pond" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#8fc3d6" />
-          <stop offset="1" stopColor="#d9ecef" />
-        </linearGradient>
-      </defs>
-      <rect width="240" height="140" fill="url(#art-sky-pond)" />
-      <circle cx="200" cy="24" r="10" fill="#f7d27a" />
-      <Cloud x={30} y={16} />
-      <Cloud x={130} y={28} s={0.7} />
       {/* đồi và luỹ tre xa */}
       <polygon points="0,58 30,44 62,52 96,40 130,50 170,42 206,50 240,44 240,64 0,64" fill="#6d9a5a" />
       <polygon points="0,62 40,50 80,58 120,48 160,56 200,49 240,56 240,66 0,66" fill="#557f45" />
@@ -98,16 +301,6 @@ function FeePond() {
 function River() {
   return (
     <>
-      <defs>
-        <linearGradient id="art-sky-river" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#f2c987" />
-          <stop offset="1" stopColor="#f6e6c4" />
-        </linearGradient>
-      </defs>
-      <rect width="240" height="140" fill="url(#art-sky-river)" />
-      <circle cx="56" cy="30" r="11" fill="#f9e2a4" />
-      <Cloud x={110} y={14} s={0.85} />
-      <Cloud x={176} y={30} s={0.6} />
       {/* bờ xa */}
       <polygon points="0,60 50,54 100,58 150,52 200,57 240,53 240,70 0,70" fill="#7a8a55" />
       {/* sông uốn từ xa lại gần */}
@@ -174,14 +367,6 @@ function River() {
 function Mountain() {
   return (
     <>
-      <defs>
-        <linearGradient id="art-sky-mtn" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#b9cfd8" />
-          <stop offset="1" stopColor="#f2dcc8" />
-        </linearGradient>
-      </defs>
-      <rect width="240" height="140" fill="url(#art-sky-mtn)" />
-      <circle cx="170" cy="40" r="9" fill="#fbe3c4" opacity={0.9} />
       {/* núi xa */}
       <polygon points="0,70 30,34 56,52 84,20 118,58 150,28 186,56 214,30 240,48 240,76 0,76" fill="#8aa3ad" />
       <polygon points="84,20 96,40 84,48 70,36" fill="#a5bbc3" />
