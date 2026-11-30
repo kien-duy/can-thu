@@ -102,6 +102,15 @@ Không có server riêng. "API" gồm các RPC Postgres và lệnh select qua su
 | `select handbook_entries` / `catches` | sổ tay: tổng hợp theo loài, nhật ký có phân trang | chủ sở hữu | species?, cursor | rows | sổ tay |
 | `select species, locations, location_species` | kiểm tra content khớp DB (rev) | ai cũng đọc được | — | rows | mở game |
 
+**Bảng xếp hạng (2026-11-27, server Hono, không phải Supabase):**
+
+| method path | does | who | input | output |
+| --- | --- | --- | --- | --- |
+| `GET /api/leaderboard?board=biggest\|weight\|species&period=all\|week&location=…&species=…` | top 20 + hạng của mình (cả khi ngoài top). Tuần tính từ thứ Hai 00:00 Asia/Ho_Chi_Minh. Bỏ cá có cờ, người ẩn, người chưa có tên. Top 20 giữ trong bộ nhớ 30 s | ai cũng gọi được (có phiên thì có hàng của mình) | query | `Leaderboard` (`src/data/types.ts`) |
+| `PATCH /api/profile` | đổi tên hiện (3–24 ký tự, không trùng không phân biệt hoa thường, lọc từ tục), bật tắt "Ẩn tôi khỏi bảng xếp hạng". Đổi tên tối đa 5 lần/giờ | chủ sở hữu | `{displayName?, hideFromBoards?}` | `Account` |
+
+Bảng xếp hạng không bao giờ trả email hay user id. Xoá tài khoản xoá dây chuyền mọi con cá và xoá bộ nhớ đệm bảng ngay. Migration `drizzle/0001_leaderboard.sql`: `users.name_key` (unique), `users.hide_from_boards`, `catches.seat_id`, `catches.suspect`, ba chỉ mục riêng phần `where suspect is null` cho truy vấn xếp hạng.
+
 Webhooks in: không có. Webhooks out: không có.
 
 Jobs:
@@ -117,7 +126,13 @@ Chỉ dùng API chính thức với key của chính dự án. Không dùng endp
 - **Múi giờ và giờ thật:** đồng hồ game lấy giờ máy theo `profiles.tz` (mặc định Asia/Ho_Chi_Minh, Việt Nam không có giờ mùa hè). Lưu `caught_at` theo UTC và `local_hour` riêng để thống kê "giờ ăn" không phụ thuộc múi giờ. Đồng hồ máy bị chỉnh sai thì server kiểm tra lệch tối đa 2 phút so với `now()`.
 - **Idempotency:** id session và catch do client sinh; RPC trả lại bản đã có khi gửi trùng. Hàng đợi offline gửi lại bao nhiêu lần cũng được.
 - **Hai máy cùng chơi:** `player_state.version` chống ghi đè. Gặp `-1` thì tải bản server, gộp theo quy tắc: xu và xp lấy bản mới nhất, túi đồ lấy hợp của hai bên. Ca câu: unique index chỉ cho mở 1 ca, ca mở sau tự đóng ca cũ.
-- **Gian lận:** client có thể bịa `caught_at` hoặc gọi RPC bằng tay. Bản đầu chấp nhận rủi ro này vì chưa có bảng xếp hạng (đã chốt). Server chỉ chặn cân nặng ngoài khoảng, loài sai địa điểm, câu ngoài giờ ca và hơn 6 con/phút. Khi có bảng xếp hạng thì chuyển phần quyết định kết quả lên server.
+- **Gian lận:** trận kéo cá chạy ở client nên server không kiểm được trọn vẹn: client sửa được có thể bịa `caught_at`, cân nặng (trong khoảng của loài) hay gọi API bằng tay. Từ 2026-11-27 có bảng xếp hạng, nên server kiểm thêm và chỉ xếp hạng dữ liệu nó đã ghi (không bao giờ nhận tổng từ client):
+  - **Từ chối** (như trước): ca không thuộc về người gọi; thời điểm câu trước lúc mở ca, sau lúc đóng ca (hoặc hết vé) quá 10 phút, hay ở tương lai quá 2 phút; cân nặng ngoài khoảng của loài; loài không có ở địa điểm của ca (địa điểm lấy từ ca, không tin client); quá 6 con trong 60 giây; ca vé dài quá 8 tiếng.
+  - **Gắn cờ** (cột `catches.suspect`; cá vẫn lưu, vẫn vào sổ tay, nhưng không lên bảng xếp hạng), trong `server/plausible.ts`:
+    - `too_fast`: khoảng từ con cá trước (mọi ca của người đó, hoặc từ lúc mở ca nếu là con đầu) ngắn hơn thời gian kéo tối thiểu của con này; cũng gắn cho con tới muộn (hàng đợi offline) nằm quá sát trước một con đã ghi. Thời gian tối thiểu = 0,5 × sàn lý thuyết suy từ `src/sim/fight.ts`: sức cá phải tụt 0,75, mỗi giây tụt tối đa (0,008 + 0,055 × T) / staminaScale × 1,6 với T = lực vật lớn nhất của con cá + 0,45 + 0,15 (bộ đồ yếu nhất, sức chịu 1), và quãng thu dây (cự li quăng ngắn nhất − 3 m) / 1,6 m/s. Ra khoảng 1,1–3,1 giây tuỳ loài và cân. Lag và tab ẩn chỉ làm trận kéo dài thêm nên không bao giờ gắn cờ nhầm. Unit test (`server/plausible.test.ts`) kéo 9 495 trận bằng sim thật (mọi loài, 5 mức cân, 3 bộ đồ, 5 kiểu kéo kể cả máy kéo sát giới hạn đứt dây, nhiều seed): trận nhanh nhất vẫn bằng 1,43 lần sàn, tức gần 3 lần mức server đòi.
+    - `shift_weight`: tổng cân trong ca vượt 40 kg + 300 kg cho mỗi giờ đã câu (người chơi chăm ở hồ núi trung bình 60 kg/giờ).
+    - `unknown_seat`: client gửi `seatId` không có ở địa điểm đó (`content/locations.json`); không gửi thì không đòi. Gắn cờ chứ không từ chối, vì client cũ có thể giữ id chỗ ngồi đã đổi tên.
+  - **Chưa chặn được:** client sửa mã vẫn bịa được con cá hợp lệ (đúng loài, đúng khoảng cân, cách nhau đủ vài giây, tổng ca dưới trần), nên bảng "cá to nhất" vẫn có thể bị ăn gian tới cân tối đa của loài. Chặn hẳn cần server tự chạy sim (server gieo seed lúc quăng, client gửi chuỗi thao tác, server phát lại) — chưa làm. Đồng hồ client cũng do client giữ: lùi giờ máy để "câu" vào ca cũ không được (ca và cá cùng mốc server kiểm), nhưng giãn đều các mốc thì được. Cờ chỉ gắn lúc ghi; sửa ngưỡng về sau không tính lại cá cũ.
 - **Lệch content giữa client và DB:** `species.content_rev`; script seed chạy trong lúc deploy. Client mới mà DB cũ thì `record_catch` báo `unknown_species`: cá được giữ lại trong hàng đợi và báo lỗi nhẹ.
 - **Hiệu năng 3D:** mục tiêu 30 fps trên GPU tích hợp. Ngân sách khoảng 150k tam giác, 1 đèn có bóng, shader nước đơn giản. Có cài đặt Thấp/Vừa/Cao và `frameloop` theo trạng thái.
 - **Rate limit Supabase:** ghi gom (debounce 5 s cho `save_player_state`), mỗi con cá là 1 RPC. Gói miễn phí dư sức ở quy mô này.

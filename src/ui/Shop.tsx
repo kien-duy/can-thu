@@ -1,35 +1,41 @@
 import { useState } from 'react'
-import { BAIT, GEAR } from '../content'
+import { ACHIEVEMENTS, BAIT, COSMETICS, GEAR } from '../content'
+import { medal } from '../game/achievements'
+import * as C from '../game/cosmetics'
 import * as P from '../game/player'
 import { useGame } from '../game/store'
-import { Sheet, Tabs, xu } from './Sheet'
+import { nm, t as tr, tc, useT, xu } from '../i18n'
+import { Sheet, Tabs } from './Sheet'
 
-type Tab = 'gear' | 'bait'
+type Tab = 'gear' | 'bait' | 'looks'
 
 export function Shop() {
   const [tab, setTab] = useState<Tab>('gear')
   const player = useGame((s) => s.player)
   const apply = useGame((s) => s.apply)
   const toast = useGame((s) => s.toast)
+  const t = useT()
   const buy = (op: (p: P.PlayerState) => P.Op, what: string) => {
-    if (apply(op)) toast(`Đã mua ${what}.`)
+    if (apply(op)) toast(t('shop.bought', { what }))
   }
   const groups = [
-    { kind: 'rods' as const, title: 'Cần', items: GEAR.rods },
-    { kind: 'lines' as const, title: 'Dây', items: GEAR.lines },
-    { kind: 'floats' as const, title: 'Phao', items: GEAR.floats },
-    { kind: 'hooks' as const, title: 'Lưỡi', items: GEAR.hooks },
+    { kind: 'rods' as const, title: t('gear.rods'), items: GEAR.rods },
+    { kind: 'lines' as const, title: t('gear.lines'), items: GEAR.lines },
+    { kind: 'floats' as const, title: t('gear.floats'), items: GEAR.floats },
+    { kind: 'hooks' as const, title: t('gear.hooks'), items: GEAR.hooks },
   ]
   return (
-    <Sheet title="Cửa hàng" aside={<span data-testid="shop-coins">{xu(player.coins)}</span>}>
+    <Sheet title={t('app.shop')} aside={<span data-testid="shop-coins">{xu(player.coins)}</span>}>
       <Tabs
         value={tab}
         onChange={setTab}
         options={[
-          { id: 'gear', label: 'Đồ nghề' },
-          { id: 'bait', label: 'Nguyên liệu mồi' },
+          { id: 'gear', label: t('tray.tabGear') },
+          { id: 'bait', label: t('shop.tabBait') },
+          { id: 'looks', label: t('shop.tabLooks') },
         ]}
       />
+      {tab === 'looks' && <Looks />}
       {tab === 'gear' &&
         groups.map((g) => (
           <section key={g.kind}>
@@ -43,8 +49,8 @@ export function Shop() {
                 return (
                   <li key={i.id} className="shop-item">
                     <div>
-                      <strong>{i.nameVi}</strong>
-                      <div className="muted small">{i.note}</div>
+                      <strong>{nm(i)}</strong>
+                      <div className="muted small">{tc(i, 'note')}</div>
                       {risk && (
                         <div className="warn small" role="note" id={riskId} data-testid={riskId}>
                           {risk}
@@ -52,11 +58,11 @@ export function Shop() {
                       )}
                     </div>
                     {owned ? (
-                      <span className="muted">Đã có</span>
+                      <span className="muted">{t('shop.owned')}</span>
                     ) : locked ? (
-                      <span className="muted">Cấp {i.minLevel}</span>
+                      <span className="muted">{t('hud.level', { n: i.minLevel })}</span>
                     ) : (
-                      <button type="button" className="primary" disabled={player.coins < i.priceXu} aria-describedby={risk ? riskId : undefined} onClick={() => buy((p) => P.buyGear(p, g.kind, i.id), i.nameVi)}>
+                      <button type="button" className="primary" disabled={player.coins < i.priceXu} aria-describedby={risk ? riskId : undefined} onClick={() => buy((p) => P.buyGear(p, g.kind, i.id), nm(i).toLowerCase())}>
                         {xu(i.priceXu)}
                       </button>
                     )}
@@ -71,10 +77,10 @@ export function Shop() {
           {BAIT.ingredients.map((i) => (
             <li key={i.id} className="shop-item">
               <div>
-                <strong>{i.nameVi}</strong> <span className="muted small">· còn {player.stock[i.id] ?? 0} muỗng</span>
-                <div className="muted small">{i.note}</div>
+                <strong>{nm(i)}</strong> <span className="muted small">· {t('shop.stock', { n: player.stock[i.id] ?? 0 })}</span>
+                <div className="muted small">{tc(i, 'note')}</div>
               </div>
-              <button type="button" className="primary" disabled={player.coins < i.packXu} onClick={() => buy((p) => P.buyIngredient(p, i.id), `${i.packScoops} muỗng ${i.nameVi}`)}>
+              <button type="button" className="primary" disabled={player.coins < i.packXu} onClick={() => buy((p) => P.buyIngredient(p, i.id), t('shop.scoopsOf', { n: i.packScoops, name: nm(i).toLowerCase() }))}>
                 +{i.packScoops} · {xu(i.packXu)}
               </button>
             </li>
@@ -82,5 +88,92 @@ export function Shop() {
         </ul>
       )}
     </Sheet>
+  )
+}
+
+/** Thành tích bậc nào tặng món này (đồ không bán). */
+function rewardOf(id: string): string | null {
+  for (const a of ACHIEVEMENTS) {
+    const i = a.tiers.findIndex((t) => t.cosmetic === id)
+    if (i >= 0) return tr('shop.fromAch', { ach: nm(a), medal: medal(i) })
+  }
+  return null
+}
+
+/** Đồ trang trí: mua bằng xu hoặc mở bằng thành tích; bấm để dùng, bấm lại để bỏ (về hình mặc định). */
+function Looks() {
+  const player = useGame((s) => s.player)
+  const apply = useGame((s) => s.apply)
+  const toast = useGame((s) => s.toast)
+  const t = useT()
+  return (
+    <>
+      <p className="looks-note" data-testid="looks-note">
+        <strong>{t('shop.looksOnly')}</strong> {t('shop.looksNote')}
+      </p>
+      {C.SLOTS.map((slot) => (
+        <section key={slot}>
+          <h3>{C.slotLabel(slot)}</h3>
+          <ul className="choice-list">
+            {COSMETICS.filter((c) => c.slot === slot).map((c) => {
+              const owned = player.cosmetics.owned.includes(c.id)
+              const on = owned && player.cosmetics.equipped[slot] === c.id
+              const from = c.priceXu === undefined ? rewardOf(c.id) : null
+              return (
+                <li key={c.id} className="shop-item" data-testid={`cosmetic-${c.id}`} data-owned={owned ? 'yes' : 'no'} data-equipped={on ? 'yes' : 'no'}>
+                  <Swatch id={c.id} />
+                  <div className="shop-item__body">
+                    <strong>{nm(c)}</strong>
+                    <div className="muted small">{tc(c, 'note')}</div>
+                    {!owned && from && <div className="small ach-reward">{t('shop.unlockBy', { from })}</div>}
+                  </div>
+                  {owned ? (
+                    <button
+                      type="button"
+                      className={on ? 'primary' : 'ghost'}
+                      aria-pressed={on}
+                      data-testid={`cosmetic-use-${c.id}`}
+                      onClick={() => {
+                        if (apply((p) => C.equipCosmetic(p, slot, on ? null : c.id))) toast(on ? t('shop.unequipped', { name: nm(c).toLowerCase() }) : t('shop.equipped', { name: nm(c).toLowerCase() }))
+                      }}
+                    >
+                      {on ? t('shop.inUse') : t('shop.use')}
+                    </button>
+                  ) : c.priceXu !== undefined ? (
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={player.coins < c.priceXu}
+                      data-testid={`cosmetic-buy-${c.id}`}
+                      onClick={() => {
+                        if (apply((p) => C.buyCosmetic(p, c.id))) toast(t('shop.boughtUsing', { name: nm(c).toLowerCase() }))
+                      }}
+                    >
+                      {xu(c.priceXu)}
+                    </button>
+                  ) : (
+                    <span className="muted small">{t('shop.locked')}</span>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      ))}
+    </>
+  )
+}
+
+/** Ô màu nhỏ xem trước món đồ. */
+function Swatch({ id }: { id: string }) {
+  const c = C.cosmeticOf(id)
+  if (!c) return null
+  const colours = c.colours ?? (c.slot === 'outfit' ? [c.hat!, c.shirt!] : [c.colour!, c.stripe ?? c.colour!])
+  return (
+    <span className="swatch" aria-hidden="true">
+      {colours.map((col, i) => (
+        <span key={i} style={{ background: col }} />
+      ))}
+    </span>
   )
 }

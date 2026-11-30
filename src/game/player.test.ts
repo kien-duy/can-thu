@@ -14,6 +14,7 @@ import {
   setupFor,
   soundBottom,
   useBait,
+  STATE_SCHEMA_VERSION,
   xpForLevel,
   type PlayerState,
 } from './player'
@@ -46,7 +47,7 @@ describe('cửa hàng', () => {
     expect(buyGear(p, 'rods', 'can_carbon_45')).toEqual({ ok: false, error: 'Đã có rồi.' })
   })
   it('không đủ xu thì báo thiếu bao nhiêu', () => {
-    expect(buyGear({ ...newPlayer(), xp: 240 }, 'rods', 'can_cung_54')).toEqual({ ok: false, error: 'Thiếu 1700 xu.' })
+    expect(buyGear({ ...newPlayer(), xp: 240 }, 'rods', 'can_cung_54')).toEqual({ ok: false, error: 'Thiếu 1.700 xu.' })
   })
   it('mua nguyên liệu cộng muỗng vào kho', () => {
     const r = buyIngredient(newPlayer(), 'bot_tom')
@@ -103,5 +104,48 @@ describe('cấp độ', () => {
     expect(levelOf(59)).toBe(1)
     expect(levelOf(60)).toBe(2)
     expect(levelOf(xpForLevel(5))).toBe(5)
+  })
+})
+
+describe('nâng bản lưu cũ (schema 1 → 2: thành tích, danh hiệu, đồ trang trí)', () => {
+  /** Bản lưu như trước khi có thành tích: không có trường schema, ach, title, cosmetics (và còn chưa có lưỡi câu). */
+  const v1 = {
+    coins: 1234,
+    xp: 300,
+    owned: { rods: ['can_tre_36', 'can_carbon_45'], lines: ['day_10'], floats: ['phao_nano'] },
+    equipped: { rod: 'can_carbon_45', line: 'day_10', float: 'phao_nano', rig: 'can4_cau2' },
+    depthCm: { ho_dong_xanh: 120 },
+    stock: { bot_nen: 4 },
+    bowl: null,
+    notifyAsked: true,
+    chum: {},
+    quests: { date: '2026-11-26', progress: { a: 1 }, claimed: [] },
+  }
+  it('giữ nguyên xu, đồ nghề, nhiệm vụ; thêm phần mới ở giá trị trống, đánh dấu schema mới', () => {
+    const p = parsePlayer(v1)
+    expect(p.coins).toBe(1234)
+    expect(p.owned.rods).toEqual(['can_tre_36', 'can_carbon_45'])
+    expect(p.equipped.rod).toBe('can_carbon_45')
+    expect(p.owned.hooks).toEqual(['luoi_3'])
+    expect(p.quests.progress).toEqual({ a: 1 })
+    expect(p.schema).toBe(STATE_SCHEMA_VERSION)
+    expect(p.ach.tiers).toEqual({})
+    expect(p.ach.stats.night).toBe(0)
+    expect(p.title).toBeNull()
+    expect(p.cosmetics).toEqual({ owned: [], equipped: {} })
+  })
+  it('phần thành tích hay đồ trang trí hỏng thì chỉ phần đó về trống, không xoá xu và đồ nghề', () => {
+    const p = parsePlayer({ ...v1, schema: 2, ach: { tiers: 'rác', stats: { night: -3, rain: 2 } }, title: 42, cosmetics: { owned: 'x', equipped: { hat: 1 } } })
+    expect(p.coins).toBe(1234)
+    expect(p.owned.rods).toContain('can_carbon_45')
+    expect(p.ach.tiers).toEqual({})
+    expect(p.ach.stats.night).toBe(0)
+    expect(p.ach.stats.rain).toBe(2)
+    expect(p.title).toBeNull()
+    expect(p.cosmetics.owned).toEqual([])
+  })
+  it('bản mới đọc lại y nguyên', () => {
+    const p = { ...newPlayer(), title: 'tap_su', ach: { tiers: { ca_vao_rong: 1 }, stats: { ...newPlayer().ach.stats, night: 3, bestG: { ho_dong_xanh: 900 } } }, cosmetics: { owned: ['day_do'], equipped: { line: 'day_do' as const } } }
+    expect(parsePlayer(JSON.parse(JSON.stringify(p)))).toEqual(p)
   })
 })

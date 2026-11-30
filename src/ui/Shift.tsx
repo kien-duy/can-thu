@@ -2,10 +2,10 @@ import { useState } from 'react'
 import { LOCATIONS, locationOf, speciesOf } from '../content'
 import { canFishAt, levelOf, salePrice } from '../game/player'
 import { HOUR_MS, kg, useGame } from '../game/store'
-import { WEATHER_LABEL, weatherFor } from '../sim/world'
-import { xu } from './Sheet'
-
-const KIND_LABEL = { fee_pond: 'Hồ dịch vụ', river: 'Sông', mountain_lake: 'Hồ núi' } as const
+import { weatherLabel } from '../game/labels'
+import { nm, num, tc, useT, xu } from '../i18n'
+import { weatherFor } from '../sim/world'
+import { LangSwitch } from './SettingsPanel'
 
 /** Chọn chỗ câu (S03 làm lại): mỗi địa điểm một thẻ, vé cho hồ dịch vụ, câu tự do cho sông, hồ núi. */
 export function ShiftPicker() {
@@ -18,13 +18,17 @@ export function ShiftPicker() {
   const loc = locationOf(pick)
   const w = weatherFor(now, loc)
   const open = canFishAt(player, loc)
-  const cheapest = Math.min(...loc.tickets.map((t) => t.priceXu))
+  const cheapest = Math.min(...loc.tickets.map((x) => x.priceXu))
+  const t = useT()
   return (
     <div className="overlay">
-      <section className="dialog dialog--wide" aria-label="Chọn chỗ câu">
-        <h2>Hôm nay câu ở đâu?</h2>
+      <section className="dialog dialog--wide" aria-label={t('pick.aria')}>
+        <div className="dialog__head">
+          <h2>{t('pick.title')}</h2>
+          <LangSwitch compact />
+        </div>
         <p className="muted">
-          Bạn có <strong data-testid="coins">{xu(player.coins)}</strong> · Cấp {level}
+          {t('pick.have')} <strong data-testid="coins">{xu(player.coins)}</strong> · {t('hud.level', { n: level })}
           {guest && (
             <>
               {' · '}
@@ -37,12 +41,12 @@ export function ShiftPicker() {
                   useGame.getState().openPanel('account')
                 }}
               >
-                Đã có tài khoản? Đăng nhập
+                {t('pick.login')}
               </button>
             </>
           )}
         </p>
-        <div className="loc-row" role="radiogroup" aria-label="Địa điểm">
+        <div className="loc-row" role="radiogroup" aria-label={t('pick.locations')}>
           {LOCATIONS.map((l) => {
             const locked = !canFishAt(player, l)
             return (
@@ -55,42 +59,40 @@ export function ShiftPicker() {
                 data-testid={`loc-${l.id}`}
                 onClick={() => setPick(l.id)}
               >
-                <span className="loc-card__kind">{KIND_LABEL[l.kind]}</span>
-                <strong>{l.nameVi}</strong>
-                <span className="small">{locked ? `Mở ở cấp ${l.minLevel}` : l.tickets.length ? `Vé từ ${xu(Math.min(...l.tickets.map((t) => t.priceXu)))}` : 'Câu tự do, không mất vé'}</span>
+                <span className="loc-card__kind">{t(`kind.${l.kind}`)}</span>
+                <strong>{nm(l)}</strong>
+                <span className="small">{locked ? t('pick.locked', { n: l.minLevel }) : l.tickets.length ? t('pick.from', { price: xu(Math.min(...l.tickets.map((x) => x.priceXu))) }) : t('pick.freeNote')}</span>
               </button>
             )
           })}
         </div>
-        <p>{loc.summary}</p>
-        <p className="muted">
-          Hôm nay ở đây: {WEATHER_LABEL[w.kind]}, {w.tempC}°C, nước {w.waterTempC}°C · {loc.species.length} loài
-        </p>
+        <p>{tc(loc, 'summary')}</p>
+        <p className="muted">{t('pick.today', { sky: weatherLabel(w.kind), air: num(w.tempC, { max: 1 }), water: num(w.waterTempC, { max: 1 }), n: loc.species.length })}</p>
         {!open ? (
-          <p className="warn">Lên cấp {loc.minLevel} để mở chỗ này (bạn đang cấp {level}).</p>
+          <p className="warn">{t('pick.needLevel', { n: loc.minLevel, level })}</p>
         ) : loc.tickets.length > 0 ? (
           <>
             <div className="ticket-row">
-              {loc.tickets.map((t) => (
-                <button key={t.hours} type="button" className="ticket" data-testid={`ticket-${t.hours}`} disabled={player.coins < t.priceXu} onClick={() => void start(loc.id, t.hours)}>
-                  <strong>{t.hours} tiếng</strong>
-                  <span>{xu(t.priceXu)}</span>
+              {loc.tickets.map((x) => (
+                <button key={x.hours} type="button" className="ticket" data-testid={`ticket-${x.hours}`} disabled={player.coins < x.priceXu} onClick={() => void start(loc.id, x.hours)}>
+                  <strong>{t('pick.hours', { n: x.hours })}</strong>
+                  <span>{xu(x.priceXu)}</span>
                 </button>
               ))}
             </div>
-            <p className="muted small">Ca tính theo giờ thật. Hết giờ thì cân cá: bán theo kg hoặc thả lại hồ.</p>
+            <p className="muted small">{t('pick.realTime')}</p>
             {player.coins < cheapest && (
               <div className="stack">
-                <p className="warn">Không đủ xu mua vé.</p>
+                <p className="warn">{t('pick.broke')}</p>
                 <button type="button" className="ghost" data-testid="ticket-credit" onClick={() => void start(loc.id, 1, true)}>
-                  Chủ hồ cho ghi sổ một ca 1 tiếng
+                  {t('pick.credit')}
                 </button>
               </div>
             )}
           </>
         ) : (
           <button type="button" className="primary" data-testid="go-free" onClick={() => void start(loc.id, null)}>
-            Ra {loc.nameVi}
+            {t('pick.go', { loc: nm(loc) })}
           </button>
         )}
       </section>
@@ -108,19 +110,20 @@ export function ShiftSummary() {
   const total = keepnet.reduce((a, c) => a + c.weightG, 0)
   const value = keepnet.reduce((a, c) => a + salePrice(c.speciesId, c.weightG, factor), 0)
   const net = value - session.ticketCoins
+  const t = useT()
   return (
     <div className="overlay">
-      <section className="dialog" aria-label="Hết ca">
-        <h2>{paid ? 'Hết ca' : 'Về thôi'}</h2>
+      <section className="dialog" aria-label={t('sum.aria')}>
+        <h2>{paid ? t('sum.over') : t('sum.home')}</h2>
         <p>
-          Rọng có <strong>{keepnet.length} con</strong>, {kg(total)} kg.{keepnet.length > 0 && ' Bán hay thả?'}
+          {t('sum.keepnet1')} <strong>{t('sum.fish', { n: keepnet.length })}</strong>, {kg(total)} kg.{keepnet.length > 0 && ` ${t('sum.ask')}`}
         </p>
         {keepnet.length > 0 && (
           <table className="table">
             <tbody>
               {keepnet.map((c) => (
                 <tr key={c.id}>
-                  <td>{speciesOf(c.speciesId).nameVi}</td>
+                  <td>{nm(speciesOf(c.speciesId))}</td>
                   <td>{kg(c.weightG)} kg</td>
                   <td>{xu(salePrice(c.speciesId, c.weightG, factor))}</td>
                 </tr>
@@ -131,25 +134,25 @@ export function ShiftSummary() {
         {keepnet.length > 0 ? (
           paid ? (
             <p>
-              Bán được {xu(value)}, vé {xu(session.ticketCoins)}: <strong className={net >= 0 ? 'good' : 'warn'}>{net >= 0 ? `lãi ${xu(net)}` : `lỗ ${xu(-net)}`}</strong>
+              {t('sum.paid', { value: xu(value), ticket: xu(session.ticketCoins) })} <strong className={net >= 0 ? 'good' : 'warn'}>{net >= 0 ? t('sum.profit', { v: xu(net) }) : t('sum.loss', { v: xu(-net) })}</strong>
             </p>
           ) : (
-            <p>Lái cá ở chợ trả {xu(value)} (bằng {Math.round(factor * 100)}% giá hồ dịch vụ).</p>
+            <p>{t('sum.dealer', { value: xu(value), pct: Math.round(factor * 100) })}</p>
           )
         ) : (
-          <p className="muted">Hôm nay cá không ăn. Thử bài mồi khác, xả mồi mở ổ, dò đáy lại, hoặc câu vào sáng sớm hay chiều tà.</p>
+          <p className="muted">{t('sum.blank')}</p>
         )}
         {keepnet.length === 0 ? (
           <button type="button" className="primary" data-testid="sell" onClick={() => void finish('sell')}>
-            Về thôi, mai câu tiếp
+            {t('sum.tomorrow')}
           </button>
         ) : (
           <div className="row">
             <button type="button" className="primary" data-testid="sell" onClick={() => void finish('sell')}>
-              {paid ? 'Bán cho chủ hồ' : 'Bán cho lái cá'}
+              {paid ? t('sum.sellOwner') : t('sum.sellDealer')}
             </button>
             <button type="button" className="ghost" onClick={() => void finish('release')}>
-              Thả lại (cộng kinh nghiệm)
+              {t('sum.release')}
             </button>
           </div>
         )}

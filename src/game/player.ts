@@ -4,12 +4,60 @@
  * Lưu lên server ở cột jsonb `player_state.state` (xu và xp nằm ở cột riêng).
  */
 import { z } from 'zod'
-import { BAIT, floatOf, GEAR, hookOf, ingredientOf, type Location, lineOf, rigOf, rodOf, speciesOf } from '../content'
+import { BAIT, floatOf, GEAR, hookOf, ingredientOf, type Location, lineOf, rigOf, rodOf, speciesOf, STALL, type StallItem } from '../content'
+import type { Phase } from '../sim/game'
+import { seatOf, seatsOf } from '../sim/seat'
 import { CHUM_PER_THROW, CHUM_USES, chumNow, mixAxes, type Setup } from '../sim/setup'
+import { kgShort, nm, t as tr } from '../i18n'
 import { type Quest, type QuestState, rollover } from './quests'
 
-export const STATE_SCHEMA_VERSION = 1
+/**
+ * Phiên bản cấu trúc bản lưu (trường `schema` trong blob). 1 = trước thành tích (không có trường này);
+ * 2 = có thành tích, danh hiệu, đồ trang trí; 3 = có chỗ ngồi quanh hồ và món mua ở quán nước.
+ * `parsePlayer` nâng bản cũ lên bản mới.
+ */
+export const STATE_SCHEMA_VERSION = 3
 export const START_COINS = 500
+
+/** Số đếm không âm; sai hay thiếu thì về 0 thay vì làm hỏng cả bản lưu. */
+const count = z.number().int().nonnegative().catch(0)
+
+/** Bộ đếm cho thành tích: chỉ những thứ không suy ra được từ sổ tay và sổ sinh vật (giữ bản lưu nhỏ). */
+export const AchStatsSchema = z.object({
+  night: count,
+  rain: count,
+  /** móc được ở đợt rỉa thứ hai trở đi */
+  lateRound: count,
+  /** vớt được trong cảnh mặt cắt 2D */
+  view2d: count,
+  /** phút ngồi câu, cộng lúc kết thúc ca */
+  minutes: count,
+  xuEarned: count,
+  /** con nặng nhất (g) vớt bằng cần tre khởi đầu */
+  starterBestG: count,
+  profitShifts: count,
+  quests: count,
+  released: count,
+  /** con nặng nhất (g) theo địa điểm */
+  bestG: z.record(z.string(), z.number().int().nonnegative()).catch({}),
+})
+export type AchStats = z.infer<typeof AchStatsSchema>
+
+const EMPTY_STATS: AchStats = { night: 0, rain: 0, lateRound: 0, view2d: 0, minutes: 0, xuEarned: 0, starterBestG: 0, profitShifts: 0, quests: 0, released: 0, bestG: {} }
+
+export const AchStateSchema = z.object({
+  /** số bậc đã mở theo thành tích (1 = đồng, 2 = bạc, 3 = vàng); chỉ tăng, không giảm */
+  tiers: z.record(z.string(), z.number().int().min(0).max(3)).catch({}),
+  stats: AchStatsSchema.catch(EMPTY_STATS),
+})
+export type AchState = z.infer<typeof AchStateSchema>
+
+/** Ô đồ trang trí đang dùng; thiếu ô nào = dùng hình mặc định. */
+export const CosmeticsStateSchema = z.object({
+  owned: z.array(z.string()).catch([]),
+  equipped: z.partialRecord(z.enum(['float', 'outfit', 'line', 'seat', 'shade']), z.string()).catch({}),
+})
+export type CosmeticsState = z.infer<typeof CosmeticsStateSchema>
 
 const AxesZ = z.object({ fishy: z.number(), sweet: z.number(), sour: z.number(), loose: z.number() })
 
@@ -28,6 +76,16 @@ export const PlayerStateSchema = z.object({
   /** ổ mồi xả theo địa điểm: độ đậm lúc xả gần nhất và thời điểm đó (ms) */
   chum: z.record(z.string(), z.object({ level: z.number(), at: z.number() })),
   quests: z.object({ date: z.string(), progress: z.record(z.string(), z.number()), claimed: z.array(z.string()) }),
+  schema: z.number().int().catch(STATE_SCHEMA_VERSION),
+  // ba phần dưới có .catch: phần nào hỏng thì riêng phần đó về mặc định, không xoá xu, đồ nghề của người chơi
+  ach: AchStateSchema.catch({ tiers: {}, stats: EMPTY_STATS }),
+  /** danh hiệu đang dùng (id trong achievements.json), null = không dùng */
+  title: z.string().nullable().catch(null),
+  cosmetics: CosmeticsStateSchema.catch({ owned: [], equipped: {} }),
+  /** chỗ ngồi đang chọn theo từng địa điểm (id trong locations.json); chưa có = chỗ mặc định */
+  seats: z.record(z.string(), z.string()).catch({}),
+  /** món vừa mua ở quán nước (chỉ để hiện cốc cạnh người câu), null = chưa mua gì */
+  snack: z.object({ id: z.string(), at: z.number() }).nullable().catch(null),
 })
 export type PlayerState = z.infer<typeof PlayerStateSchema>
 
@@ -51,14 +109,34 @@ export function newPlayer(): PlayerState {
     hookTipShown: false,
     chum: {},
     quests: { date: '', progress: {}, claimed: [] },
+    schema: STATE_SCHEMA_VERSION,
+    ach: { tiers: {}, stats: { ...EMPTY_STATS, bestG: {} } },
+    title: null,
+    cosmetics: { owned: [], equipped: {} },
+    seats: {},
+    snack: null,
   }
 }
 
-/** Đọc từ server/máy; dữ liệu hỏng hoặc thiếu trường thì lấp bằng giá trị mới. */
+/** Đọc từ server/máy; dữ liệu hỏng hoặc thiếu trường thì lấp bằng giá trị mới. Bản lưu cũ được nâng lên bản mới. */
 export function parsePlayer(raw: unknown): PlayerState {
   const base = newPlayer()
-  const r = PlayerStateSchema.safeParse(withHookDefaults({ ...base, ...(typeof raw === 'object' && raw ? raw : {}) }))
+  const r = PlayerStateSchema.safeParse(migrate({ ...base, ...(typeof raw === 'object' && raw ? raw : {}) }, raw))
   return r.success ? r.data : base
+}
+
+/**
+ * Nâng bản lưu cũ: chưa có lưỡi câu thì lấp lưỡi khởi đầu; bản 1 (chưa có thành tích) bắt đầu với bộ đếm trống.
+ * Các thành tích suy ra được từ sổ tay, sổ sinh vật, cấp (số cá, số loài, kỷ lục...) sẽ mở lại ở lần chấm đầu tiên
+ * sau khi tải (store.boot), nên người chơi cũ không mất công.
+ */
+function migrate(o: Record<string, unknown>, raw: unknown): Record<string, unknown> {
+  const from = typeof raw === 'object' && raw && typeof (raw as { schema?: unknown }).schema === 'number' ? (raw as { schema: number }).schema : 1
+  const m = withHookDefaults(o)
+  // bản 2 trở về trước: chưa có chỗ ngồi (ngồi chỗ mặc định, đúng như trước), chưa mua gì ở quán
+  const world = from < 3 ? { seats: {}, snack: null } : {}
+  if (from < 2) return { ...m, ...world, ach: { tiers: {}, stats: { ...EMPTY_STATS, bestG: {} } }, title: null, cosmetics: { owned: [], equipped: {} }, schema: STATE_SCHEMA_VERSION }
+  return { ...m, ...world, schema: STATE_SCHEMA_VERSION }
 }
 
 /** Bản lưu cũ chưa có lưỡi câu: lấp lưỡi khởi đầu vào túi và lắp sẵn, giữ nguyên mọi thứ khác. */
@@ -99,10 +177,10 @@ const slot = { rods: 'rod', lines: 'line', floats: 'float', hooks: 'hook' } as c
 
 export function buyGear(p: PlayerState, kind: Kind, id: string): Op {
   const item = catalog[kind].find((x) => x.id === id)
-  if (!item) return fail('Không có món này.')
-  if (p.owned[kind].includes(id)) return fail('Đã có rồi.')
-  if (levelOf(p.xp) < item.minLevel) return fail(`Cần đạt cấp ${item.minLevel} mới mua được.`)
-  if (p.coins < item.priceXu) return fail(`Thiếu ${item.priceXu - p.coins} xu.`)
+  if (!item) return fail(tr('err.noItem'))
+  if (p.owned[kind].includes(id)) return fail(tr('err.owned'))
+  if (levelOf(p.xp) < item.minLevel) return fail(tr('err.level', { n: item.minLevel }))
+  if (p.coins < item.priceXu) return fail(tr('err.short', { n: item.priceXu - p.coins }))
   return ok({
     ...p,
     coins: p.coins - item.priceXu,
@@ -120,22 +198,21 @@ export function unhookTip(p: PlayerState): string | null {
   const now = hookOf(p.equipped.hook)
   const next = [...GEAR.hooks].sort((a, b) => a.bestForG[1] - b.bestForG[1]).find((h) => h.bestForG[1] > now.bestForG[1])
   if (!next) return null
-  const kgMax = (now.bestForG[1] / 1000).toLocaleString('vi-VN')
-  const head = `${now.nameVi} chỉ giữ chắc cá tới ${kgMax} kg.`
-  if (p.owned.hooks.includes(next.id)) return `${head} Bạn có ${next.nameVi.toLowerCase()} rồi: buộc vào ở Chuẩn bị → Đồ nghề.`
-  const lock = levelOf(p.xp) < next.minLevel ? `, mở ở cấp ${next.minLevel}` : ''
-  return `${head} Mua ${next.nameVi.toLowerCase()} ở Cửa hàng (${next.priceXu} xu${lock}) để giữ cá to.`
+  const head = tr('tip.hookHead', { hook: nm(now), kg: kgShort(now.bestForG[1], 2) })
+  if (p.owned.hooks.includes(next.id)) return `${head} ${tr('tip.hookOwned', { hook: nm(next).toLowerCase() })}`
+  const price = levelOf(p.xp) < next.minLevel ? tr('tip.hookPriceLocked', { n: next.priceXu, level: next.minLevel }) : tr('tip.hookPrice', { n: next.priceXu })
+  return `${head} ${tr('tip.hookBuy', { hook: nm(next).toLowerCase(), price })}`
 }
 
 /** Rủi ro của một món chưa mua so với bộ đang lắp: dây khoẻ hơn cần thì quá tải cần gãy trước thẻo. */
 export function shopRisk(p: PlayerState, kind: Kind, id: string): string | null {
-  if (kind === 'lines' && lineOf(id).strength > rodOf(p.equipped.rod).strength) return `Khoẻ hơn ${rodOf(p.equipped.rod).nameVi.toLowerCase()} đang lắp: quá tải thì cần gãy trước thẻo.`
-  if (kind === 'rods' && rodOf(id).strength < lineOf(p.equipped.line).strength) return 'Yếu hơn dây đang lắp: quá tải thì cần gãy trước thẻo.'
+  if (kind === 'lines' && lineOf(id).strength > rodOf(p.equipped.rod).strength) return tr('risk.line', { rod: nm(rodOf(p.equipped.rod)).toLowerCase() })
+  if (kind === 'rods' && rodOf(id).strength < lineOf(p.equipped.line).strength) return tr('risk.rod')
   return null
 }
 
 export function equip(p: PlayerState, kind: Kind, id: string): Op {
-  if (!p.owned[kind].includes(id)) return fail('Chưa có món này.')
+  if (!p.owned[kind].includes(id)) return fail(tr('err.notOwned'))
   return ok({ ...p, equipped: { ...p.equipped, [slot[kind]]: id } })
 }
 
@@ -156,8 +233,8 @@ function strongestRod(ids: readonly string[]): string {
 
 export function buyIngredient(p: PlayerState, id: string): Op {
   const ing = BAIT.ingredients.find((x) => x.id === id)
-  if (!ing) return fail('Không có nguyên liệu này.')
-  if (p.coins < ing.packXu) return fail(`Thiếu ${ing.packXu - p.coins} xu.`)
+  if (!ing) return fail(tr('err.noIngredient'))
+  if (p.coins < ing.packXu) return fail(tr('err.short', { n: ing.packXu - p.coins }))
   return ok({ ...p, coins: p.coins - ing.packXu, stock: { ...p.stock, [id]: (p.stock[id] ?? 0) + ing.packScoops } })
 }
 
@@ -165,10 +242,10 @@ export function buyIngredient(p: PlayerState, id: string): Op {
 
 export function mixBowl(p: PlayerState, scoops: Record<string, number>, label: string): Op {
   const total = Object.values(scoops).reduce((a, b) => a + b, 0)
-  if (total < 3) return fail('Chậu mồi cần ít nhất 3 muỗng.')
+  if (total < 3) return fail(tr('err.bowlMin'))
   for (const [id, n] of Object.entries(scoops)) {
     if (n <= 0) continue
-    if ((p.stock[id] ?? 0) < n) return fail(`Không đủ ${ingredientOf(id).nameVi} (còn ${p.stock[id] ?? 0} muỗng).`)
+    if ((p.stock[id] ?? 0) < n) return fail(tr('err.notEnough', { name: nm(ingredientOf(id)), n: p.stock[id] ?? 0 }))
   }
   const stock = { ...p.stock }
   for (const [id, n] of Object.entries(scoops)) if (n > 0) stock[id] = (stock[id] ?? 0) - n
@@ -211,10 +288,57 @@ export function chumLevel(p: PlayerState, locId: string, t: number): number {
 
 /** Ném một nắm mồi xả mở ổ: tốn vài viên trong chậu, ổ đậm thêm (tối đa 1). */
 export function throwChum(p: PlayerState, locId: string, t: number): Op {
-  if (!p.bowl || p.bowl.uses < CHUM_USES) return fail('Chậu mồi không đủ để xả. Trộn chậu mới đã.')
+  if (!p.bowl || p.bowl.uses < CHUM_USES) return fail(tr('err.chumBowl'))
   const level = Math.min(1, chumLevel(p, locId, t) + CHUM_PER_THROW)
   const uses = p.bowl.uses - CHUM_USES
   return ok({ ...p, bowl: uses > 0 ? { ...p.bowl, uses } : null, chum: { ...p.chum, [locId]: { level, at: t } } })
+}
+
+// ---------------------------------------------------------------- chỗ ngồi, quán nước
+
+/** Dây đang ở dưới nước (đang quăng, chờ, cá rỉa, đang kéo): không đứng dậy được. */
+export function lineOut(phase: Phase): boolean {
+  return phase === 'charging' || phase === 'sinking' || phase === 'waiting' || phase === 'fighting' || phase === 'landable'
+}
+
+/** Chỗ đang ngồi ở một địa điểm (bản lưu cũ, id lạ: chỗ mặc định). */
+export function seatIdAt(p: PlayerState, loc: Location): string {
+  return seatOf(loc, p.seats[loc.id]).id
+}
+
+/**
+ * Đổi chỗ ngồi. Chỉ khi đã nhấc cần; chỗ có người ngồi thì không được. Như ngoài đời: dời chỗ là mất ổ mồi đã xả
+ * và độ sâu đã dò ở chỗ cũ (mỗi chỗ đáy khác nhau), phải dò lại.
+ */
+export function changeSeat(p: PlayerState, loc: Location, seatId: string, phase: Phase, takenBy?: string | null): Op {
+  if (lineOut(phase)) return fail(tr('err.lineOut'))
+  if (!seatsOf(loc).some((s) => s.id === seatId)) return fail(tr('err.noSeat'))
+  if (seatIdAt(p, loc) === seatId) return fail(tr('err.sameSeat'))
+  if (takenBy) return fail(tr('err.seatTaken', { who: takenBy }))
+  const { [loc.id]: _depth, ...depthCm } = p.depthCm
+  const { [loc.id]: _chum, ...chum } = p.chum
+  void _depth
+  void _chum
+  return ok({ ...p, seats: { ...p.seats, [loc.id]: seatId }, depthCm, chum })
+}
+
+export function stallItemOf(id: string): StallItem | undefined {
+  return STALL.items.find((x) => x.id === id)
+}
+
+/** Mua đồ ăn uống ở quán nước: chỉ tốn xu, không đổi gì trong chuyện câu. */
+export function buySnack(p: PlayerState, itemId: string, t: number): Op {
+  const item = stallItemOf(itemId)
+  if (!item) return fail(tr('err.noSnack'))
+  if (p.coins < item.priceXu) return fail(tr('err.short', { n: item.priceXu - p.coins }))
+  return ok({ ...p, coins: p.coins - item.priceXu, snack: { id: item.id, at: t } })
+}
+
+/** Món đang để cạnh người câu (hết hạn sau ttlMs: uống xong rồi). */
+export function snackNow(p: PlayerState, t: number, ttlMs: number): StallItem | undefined {
+  // t có thể làm tròn xuống (vẽ lại thưa): món vừa mua "trong tương lai" vài giây vẫn tính là đang có
+  if (!p.snack || t - p.snack.at > ttlMs) return undefined
+  return stallItemOf(p.snack.id)
 }
 
 export function canFishAt(p: PlayerState, loc: Location): boolean {
@@ -233,8 +357,8 @@ export function setQuests(p: PlayerState, quests: QuestState): PlayerState {
 }
 
 export function claimQuest(p: PlayerState, q: Quest): Op {
-  if ((p.quests.progress[q.id] ?? 0) < q.target) return fail('Nhiệm vụ chưa xong.')
-  if (p.quests.claimed.includes(q.id)) return fail('Đã nhận thưởng rồi.')
+  if ((p.quests.progress[q.id] ?? 0) < q.target) return fail(tr('err.questOpen'))
+  if (p.quests.claimed.includes(q.id)) return fail(tr('err.claimed'))
   return ok({ ...p, coins: p.coins + q.rewardXu, xp: p.xp + q.rewardXp, quests: { ...p.quests, claimed: [...p.quests.claimed, q.id] } })
 }
 
@@ -261,10 +385,10 @@ export function setupFor(p: PlayerState, loc: Location, waterTempC: number, t = 
 // ---------------------------------------------------------------- ca câu, bán cá
 
 export function buyTicket(p: PlayerState, loc: Location, hours: number): Op {
-  const t = loc.tickets.find((x) => x.hours === hours)
-  if (!t) return fail('Hồ không bán vé này.')
-  if (p.coins < t.priceXu) return fail(`Thiếu ${t.priceXu - p.coins} xu để mua vé ${hours} tiếng.`)
-  return ok({ ...p, coins: p.coins - t.priceXu })
+  const ticket = loc.tickets.find((x) => x.hours === hours)
+  if (!ticket) return fail(tr('err.noTicket'))
+  if (p.coins < ticket.priceXu) return fail(tr('err.ticketShort', { n: ticket.priceXu - p.coins, h: hours }))
+  return ok({ ...p, coins: p.coins - ticket.priceXu })
 }
 
 /** Giá bán một con. factor < 1 ở sông, hồ tự nhiên (bán cho lái cá ở chợ). */

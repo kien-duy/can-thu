@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react'
 import { useGame } from '../game/store'
+import { useT } from '../i18n'
 
 /** Bảng trượt từ phải: dùng chung cho sổ tay, khay chuẩn bị, cửa hàng, tài khoản. */
 export function Sheet({ title, aside, children, onClose }: { title: string; aside?: ReactNode; children: ReactNode; onClose?: () => void }) {
+  const t = useT()
   const close = onClose ?? (() => useGame.getState().openPanel(null))
   return (
     <div className="sheet-backdrop" onClick={close}>
@@ -10,8 +12,8 @@ export function Sheet({ title, aside, children, onClose }: { title: string; asid
         <header className="sheet__head">
           <h2>{title}</h2>
           {aside && <span className="muted">{aside}</span>}
-          <button type="button" className="ghost" onClick={close} aria-label={`Đóng ${title.toLowerCase()}`}>
-            Đóng
+          <button type="button" className="ghost" onClick={close} aria-label={t('sheet.closeX', { title: title.toLowerCase() })}>
+            {t('sheet.close')}
           </button>
         </header>
         {children}
@@ -32,4 +34,4 @@ export function Tabs<T extends string>({ value, options, onChange }: { value: T;
   )
 }
 
-export const xu = (n: number) => `${n.toLocaleString('vi-VN')} xu`
+export { xu } from '../i18n'

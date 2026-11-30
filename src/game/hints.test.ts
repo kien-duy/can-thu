@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { speciesOf } from '../content'
 import { initFight } from '../sim/fight'
 import { initialState, type GameState } from '../sim/game'
-import { actionFor, ANNOUNCE_TIGHT, announceFor } from './hints'
+import { actionFor, announceFor, announceTight } from './hints'
 
 /** trận kéo đang diễn ra, chỉnh vài thông số của cá */
 function fighting(over: Partial<NonNullable<GameState['fight']>> = {}, reeling = false): GameState {
@@ -25,10 +25,10 @@ describe('lời đọc cho trình đọc màn hình', () => {
     expect(announceFor(fighting({ fishDir: 0 }), 0, undefined, '')).toBe('Cá ghì thẳng.')
   })
   it('dây căng quá thì cảnh báo, giữ lời cảnh báo tới khi căng dưới 0.6 để không đọc đi đọc lại', () => {
-    expect(announceFor(fighting({ tension: 0.85 }), 0, undefined, 'Cá ghì thẳng.')).toBe(ANNOUNCE_TIGHT)
-    expect(announceFor(fighting({ tension: 0.7 }), 0, undefined, ANNOUNCE_TIGHT)).toBe(ANNOUNCE_TIGHT)
+    expect(announceFor(fighting({ tension: 0.85 }), 0, undefined, 'Cá ghì thẳng.')).toBe(announceTight())
+    expect(announceFor(fighting({ tension: 0.7 }), 0, undefined, announceTight())).toBe(announceTight())
     expect(announceFor(fighting({ tension: 0.7, fishDir: 0 }), 0, undefined, 'Cá ghì thẳng.')).toBe('Cá ghì thẳng.')
-    expect(announceFor(fighting({ tension: 0.5, fishDir: 0 }), 0, undefined, ANNOUNCE_TIGHT)).toBe('Cá ghì thẳng.')
+    expect(announceFor(fighting({ tension: 0.5, fishDir: 0 }), 0, undefined, announceTight())).toBe('Cá ghì thẳng.')
   })
   it('cá đuối thì báo; ngoài trận kéo đọc đúng lời gợi ý (kết quả, vớt cá)', () => {
     expect(announceFor(fighting({ stamina: 0.2, distanceM: 6 }), 0, undefined, '')).toBe('Cá đuối rồi, thu dây vào bờ.')
@@ -36,5 +36,26 @@ describe('lời đọc cho trình đọc màn hình', () => {
     expect(announceFor(landable, 0, undefined, '')).toBe(actionFor(landable, 0).hint)
     const result: GameState = { ...initialState(0), phase: 'result', result: { kind: 'broke', speciesId: 'chep', weightG: 1500 } }
     expect(announceFor(result, 0, undefined, '')).toContain('Thẻo đứt')
+  })
+})
+
+describe('gợi ý kéo cá trên máy cảm ứng', () => {
+  it('kiểu rê, máy cảm ứng: chỉ nói ngón tay, không nhắc chuột', () => {
+    const h = actionFor(fighting({ fishDir: 0, tension: 0.4 }), 0, { hasBait: true, sounded: true, fightStyle: 'drag', touch: true }).hint
+    expect(h).toContain('ngón tay')
+    expect(h).not.toContain('chuột')
+  })
+  it('kiểu rê, máy có chuột: vẫn nhắc chuột', () => {
+    expect(actionFor(fighting({ fishDir: 0, tension: 0.4 }), 0, { hasBait: true, sounded: true, fightStyle: 'drag' }).hint).toContain('chuột')
+  })
+  it('kiểu phím trên máy cảm ứng: chỉ nhắc nút ◀ ▶, không nhắc phím A/D', () => {
+    const left = actionFor(fighting({ fishDir: 1, rodSide: 0, tension: 0.4 }), 0, { hasBait: true, sounded: true, fightStyle: 'keys', touch: true }).hint
+    expect(left).toContain('giữ ◀')
+    expect(left).not.toContain('A hoặc')
+    const right = actionFor(fighting({ fishDir: -1, rodSide: 0, tension: 0.4 }), 0, { hasBait: true, sounded: true, fightStyle: 'keys', touch: true }).hint
+    expect(right).toContain('giữ ▶')
+    expect(right).not.toContain('D hoặc')
+    // máy có bàn phím: vẫn nhắc phím
+    expect(actionFor(fighting({ fishDir: 1, rodSide: 0, tension: 0.4 }), 0, { hasBait: true, sounded: true, fightStyle: 'keys' }).hint).toContain('giữ A hoặc ◀')
   })
 })

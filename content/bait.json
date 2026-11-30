@@ -12,7 +12,11 @@
         "loose": 0.2
       },
       "packScoops": 10,
-      "packXu": 10
+      "packXu": 10,
+      "en": {
+        "name": "Base mix",
+        "note": "Holds the bait ball together, no scent. Make it about half the bowl."
+      }
     },
     {
       "id": "bot_tom",
@@ -25,7 +29,11 @@
         "loose": 0.3
       },
       "packScoops": 6,
-      "packXu": 20
+      "packXu": 20,
+      "en": {
+        "name": "Shrimp meal",
+        "note": "Fishy. Tilapia, red tilapia and pacu love it, even more in hot weather."
+      }
     },
     {
       "id": "bot_sua_ngo",
@@ -38,7 +46,11 @@
         "loose": 0.3
       },
       "packScoops": 6,
-      "packXu": 18
+      "packXu": 18,
+      "en": {
+        "name": "Milk & corn meal",
+        "note": "Sweet milky, corny scent. Common and crucian carp like it, especially in cool water."
+      }
     },
     {
       "id": "cam_rang",
@@ -51,7 +63,11 @@
         "loose": 0.8
       },
       "packScoops": 10,
-      "packXu": 8
+      "packXu": 8,
+      "en": {
+        "name": "Roasted rice bran",
+        "note": "Cheap, fluffy, smells of bran. Builds a good swim but pulls in tiddlers too."
+      }
     },
     {
       "id": "ngo_u_chua",
@@ -64,7 +80,11 @@
         "loose": 0.2
       },
       "packScoops": 6,
-      "packXu": 15
+      "packXu": 15,
+      "en": {
+        "name": "Fermented corn",
+        "note": "Sour and sweet. Grass carp and mud carp adore it."
+      }
     },
     {
       "id": "tinh_chua",
@@ -77,7 +97,11 @@
         "loose": 0
       },
       "packScoops": 4,
-      "packXu": 15
+      "packXu": 15,
+      "en": {
+        "name": "Sour essence",
+        "note": "A strong sour additive: a little goes a long way. Gets tilapia feeding in the heat; bighead and mud carp love sour."
+      }
     },
     {
       "id": "bot_ra",
@@ -90,7 +114,11 @@
         "loose": 1
       },
       "packScoops": 6,
-      "packXu": 13
+      "packXu": 13,
+      "en": {
+        "name": "Cloud powder",
+        "note": "Makes the bait break down fast into a cloud. Use it for bighead, or a pinch in a fluffy mix."
+      }
     },
     {
       "id": "bot_keo",
@@ -103,7 +131,11 @@
         "loose": -1
       },
       "packScoops": 4,
-      "packXu": 13
+      "packXu": 13,
+      "en": {
+        "name": "Stringy binder",
+        "note": "Keeps bait on the hook and slows the breakdown. Go easy: too much and the ball goes dead, with little scent."
+      }
     },
     {
       "id": "giun_dat",
@@ -116,7 +148,11 @@
         "loose": -0.6
       },
       "packScoops": 6,
-      "packXu": 23
+      "packXu": 23,
+      "en": {
+        "name": "Earthworms",
+        "note": "Live bait, strongly fishy. Climbing perch and catfish love it; so do tiddlers."
+      }
     },
     {
       "id": "oc_xay",
@@ -129,7 +165,11 @@
         "loose": -0.4
       },
       "packScoops": 4,
-      "packXu": 30
+      "packXu": 30,
+      "en": {
+        "name": "Minced snail",
+        "note": "Fishy and stays firm on the hook. The go-to bait for black carp and river catfish."
+      }
     }
   ],
   "recipes": [
@@ -145,6 +185,9 @@
         "bot_tom": 3,
         "tinh_chua": 1,
         "cam_rang": 1
+      },
+      "en": {
+        "name": "Tilapia (fishy, a bit sour)"
       }
     },
     {
@@ -159,6 +202,9 @@
         "bot_sua_ngo": 3,
         "cam_rang": 2,
         "bot_keo": 1
+      },
+      "en": {
+        "name": "Carp & crucian (sweet)"
       }
     },
     {
@@ -172,6 +218,9 @@
         "bot_nen": 3,
         "ngo_u_chua": 4,
         "tinh_chua": 1
+      },
+      "en": {
+        "name": "Grass & mud carp (sour corn)"
       }
     },
     {
@@ -185,6 +234,9 @@
         "tinh_chua": 2,
         "bot_ra": 4,
         "bot_tom": 1
+      },
+      "en": {
+        "name": "Bighead (sour, fast cloud)"
       }
     },
     {
@@ -198,6 +250,9 @@
         "bot_tom": 2,
         "bot_sua_ngo": 2,
         "bot_keo": 1
+      },
+      "en": {
+        "name": "All-rounder (bran, shrimp)"
       }
     },
     {
@@ -211,6 +266,9 @@
       "scoops": {
         "giun_dat": 4,
         "bot_tom": 1
+      },
+      "en": {
+        "name": "Worms (catfish, perch)"
       }
     },
     {
@@ -223,6 +281,9 @@
         "oc_xay": 3,
         "bot_nen": 2,
         "bot_tom": 1
+      },
+      "en": {
+        "name": "Minced snail (black carp)"
       }
     },
     {
@@ -235,6 +296,9 @@
         "bot_nen": 2,
         "tinh_chua": 2,
         "bot_ra": 4
+      },
+      "en": {
+        "name": "Silver carp (sour, fast cloud)"
       }
     },
     {
@@ -250,6 +314,9 @@
         "bot_sua_ngo": 1,
         "bot_tom": 1,
         "ngo_u_chua": 1
+      },
+      "en": {
+        "name": "Sweet bran (chub, sharpbelly)"
       }
     }
   ],

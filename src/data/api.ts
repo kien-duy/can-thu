@@ -1,4 +1,4 @@
-import type { Account, CatchRecord, GameRepository, HandbookEntry, SessionOutcome, SessionRecord, Sighting, StoredPlayer } from './types'
+import type { Account, CatchRecord, GameRepository, HandbookEntry, Leaderboard, LeaderboardQuery, ProfilePatch, SessionOutcome, SessionRecord, Sighting, StoredPlayer } from './types'
 
 export class ApiError extends Error {
   constructor(
@@ -25,7 +25,7 @@ export class ApiRepository implements GameRepository {
       body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
     })
     const data = (await res.json().catch(() => null)) as { error?: { code: string; message: string } } | null
-    if (!res.ok) throw new ApiError(res.status, data?.error?.code ?? 'http_' + res.status, data?.error?.message ?? `Server trả lỗi ${res.status}`)
+    if (!res.ok) throw new ApiError(res.status, data?.error?.code ?? 'http_' + res.status, data?.error?.message ?? `HTTP ${res.status}`)
     return data as T
   }
 
@@ -85,5 +85,14 @@ export class ApiRepository implements GameRepository {
   }
   async deleteAccount() {
     await this.call('DELETE', '/account')
+  }
+  leaderboard(q: LeaderboardQuery) {
+    const p = new URLSearchParams({ board: q.board, period: q.period })
+    if (q.location) p.set('location', q.location)
+    if (q.species && q.board === 'biggest') p.set('species', q.species)
+    return this.call<Leaderboard>('GET', `/leaderboard?${p}`)
+  }
+  updateProfile(patch: ProfilePatch) {
+    return this.call<Account>('PATCH', '/profile', patch)
   }
 }

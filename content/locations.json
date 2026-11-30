@@ -62,8 +62,165 @@
       }
     ],
     "minLevel": 1,
-    "saleFactor": 1.0,
-    "theme": "fee_pond"
+    "saleFactor": 1,
+    "theme": "fee_pond",
+    "seats": [
+      {
+        "id": "bo_dap",
+        "nameVi": "Bờ đập giữa",
+        "kind": "open",
+        "note": "Chỗ quen của hội câu: đáy bằng, đủ mọi loài, không lệch về cá nào.",
+        "bottomDepthCm": 180,
+        "waitMul": 1,
+        "map": {
+          "x": 50,
+          "y": 62
+        },
+        "en": {
+          "name": "Middle dam bank",
+          "note": "The club's usual spot: a flat bottom and every species, with no lean towards any one fish."
+        }
+      },
+      {
+        "id": "cong_nuoc",
+        "nameVi": "Cửa cống nước vào",
+        "kind": "inlet",
+        "note": "Nước mới chảy vào, cá tạp tụ lại nên cá tới nhanh hơn. Hay gặp trôi, chim trắng; ít rô phi hơn. Đáy nông hơn một chút.",
+        "bottomDepthCm": 160,
+        "waitMul": 0.97,
+        "tilt": {
+          "troi": 1.4,
+          "chim_trang": 1.4,
+          "chep": 1.1,
+          "ro_phi_den": 0.85,
+          "dieu_hong": 0.85
+        },
+        "map": {
+          "x": 12,
+          "y": 36
+        },
+        "en": {
+          "name": "Inflow sluice",
+          "note": "Fresh water flows in and small fish gather, so bites come quicker. Expect mud carp and pacu, fewer tilapia. Slightly shallower bottom."
+        }
+      },
+      {
+        "id": "goc_si",
+        "nameVi": "Gốc sì bóng mát",
+        "kind": "shade",
+        "note": "Tán sì che nắng: buổi trưa nắng thì nước mát hơn khoảng 2 °C. Diếc, điêu hồng thích chỗ này.",
+        "bottomDepthCm": 175,
+        "waitMul": 1.04,
+        "shadeC": 2,
+        "tilt": {
+          "diec": 1.6,
+          "dieu_hong": 1.2,
+          "ro_phi_den": 0.9
+        },
+        "map": {
+          "x": 27,
+          "y": 13
+        },
+        "en": {
+          "name": "Shady fig tree",
+          "note": "The fig's canopy keeps off the sun: at sunny midday the water is about 2 °C cooler. Crucian and red tilapia love it here."
+        }
+      },
+      {
+        "id": "goc_sau",
+        "nameVi": "Góc sâu cuối hồ",
+        "kind": "deep",
+        "note": "Đáy sâu nhất hồ, cá to hay nằm: trắm cỏ, mè hoa, chép lớn. Cá tới chậm hơn, cần lưỡi to.",
+        "bottomDepthCm": 230,
+        "waitMul": 1.15,
+        "tilt": {
+          "tram_co": 2,
+          "me_hoa": 2,
+          "chep": 1.4,
+          "ro_phi_den": 0.85
+        },
+        "map": {
+          "x": 73,
+          "y": 13
+        },
+        "en": {
+          "name": "Deep far corner",
+          "note": "The deepest part of the pond, where big fish lie: grass carp, bighead, big common carp. Bites come slower; use a big hook."
+        }
+      },
+      {
+        "id": "bai_lau",
+        "nameVi": "Bãi lau nước nông",
+        "kind": "reeds",
+        "note": "Bờ lau, nước nông: rô phi, điêu hồng vào kiếm ăn liên tục, cá to ít khi vào.",
+        "bottomDepthCm": 125,
+        "waitMul": 0.9,
+        "tilt": {
+          "ro_phi_den": 1.25,
+          "dieu_hong": 1.2,
+          "chep": 0.6,
+          "tram_co": 0.4,
+          "me_hoa": 0.4
+        },
+        "map": {
+          "x": 88,
+          "y": 44
+        },
+        "en": {
+          "name": "Shallow reed bed",
+          "note": "Reedy bank, shallow water: tilapia and red tilapia come in to feed all day, big fish rarely."
+        }
+      }
+    ],
+    "npcs": [
+      {
+        "id": "chu_tu",
+        "nameVi": "Chú Tư",
+        "note": "Câu ở đây từ hồi hồ mới đào. Rành mồi.",
+        "shirt": "#3b6ea5",
+        "hat": "#d8c27a",
+        "en": {
+          "name": "Uncle Tư",
+          "note": "Has fished here since the pond was dug. Knows his bait."
+        }
+      },
+      {
+        "id": "co_hanh",
+        "nameVi": "Cô Hạnh",
+        "note": "Kế toán nghỉ hưu, câu đài rất kỹ.",
+        "shirt": "#c2410c",
+        "hat": "#efe3c0",
+        "en": {
+          "name": "Auntie Hạnh",
+          "note": "Retired accountant, a meticulous float angler."
+        }
+      },
+      {
+        "id": "anh_bay",
+        "nameVi": "Anh Bảy",
+        "note": "Thợ hàn, tan ca là ra hồ.",
+        "shirt": "#5a8243",
+        "hat": "#2f3a44",
+        "en": {
+          "name": "Big Bro Bảy",
+          "note": "Welder; heads to the pond the moment his shift ends."
+        }
+      }
+    ],
+    "stall": {
+      "nameVi": "Quán nước cô Ba",
+      "map": {
+        "x": 80,
+        "y": 64
+      },
+      "en": {
+        "name": "Auntie Ba's stall"
+      }
+    },
+    "en": {
+      "name": "Green Fields Pond",
+      "summary": "A small fee pond on the edge of the village, about 1.8 m deep. Stocked mostly with tilapia and red tilapia, plus common carp, crucian, mud carp and pacu; now and then a big grass carp or bighead."
+    }
   },
   {
     "id": "ben_song_lang",
@@ -116,7 +273,129 @@
         "id": "lang",
         "weight": 0.6
       }
-    ]
+    ],
+    "seats": [
+      {
+        "id": "cau_tre",
+        "nameVi": "Cầu tre bến làng",
+        "kind": "open",
+        "note": "Bến chính, nước chảy đều, đủ mọi loài của khúc sông.",
+        "bottomDepthCm": 240,
+        "waitMul": 1,
+        "map": {
+          "x": 45,
+          "y": 56
+        },
+        "en": {
+          "name": "Bamboo jetty",
+          "note": "The main landing: steady flow and every species this stretch has."
+        }
+      },
+      {
+        "id": "cua_lach",
+        "nameVi": "Cửa lạch đổ ra sông",
+        "kind": "inlet",
+        "note": "Lạch đồng đổ nước vào sông: mương, chày kéo đàn tới nhanh; cá đáy to ít hơn.",
+        "bottomDepthCm": 210,
+        "waitMul": 0.92,
+        "tilt": {
+          "muong": 1.3,
+          "chay_mat_do": 1.4,
+          "lang": 0.7,
+          "nganh": 0.8
+        },
+        "map": {
+          "x": 20,
+          "y": 14
+        },
+        "en": {
+          "name": "Creek mouth",
+          "note": "A field creek flows into the river: sharpbelly and chub shoals arrive fast; fewer big bottom fish."
+        }
+      },
+      {
+        "id": "bui_tre",
+        "nameVi": "Bụi tre rủ bóng",
+        "kind": "shade",
+        "note": "Tre rủ bóng xuống mặt nước: trưa nắng nước mát hơn khoảng 2 °C. Diếc, rô đồng nấp ở rễ tre.",
+        "bottomDepthCm": 230,
+        "waitMul": 1.04,
+        "shadeC": 2,
+        "tilt": {
+          "diec": 1.4,
+          "ro_dong": 1.4,
+          "muong": 0.9
+        },
+        "map": {
+          "x": 82,
+          "y": 56
+        },
+        "en": {
+          "name": "Shady bamboo",
+          "note": "Bamboo leans over the water: at sunny midday it's about 2 °C cooler. Crucian and climbing perch hide in the roots."
+        }
+      },
+      {
+        "id": "vuc_xoay",
+        "nameVi": "Vực nước xoáy",
+        "kind": "deep",
+        "note": "Khúc sông sâu, nước xoáy: chép, lăng, ngạnh to nằm dưới vực. Cá tới chậm, mương ít.",
+        "bottomDepthCm": 320,
+        "waitMul": 1.15,
+        "tilt": {
+          "chep": 1.3,
+          "lang": 1.2,
+          "nganh": 1.15,
+          "muong": 0.75
+        },
+        "map": {
+          "x": 72,
+          "y": 14
+        },
+        "en": {
+          "name": "Deep eddy",
+          "note": "A deep, swirling stretch: common carp and big catfish lie down there. Bites come slowly, few sharpbelly."
+        }
+      }
+    ],
+    "npcs": [
+      {
+        "id": "ong_sau",
+        "nameVi": "Ông Sáu",
+        "note": "Lão nông, câu sông từ thời còn chăn trâu.",
+        "shirt": "#7a5a2e",
+        "hat": "#e2cf8f",
+        "en": {
+          "name": "Grandpa Sáu",
+          "note": "Old farmer who's fished this river since he was a buffalo boy."
+        }
+      },
+      {
+        "id": "be_ti",
+        "nameVi": "Cu Tí",
+        "note": "Học sinh lớp 8, trốn ngủ trưa ra câu.",
+        "shirt": "#2f7a8a",
+        "hat": "#c2410c",
+        "en": {
+          "name": "Little Tí",
+          "note": "Year 8 student who skips his afternoon nap to go fishing."
+        }
+      }
+    ],
+    "stall": {
+      "nameVi": "Quán nước đầu bến",
+      "map": {
+        "x": 12,
+        "y": 60
+      },
+      "en": {
+        "name": "Landing drinks stall"
+      }
+    },
+    "en": {
+      "name": "Village River Landing",
+      "summary": "A gentle stretch of river through the village, with bamboo banks and grassy flats where buffalo come to drink. No ticket, fish as long as you like; the market fish trader pays less than the fee pond. Catfish feed at night."
+    }
   },
   {
     "id": "ho_nui_may",
@@ -165,6 +444,128 @@
         "id": "lang",
         "weight": 0.5
       }
-    ]
+    ],
+    "seats": [
+      {
+        "id": "mom_da",
+        "nameVi": "Mỏm đá nhô",
+        "kind": "open",
+        "note": "Mỏm đá nhô ra lòng hồ, đủ mọi loài, ném xa được.",
+        "bottomDepthCm": 420,
+        "waitMul": 1,
+        "map": {
+          "x": 50,
+          "y": 62
+        },
+        "en": {
+          "name": "Rocky point",
+          "note": "A rock jutting out into the lake: every species, and room for a long cast."
+        }
+      },
+      {
+        "id": "suoi_do",
+        "nameVi": "Chỗ suối đổ vào",
+        "kind": "inlet",
+        "note": "Suối đầu nguồn đổ vào, nước mát và động: cá tới nhanh hơn, nhiều diếc, chép; trắm đen, mè trắng ít vào.",
+        "bottomDepthCm": 360,
+        "waitMul": 0.9,
+        "tilt": {
+          "diec": 1.4,
+          "chep": 1.25,
+          "tram_den": 0.7,
+          "me_trang": 0.85
+        },
+        "map": {
+          "x": 20,
+          "y": 20
+        },
+        "en": {
+          "name": "Stream inflow",
+          "note": "A mountain stream pours in, cool and lively: bites come quicker, lots of crucian and common carp; black and silver carp rarely come in."
+        }
+      },
+      {
+        "id": "rang_thong",
+        "nameVi": "Dưới rặng thông",
+        "kind": "shade",
+        "note": "Rặng thông che nắng: trưa nắng nước mát hơn khoảng 2 °C. Trắm cỏ, chép hay lượn qua.",
+        "bottomDepthCm": 400,
+        "waitMul": 1.04,
+        "shadeC": 2,
+        "tilt": {
+          "tram_co": 1.3,
+          "chep": 1.2,
+          "me_trang": 0.9
+        },
+        "map": {
+          "x": 86,
+          "y": 32
+        },
+        "en": {
+          "name": "Under the pines",
+          "note": "The pines block the sun: at sunny midday the water is about 2 °C cooler. Grass carp and common carp often cruise past."
+        }
+      },
+      {
+        "id": "vinh_lau",
+        "nameVi": "Vịnh lau cạn",
+        "kind": "reeds",
+        "note": "Vịnh nhỏ có lau, nước nông hơn hẳn: diếc, chép vào ăn đều; trắm đen, mè trắng ít khi vào.",
+        "bottomDepthCm": 300,
+        "waitMul": 0.92,
+        "tilt": {
+          "diec": 1.5,
+          "chep": 1.2,
+          "me_trang": 0.75,
+          "tram_den": 0.5
+        },
+        "map": {
+          "x": 16,
+          "y": 52
+        },
+        "en": {
+          "name": "Shallow reed cove",
+          "note": "A little reedy cove, much shallower: crucian and common carp feed steadily; black and silver carp seldom visit."
+        }
+      }
+    ],
+    "npcs": [
+      {
+        "id": "bac_lam",
+        "nameVi": "Bác Lâm",
+        "note": "Kiểm lâm về hưu, ngồi câu cả ngày.",
+        "shirt": "#3f6b3a",
+        "hat": "#7a5a2e",
+        "en": {
+          "name": "Uncle Lâm",
+          "note": "Retired forest ranger who fishes all day long."
+        }
+      },
+      {
+        "id": "chi_mai",
+        "nameVi": "Chị Mai",
+        "note": "Dân phượt, mê săn trắm đen.",
+        "shirt": "#9b4f8f",
+        "hat": "#efe3c0",
+        "en": {
+          "name": "Big Sis Mai",
+          "note": "Road-tripper, obsessed with hunting black carp."
+        }
+      }
+    ],
+    "stall": {
+      "nameVi": "Lán nước bên đường",
+      "map": {
+        "x": 82,
+        "y": 64
+      },
+      "en": {
+        "name": "Roadside drinks hut"
+      }
+    },
+    "en": {
+      "name": "Cloud Mountain Lake",
+      "summary": "A reservoir in a mountain valley, deep and clear, wrapped in mist at dawn. Few fish, but big ones: black carp, bighead and silver carp, big common carp. No ticket."
+    }
   }
 ]

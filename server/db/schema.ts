@@ -27,15 +27,21 @@ export const users = pgTable(
     email: text('email'),
     passwordHash: text('password_hash'),
     googleSub: text('google_sub'),
+    /** Tên hiện trên bảng xếp hạng (không bao giờ hiện email). Khách được tên tự động "Cần thủ 4821". */
     displayName: text('display_name'),
+    /** Khoá so trùng tên: chữ thường, gộp khoảng trắng (server/names.ts). Trùng khoá là trùng tên. */
+    nameKey: text('name_key'),
+    /** "Ẩn tôi khỏi bảng xếp hạng" */
+    hideFromBoards: boolean('hide_from_boards').notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
-    check('display_name_length', sql`${t.displayName} is null or char_length(${t.displayName}) between 2 and 24`),
+    check('display_name_length', sql`${t.displayName} is null or char_length(${t.displayName}) between 3 and 24`),
     check('account_has_login', sql`${t.isGuest} or ${t.passwordHash} is not null or ${t.googleSub} is not null`),
     uniqueIndex('users_email_lower').on(sql`lower(${t.email})`),
     uniqueIndex('users_google_sub').on(t.googleSub),
+    uniqueIndex('users_name_key').on(t.nameKey),
   ],
 )
 
@@ -131,6 +137,13 @@ export const catches = pgTable(
     fate: text('fate', { enum: ['kept', 'released', 'sold'] })
       .notNull()
       .default('kept'),
+    /** chỗ ngồi client gửi (content/locations.json); không gửi thì null */
+    seatId: text('seat_id'),
+    /**
+     * Cờ đáng ngờ (server/plausible.ts), các lý do cách nhau dấu phẩy: too_fast, shift_weight, unknown_seat.
+     * null = sạch. Cá đáng ngờ vẫn vào sổ tay nhưng không lên bảng xếp hạng.
+     */
+    suspect: text('suspect'),
     createdAt: createdAt(),
   },
   (t) => [
@@ -142,6 +155,10 @@ export const catches = pgTable(
     index('catches_user_caught').on(t.userId, t.caughtAt.desc()),
     index('catches_user_species_weight').on(t.userId, t.speciesId, t.weightG.desc()),
     index('catches_session').on(t.sessionId),
+    // bảng xếp hạng chỉ đọc cá sạch: chỉ mục riêng phần (partial) cho đúng các truy vấn trong server/leaderboard.ts
+    index('catches_board_species').on(t.speciesId, t.weightG.desc()).where(sql`${t.suspect} is null`),
+    index('catches_board_time').on(t.caughtAt).where(sql`${t.suspect} is null`),
+    index('catches_board_location').on(t.locationId, t.caughtAt).where(sql`${t.suspect} is null`),
   ],
 )
 

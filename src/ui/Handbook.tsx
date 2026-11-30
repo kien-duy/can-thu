@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { CREATURES, LOCATIONS, locationOf, SPECIES, speciesOf } from '../content'
 import { kg, useGame } from '../game/store'
-import { dateTimeLabel as date, WEATHER_LABEL } from '../sim/world'
+import { bowlLabel, dateTimeLabel as date, weatherLabel } from '../game/labels'
+import { nm, num, tc, useLang, useT } from '../i18n'
 import { RhythmLab } from './RhythmLab'
 import { Sheet, Tabs } from './Sheet'
 
@@ -11,16 +12,17 @@ export function Handbook() {
   const entries = useGame((s) => s.handbook)
   const [tab, setTab] = useState<Tab>('species')
   const caught = new Map(entries.map((e) => [e.speciesId, e]))
+  const t = useT()
   return (
-    <Sheet title="Sổ tay" aside={`${caught.size}/${SPECIES.length} loài`}>
+    <Sheet title={t('app.handbook')} aside={t('book.count', { n: caught.size, total: SPECIES.length })}>
       <Tabs
         value={tab}
         onChange={setTab}
         options={[
-          { id: 'species', label: 'Các loài' },
-          { id: 'journal', label: 'Nhật ký câu' },
-          { id: 'rhythm', label: 'Nhịp phao' },
-          { id: 'creatures', label: 'Sinh vật đã gặp' },
+          { id: 'species', label: t('book.tabSpecies') },
+          { id: 'journal', label: t('book.tabJournal') },
+          { id: 'rhythm', label: t('book.tabRhythm') },
+          { id: 'creatures', label: t('book.tabCreatures') },
         ]}
       />
       {tab === 'species' && <SpeciesList caught={caught} />}
@@ -32,55 +34,63 @@ export function Handbook() {
 }
 
 function SpeciesList({ caught }: { caught: Map<string, ReturnType<typeof useGame.getState>['handbook'][number]> }) {
+  const t = useT()
+  const lang = useLang()
   return (
     <ul className="species-list">
       {SPECIES.map((s) => {
         const e = caught.get(s.id)
-        const where = LOCATIONS.filter((l) => l.species.some((x) => x.id === s.id)).map((l) => l.nameVi)
+        const where = LOCATIONS.filter((l) => l.species.some((x) => x.id === s.id)).map((l) => nm(l))
         return (
           <li key={s.id} className={`species${e ? '' : ' species--unknown'}`} data-testid={`species-${s.id}`} data-caught={e ? 'yes' : 'no'}>
             <h3>
-              {e ? s.nameVi : 'Chưa câu được'} {e && <em className="muted">{s.scientific}</em>}
+              {e ? nm(s) : t('book.unknown')}{' '}
+              {e && lang !== 'vi' && (
+                <span className="species__vi" lang="vi" data-testid={`species-vi-${s.id}`}>
+                  {s.nameVi}
+                </span>
+              )}{' '}
+              {e && <em className="muted">{lang === 'vi' ? s.scientific : (s.en.scientific ?? s.scientific)}</em>}
             </h3>
             {e ? (
               <>
                 <dl className="stats">
                   <div>
-                    <dt>Đã câu</dt>
-                    <dd>{e.totalCaught} con</dd>
+                    <dt>{t('book.caught')}</dt>
+                    <dd>{t('book.times', { n: e.totalCaught })}</dd>
                   </div>
                   <div>
-                    <dt>Kỷ lục</dt>
+                    <dt>{t('book.record')}</dt>
                     <dd>{kg(e.recordWeightG)} kg</dd>
                   </div>
                   <div>
-                    <dt>Lần đầu</dt>
+                    <dt>{t('book.first')}</dt>
                     <dd>{date(e.firstCaughtAt)}</dd>
                   </div>
                   <div>
-                    <dt>Hay câu lúc</dt>
-                    <dd>{e.favouriteHour} giờ</dd>
+                    <dt>{t('book.favHour')}</dt>
+                    <dd>{t('book.hour', { h: e.favouriteHour })}</dd>
                   </div>
                   <div>
-                    <dt>Câu được ở</dt>
-                    <dd>{e.locations.map((l) => locationOf(l).nameVi).join(', ')}</dd>
+                    <dt>{t('book.where')}</dt>
+                    <dd>{e.locations.map((l) => nm(locationOf(l))).join(', ')}</dd>
                   </div>
                 </dl>
-                <p>{s.summary}</p>
+                <p>{tc(s, 'summary')}</p>
                 <ul className="facts">
-                  {s.facts.map((f) => (
+                  {tc(s, 'facts').map((f) => (
                     <li key={f}>{f}</li>
                   ))}
                 </ul>
                 <p>
-                  <strong>Tầng nước:</strong> {s.depth} <strong>Nước hợp:</strong> {s.waterTempC[0]}–{s.waterTempC[1]}°C
+                  <strong>{t('book.depth')}</strong> {tc(s, 'depth')} <strong>{t('book.water')}</strong> {num(s.waterTempC[0])}–{num(s.waterTempC[1])}°C
                 </p>
                 <p>
-                  <strong>Cách ăn phao:</strong> {s.floatTell}
+                  <strong>{t('book.tell')}</strong> {tc(s, 'floatTell')}
                 </p>
               </>
             ) : (
-              <p className="muted">Có ở: {where.join(', ')}. Câu được một con để mở trang này.</p>
+              <p className="muted">{t('book.foundAt', { list: where.join(', ') })}</p>
             )}
           </li>
         )
@@ -91,14 +101,15 @@ function SpeciesList({ caught }: { caught: Map<string, ReturnType<typeof useGame
 
 function Journal() {
   const journal = useGame((s) => s.journal)
-  if (journal.length === 0) return <p className="muted">Chưa có con nào. Con cá đầu tiên sẽ được ghi ở đây, kèm giờ, trời, mồi.</p>
+  const t = useT()
+  if (journal.length === 0) return <p className="muted">{t('book.emptyJournal')}</p>
   return (
     <table className="table" data-testid="journal">
       <thead>
         <tr>
-          <th>Lúc</th>
-          <th>Cá</th>
-          <th>Điều kiện</th>
+          <th>{t('book.when')}</th>
+          <th>{t('book.fish')}</th>
+          <th>{t('book.conditions')}</th>
         </tr>
       </thead>
       <tbody>
@@ -106,14 +117,14 @@ function Journal() {
           <tr key={c.id}>
             <td>{date(c.caughtAt)}</td>
             <td>
-              <strong>{speciesOf(c.speciesId).nameVi}</strong> {kg(c.weightG)} kg
-              <div className="muted small">{locationOf(c.locationId).nameVi}</div>
+              <strong>{nm(speciesOf(c.speciesId))}</strong> {kg(c.weightG)} kg
+              <div className="muted small">{nm(locationOf(c.locationId))}</div>
             </td>
             <td className="small">
-              {WEATHER_LABEL[c.weatherKind]}
-              {c.waterTempC !== undefined && `, nước ${c.waterTempC}°C`}
-              {typeof c.bait.label === 'string' && <div className="muted">Mồi: {c.bait.label}</div>}
-              {c.depthCm !== undefined && <div className="muted">Phao: {c.depthCm} cm</div>}
+              {weatherLabel(c.weatherKind)}
+              {c.waterTempC !== undefined && t('book.waterAt', { c: num(c.waterTempC, { max: 1 }) })}
+              {typeof c.bait.label === 'string' && <div className="muted">{t('book.bait', { name: bowlLabel(c.bait.label) })}</div>}
+              {c.depthCm !== undefined && <div className="muted">{t('book.floatAt', { cm: c.depthCm })}</div>}
             </td>
           </tr>
         ))}
@@ -125,26 +136,23 @@ function Journal() {
 function Creatures() {
   const sightings = useGame((s) => s.sightings)
   const seen = new Map(sightings.map((x) => [x.creatureId, x]))
+  const t = useT()
   return (
     <>
-      <p className="muted">
-        {seen.size}/{CREATURES.length} loài. Mỗi chỗ câu, mỗi giờ, mỗi kiểu trời có những vị khách khác nhau ghé bờ nước.
-      </p>
+      <p className="muted">{t('book.creaturesIntro', { n: seen.size, total: CREATURES.length })}</p>
       <ul className="species-list" data-testid="creatures">
         {CREATURES.map((c) => {
           const x = seen.get(c.id)
           return (
             <li key={c.id} className={`species${x ? '' : ' species--unknown'}`} data-seen={x ? 'yes' : 'no'}>
-              <h3>{x ? c.nameVi : 'Chưa gặp'}</h3>
+              <h3>{x ? nm(c) : t('book.notSeen')}</h3>
               {x ? (
                 <>
-                  <p>{c.note}</p>
-                  <p className="muted small">
-                    Lần đầu gặp ở {locationOf(x.firstLocation).nameVi}, {date(x.firstSeenAt)} · đã gặp {x.timesSeen} lần
-                  </p>
+                  <p>{tc(c, 'note')}</p>
+                  <p className="muted small">{t('book.seen', { loc: nm(locationOf(x.firstLocation)), at: date(x.firstSeenAt), n: x.timesSeen })}</p>
                 </>
               ) : (
-                <p className="muted">Hay ghé: {c.locations.map((l) => locationOf(l).nameVi).join(', ')}.</p>
+                <p className="muted">{t('book.visits', { list: c.locations.map((l) => nm(locationOf(l))).join(', ') })}</p>
               )}
             </li>
           )

@@ -207,3 +207,24 @@ describe('mặt hồ (chỉ để nhìn)', () => {
     expect(splash({ x: 400, y: l.bottomY }, true, 1000, l, 1)).toHaveLength(0)
   })
 })
+
+describe('mặt cắt 2D trên điện thoại cầm dọc', () => {
+  it('khung ngang giữ nguyên bố cục cũ', () => {
+    expect(sceneLayout(1280, 720)).toMatchObject({ k: 1.2, waterY: Math.round(720 * 0.47) })
+  })
+
+  it('khung dọc: người câu và bờ không chiếm nửa màn hình, phao nằm trong mặt nước, tránh mép phải', () => {
+    for (const [w, h] of [
+      [375, 812],
+      [390, 844],
+      [360, 640],
+    ] as const) {
+      const p = sceneLayout(w, h)
+      expect(p.bankX).toBeLessThan(w * 0.4)
+      expect(p.floatX).toBeGreaterThan(p.bankX + 40)
+      expect(p.floatX).toBeLessThan(w - 110) // khung phao cận cảnh rộng ~90 px sát mép phải
+      expect(p.seatX).toBeGreaterThan(0)
+      expect(p.bottomY).toBeGreaterThan(p.waterY)
+    }
+  })
+})

@@ -31,7 +31,7 @@ test('khách câu được cá, tạo tài khoản, đăng nhập ở máy khác
   await reg.getByRole('button', { name: 'Tạo tài khoản' }).click()
   await expect(page.getByTestId('linked')).toContainText(email)
 
-  const other = await browser.newContext()
+  const other = await browser.newContext({ locale: 'vi-VN' })
   const p2 = await other.newPage()
   await p2.goto('/?fast=1')
   await expect(app(p2)).toHaveAttribute('data-repo', 'server')

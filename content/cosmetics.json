@@ -1,0 +1,29 @@
+{
+  "items": [
+    { "id": "phao_la_ma", "slot": "float", "nameVi": "Phao sọc lá mạ", "note": "Xanh lá mạ xen trắng, dễ nhìn trên nước đục.", "priceXu": 120, "colours": ["#4C9A2A", "#F4F1E4", "#4C9A2A", "#1E2A2F"], "en": { "name": "Sprout-green float", "note": "Rice-sprout green and white, easy to spot on murky water." } },
+    { "id": "phao_keo_ngot", "slot": "float", "nameVi": "Phao kẹo bông", "note": "Hồng phấn xen trắng.", "priceXu": 100, "colours": ["#E46A9A", "#FBEFF4", "#E46A9A", "#3A2430"], "en": { "name": "Candyfloss float", "note": "Pastel pink and white." } },
+    { "id": "phao_tim_chieu", "slot": "float", "nameVi": "Phao tím chiều", "note": "Tím than xen vàng nghệ.", "priceXu": 150, "colours": ["#5B3A8C", "#F2B632", "#5B3A8C", "#1E1A2F"], "en": { "name": "Dusk purple float", "note": "Deep purple with turmeric yellow." } },
+    { "id": "phao_huynh_quang", "slot": "float", "nameVi": "Phao huỳnh quang", "note": "Xanh chanh xen cam neon, chói như áo bảo hộ.", "priceXu": 200, "colours": ["#B6F23A", "#FF7A1A", "#B6F23A", "#1E2A2F"], "en": { "name": "Hi-vis float", "note": "Lime and neon orange, as loud as a safety vest." } },
+    { "id": "phao_tre_moc", "slot": "float", "nameVi": "Phao tre mộc", "note": "Màu tre khô, buộc chỉ đỏ.", "colours": ["#C9A66B", "#8A5A2B", "#C9A66B", "#B3261E"], "en": { "name": "Raw bamboo float", "note": "Dry bamboo colour, tied with red thread." } },
+    { "id": "phao_dom_dom", "slot": "float", "nameVi": "Phao đom đóm", "note": "Ngọn vàng xanh như đom đóm đêm hè.", "colours": ["#D8F55A", "#2E5E4E", "#D8F55A", "#13221C"], "en": { "name": "Firefly float", "note": "A yellow-green tip, like fireflies on a summer night." } },
+
+    { "id": "ao_so_mi", "slot": "outfit", "nameVi": "Sơ mi công sở", "note": "Trốn họp ra hồ, vẫn đóng thùng.", "priceXu": 80, "shirt": "#E9EEF2", "hat": "#E9D9A6", "hatRim": "#B9A46C", "en": { "name": "Office shirt", "note": "Skipped the meeting for the lake, shirt still tucked in." } },
+    { "id": "ao_cam_non_xanh", "slot": "outfit", "nameVi": "Áo cam, nón xanh", "note": "Áo cam đất, nón nhuộm xanh rêu.", "priceXu": 150, "shirt": "#C2602C", "hat": "#5F7D3E", "hatRim": "#3F5A28", "en": { "name": "Orange top, green hat", "note": "Earthy orange shirt, moss-green hat." } },
+    { "id": "ao_ran_ri", "slot": "outfit", "nameVi": "Áo rằn ri", "note": "Xanh lính, nón lá sẫm.", "priceXu": 200, "shirt": "#5B6B3A", "hat": "#A89363", "hatRim": "#6F5F3A", "en": { "name": "Camo shirt", "note": "Army green, with a dark leaf hat." } },
+    { "id": "non_la_vang", "slot": "outfit", "nameVi": "Nón lá vàng", "note": "Nón quét sơn vàng, áo nâu.", "shirt": "#7A4E2D", "hat": "#E8B931", "hatRim": "#A67C12", "en": { "name": "Golden conical hat", "note": "A conical hat painted yellow, with a brown shirt." } },
+    { "id": "ao_ke_soc", "slot": "outfit", "nameVi": "Áo kẻ sọc", "note": "Áo xanh biển, nón trắng.", "shirt": "#2F6FA8", "hat": "#F1EDE2", "hatRim": "#B8B2A2", "en": { "name": "Striped shirt", "note": "Sea-blue shirt, white hat." } },
+
+    { "id": "day_do", "slot": "line", "nameVi": "Dây đỏ", "note": "Đỏ tươi.", "priceXu": 60, "colour": "#FF4D4D", "en": { "name": "Red line", "note": "Bright red." } },
+    { "id": "day_trang", "slot": "line", "nameVi": "Dây trắng", "note": "Trắng sữa.", "priceXu": 60, "colour": "#F4F4EE", "en": { "name": "White line", "note": "Milky white." } },
+    { "id": "day_xanh_ngoc", "slot": "line", "nameVi": "Dây xanh ngọc", "note": "Xanh ngọc sáng.", "priceXu": 80, "colour": "#3FE0D0", "en": { "name": "Turquoise line", "note": "Bright turquoise." } },
+    { "id": "day_vang_kim", "slot": "line", "nameVi": "Dây vàng kim", "note": "Ánh kim.", "colour": "#F5C542", "en": { "name": "Gold line", "note": "A metallic shine." } },
+
+    { "id": "dem_ca_ro", "slot": "seat", "nameVi": "Đệm ca rô", "note": "Đệm ghế kẻ ca rô đỏ trắng.", "priceXu": 100, "colour": "#C0392B", "stripe": "#F4F1E4", "en": { "name": "Gingham cushion", "note": "A red and white checked seat cushion." } },
+    { "id": "dem_xanh", "slot": "seat", "nameVi": "Đệm xanh dương", "note": "Đệm mút bọc vải xanh.", "priceXu": 80, "colour": "#2F6FA8", "stripe": "#24557F", "en": { "name": "Blue cushion", "note": "Foam cushion covered in blue fabric." } },
+    { "id": "dem_hoa_sen", "slot": "seat", "nameVi": "Đệm hoa sen", "note": "Hồng sen, viền xanh lá.", "colour": "#E58FA8", "stripe": "#4C9A2A", "en": { "name": "Lotus cushion", "note": "Lotus pink with a leaf-green trim." } },
+
+    { "id": "o_xanh", "slot": "shade", "nameVi": "Ô che nắng xanh", "note": "Ô câu cá xanh rêu.", "priceXu": 250, "colour": "#3F6B3A", "stripe": "#2C4D29", "en": { "name": "Green sunshade", "note": "A moss-green fishing umbrella." } },
+    { "id": "o_cam", "slot": "shade", "nameVi": "Ô cam", "note": "Ô cam, sọc trắng.", "priceXu": 250, "colour": "#D9661F", "stripe": "#F4F1E4", "en": { "name": "Orange sunshade", "note": "Orange with white stripes." } },
+    { "id": "o_soc_mua", "slot": "shade", "nameVi": "Ô sọc mưa", "note": "Ô sọc xanh trắng, đã qua nhiều cơn mưa.", "colour": "#2F7A8A", "stripe": "#EEF3F3", "en": { "name": "Rain-stripe sunshade", "note": "Blue and white stripes, weathered by many a downpour." } }
+  ]
+}

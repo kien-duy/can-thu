@@ -15,5 +15,5 @@
     "noUnusedParameters": true,
     "types": ["node"]
   },
-  "include": ["vite.config.ts", "playwright.config.ts", "drizzle.config.ts", "tests/e2e", "server", "src/content", "src/data/types.ts"]
+  "include": ["vite.config.ts", "playwright.config.ts", "drizzle.config.ts", "tests/e2e", "server", "scripts", "src/content", "src/data/types.ts"]
 }

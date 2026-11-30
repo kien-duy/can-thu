@@ -37,6 +37,8 @@ export interface CatchRecord {
   bait: Record<string, unknown>
   rig: Record<string, unknown>
   fate: 'kept' | 'released' | 'sold'
+  /** chỗ ngồi lúc câu (server kiểm có ở địa điểm đó không) */
+  seatId?: string
 }
 
 export interface HandbookEntry {
@@ -69,6 +71,81 @@ export interface Account {
   mode: 'local' | 'guest' | 'linked'
   email?: string
   providers: string[]
+  /** tên hiện trên bảng xếp hạng (khách có tên tự động "Cần thủ 4821") */
+  displayName?: string
+  /** "Ẩn tôi khỏi bảng xếp hạng" */
+  hideFromBoards?: boolean
+}
+
+export type BoardKind = 'biggest' | 'weight' | 'species'
+export type BoardPeriod = 'all' | 'week'
+
+export interface LeaderboardQuery {
+  board: BoardKind
+  period: BoardPeriod
+  /** bỏ trống = mọi địa điểm */
+  location?: string
+  /** chỉ cho bảng 'biggest'; bỏ trống = mọi loài */
+  species?: string
+}
+
+export interface LeaderboardRow {
+  rank: number
+  /** tên hiện; không bao giờ là email */
+  name: string
+  /** 'biggest', 'weight': gam; 'species': số loài */
+  value: number
+  /** bảng 'biggest' không chọn loài: loài của con cá đó */
+  speciesId?: string
+  /** hàng của chính người đang xem */
+  me: boolean
+}
+
+export interface Leaderboard {
+  board: BoardKind
+  period: BoardPeriod
+  location: string | null
+  species: string | null
+  /** thứ Hai 00:00 giờ Việt Nam của tuần đang tính (ms) */
+  weekStart: number
+  /** lúc server tính bảng (bảng được giữ trong bộ nhớ đệm khoảng 30 giây) */
+  updatedAt: number
+  /** số người có tên trên bảng */
+  total: number
+  /** tối đa 20 hàng đầu */
+  rows: LeaderboardRow[]
+  /** hàng của mình (cả khi ở ngoài top 20); null = chưa có cá hợp lệ, hoặc đang ẩn */
+  me: LeaderboardRow | null
+  /** mình đang chọn ẩn khỏi bảng */
+  hidden: boolean
+  /** mất mạng: đây là bảng đã tải lần trước, lúc fetchedAt (do hàng đợi offline giữ lại) */
+  offline?: { fetchedAt: number }
+}
+
+/** Khoá của một bảng (để lưu bảng đã tải lần trước). */
+export function boardKey(q: LeaderboardQuery): string {
+  return [q.board, q.period, q.location ?? '', q.board === 'biggest' ? (q.species ?? '') : ''].join('|')
+}
+
+/** Bản lưu trên máy (?store=local) không có bảng xếp hạng thật. */
+export class NeedsServerError extends Error {
+  readonly code = 'needs_server'
+  constructor() {
+    super('Bảng xếp hạng cần kết nối server. Bản này đang lưu trên máy (?store=local).')
+  }
+}
+
+/** Bản lưu trên máy (?store=local) không liên kết được tài khoản. */
+export class LocalOnlyError extends Error {
+  readonly code = 'local_only'
+  constructor() {
+    super('Bản này đang lưu trên máy (?store=local) nên chưa liên kết được tài khoản.')
+  }
+}
+
+export interface ProfilePatch {
+  displayName?: string
+  hideFromBoards?: boolean
 }
 
 export interface GameRepository {
@@ -98,6 +175,10 @@ export interface GameRepository {
   login(email: string, password: string): Promise<void>
   logout(): Promise<void>
   deleteAccount(): Promise<void>
+  /** Bảng xếp hạng thật (chỉ có khi nối server; bản lưu trên máy báo lỗi 'needs_server'). */
+  leaderboard(q: LeaderboardQuery): Promise<Leaderboard>
+  /** Đổi tên hiện, bật tắt "Ẩn tôi khỏi bảng xếp hạng". */
+  updateProfile(p: ProfilePatch): Promise<Account>
 }
 
 /** Tổng hợp sổ tay theo loài. Cùng nghĩa với handbook() trong server/game.ts. */

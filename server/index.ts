@@ -13,6 +13,14 @@ process.env.PORT = String(port) // tên cookie phiên đọc PORT
 const root = new Hono()
 root.get('/healthz', (c) => c.json({ ok: true }))
 root.route('/', createApp(optionsFromEnv(getDb)))
+// sw.js, trang và manifest: luôn hỏi lại server (bản mới phải tới được ngay); file trong /assets có hash nên lưu mãi
+root.use('*', async (c, next) => {
+  await next()
+  const p = c.req.path
+  if (p === '/sw.js' || p === '/manifest.webmanifest' || !p.startsWith('/assets/')) {
+    if (!p.startsWith('/api/') && c.res.ok && !c.res.headers.has('Cache-Control')) c.res.headers.set('Cache-Control', 'no-cache')
+  }
+})
 root.use('/assets/*', serveStatic({ root: './dist', onFound: (_p, c) => void c.header('Cache-Control', 'public, max-age=31536000, immutable') }))
 root.use('*', serveStatic({ root: './dist' }))
 // Mọi đường khác (không phải /api) trả về trang game.

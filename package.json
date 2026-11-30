@@ -18,7 +18,8 @@
     "test:e2e": "playwright test",
     "check": "npm run typecheck && npm run lint && npm run test && npm run build && npm run test:e2e",
     "start": "NODE_ENV=production node --import tsx server/index.ts",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "icons": "tsx scripts/icons.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.17",

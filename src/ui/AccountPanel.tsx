@@ -1,7 +1,68 @@
 import { useEffect, useState } from 'react'
+import { activeTitle } from '../game/achievements'
 import { levelOf, xpForLevel } from '../game/player'
 import { useGame } from '../game/store'
-import { Sheet, Tabs, xu } from './Sheet'
+import { errorText, num, useT, xu } from '../i18n'
+import { Sheet, Tabs } from './Sheet'
+
+/** Tên hiện trên bảng xếp hạng và "Ẩn tôi khỏi bảng xếp hạng". Email không bao giờ hiện trên bảng. */
+function BoardProfile() {
+  const account = useGame((s) => s.account)!
+  const repo = useGame((s) => s.repo)
+  const toast = useGame((s) => s.toast)
+  const t = useT()
+  const [name, setName] = useState(account.displayName ?? '')
+  const [busy, setBusy] = useState(false)
+  // ô đánh dấu đổi ngay khi bấm; server từ chối thì trả lại như cũ
+  const [hide, setHide] = useState(!!account.hideFromBoards)
+  const save = async (patch: Parameters<typeof repo.updateProfile>[0], okText: string) => {
+    setBusy(true)
+    if (patch.hideFromBoards !== undefined) setHide(patch.hideFromBoards)
+    try {
+      const acc = await repo.updateProfile(patch)
+      useGame.setState({ account: acc })
+      setHide(!!acc.hideFromBoards)
+      toast(okText)
+    } catch (e) {
+      setHide(!!useGame.getState().account?.hideFromBoards)
+      toast(errorText(e), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const changed = name.trim().replace(/\s+/g, ' ') !== (account.displayName ?? '')
+  return (
+    <section className="stack" data-testid="board-profile">
+      <h3>{t('acc.boardName')}</h3>
+      <p className="muted small">{t('acc.boardNote')}</p>
+      <form
+        className="row"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (changed) void save({ displayName: name }, t('acc.renamed'))
+        }}
+      >
+        <input aria-label={t('acc.boardName')} data-testid="display-name" value={name} maxLength={24} minLength={3} required onChange={(e) => setName(e.target.value)} />
+        <button type="submit" className="primary" data-testid="save-name" disabled={busy || !changed}>
+          {t('acc.saveName')}
+        </button>
+      </form>
+      <label className="check">
+        <input
+          type="checkbox"
+          data-testid="hide-from-boards"
+          checked={hide}
+          disabled={busy}
+          onChange={(e) => void save({ hideFromBoards: e.target.checked }, e.target.checked ? t('acc.hidden') : t('acc.shown'))}
+        />
+        <span>{t('acc.hide')}</span>
+      </label>
+      <button type="button" className="ghost ghost--small" onClick={() => useGame.getState().openPanel('leaderboard')}>
+        {t('acc.seeBoard')}
+      </button>
+    </section>
+  )
+}
 
 export function AccountPanel() {
   const account = useGame((s) => s.account)
@@ -13,6 +74,7 @@ export function AccountPanel() {
   const [mode, setMode] = useState<'register' | 'login'>(() => useGame.getState().accountTab)
   const [google, setGoogle] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const t = useT()
   useEffect(() => {
     repo
       .authConfig()
@@ -26,39 +88,47 @@ export function AccountPanel() {
       toast(okText)
       if (refresh) await useGame.getState().refreshAccount()
     } catch (e) {
-      toast(String((e as Error).message ?? e), 'error')
+      toast(errorText(e), 'error')
     }
   }
   return (
-    <Sheet title="Tài khoản">
+    <Sheet title={t('app.account')}>
       <div className="stack">
         <section className="card-row">
           <div>
-            <div className="muted small">Cấp</div>
-            <strong>{level}</strong> <span className="muted small">({player.xp}/{xpForLevel(level + 1)} xp)</span>
+            <div className="muted small">{t('acc.level')}</div>
+            <strong>{level}</strong> <span className="muted small">{t('acc.xp', { xp: num(player.xp), next: num(xpForLevel(level + 1)) })}</span>
           </div>
           <div>
-            <div className="muted small">Xu</div>
+            <div className="muted small">{t('acc.coins')}</div>
             <strong>{xu(player.coins)}</strong>
+          </div>
+          <div>
+            <div className="muted small">{t('ach.titles')}</div>
+            <strong data-testid="account-title">{activeTitle(player) ?? t('acc.noTitle')}</strong>{' '}
+            <button type="button" className="ghost ghost--small" onClick={() => useGame.getState().openPanel('achievements')}>
+              {t('acc.change')}
+            </button>
           </div>
         </section>
         {account?.mode === 'local' && (
-          <p>Bản này đang lưu trên trình duyệt của máy này (?store=local). Xoá dữ liệu trình duyệt là mất.</p>
+          <p>{t('acc.local')}</p>
         )}
+        {account && account.mode !== 'local' && <BoardProfile key={account.displayName ?? ''} />}
         {account?.mode === 'guest' && (
           <>
-            <p>Bạn đang chơi bằng tài khoản khách. Tạo tài khoản để giữ sổ tay khi đổi máy hay xoá trình duyệt. Mọi thứ đã câu được giữ nguyên.</p>
+            <p>{t('acc.guest')}</p>
             {google && (
-              <button type="button" className="primary" onClick={() => void run(() => repo.linkGoogle(), 'Đang chuyển sang Google…', false)}>
-                Liên kết Google
+              <button type="button" className="primary" onClick={() => void run(() => repo.linkGoogle(), t('acc.toGoogle'), false)}>
+                {t('acc.linkGoogle')}
               </button>
             )}
             <Tabs
               value={mode}
               onChange={setMode}
               options={[
-                { id: 'register', label: 'Tạo tài khoản' },
-                { id: 'login', label: 'Đã có tài khoản' },
+                { id: 'register', label: t('acc.register') },
+                { id: 'login', label: t('acc.haveAccount') },
               ]}
             />
             <form
@@ -66,21 +136,21 @@ export function AccountPanel() {
               data-testid={`${mode}-form`}
               onSubmit={(e) => {
                 e.preventDefault()
-                if (mode === 'register') void run(() => repo.register(email, password), 'Đã tạo tài khoản. Đăng nhập ở máy khác là thấy cùng sổ tay.')
+                if (mode === 'register') void run(() => repo.register(email, password), t('acc.registered'))
                 else
                   void run(async () => {
                     await repo.login(email, password)
                     location.reload()
-                  }, 'Đã đăng nhập.')
+                  }, t('acc.signedIn'))
               }}
             >
-              {mode === 'login' && <p className="warn small">Đăng nhập tài khoản khác thì tiến độ khách đang chơi trên máy này sẽ bị bỏ.</p>}
+              {mode === 'login' && <p className="warn small">{t('acc.loginWarn')}</p>}
               <label>
-                <span className="muted small">Email</span>
+                <span className="muted small">{t('acc.email')}</span>
                 <input type="email" name="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
               </label>
               <label>
-                <span className="muted small">Mật khẩu (ít nhất 8 ký tự)</span>
+                <span className="muted small">{t('acc.password')}</span>
                 <input
                   type="password"
                   name="password"
@@ -92,7 +162,7 @@ export function AccountPanel() {
                 />
               </label>
               <button type="submit" className={google ? 'ghost' : 'primary'}>
-                {mode === 'register' ? 'Tạo tài khoản' : 'Đăng nhập'}
+                {mode === 'register' ? t('acc.register') : t('acc.login')}
               </button>
             </form>
           </>
@@ -100,7 +170,7 @@ export function AccountPanel() {
         {account?.mode === 'linked' && (
           <>
             <p data-testid="linked">
-              Đã liên kết{account.email ? ` với ${account.email}` : ''} ({account.providers.join(', ')}). Đăng nhập cùng tài khoản ở máy khác là thấy cùng sổ tay.
+              {account.email ? t('acc.linkedWith', { email: account.email, via: account.providers.join(', ') }) : t('acc.linked', { via: account.providers.join(', ') })}
             </p>
             <button
               type="button"
@@ -109,21 +179,21 @@ export function AccountPanel() {
                 void run(async () => {
                   await repo.logout()
                   location.reload()
-                }, 'Đã đăng xuất.')
+                }, t('acc.signedOut'))
               }
             >
-              Đăng xuất
+              {t('acc.logout')}
             </button>
           </>
         )}
-        <h3>Xoá dữ liệu</h3>
+        <h3>{t('acc.delete')}</h3>
         {!confirmDelete ? (
           <button type="button" className="danger" onClick={() => setConfirmDelete(true)}>
-            {account?.mode === 'local' ? 'Xoá dữ liệu trên máy này' : 'Xoá tài khoản'}
+            {account?.mode === 'local' ? t('acc.deleteLocal') : t('acc.deleteAccount')}
           </button>
         ) : (
           <div className="stack">
-            <p className="warn">Xoá hết tiến độ, sổ tay, nhật ký câu. Không khôi phục được.</p>
+            <p className="warn">{t('acc.deleteWarn')}</p>
             <div className="row">
               <button
                 type="button"
@@ -132,13 +202,13 @@ export function AccountPanel() {
                   void run(async () => {
                     await repo.deleteAccount()
                     location.reload()
-                  }, 'Đã xoá.')
+                  }, t('acc.deleted'))
                 }
               >
-                Xoá vĩnh viễn
+                {t('acc.deleteForever')}
               </button>
               <button type="button" className="ghost" onClick={() => setConfirmDelete(false)}>
-                Thôi
+                {t('acc.cancel')}
               </button>
             </div>
           </div>

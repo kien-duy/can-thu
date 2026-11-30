@@ -1,0 +1,221 @@
+{
+  "achievements": [
+    {
+      "id": "ca_vao_rong",
+      "nameVi": "Đầy rọng",
+      "textVi": "Câu được {n} con cá",
+      "metric": "catches",
+      "tiers": [
+        { "n": 1, "title": { "id": "tap_su", "nameVi": "Cần thủ tập sự", "en": { "name": "Apprentice Angler" } } },
+        { "n": 50, "cosmetic": "non_la_vang" },
+        { "n": 500, "title": { "id": "lao_luyen", "nameVi": "Cần thủ lão luyện", "en": { "name": "Seasoned Angler" } } }
+      ],
+      "en": {
+        "name": "Full Keepnet",
+        "text": "Catch {n} fish"
+      }
+    },
+    {
+      "id": "so_tay",
+      "nameVi": "Sổ tay dày dần",
+      "textVi": "Ghi {n} loài cá vào sổ tay",
+      "metric": "species",
+      "tiers": [{ "n": 3 }, { "n": 8 }, { "n": 15, "title": { "id": "giu_so_tay", "nameVi": "Người giữ sổ tay", "en": { "name": "Handbook Keeper" } } }],
+      "en": {
+        "name": "A Growing Handbook",
+        "text": "Log {n} species in your handbook"
+      }
+    },
+    {
+      "id": "sat_thu_ro_phi",
+      "nameVi": "Khắc tinh rô phi",
+      "textVi": "Câu được {n} con rô phi đen",
+      "metric": "species_catches",
+      "param": "ro_phi_den",
+      "tiers": [{ "n": 10 }, { "n": 100, "title": { "id": "sat_thu_ro_phi", "nameVi": "Sát thủ rô phi", "en": { "name": "Tilapia Slayer" } } }, { "n": 500 }],
+      "en": {
+        "name": "Tilapia's Nemesis",
+        "text": "Catch {n} Mozambique tilapia"
+      }
+    },
+    {
+      "id": "ky_luc_dong_xanh",
+      "nameVi": "Kỷ lục Hồ Đồng Xanh",
+      "textVi": "Một con từ {kg} kg ở Hồ Đồng Xanh",
+      "metric": "best_at",
+      "param": "ho_dong_xanh",
+      "tiers": [{ "n": 1000 }, { "n": 3000 }, { "n": 6000 }],
+      "en": {
+        "name": "Green Fields Pond Record",
+        "text": "Land a fish of {kg} kg or more at Green Fields Pond"
+      }
+    },
+    {
+      "id": "ky_luc_song",
+      "nameVi": "Kỷ lục Bến sông làng",
+      "textVi": "Một con từ {kg} kg ở Bến sông làng",
+      "metric": "best_at",
+      "param": "ben_song_lang",
+      "tiers": [{ "n": 500 }, { "n": 1500 }, { "n": 4000 }],
+      "en": {
+        "name": "Village River Landing Record",
+        "text": "Land a fish of {kg} kg or more at Village River Landing"
+      }
+    },
+    {
+      "id": "ky_luc_nui",
+      "nameVi": "Kỷ lục Hồ núi Mây",
+      "textVi": "Một con từ {kg} kg ở Hồ núi Mây",
+      "metric": "best_at",
+      "param": "ho_nui_may",
+      "tiers": [{ "n": 3000 }, { "n": 8000 }, { "n": 15000, "title": { "id": "vua_ho_nui", "nameVi": "Vua hồ núi", "en": { "name": "Mountain Lake King" } } }],
+      "en": {
+        "name": "Cloud Mountain Lake Record",
+        "text": "Land a fish of {kg} kg or more at Cloud Mountain Lake"
+      }
+    },
+    {
+      "id": "cu_dem",
+      "nameVi": "Câu đêm",
+      "textVi": "Câu được {n} con sau 19 giờ hoặc trước 5 giờ",
+      "metric": "night",
+      "tiers": [{ "n": 1 }, { "n": 10, "title": { "id": "cu_dem", "nameVi": "Cú đêm", "en": { "name": "Night Owl" } } }, { "n": 50, "cosmetic": "phao_dom_dom" }],
+      "en": {
+        "name": "Night Fishing",
+        "text": "Catch {n} fish after 7 pm or before 5 am"
+      }
+    },
+    {
+      "id": "doi_mua",
+      "nameVi": "Đội mưa ngồi câu",
+      "textVi": "Câu được {n} con lúc trời mưa",
+      "metric": "rain",
+      "tiers": [{ "n": 1 }, { "n": 10, "cosmetic": "o_soc_mua" }, { "n": 30, "title": { "id": "doi_mua", "nameVi": "Người đội mưa", "en": { "name": "Rainproof Angler" } } }],
+      "en": {
+        "name": "Fishing in the Rain",
+        "text": "Catch {n} fish in the rain"
+      }
+    },
+    {
+      "id": "ban_muong_thu",
+      "nameVi": "Bạn của bờ nước",
+      "textVi": "Gặp {n} loài sinh vật ghé qua",
+      "metric": "sightings",
+      "tiers": [{ "n": 3 }, { "n": 6, "title": { "id": "ban_muong_thu", "nameVi": "Bạn của muông thú", "en": { "name": "Friend of the Wild" } } }, { "n": 10 }],
+      "en": {
+        "name": "Friend of the Shore",
+        "text": "Spot {n} kinds of visiting wildlife"
+      }
+    },
+    {
+      "id": "tay_tre",
+      "nameVi": "Cần tre vẫn chiến",
+      "textVi": "Dắt được con từ {kg} kg bằng cần tre khởi đầu",
+      "metric": "starter_best",
+      "tiers": [{ "n": 1000 }, { "n": 2000, "cosmetic": "phao_tre_moc" }, { "n": 3000, "title": { "id": "tay_can_tre", "nameVi": "Tay cần tre", "en": { "name": "Bamboo Rod Master" } } }],
+      "en": {
+        "name": "Old Bamboo Holds Up",
+        "text": "Land a fish of {kg} kg or more on the starter bamboo rod"
+      }
+    },
+    {
+      "id": "ngoi_ben_ho",
+      "nameVi": "Ngồi bờ",
+      "textVi": "Ngồi câu tổng cộng {h} giờ",
+      "metric": "minutes",
+      "tiers": [{ "n": 60 }, { "n": 600 }, { "n": 6000, "title": { "id": "lao_ngu", "nameVi": "Lão ngư", "en": { "name": "Old Fisherman" } } }],
+      "en": {
+        "name": "Bankside Hours",
+        "text": "Spend {h} hours fishing in total"
+      }
+    },
+    {
+      "id": "tien_ca",
+      "nameVi": "Tiền bán cá",
+      "textVi": "Bán cá được tổng cộng {n} xu",
+      "metric": "xu_earned",
+      "tiers": [{ "n": 1000 }, { "n": 10000, "cosmetic": "day_vang_kim" }, { "n": 50000, "title": { "id": "dai_gia", "nameVi": "Đại gia ao hồ", "en": { "name": "Pond Tycoon" } } }],
+      "en": {
+        "name": "Fish Money",
+        "text": "Earn {n} xu in total from selling fish"
+      }
+    },
+    {
+      "id": "kien_nhan",
+      "nameVi": "Kiên nhẫn",
+      "textVi": "Móc được {n} con ở đợt rỉa thứ hai trở đi",
+      "metric": "late_round",
+      "tiers": [{ "n": 1 }, { "n": 10, "title": { "id": "kien_nhan", "nameVi": "Người kiên nhẫn", "en": { "name": "The Patient One" } } }, { "n": 50 }],
+      "en": {
+        "name": "Patience",
+        "text": "Hook {n} fish on the second nibble round or later"
+      }
+    },
+    {
+      "id": "mat_cat",
+      "nameVi": "Nhìn xuyên mặt nước",
+      "textVi": "Vớt được {n} con trong cảnh mặt cắt 2D",
+      "metric": "view_2d",
+      "tiers": [{ "n": 1 }, { "n": 20, "cosmetic": "ao_ke_soc" }, { "n": 100 }],
+      "en": {
+        "name": "Seeing Below the Surface",
+        "text": "Land {n} fish in the 2D cross-section view"
+      }
+    },
+    {
+      "id": "ca_co_lai",
+      "nameVi": "Ca có lãi",
+      "textVi": "Kết thúc {n} ca hồ dịch vụ có lãi",
+      "metric": "profit_shifts",
+      "tiers": [{ "n": 1 }, { "n": 10 }, { "n": 50, "title": { "id": "chu_rong", "nameVi": "Chủ rọng", "en": { "name": "Keepnet Boss" } } }],
+      "en": {
+        "name": "Profitable Shifts",
+        "text": "Finish {n} fee-pond shifts in profit"
+      }
+    },
+    {
+      "id": "sieng_nang",
+      "nameVi": "Việc nào ra việc nấy",
+      "textVi": "Nhận thưởng {n} nhiệm vụ ngày",
+      "metric": "quests",
+      "tiers": [{ "n": 3 }, { "n": 30, "title": { "id": "sieng_nang", "nameVi": "Siêng năng", "en": { "name": "Hard Worker" } } }, { "n": 150, "cosmetic": "dem_hoa_sen" }],
+      "en": {
+        "name": "One Job at a Time",
+        "text": "Claim {n} daily quest rewards"
+      }
+    },
+    {
+      "id": "tha_ca",
+      "nameVi": "Thả về hồ",
+      "textVi": "Thả {n} con cá về hồ",
+      "metric": "released",
+      "tiers": [{ "n": 5 }, { "n": 50, "title": { "id": "tha_ca", "nameVi": "Người thả cá", "en": { "name": "Fish Liberator" } } }, { "n": 300 }],
+      "en": {
+        "name": "Back to the Water",
+        "text": "Release {n} fish back into the water"
+      }
+    },
+    {
+      "id": "len_cap",
+      "nameVi": "Lên tay",
+      "textVi": "Đạt cấp {n}",
+      "metric": "level",
+      "tiers": [{ "n": 3 }, { "n": 5 }, { "n": 8, "title": { "id": "cao_thu", "nameVi": "Cao thủ", "en": { "name": "Master Angler" } } }],
+      "en": {
+        "name": "Levelling Up",
+        "text": "Reach level {n}"
+      }
+    },
+    {
+      "id": "dan_phuot",
+      "nameVi": "Đi khắp nơi",
+      "textVi": "Câu được cá ở {n} địa điểm",
+      "metric": "locations",
+      "tiers": [{ "n": 2 }, { "n": 3, "title": { "id": "dan_phuot", "nameVi": "Dân phượt", "en": { "name": "Road Tripper" } } }],
+      "en": {
+        "name": "Here and There",
+        "text": "Catch fish at {n} locations"
+      }
+    }
+  ]
+}

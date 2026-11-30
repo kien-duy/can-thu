@@ -60,6 +60,18 @@
         "kind": "sink",
         "amp": 1.0
       }
+    },
+    "en": {
+      "name": "Mozambique tilapia",
+      "summary": "A hardy, eat-anything fish that breeds like mad; the most familiar species in fee ponds from north to south.",
+      "facts": [
+        "Loves warm water, 25–32 °C; below 18 °C it barely feeds.",
+        "Feeds hardest early morning and late afternoon, especially on warm, sunny days.",
+        "Goes for fishy baits (shrimp, fish), with a touch of sour when it's hot.",
+        "Moves in shoals; little ones picking at the bait keep the float twitching."
+      ],
+      "depth": "On the bottom; moves up to mid-water when it's warm.",
+      "floatTell": "After a few small twitches, the float dips cleanly about one mark and holds: strike as it settles."
     }
   },
   {
@@ -123,6 +135,19 @@
         "kind": "rise",
         "amp": 1.0
       }
+    },
+    "en": {
+      "scientific": "Oreochromis sp. (red tilapia hybrid)",
+      "name": "Red tilapia",
+      "summary": "A red tilapia hybrid bred for farming; pinky-orange, thick-fleshed and a stubborn fighter.",
+      "facts": [
+        "Behaves much like tilapia but picks at the bait less.",
+        "Tolerates slightly brackish water, so it's farmed along the coast too.",
+        "Likes fishy baits with a sweet scent; feeds harder in hot weather than cool.",
+        "Fee ponds usually pay more for red tilapia than for Mozambique tilapia."
+      ],
+      "depth": "Bottom and mid-water.",
+      "floatTell": "The float is lifted gently about one mark, then stops: strike as it stops."
     }
   },
   {
@@ -187,6 +212,18 @@
         "kind": "slow_sink",
         "amp": 1.5
       }
+    },
+    "en": {
+      "name": "Common carp",
+      "summary": "A whiskered bottom feeder that roots through the mud; wary, careful with the bait, and fights for ages.",
+      "facts": [
+        "Uses its barbels and sucking mouth to root for food, often sending up a trail of bubbles.",
+        "Loves sweet, scented baits: corn, roasted bran, anything milky.",
+        "Feeds best in cool water (18–25 °C), early morning and at night.",
+        "Often brushes the line before feeding, tilting the float without a real bite."
+      ],
+      "depth": "On the bottom, over mud.",
+      "floatTell": "The float flicks down and bounces back (a tentative mouthful), then slowly sinks more than one mark and stays: strike then."
     }
   },
   {
@@ -249,6 +286,18 @@
         "kind": "rise",
         "amp": 1.3
       }
+    },
+    "en": {
+      "name": "Crucian carp",
+      "summary": "A small, flat, silvery fish found in almost every pond; float anglers prize it for its delicate, tricky bites.",
+      "facts": [
+        "Feeds on the bottom and likes fine, sweet baits; fishy baits work better in cold water.",
+        "Keeps feeding in cool water (12–24 °C), so you can catch it all winter.",
+        "Small mouth, so a small hook and a fine hook length hook up better.",
+        "Takes the bait and tips its head up, lifting the float clearly."
+      ],
+      "depth": "On the bottom.",
+      "floatTell": "The float slowly rises one or two marks, then stops: strike as it stops, don't wait."
     }
   },
   {
@@ -311,6 +360,18 @@
         "kind": "slow_sink",
         "amp": 2.2
       }
+    },
+    "en": {
+      "name": "Grass carp",
+      "summary": "A plant-eater that grows fast, long and sleek; once hooked it makes long, powerful runs.",
+      "facts": [
+        "Mostly eats grass and weed; in ponds it goes for fermented corn and sour bran.",
+        "Feeds hardest in warm water (20–30 °C), especially early morning.",
+        "Usually cruises mid-water before dropping down to take the bait.",
+        "Big ones often brush the line, rocking the float hard before a real bite."
+      ],
+      "depth": "Mid-water and bottom.",
+      "floatTell": "The float sinks slowly, then vanishes as the fish turns and swims off: wait for it to go, then strike."
     }
   },
   {
@@ -373,6 +434,18 @@
         "kind": "rise",
         "amp": 1.5
       }
+    },
+    "en": {
+      "name": "Bighead carp",
+      "summary": "A big-headed filter feeder that grazes plankton in mid-water; fish for it with a fluffy bait that breaks into a cloud.",
+      "facts": [
+        "Ignores firm baits; the bait must break down fast and hang in a cloud.",
+        "Likes sour, slightly fishy baits; rises towards the surface in warm water.",
+        "Fishing off the bottom works better than fishing hard on the bottom.",
+        "Sucks gently but holds on long, so the float rises slowly and stays up."
+      ],
+      "depth": "Mid-water, sometimes up near the surface.",
+      "floatTell": "The float bobs softly a few times, then slowly rises one or two marks and holds: no need to rush."
     }
   },
   {
@@ -435,6 +508,18 @@
         "kind": "sink",
         "amp": 0.7
       }
+    },
+    "en": {
+      "name": "Mud carp",
+      "summary": "A shoaling bottom feeder that grazes detritus and algae; it sucks so gently the float barely moves.",
+      "facts": [
+        "Eats bottom muck and algae; in ponds it loves soft, sour baits.",
+        "A shoal testing the bait makes the float shiver like raindrops.",
+        "Prefers warm water (22–30 °C).",
+        "Small mouth, soft lips: rush the fight and the hook tears free."
+      ],
+      "depth": "On the bottom.",
+      "floatTell": "After a spell of shivering, the float drops cleanly half to one mark and holds: strike as it settles."
     }
   },
   {
@@ -497,6 +582,18 @@
         "kind": "sink",
         "amp": 2.5
       }
+    },
+    "en": {
+      "name": "Red-bellied pacu",
+      "summary": "A South American fish now farmed all over Vietnam; round, flat-sided, strong-toothed and a bold biter.",
+      "facts": [
+        "Eats almost anything, mostly seeds and fruit; in ponds it takes both fishy and sweet baits.",
+        "Loves warm water (24–32 °C) and hates the cold.",
+        "Sharp teeth and a quick gulp: strike late and it can bite through the hook length.",
+        "Once hooked it tears off sideways."
+      ],
+      "depth": "Mid-water and bottom.",
+      "floatTell": "The float jerks hard once or twice, then gets dragged under out of sight: strike at once."
     }
   },
   {
@@ -561,6 +658,18 @@
         "kind": "sink",
         "amp": 2.0
       }
+    },
+    "en": {
+      "name": "Sharpbelly",
+      "summary": "A small, slim, silvery fish that shoals near the surface of rivers, canals and village ponds; a notorious bait-robber.",
+      "facts": [
+        "Big shoals in the upper and middle layers race for any bait that drops in.",
+        "Eats anything: insects that fall in, algae, bran bait.",
+        "Keeps the float twitching non-stop, so bigger fish struggle to reach the bait.",
+        "Small, but delicious fried crispy; country kids catch them for fun."
+      ],
+      "depth": "Surface and mid-water.",
+      "floatTell": "The float twitches wildly, dives and pops straight back: you can strike, but its tiny mouth means many misses."
     }
   },
   {
@@ -623,6 +732,18 @@
         "kind": "sink",
         "amp": 2.2
       }
+    },
+    "en": {
+      "name": "Climbing perch",
+      "summary": "A small, hard-scaled, spiny fish that can breathe air, so it survives in drying paddies and stagnant ditches.",
+      "facts": [
+        "Breathes air with an extra organ above its gills.",
+        "Takes fishy baits: worms, small shrimp, insects.",
+        "Feeds hard in paddies and ditches when the early-summer rains arrive.",
+        "Its dorsal spines are sharp; unhook carefully or you'll get stabbed."
+      ],
+      "depth": "Shallow water near the bank, on the bottom.",
+      "floatTell": "The float jerks hard a few times, then gets pulled right under: strike at once."
     }
   },
   {
@@ -685,6 +806,18 @@
         "kind": "sink",
         "amp": 1.1
       }
+    },
+    "en": {
+      "name": "Barbel chub",
+      "summary": "A sleek river fish with a red streak in its eye; quick, and eats a bit of everything, mostly plants.",
+      "facts": [
+        "Lives in moderately flowing rivers, streams and reservoirs.",
+        "Eats weed, seeds and insects; loves corn and sweet bran baits.",
+        "Shy, and likes to grab bait as it falls through mid-water.",
+        "Pulls hard for its size and often leaps at the surface."
+      ],
+      "depth": "Mid-water.",
+      "floatTell": "The float stalls halfway as it settles (a fish grabbing the falling bait), or dips cleanly one mark: strike."
     }
   },
   {
@@ -749,6 +882,18 @@
         "kind": "slow_sink",
         "amp": 1.6
       }
+    },
+    "en": {
+      "name": "Armorhead catfish",
+      "summary": "A whiskered catfish with sharp spines on its pectoral and dorsal fins; feeds along the riverbed, mostly at night.",
+      "facts": [
+        "Eats bottom critters: worms, shrimp, small snails.",
+        "Feeds hard at dusk and at night; by day it hides among the rocks.",
+        "Its fin spines hurt badly; hold it from behind when unhooking.",
+        "Likes flowing water over sand and gravel."
+      ],
+      "depth": "On the bottom, over sand and gravel.",
+      "floatTell": "The float sinks slowly, then slides off sideways: strike once it's moving."
     }
   },
   {
@@ -815,6 +960,18 @@
         "kind": "sink",
         "amp": 2.6
       }
+    },
+    "en": {
+      "name": "Asian river catfish",
+      "summary": "A big, scaleless, long-whiskered catfish of large rivers; hunts at night and pulls like a train.",
+      "facts": [
+        "A predator that eats almost anything: small fish, shrimp, worms, snails.",
+        "Feeds at night and when the water turns murky after rain.",
+        "Lurks in deep water with holes, crevices and sunken stumps.",
+        "Fights deep, hugging the bottom rather than running sideways."
+      ],
+      "depth": "On the bottom, in deep water.",
+      "floatTell": "The float sits still for ages, dips hard once, then gets dragged out of sight: strike at once."
     }
   },
   {
@@ -877,6 +1034,18 @@
         "kind": "sink",
         "amp": 1.0
       }
+    },
+    "en": {
+      "name": "Black carp",
+      "summary": "A big, dark carp whose throat teeth crush snail shells; lives in reservoirs and big rivers, some weighing tens of kilos.",
+      "facts": [
+        "Mostly eats snails and mussels; fish for it with minced snail or fishy baits.",
+        "A cautious feeder: brushes the line and tests the bait for a long time.",
+        "Likes deep water with a muddy, snail-rich bottom.",
+        "Fights incredibly hard and long; you need a strong rod and line."
+      ],
+      "depth": "On the bottom, in deep water.",
+      "floatTell": "The float sits still for ages, tilts a few times, then drops down decisively and holds: strike now, don't wait for it to vanish."
     }
   },
   {
@@ -940,6 +1109,18 @@
         "kind": "rise",
         "amp": 1.4
       }
+    },
+    "en": {
+      "name": "Silver carp",
+      "summary": "A silvery filter feeder that grazes plankton and leaps out of the water when startled; widely stocked in reservoirs.",
+      "facts": [
+        "Filters algae near the surface and in mid-water.",
+        "Fish for it off the bottom with a sour bait that breaks into a cloud.",
+        "Often leaps clear of the water when disturbed.",
+        "Soft mouth: pull too hard and the hook tears free."
+      ],
+      "depth": "Surface and mid-water.",
+      "floatTell": "The float bobs softly, then slowly rises and holds: no need to rush."
     }
   }
 ]

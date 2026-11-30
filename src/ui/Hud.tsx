@@ -1,51 +1,71 @@
 import { useState } from 'react'
+import { activeTitle } from '../game/achievements'
 import { actionFor, announceFor } from '../game/hints'
 import { chumLevel, levelOf } from '../game/player'
+import { readDevice } from '../game/prefs'
+import { bowlLabel, clockLabel, dayPart, weatherLabel } from '../game/labels'
 import { kg, useGame } from '../game/store'
+import { nm, num, t as tr, useT } from '../i18n'
 import { chargePower } from '../sim/game'
-import { clockLabel, dayPart, localHour, WEATHER_LABEL } from '../sim/world'
+import { localHour } from '../sim/world'
 import { primaryDown, primaryUp, steer } from './controls'
-import { xu } from './Sheet'
+import { xu } from '../i18n'
 import { shiftRemaining } from './Shift'
 
 export function StatusCard() {
+  const t = useT()
   const minute = useGame((s) => Math.floor(s.now / 1000)) // vẽ lại mỗi giây là đủ
   const session = useGame((s) => s.session)
   const loc = useGame((s) => s.cfg.location)
   const keepnet = useGame((s) => s.keepnet)
   const coins = useGame((s) => s.player.coins)
   const xp = useGame((s) => s.player.xp)
+  const title = useGame((s) => activeTitle(s.player))
   const repoKind = useGame((s) => s.repo.kind)
-  const t = minute * 1000
+  const at = minute * 1000
   const w = session?.weather
   const totalG = keepnet.reduce((a, c) => a + c.weightG, 0)
   return (
-    <section className="card status" aria-label="Trạng thái">
+    <section className="card status" aria-label={t('hud.status')}>
       <div className="status__time">
-        <strong>{clockLabel(t)}</strong> <span>{dayPart(localHour(t))}</span>
+        <strong>{clockLabel(at)}</strong> <span>{dayPart(localHour(at))}</span>
       </div>
       <div>
-        {loc.nameVi}
-        {session?.plannedEndAt && <span className="muted"> · ca còn <span data-testid="shift-left">{shiftRemaining(session.plannedEndAt, t)}</span></span>}
-        {session && !session.plannedEndAt && <span className="muted"> · câu tự do</span>}
+        {nm(loc)}
+        {session?.plannedEndAt && (
+          <span className="muted">
+            {' · '}
+            {t('hud.left')} <span data-testid="shift-left">{shiftRemaining(session.plannedEndAt, at)}</span>
+          </span>
+        )}
+        {session && !session.plannedEndAt && <span className="muted"> · {t('hud.free')}</span>}
       </div>
       {w && (
         <div className="muted">
-          {WEATHER_LABEL[w.kind]} · {w.tempC}°C · nước {w.waterTempC}°C
+          {t('hud.weather', { sky: weatherLabel(w.kind), air: num(w.tempC, { max: 1 }), water: num(w.waterTempC, { max: 1 }) })}
         </div>
       )}
       <div className="muted">
-        Rọng: {keepnet.length} con · {kg(totalG)} kg
+        {t('hud.keepnet', { n: keepnet.length, kg: kg(totalG) })}
       </div>
       <div className="muted">
-        <span data-testid="hud-coins">{xu(coins)}</span> · Cấp {levelOf(xp)}
+        <span data-testid="hud-coins">{xu(coins)}</span> · {t('hud.level', { n: levelOf(xp) })}
+        {title && (
+          <>
+            {' · '}
+            <span className="status__title" data-testid="hud-title">
+              {title}
+            </span>
+          </>
+        )}
       </div>
-      <div className="muted small">{repoKind === 'server' ? 'Đang lưu lên server' : 'Đang lưu trên máy này'}</div>
+      <div className="muted small status__save">{repoKind === 'server' ? t('hud.saveServer') : t('hud.saveLocal')}</div>
     </section>
   )
 }
 
 export function ActionBar() {
+  const t = useT()
   const game = useGame((s) => s.game)
   const now = useGame((s) => s.now)
   const hasBait = useGame((s) => !!s.player.bowl && s.player.bowl.uses > 0)
@@ -54,16 +74,17 @@ export function ActionBar() {
   const fightStyle = useGame((s) => s.prefs.fightStyle)
   const chum = useGame((s) => chumLevel(s.player, s.cfg.location.id, Math.floor(s.now / 5000) * 5000))
   const canChum = game.phase === 'ready' || game.phase === 'result'
-  const a = actionFor(game, now, { hasBait, sounded, fightStyle })
+  const a = actionFor(game, now, { hasBait, sounded, fightStyle, touch: TOUCH })
   const power = game.phase === 'charging' && game.chargeStartedAt ? chargePower(game.chargeStartedAt, now) : 0
+  const fighting = game.phase === 'fighting' || game.phase === 'landable'
   return (
-    <section className="action">
+    <section className={`action${fighting ? ' action--fight' : ''}`}>
       {/* lời gợi ý đổi liên tục trong trận kéo nên không đặt trong vùng aria-live; trình đọc màn hình nghe Announcer */}
       <p className={`action__hint${a.urgent ? ' is-urgent' : ''}`} data-testid="hint">
         {a.hint}
       </p>
       <Announcer />
-      {(game.phase === 'fighting' || game.phase === 'landable') && game.fight && <FightBars />}
+      {fighting && game.fight && <FightBars />}
       <button
         type="button"
         className={`action__button${a.urgent ? ' is-urgent' : ''}`}
@@ -85,12 +106,12 @@ export function ActionBar() {
       </button>
       <div className="action__secondary">
         <span className="muted small">
-          {bowl ? `Mồi: ${bowl.label}, còn ${bowl.uses} lần móc` : 'Hết mồi'} · Ổ: {chum < 0.05 ? 'chưa có' : `${Math.round(chum * 100)}%`} ·{' '}
-          <span data-testid="controls-hint">{CONTROLS_HINT[fightStyle]}</span>
+          {bowl ? t('hud.bait', { name: bowlLabel(bowl.label), n: bowl.uses }) : t('hud.noBait')} · {t('hud.chum', { v: chum < 0.05 ? t('hud.chumNone') : `${Math.round(chum * 100)}%` })} ·{' '}
+          <span data-testid="controls-hint">{fightStyle === 'drag' && TOUCH ? t('hud.ctlTouch') : fightStyle === 'drag' ? t('hud.ctlDrag') : t('hud.ctlKeys')}</span>
         </span>
         {canChum && (
-          <button type="button" className="ghost ghost--small" data-testid="chum" onClick={() => useGame.getState().throwChum()} title="Ném một nắm mồi xả (tốn 3 lần móc) để gom cá về ổ">
-            Xả mồi mở ổ
+          <button type="button" className="ghost ghost--small" data-testid="chum" onClick={() => useGame.getState().throwChum()} title={t('hud.chumTitle')}>
+            {t('hud.chumBtn')}
           </button>
         )}
       </div>
@@ -105,41 +126,40 @@ function Announcer() {
   const hasBait = useGame((s) => !!s.player.bowl && s.player.bowl.uses > 0)
   const sounded = useGame((s) => s.player.depthCm[s.cfg.location.id] !== undefined)
   const fightStyle = useGame((s) => s.prefs.fightStyle)
+  const unlock = useGame((s) => s.unlockSay)
   const [said, setSaid] = useState('')
-  const next = announceFor(game, now, { hasBait, sounded, fightStyle }, said)
+  const next = announceFor(game, now, { hasBait, sounded, fightStyle, touch: TOUCH }, said)
   if (next !== said) setSaid(next) // nhớ lời vừa đọc (cập nhật trong lúc vẽ, không cần effect)
+  // thành tích mới: thêm một đoạn riêng (aria-atomic mặc định false nên chỉ đoạn mới được đọc, không đọc lại lời gợi ý)
   return (
     <p className="sr-only" aria-live="polite" data-testid="announce">
-      {next}
+      <span>{next}</span>
+      {unlock && <span key={unlock.id} data-testid="announce-unlock">{` ${unlock.text}`}</span>}
     </p>
   )
 }
 
-/** Gợi ý điều khiển theo kiểu kéo cá đang chọn (Cài đặt). Phím vẫn dùng được ở cả hai kiểu. */
-const CONTROLS_HINT = {
-  keys: 'Space · Dòng: A/D · Vớt: E',
-  drag: 'Kéo cá: giữ chuột hoặc ngón tay để ghì, rê ngang để dòng · phím vẫn dùng được',
-} as const
+/** Máy cảm ứng (điện thoại, máy tính bảng): gợi ý không nhắc chuột và phím. */
+const TOUCH = readDevice().coarse
 
 function FightBars() {
   const f = useGame((s) => s.game.fight)!
+  const t = useT()
   return (
     <div className="fight" data-testid="fight">
-      <Meter label="Sức cá" value={f.stamina} tone="leaf" />
-      <Meter label="Độ căng dây" value={f.tension} tone={f.tension > 0.8 ? 'alert' : 'primary'} />
-      <div className="muted small">Cách bờ {f.distanceM.toFixed(1)} m</div>
+      <Meter label={t('fight.stamina')} value={f.stamina} tone="leaf" />
+      <Meter label={t('fight.tension')} value={f.tension} tone={f.tension > 0.8 ? 'alert' : 'primary'} />
+      <div className="muted small">{t('fight.distance', { m: num(f.distanceM, { min: 1, max: 1 }) })}</div>
       <div className="fight__steer">
         <SteerButton side={-1} active={f.rodSide === -1} />
         <span className="fight__dir small" data-testid="fish-dir">
-          {FISH_DIR_LABEL[f.fishDir]}
+          {f.fishDir === -1 ? t('fight.dirLeft') : f.fishDir === 1 ? t('fight.dirRight') : t('fight.dirStraight')}
         </span>
         <SteerButton side={1} active={f.rodSide === 1} />
       </div>
     </div>
   )
 }
-
-const FISH_DIR_LABEL = { [-1]: 'Cá chạy sang trái ←', 0: 'Cá đang ghì thẳng', 1: 'Cá chạy sang phải →' } as const
 
 /** Nút dòng cá: giữ để nghiêng cần, nhả ra cần về thẳng. */
 function SteerButton({ side, active }: { side: -1 | 1; active: boolean }) {
@@ -149,7 +169,7 @@ function SteerButton({ side, active }: { side: -1 | 1; active: boolean }) {
       type="button"
       className={`ghost fight__steer-btn${active ? ' is-active' : ''}`}
       data-testid={side < 0 ? 'steer-left' : 'steer-right'}
-      aria-label={side < 0 ? 'Dòng cá sang trái' : 'Dòng cá sang phải'}
+      aria-label={side < 0 ? tr('fight.steerLeft') : tr('fight.steerRight')}
       aria-pressed={active}
       onPointerDown={(e) => {
         try {
@@ -182,33 +202,62 @@ function Meter({ label, value, tone }: { label: string; value: number; tone: 'le
 export function Toasts() {
   const toasts = useGame((s) => s.toasts)
   const err = useGame((s) => s.repoError)
+  const chat = useGame((s) => s.chat)
+  useT()
   return (
-    <div className="toasts" aria-live="polite">
-      {toasts.map((t) => (
-        <div key={t.id} className={`toast${t.tone === 'error' ? ' toast--error' : ''}`}>
-          {t.text}
+    <div className="toasts">
+      <div className="toasts__live" aria-live="polite">
+        {toasts.map((m) => (
+          <div key={m.id} className={`toast${m.tone === 'error' ? ' toast--error' : m.tone === 'ach' ? ' toast--ach' : ''}`} data-testid={m.tone === 'ach' ? 'toast-ach' : undefined}>
+            {m.text}
+          </div>
+        ))}
+        {err && <div className="toast toast--error">{err}</div>}
+      </div>
+      {/* lời hàng xóm: chỉ hiện trên màn hình, không đặt trong vùng aria-live để trình đọc màn hình không đọc chuyện phiếm */}
+      {chat && (
+        <div key={chat.id} className="npc-chat" data-testid="npc-chat">
+          <strong>{chat.who}:</strong> {chat.text}
         </div>
-      ))}
-      {err && <div className="toast toast--error">{err}</div>}
+      )}
+    </div>
+  )
+}
+
+/** Service worker đã tải bản mới: hỏi trước khi tải lại (đang dắt cá thì người chơi tự chọn lúc). */
+export function UpdateToast() {
+  const apply = useGame((s) => s.updateReady)
+  const t = useT()
+  if (!apply) return null
+  return (
+    <div className="toast update-toast" role="status" data-testid="update-toast">
+      <span>{t('hud.updateReady')}</span>
+      <button type="button" className="primary" onClick={apply}>
+        {t('hud.reload')}
+      </button>
+      <button type="button" className="ghost" onClick={() => useGame.setState({ updateReady: undefined })}>
+        {t('common.later')}
+      </button>
     </div>
   )
 }
 
 export function NotifyPrompt() {
   const show = useGame((s) => s.notifyPrompt)
+  const t = useT()
   if (!show) return null
   const { enableNotifications, dismissNotifyPrompt } = useGame.getState()
   return (
-    <div className="card notify-prompt" role="dialog" aria-label="Bật thông báo">
+    <div className="card notify-prompt" role="dialog" aria-label={t('notify.enable')}>
       <p>
-        <strong>Con cá đầu tiên rồi!</strong> Muốn máy báo khi cá rỉa mồi lúc bạn đang ở cửa sổ khác không?
+        <strong>{t('notify.first')}</strong> {t('notify.ask')}
       </p>
       <div className="row">
         <button type="button" className="primary" onClick={() => void enableNotifications()}>
-          Bật thông báo
+          {t('notify.enable')}
         </button>
         <button type="button" className="ghost" onClick={dismissNotifyPrompt}>
-          Để sau
+          {t('common.later')}
         </button>
       </div>
     </div>

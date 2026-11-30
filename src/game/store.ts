@@ -11,29 +11,53 @@ import {
   type SessionRecord,
   type Sighting,
 } from '../data'
-import { roundsOf } from '../sim/bite'
-import { type GameConfig, type GameEvent, type GameState, initialState, reduce } from '../sim/game'
+import { roundAt, roundsOf } from '../sim/bite'
+import { type GameConfig, type GameEvent, type GameState, initialState, reduce, waitStatus } from '../sim/game'
 import { createRng } from '../sim/rng'
 import { nextVisit, type Visit } from '../sim/wildlife'
+import { seatedLocation, seatOf, seatWaterTempC } from '../sim/seat'
 import { localHour, weatherFor } from '../sim/world'
+import * as A from './achievements'
+import { cosmeticOf } from './cosmetics'
+import * as N from './neighbours'
 import { advanceQuests, dailyQuests, type Quest, type QuestEvent } from './quests'
 import * as P from './player'
-import { parsePrefs, type Prefs } from './prefs'
+import { errorText, isLang, kgNum, nm, setLang, t as tr, tc } from '../i18n'
+import { deviceDefaults, parsePrefs, type Prefs, readDevice } from './prefs'
 
 const params = new URLSearchParams(location.search)
 /** `?fast=1`: thu nhỏ thời gian (để test, để thử nhanh): 1 "giờ" vé = 60 giây. `?seed=n`: lượt câu tái hiện được. */
 const FAST = params.get('fast') === '1'
 const SEED = Number(params.get('seed') ?? Math.floor(Math.random() * 2 ** 31))
 const HOUR_MS = FAST ? 60_000 : 3_600_000
+/** `?lang=vi|en`: ép ngôn ngữ cho lần mở này (e2e, chụp ảnh), không ghi đè lựa chọn đã lưu. */
+const URL_LANG = params.get('lang')
+
+/** Cài đặt lúc mở: bản đã lưu thắng, rồi mặc định theo máy (ngôn ngữ theo navigator.language); `?lang=` thắng cả hai. */
+function initialPrefs(): Prefs {
+  const p = parsePrefs(readJson<unknown>('can-thu:prefs'), deviceDefaults(readDevice()))
+  const prefs = isLang(URL_LANG) ? { ...p, lang: URL_LANG } : p
+  setLang(prefs.lang)
+  return prefs
+}
 
 export type ViewMode = '3d' | 'office'
-export type Panel = 'handbook' | 'tray' | 'shop' | 'account' | 'quests' | 'settings' | null
+export type Panel = 'handbook' | 'tray' | 'shop' | 'account' | 'quests' | 'achievements' | 'settings' | 'map' | 'leaderboard' | null
 export type { FightStyle, Prefs, Quality, SceneKind } from './prefs'
+
+/** Một lời của hàng xóm (hoặc chủ quán) trong bong bóng thoại. Không đọc qua vùng aria-live. */
+export interface ChatMsg {
+  id: number
+  who: string
+  text: string
+  at: number
+}
 
 export interface Toast {
   id: number
   text: string
-  tone?: 'ok' | 'error'
+  /** 'ach' = mở thành tích (viền vàng) */
+  tone?: 'ok' | 'error' | 'ach'
 }
 
 interface Store {
@@ -58,6 +82,10 @@ interface Store {
   account?: Account
   notifyPrompt: boolean
   toasts: Toast[]
+  /** lời báo thành tích mới cho vùng đọc ẩn (data-testid="announce"); id đổi mỗi lần có lời mới */
+  unlockSay?: { id: number; text: string }
+  /** service worker đã tải bản mới, đang chờ: gọi để kích hoạt và tải lại trang (src/pwa/register.ts) */
+  updateReady?: () => void
   alerts: Alerts
   prefs: Prefs
   sightings: Sighting[]
@@ -65,6 +93,9 @@ interface Store {
   visitor?: Visit
   nextVisit?: Visit | null
   visits: number
+  /** lời hàng xóm đang hiện (bong bóng) và vài lời gần nhất (xem lại ở sơ đồ hồ) */
+  chat?: ChatMsg
+  chatLog: ChatMsg[]
 
   boot(): Promise<void>
   dispatch(e: GameEvent): void
@@ -86,6 +117,13 @@ interface Store {
   dismissNotifyPrompt(): void
   refreshAccount(): Promise<void>
   refreshJournal(): Promise<void>
+  /** đổi chỗ ngồi ở hồ đang câu; chỉ khi đã nhấc cần và chỗ đó không có ai */
+  changeSeat(seatId: string): boolean
+  /** mua đồ ăn uống ở quán nước (chỉ để vui) */
+  buySnack(itemId: string): boolean
+  /** hỏi chuyện một hàng xóm (người chơi bấm, nên trả lời ngay) */
+  askNpc(npcId: string): void
+  sayNpc(who: string, text: string): void
 }
 
 const location0 = LOCATIONS[0]!
@@ -109,10 +147,11 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
   accountTab: 'register',
   notifyPrompt: false,
   toasts: [],
-  alerts: new Alerts(() => useGame.getState().cfg.location.nameVi),
-  prefs: parsePrefs(readJson<unknown>('can-thu:prefs')),
+  alerts: new Alerts(() => nm(useGame.getState().cfg.location)),
+  prefs: initialPrefs(),
   sightings: [],
   visits: 0,
+  chatLog: [],
 
   async boot() {
     const { repo } = get()
@@ -125,21 +164,23 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
         const recent = await repo.recentCatches(200)
         set({
           session: open,
-          cfg: { ...get().cfg, location: locationOf(open.locationId) },
+          cfg: { ...get().cfg, location: seatedFor(get().player, open.locationId) },
           keepnet: recent.filter((c) => c.sessionId === open.id && c.fate === 'kept').reverse(),
         })
       }
       set({ handbook: await repo.handbook(), sightings: await repo.sightings(), repoError: undefined })
+      // bản lưu cũ (trước khi có thành tích): mở lại các bậc suy ra được từ sổ tay, báo gộp một lần
+      checkAchievements('boot')
     } catch (e) {
-      set({ repoError: `Chưa nối được server, đang lưu tạm trên máy: ${errText(e)}` })
+      set({ repoError: tr('store.noServer', { why: errText(e) }) })
     }
     set({ booted: true })
     void get().refreshAccount()
     // quay về từ Google (server/app.ts chuyển hướng về /?google=...)
     const google = new URLSearchParams(location.search).get('google')
     if (google) {
-      const text: Record<string, string> = { linked: 'Đã liên kết Google. Mọi thứ đã câu được giữ nguyên.', signed_in: 'Đã đăng nhập bằng Google.' }
-      get().toast(text[google] ?? 'Chưa liên kết được Google. Thử lại sau.', text[google] ? undefined : 'error')
+      const text: Record<string, string> = { linked: tr('store.googleLinked'), signed_in: tr('store.googleIn') }
+      get().toast(text[google] ?? tr('store.googleFail'), text[google] ? undefined : 'error')
       history.replaceState(null, '', location.pathname)
     }
     if (repo instanceof OutboxRepository) {
@@ -152,7 +193,9 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     const { cfg, game, alerts, player, session } = get()
     if (e.type === 'charge' || e.type === 'strike' || e.type === 'reel') alerts.unlockAudio()
     if (e.type === 'charge' && (!session || get().shiftOver)) return
-    const ev: GameEvent = e.type === 'release' ? { ...e, setup: P.setupFor(player, cfg.location, session?.weather.waterTempC ?? 27, e.t) } : e
+    // bóng cây ở chỗ ngồi làm nước mát hơn lúc trưa nắng
+    const water = session ? seatWaterTempC(seatOf(locationOf(session.locationId), player.seats[session.locationId]), session.weather.waterTempC, e.type === 'release' ? e.hour : 12, session.weather.kind) : 27
+    const ev: GameEvent = e.type === 'release' ? { ...e, setup: P.setupFor(player, cfg.location, water, e.t) } : e
     const next = reduce(cfg, game, ev)
     if (next === game) return
     set({ game: next, now: e.t })
@@ -170,7 +213,10 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
       set({ shiftOver: true })
       get().alerts.clear()
     }
-    if (session && !shiftOver) tickWildlife(t)
+    if (session && !shiftOver) {
+      tickWildlife(t)
+      tickNeighbours(t)
+    }
   },
 
   setView(v) {
@@ -180,13 +226,13 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
 
   openPanel(p) {
     set({ panel: p })
-    if (p === 'account') void get().refreshAccount()
+    if (p === 'account' || p === 'leaderboard') void get().refreshAccount()
     if (p === 'handbook') void get().refreshJournal()
   },
 
   toast(text, tone = 'ok') {
     const id = ++toastId
-    set((s) => ({ toasts: [...s.toasts.slice(-2), { id, text, tone }] }))
+    set((s) => ({ toasts: [...s.toasts.slice(-3), { id, text, tone }] }))
     setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), 4500)
   },
 
@@ -208,7 +254,7 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
   async startShift(locationId, hours, free = false) {
     const { player, repo } = get()
     const loc = locationOf(locationId)
-    if (!P.canFishAt(player, loc)) return void get().toast(`${loc.nameVi} mở ở cấp ${loc.minLevel}.`, 'error')
+    if (!P.canFishAt(player, loc)) return void get().toast(tr('store.locLocked', { loc: nm(loc), n: loc.minLevel }), 'error')
     const paid = hours !== null && loc.tickets.length > 0
     const r: P.Op = !paid || free ? { ok: true, state: player } : P.buyTicket(player, loc, hours)
     if (!r.ok) return void get().toast(r.error, 'error')
@@ -223,19 +269,19 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
       plannedEndAt: paid && hours !== null ? now + hours * HOUR_MS : undefined,
       weather: weatherFor(now, loc),
     }
-    set({ player: r.state, session, keepnet: [], shiftOver: false, game: initialState(now), cfg: { ...get().cfg, location: loc }, visitor: undefined, nextVisit: undefined })
+    set({ player: r.state, session, keepnet: [], shiftOver: false, game: initialState(now), cfg: { ...get().cfg, location: seatedFor(r.state, loc.id) }, visitor: undefined, nextVisit: undefined, chat: undefined, chatLog: [] })
     scheduleSave(0)
     try {
       await repo.startSession(session)
     } catch (e) {
-      set({ repoError: `Chưa lưu được ca câu lên server: ${errText(e)}` })
+      set({ repoError: tr('store.shiftSaveFail', { why: errText(e) }) })
     }
-    get().toast(paid ? `Vào ca ${hours} tiếng ở ${loc.nameVi}. Chúc câu tay!` : `Ra ${loc.nameVi}. Câu bao lâu tuỳ bạn, xong thì bấm Thêm → Về.`)
+    get().toast(paid ? tr('store.shiftPaid', { n: hours ?? 0, loc: nm(loc) }) : tr('store.shiftFree', { loc: nm(loc) }))
   },
 
   endShiftEarly() {
     const busy = get().game.phase === 'fighting' || get().game.phase === 'landable'
-    if (busy) return void get().toast('Đang dắt cá, vớt xong đã rồi hãy về.', 'error')
+    if (busy) return void get().toast(tr('store.busyLeave'), 'error')
     set({ shiftOver: true })
     get().alerts.clear()
   },
@@ -255,34 +301,38 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     }
     const fate = choice === 'sell' ? 'sold' : 'released'
     const outcome = keepnet.length === 0 ? 'abandoned' : choice === 'sell' ? 'sold' : 'released'
+    const profit = session.kind === 'paid_shift' && choice === 'sell' && earned > session.ticketCoins
+    next = A.noteShift(next, { minutes: (Date.now() - session.startedAt) / 60_000, earned, released: choice === 'release' ? keepnet.length : 0, profit })
     set({ player: next, session: undefined, keepnet: [], shiftOver: false, game: initialState(Date.now()), visitor: undefined, nextVisit: undefined })
-    if (session.kind === 'paid_shift' && choice === 'sell' && earned > session.ticketCoins) questEvent({ type: 'profit_shift' })
+    if (profit) questEvent({ type: 'profit_shift' })
     scheduleSave(0)
     const net = earned - session.ticketCoins
     get().toast(
       choice === 'release'
-        ? `Thả ${keepnet.length} con về hồ. Cộng kinh nghiệm.`
+        ? tr('store.released', { n: keepnet.length })
         : session.kind === 'paid_shift'
-          ? `Cân cá xong: ${keepnet.length} con, được ${earned} xu (${net >= 0 ? 'lãi' : 'lỗ'} ${Math.abs(net)} xu so với vé).`
-          : `Bán cho lái cá: ${keepnet.length} con, được ${earned} xu.`,
+          ? tr(net >= 0 ? 'store.weighedProfit' : 'store.weighedLoss', { n: keepnet.length, earned, net: Math.abs(net) })
+          : tr('store.soldDealer', { n: keepnet.length, earned }),
     )
+    checkAchievements()
     try {
       for (const c of keepnet) await repo.setCatchFate(c.id, fate)
       await repo.endSession(session.id, Date.now(), outcome, earned)
     } catch (e) {
-      set({ repoError: `Chưa lưu được kết quả ca lên server: ${errText(e)}` })
+      set({ repoError: tr('store.resultSaveFail', { why: errText(e) }) })
     }
   },
 
   throwChum() {
     const { cfg, game } = get()
-    if (game.phase !== 'ready' && game.phase !== 'result') return void get().toast('Nhấc cần lên rồi hẵng xả mồi.', 'error')
-    if (get().apply((p) => P.throwChum(p, cfg.location.id, Date.now()))) get().toast('Ném một nắm mồi xả. Ổ đậm thêm, cá sẽ tụ lại.')
+    if (game.phase !== 'ready' && game.phase !== 'result') return void get().toast(tr('store.chumLift'), 'error')
+    if (get().apply((p) => P.throwChum(p, cfg.location.id, Date.now()))) get().toast(tr('store.chummed'))
   },
 
   setPrefs(p) {
     const prefs = { ...get().prefs, ...p }
     writePref('can-thu:prefs', JSON.stringify(prefs))
+    setLang(prefs.lang)
     set({ prefs })
     get().alerts.setSound(prefs.sound)
   },
@@ -293,16 +343,19 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
   },
 
   claimQuest(q) {
-    if (get().apply((p) => P.claimQuest(p, q))) get().toast(`Nhận thưởng: +${q.rewardXu} xu, +${q.rewardXp} xp.`)
+    if (!get().apply((p) => P.claimQuest(p, q))) return
+    get().apply(A.noteQuestClaimed)
+    get().toast(tr('store.claimed', { xu: q.rewardXu, xp: q.rewardXp }))
+    checkAchievements()
   },
 
   async enableNotifications() {
     set({ notifyPrompt: false })
     get().apply((p) => ({ ...p, notifyAsked: true }))
-    if (typeof Notification === 'undefined') return void get().toast('Trình duyệt này không có thông báo hệ thống.', 'error')
+    if (typeof Notification === 'undefined') return void get().toast(tr('store.noNotify'), 'error')
     const r = await Notification.requestPermission().catch(() => 'denied' as const)
     get().alerts.setNotify(r === 'granted')
-    get().toast(r === 'granted' ? 'Đã bật. Cá rỉa mồi lúc bạn ở cửa sổ khác thì máy sẽ báo.' : 'Trình duyệt chưa cho phép thông báo. Vẫn có tiếng và tiêu đề tab.')
+    get().toast(r === 'granted' ? tr('store.notifyOn') : tr('store.notifyDenied'))
   },
 
   dismissNotifyPrompt() {
@@ -325,7 +378,114 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
       /* offline */
     }
   },
+
+  changeSeat(seatId) {
+    const { session, player, game, cfg } = get()
+    if (!session) return false
+    const base = locationOf(session.locationId)
+    // cùng mốc thời gian với sơ đồ hồ đang hiện (mapTime), để "trống" trên sơ đồ đúng là trống khi bấm đổi chỗ
+    const t = mapTime(Date.now())
+    const taken = N.seatTakenBy(N.npcPlaces(base, t, P.seatIdAt(player, base), worldClock(cfg)), seatId)
+    if (!get().apply((p) => P.changeSeat(p, base, seatId, game.phase, taken ? nm(taken.npc) : null))) return false
+    const seat = seatOf(base, seatId)
+    set({ cfg: { ...get().cfg, location: seatedFor(get().player, base.id) } })
+    get().toast(tr('store.moved', { seat: nm(seat) }))
+    return true
+  },
+
+  buySnack(itemId) {
+    const ok = get().apply((p) => P.buySnack(p, itemId, Date.now()))
+    const item = P.stallItemOf(itemId)
+    if (ok && item) get().toast(tr('store.snack', { item: nm(item).toLowerCase(), n: item.priceXu, mood: tc(item, 'mood') }))
+    return ok
+  },
+
+  askNpc(npcId) {
+    const { session, cfg } = get()
+    const npc = cfg.location.npcs?.find((n) => n.id === npcId)
+    if (!session || !npc) return
+    const line = N.npcLine(chatContext(Date.now()), hashStr(`${npcId}:${Date.now()}`))
+    lastHint = line.kind
+    get().sayNpc(nm(npc), line.text)
+  },
+
+  sayNpc(who, text) {
+    const msg: ChatMsg = { id: ++toastId, who, text, at: Date.now() }
+    set((s) => ({ chat: msg, chatLog: [...s.chatLog.slice(-7), msg] }))
+    setTimeout(() => {
+      if (useGame.getState().chat?.id === msg.id) useGame.setState({ chat: undefined })
+    }, CHAT_SHOW_MS)
+  },
 }))
+
+/** Lời hàng xóm hiện bao lâu trong bong bóng. */
+export const CHAT_SHOW_MS = 7000
+/** Món mua ở quán để cạnh người câu bao lâu (ăn uống xong thì cất). */
+export const SNACK_MS = HOUR_MS / 2
+
+/** Mốc thời gian của sơ đồ hồ (làm tròn 5 s, đỡ vẽ lại). Đổi chỗ cũng xét ai ngồi đâu theo đúng mốc này. */
+export const mapTime = (t: number) => Math.floor(t / 5000) * 5000
+
+/** Hồ nhìn từ chỗ người chơi đang ngồi. */
+function seatedFor(p: P.PlayerState, locId: string): Location {
+  const base = locationOf(locId)
+  return seatedLocation(base, seatOf(base, p.seats[locId]))
+}
+
+export function worldClock(cfg: GameConfig): N.WorldClock {
+  return { hourAt: (t) => localHour(t), scale: cfg.timeScale < 1 ? cfg.timeScale : 1 }
+}
+
+let lastHint: N.HintKind | undefined
+let chatBucketSeen = -1
+
+function chatContext(t: number): N.ChatContext {
+  const st = useGame.getState()
+  const base = locationOf(st.session!.locationId)
+  const seat = seatOf(base, st.player.seats[base.id])
+  const hour = localHour(t)
+  return {
+    loc: st.cfg.location,
+    seat,
+    hour,
+    waterTempC: seatWaterTempC(seat, st.session!.weather.waterTempC, hour, st.session!.weather.kind),
+    player: st.player,
+    chum: P.chumLevel(st.player, base.id, t),
+    lastKind: lastHint,
+  }
+}
+
+/**
+ * Hàng xóm: tối đa một lời tự phát mỗi khoảng CHAT_GAP_MS (xem neighbours.ts). Đang quăng, cá đang rỉa, đang kéo cá
+ * thì bỏ qua lời đó (không dồn lại nói sau), để không làm người chơi phân tâm.
+ */
+function tickNeighbours(t: number) {
+  const st = useGame.getState()
+  const { session, cfg, game } = st
+  if (!session) return
+  const clock = worldClock(cfg)
+  const bucket = N.chatBucketAt(t, clock)
+  if (bucket <= chatBucketSeen) return
+  const base = locationOf(session.locationId)
+  const ev = N.chatEventIn(base, bucket, clock)
+  if (!ev) return void (chatBucketSeen = bucket)
+  if (t < ev.at) return
+  chatBucketSeen = bucket
+  const w = waitStatus(game, t)
+  const busy = game.phase === 'charging' || game.phase === 'fighting' || game.phase === 'landable' || w === 'nibbling' || w === 'window'
+  if (busy) return
+  const places = N.npcPlaces(base, t, P.seatIdAt(st.player, base), clock)
+  const gap = N.CHAT_GAP_MS * (clock.scale ?? 1)
+  if (ev.kind === 'catch') {
+    const c = N.npcCatchesBetween(base, t - gap, t, clock).at(-1)
+    if (c) return st.sayNpc(c.name, N.catchLine(c))
+  }
+  const who = places.find((p) => p.npc.id === ev.npcId)
+  if (!who || who.where.kind === 'away') return
+  const line = N.npcLine(chatContext(t), ev.seed)
+  lastHint = line.kind
+  st.sayNpc(nm(who.npc), line.text)
+}
 
 // Chế độ test (?fast=1): cho e2e đọc mốc thời gian của lượt câu, để không phụ thuộc tốc độ vẽ của máy test.
 if (FAST) (globalThis as unknown as { __canThu?: typeof useGame }).__canThu = useGame
@@ -351,7 +511,7 @@ function questEvent(e: QuestEvent) {
   const qs = P.questsToday(st.player, date).quests
   const r = advanceQuests(qs, quests, e)
   st.apply((p) => P.setQuests(P.questsToday(p, date), r.state))
-  for (const q of r.completed) st.toast(`Xong nhiệm vụ: ${q.text}. Nhận thưởng ở mục Nhiệm vụ.`)
+  for (const q of r.completed) st.toast(tr('store.questDone', { quest: q.text }))
 }
 
 /** Sinh vật ghé qua: hẹn lượt kế tiếp, hiện khi tới giờ, ghi vào sổ "Sinh vật đã gặp". */
@@ -379,7 +539,10 @@ function tickWildlife(t: number) {
         ? [...s.sightings, { creatureId: creature.id, firstLocation: cfg.location.id, firstSeenAt: t, lastSeenAt: t, timesSeen: 1 }]
         : s.sightings.map((x) => (x.creatureId === creature.id ? { ...x, lastSeenAt: t, timesSeen: x.timesSeen + 1 } : x)),
     }))
-    if (isNew) st.toast(`Lần đầu gặp: ${creature.nameVi}. Đã ghi vào sổ tay.`)
+    if (isNew) {
+      st.toast(tr('store.firstSighting', { name: nm(creature) }))
+      checkAchievements()
+    }
     questEvent({ type: 'sighting' })
     void st.repo.recordSighting(creature.id, cfg.location.id, t).catch(() => undefined)
   }
@@ -408,13 +571,13 @@ function writePref(k: string, v: string) {
   }
 }
 
-const errText = (e: unknown) => String((e as Error)?.message ?? e)
+const errText = (e: unknown) => errorText(e)
 
 function syncRepoError() {
   const repo = useGame.getState().repo
   if (repo instanceof OutboxRepository) {
     const n = repo.pending().length
-    useGame.setState({ repoError: n > 0 && repo.lastError ? `Mất kết nối, còn ${n} việc chờ gửi lên server. Vẫn câu bình thường.` : undefined })
+    useGame.setState({ repoError: n > 0 && repo.lastError ? tr('store.offline', { n }) : undefined })
   }
 }
 
@@ -456,10 +619,10 @@ async function saveOnce() {
     const stored = await repo.loadPlayer()
     if (stored) {
       useGame.setState({ player: P.parsePlayer({ ...(stored.state as object), coins: stored.coins, xp: stored.xp }), playerVersion: stored.version })
-      useGame.getState().toast('Tiến độ vừa được cập nhật từ máy khác.')
+      useGame.getState().toast(tr('store.otherDevice'))
     }
   } catch (e) {
-    useGame.setState({ repoError: `Chưa lưu được tiến độ: ${errText(e)}` })
+    useGame.setState({ repoError: tr('store.progressSaveFail', { why: errText(e) }) })
   }
 }
 
@@ -475,7 +638,36 @@ addEventListener('visibilitychange', () => {
 })
 addEventListener('pagehide', flushSave)
 
-const kg = (g: number) => (g / 1000).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const kg = (g: number) => kgNum(g, 2)
+
+/**
+ * Chấm thành tích sau mỗi việc có thể làm đổi chỉ số (cá lên bờ, hết ca, nhận nhiệm vụ, gặp sinh vật mới, lúc tải).
+ * Có bậc mới thì lưu, hiện một thông báo gộp và đọc qua vùng đọc ẩn. 'boot': nhiều bậc mở cùng lúc (bản lưu cũ)
+ * thì chỉ báo tóm tắt.
+ */
+function checkAchievements(when: 'boot' | 'play' = 'play') {
+  const st = useGame.getState()
+  const r = A.evaluate(st.player, { handbook: st.handbook, sightings: st.sightings })
+  if (r.unlocked.length === 0) return
+  st.apply(() => r.state)
+  const name = (id: string) => {
+    const c = cosmeticOf(id)
+    return c ? nm(c) : id
+  }
+  const text =
+    when === 'boot' && r.unlocked.length > 2
+      ? tr('store.achBoot', { n: r.unlocked.length })
+      : A.unlockText(r.unlocked, name)
+  st.toast(text, 'ach')
+  const say = { id: ++toastId, text }
+  useGame.setState({ unlockSay: say })
+  setTimeout(() => {
+    if (useGame.getState().unlockSay?.id === say.id) useGame.setState({ unlockSay: undefined })
+  }, 8000)
+}
+
+/** Đợt rỉa lúc vừa móc được cá (0 = đợt đầu), ghi lúc giật trúng, dùng cho thành tích "Kiên nhẫn". */
+let hookedRound = 0
 
 /** Tác dụng phụ khi đổi pha: hẹn báo động, tốn mồi, ghi cá, hiện thông báo. Reducer vẫn thuần. */
 function onTransition(prev: GameState, next: GameState) {
@@ -490,12 +682,15 @@ function onTransition(prev: GameState, next: GameState) {
       ]),
     )
   }
+  if (next.phase === 'fighting' && prev.phase !== 'fighting' && prev.phase !== 'landable' && prev.bite) {
+    hookedRound = Math.max(0, roundsOf(prev.bite).indexOf(roundAt(prev.bite, next.lastTick)))
+  }
   if (next.phase === 'fighting' || next.phase === 'result') st.alerts.clear()
   if (next.phase === 'result' && prev.phase !== 'result' && next.result?.kind === 'landed') void saveCatch(next)
   if (next.phase === 'result' && prev.phase !== 'result' && next.result?.kind === 'rod_broke') {
     const broken = rodOf(next.result.rodId ?? st.player.equipped.rod)
     st.apply((p) => P.breakRod(p, broken.id))
-    st.toast(`Rắc! Gãy cần ${broken.nameVi}. Đã lắp lại ${rodOf(useGame.getState().player.equipped.rod).nameVi}.`, 'error')
+    st.toast(tr('store.rodBroke', { rod: nm(broken), next: nm(rodOf(useGame.getState().player.equipped.rod)) }), 'error')
   }
   if (next.phase === 'result' && prev.phase !== 'result' && next.result?.kind === 'escaped' && next.result.reason === 'unhooked') {
     // gợi ý một lần sau lần tuột lưỡi đầu tiên, nhớ vào tiến độ để không nhắc lại
@@ -528,11 +723,22 @@ async function saveCatch(g: GameState) {
     bait: player.bowl ? { label: player.bowl.label, ...player.bowl.axes } : {},
     rig: { rig: player.equipped.rig, float: player.equipped.float, line: player.equipped.line, rod: player.equipped.rod, hook: player.equipped.hook },
     fate: 'kept',
+    seatId: P.seatIdAt(player, locationOf(session.locationId)),
   }
   const firstEver = st.handbook.length === 0
   const isNew = !st.handbook.some((h) => h.speciesId === fish.speciesId)
   const before = P.levelOf(player.xp)
-  st.apply((p) => P.addXp(p, P.catchXp(fish.weightG, isNew)))
+  st.apply((p) =>
+    A.noteCatch(P.addXp(p, P.catchXp(fish.weightG, isNew)), {
+      locationId: session.locationId,
+      weightG: fish.weightG,
+      localHour: record.localHour,
+      weatherKind: record.weatherKind,
+      rodId: g.cast?.rodId ?? player.equipped.rod,
+      round: hookedRound,
+      view2d: st.view === '3d' && st.prefs.scene === '2d',
+    }),
+  )
   const after = P.levelOf(useGame.getState().player.xp)
   const prevRecord = st.handbook.find((h) => h.speciesId === fish.speciesId)?.recordWeightG ?? 0
   useGame.setState((s) => ({
@@ -542,16 +748,17 @@ async function saveCatch(g: GameState) {
     notifyPrompt: firstEver && !player.notifyAsked && typeof Notification !== 'undefined' && Notification.permission === 'default',
   }))
   questEvent({ type: 'catch', speciesId: fish.speciesId, weightG: fish.weightG, locationId: session.locationId })
-  st.toast(`${sp.nameVi} ${kg(fish.weightG)} kg, vào rọng.`)
-  if (isNew) st.toast(`Trang mới trong sổ tay: ${sp.nameVi}.`)
-  else if (fish.weightG > prevRecord) st.toast(`${sp.nameVi} ${kg(fish.weightG)} kg: kỷ lục mới của bạn.`)
-  if (after > before) st.toast(`Lên cấp ${after}.`)
+  st.toast(tr('store.caught', { name: nm(sp), kg: kg(fish.weightG) }))
+  if (isNew) st.toast(tr('store.newPage', { name: nm(sp) }))
+  else if (fish.weightG > prevRecord) st.toast(tr('store.record', { name: nm(sp), kg: kg(fish.weightG) }))
+  if (after > before) st.toast(tr('store.levelUp', { n: after }))
+  checkAchievements()
   try {
     await st.repo.recordCatch(record)
     useGame.setState({ handbook: await st.repo.handbook() })
     syncRepoError()
   } catch (e) {
-    useGame.setState({ repoError: `Chưa lưu được con cá này lên server: ${errText(e)}` })
+    useGame.setState({ repoError: tr('store.catchSaveFail', { why: errText(e) }) })
   }
 }
 

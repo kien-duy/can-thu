@@ -1,0 +1,84 @@
+{
+  "note": "Quán nước quanh hồ: chỉ để ngồi nghỉ, ăn uống cho vui. Không có tác dụng gì tới chuyện câu.",
+  "items": [
+    {
+      "id": "tra_da",
+      "nameVi": "Trà đá",
+      "priceXu": 5,
+      "icon": "glass",
+      "colour": "#c99a4a",
+      "moodVi": "Mát lạnh cả họng, ngồi thêm tí nữa.",
+      "en": {
+        "name": "Iced tea",
+        "mood": "Cold all the way down. Maybe sit a bit longer."
+      }
+    },
+    {
+      "id": "nuoc_mia",
+      "nameVi": "Nước mía",
+      "priceXu": 10,
+      "icon": "glass",
+      "colour": "#d9d38a",
+      "moodVi": "Ngọt lịm, có cả vị tắc, đỡ khát hẳn.",
+      "en": {
+        "name": "Sugarcane juice",
+        "mood": "Sweet, with a hint of kumquat. Thirst gone."
+      }
+    },
+    {
+      "id": "ca_phe",
+      "nameVi": "Cà phê sữa đá",
+      "priceXu": 15,
+      "icon": "cup",
+      "colour": "#7a4b2a",
+      "moodVi": "Tỉnh cả người, mắt dán vào phao.",
+      "en": {
+        "name": "Iced milk coffee",
+        "mood": "Wide awake, eyes glued to the float."
+      }
+    },
+    {
+      "id": "ngo_luoc",
+      "nameVi": "Ngô luộc",
+      "priceXu": 10,
+      "icon": "corn",
+      "colour": "#e8c34a",
+      "moodVi": "Nóng hổi, vừa gặm vừa canh phao.",
+      "en": {
+        "name": "Boiled corn",
+        "mood": "Piping hot; nibble away while you watch the float."
+      }
+    },
+    {
+      "id": "banh_mi",
+      "nameVi": "Bánh mì pa tê",
+      "priceXu": 20,
+      "icon": "bread",
+      "colour": "#d99a4e",
+      "moodVi": "Giòn rụm, no bụng câu tiếp.",
+      "en": {
+        "name": "Pâté bánh mì",
+        "mood": "Crunchy and filling. Back to fishing."
+      }
+    }
+  ],
+  "tips": [
+    "Đổi chỗ ngồi thì phải dò đáy lại: mỗi chỗ đáy sâu nông khác nhau.",
+    "Ổ mồi xả chỉ giữ cá ở đúng chỗ đã xả. Dời chỗ là mất ổ.",
+    "Trưa nắng gắt thì ngồi chỗ có bóng cây, nước mát hơn, cá ưa mát chịu ăn hơn.",
+    "Cá to hay nằm chỗ sâu, nhưng lâu mới cắn. Ngồi đó thì buộc lưỡi to.",
+    "Chỗ nước chảy vào cá tới nhanh, nhưng phần nhiều là cá nhỏ.",
+    "Phao nhấp nhấp là cá rỉa thử. Đợi phao chìm hẳn hoặc nhô hẳn mới giật."
+  ],
+  "en": {
+    "note": "Drinks stalls around the water: just for a rest and a snack. They make no difference to your fishing.",
+    "tips": [
+      "Changed seats? Plumb the depth again: every spot has its own bottom.",
+      "Groundbait only holds fish right where you threw it. Move, and the swim is gone.",
+      "When the midday sun is fierce, sit in a tree's shade: the water is cooler, and fish that like it cool feed better.",
+      "Big fish lie in the deep spots but take ages to bite. Fishing there? Tie on a big hook.",
+      "Fish turn up fast where water flows in, but they're mostly small ones.",
+      "A bobbing float is a fish testing the bait. Wait for it to sink or lift properly before you strike."
+    ]
+  }
+}

@@ -7,7 +7,12 @@
       "note": "Lưỡi dưới vừa chạm đáy, lưỡi trên treo. Dùng được hầu hết các buổi, phao báo rõ.",
       "bottomOffsetCm": 0,
       "sensitivity": 1.0,
-      "falseBites": 1.0
+      "falseBites": 1.0,
+      "en": {
+        "name": "Set 4, fish 2",
+        "tag": "standard · sensitive",
+        "note": "Bottom hook just touches the bottom, top hook hangs. Works for most sessions, and the float shows bites clearly."
+      }
     },
     {
       "id": "can3_cau1",
@@ -16,7 +21,12 @@
       "note": "Chì nặng hơn, mồi xuống nhanh. Báo rất nhạy nhưng hay báo giả khi cá tạp quậy.",
       "bottomOffsetCm": 0,
       "sensitivity": 1.3,
-      "falseBites": 1.4
+      "falseBites": 1.4,
+      "en": {
+        "name": "Set 3, fish 1",
+        "tag": "sensitive",
+        "note": "Heavier shot, so the bait drops fast. Very sensitive, but often gives false bites when tiddlers stir things up."
+      }
     },
     {
       "id": "hai_luoi_nam",
@@ -25,7 +35,12 @@
       "note": "Hai mồi nằm đáy, thẻo chùng. Ít báo giả, cá to ngậm mồi yên tâm hơn nhưng phao báo nhỏ.",
       "bottomOffsetCm": 4,
       "sensitivity": 0.65,
-      "falseBites": 0.5
+      "falseBites": 0.5,
+      "en": {
+        "name": "Set 2, both hooks down",
+        "tag": "dull",
+        "note": "Both baits lie on the bottom with slack hook lengths. Fewer false bites and big fish take more boldly, but the float only moves a little."
+      }
     },
     {
       "id": "lung_10",
@@ -34,7 +49,12 @@
       "note": "Mồi treo cách đáy 10 cm. Hợp cá tầng giữa (mè, trắm cỏ, chim trắng) và lúc trời oi nóng.",
       "bottomOffsetCm": -10,
       "sensitivity": 1.1,
-      "falseBites": 0.8
+      "falseBites": 0.8,
+      "en": {
+        "name": "Suspended 10 cm",
+        "tag": "suspended",
+        "note": "Bait hangs 10 cm off the bottom. Suits mid-water fish (bighead, grass carp, pacu) and hot, muggy days."
+      }
     }
   ],
   "rods": [
@@ -45,7 +65,11 @@
       "priceXu": 0,
       "strength": 1.0,
       "castBonusM": 0,
-      "minLevel": 1
+      "minLevel": 1,
+      "en": {
+        "name": "Bamboo rod 3.6 m",
+        "note": "Starter rod: soft and forgiving, but weak against big fish."
+      }
     },
     {
       "id": "can_carbon_45",
@@ -54,7 +78,11 @@
       "priceXu": 800,
       "strength": 1.3,
       "castBonusM": 1.5,
-      "minLevel": 2
+      "minLevel": 2,
+      "en": {
+        "name": "Carbon rod 4.5 m",
+        "note": "Light in the hand, casts further, handles fish of 3–4 kg."
+      }
     },
     {
       "id": "can_cung_54",
@@ -63,7 +91,11 @@
       "priceXu": 2200,
       "strength": 1.7,
       "castBonusM": 2.5,
-      "minLevel": 3
+      "minLevel": 3,
+      "en": {
+        "name": "Stiff rod 5.4 m",
+        "note": "A strong rod for grass carp, bighead and big common carp."
+      }
     }
   ],
   "lines": [
@@ -74,7 +106,11 @@
       "priceXu": 0,
       "strength": 1.0,
       "shyFactor": 1.0,
-      "minLevel": 1
+      "minLevel": 1,
+      "en": {
+        "name": "Line 1.0, hook length 0.6",
+        "note": "Fine, so shy fish take the bait, but it snaps easily."
+      }
     },
     {
       "id": "day_15",
@@ -83,7 +119,11 @@
       "priceXu": 250,
       "strength": 1.3,
       "shyFactor": 0.95,
-      "minLevel": 1
+      "minLevel": 1,
+      "en": {
+        "name": "Line 1.5, hook length 1.0",
+        "note": "Balanced; good for most fee-pond fish."
+      }
     },
     {
       "id": "day_25",
@@ -92,7 +132,11 @@
       "priceXu": 600,
       "strength": 1.7,
       "shyFactor": 0.75,
-      "minLevel": 3
+      "minLevel": 3,
+      "en": {
+        "name": "Line 2.5, hook length 2.0",
+        "note": "Very strong, but crucian and mud carp shy away from thick line."
+      }
     }
   ],
   "floats": [
@@ -102,7 +146,11 @@
       "note": "Phao khởi đầu, đọc nấc dễ.",
       "priceXu": 0,
       "sensitivity": 1.0,
-      "minLevel": 1
+      "minLevel": 1,
+      "en": {
+        "name": "Nano float",
+        "note": "Starter float with easy-to-read marks."
+      }
     },
     {
       "id": "phao_co_lau",
@@ -110,7 +158,11 @@
       "note": "Thân mảnh, báo rất nhạy: thấy cả diếc, trôi mút mồi.",
       "priceXu": 300,
       "sensitivity": 1.35,
-      "minLevel": 2
+      "minLevel": 2,
+      "en": {
+        "name": "Reed-stem float",
+        "note": "Slim and very sensitive: you'll even see crucian and mud carp sucking at the bait."
+      }
     }
   ],
   "hooks": [
@@ -121,7 +173,11 @@
       "priceXu": 80,
       "minLevel": 1,
       "sizeNo": 1,
-      "bestForG": [20, 400]
+      "bestForG": [20, 400],
+      "en": {
+        "name": "Hook size 1",
+        "note": "Small and fine, hides neatly in the bait. Crucian, mud carp and sharpbelly get hooked on the lightest suck, but big fish can throw it."
+      }
     },
     {
       "id": "luoi_3",
@@ -130,7 +186,11 @@
       "priceXu": 0,
       "minLevel": 1,
       "sizeNo": 3,
-      "bestForG": [80, 2000]
+      "bestForG": [80, 2000],
+      "en": {
+        "name": "Hook size 3",
+        "note": "Starter hook, medium size. Suits tilapia, red tilapia and most fee-pond fish."
+      }
     },
     {
       "id": "luoi_5",
@@ -139,7 +199,11 @@
       "priceXu": 150,
       "minLevel": 2,
       "sizeNo": 5,
-      "bestForG": [400, 6000]
+      "bestForG": [400, 6000],
+      "en": {
+        "name": "Hook size 5",
+        "note": "Big hook with a firm barb. Holds big tilapia, common carp and grass carp; small fish can't get it all in, so they bite less."
+      }
     },
     {
       "id": "luoi_8",
@@ -148,7 +212,11 @@
       "priceXu": 400,
       "minLevel": 3,
       "sizeNo": 8,
-      "bestForG": [1500, 25000]
+      "bestForG": [1500, 25000],
+      "en": {
+        "name": "Hook size 8",
+        "note": "Large, thick-wire hook for black carp, river catfish and bighead. Tiddlers can barely get it in their mouths."
+      }
     }
   ],
   "starter": {

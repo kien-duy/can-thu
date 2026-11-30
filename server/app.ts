@@ -11,6 +11,8 @@ import { createSession, deleteSession, SESSION_LIFETIME_MS, sessionCookie, userF
 import type { DB } from './db/client'
 import { users, type User } from './db/schema'
 import * as G from './game'
+import * as L from './leaderboard'
+import { cleanName, guestName, nameKey, nameProblem } from './names'
 
 export interface AppOptions {
   db: () => Promise<DB>
@@ -35,7 +37,22 @@ const MESSAGES: Record<string, string> = {
   already_linked: 'Tài khoản này đã liên kết rồi.',
   slow_down: 'Bạn thử quá nhiều lần. Đợi ít phút rồi thử lại.',
   csrf: 'Yêu cầu bị chặn.',
+  name_length: 'Tên cần từ 3 đến 24 ký tự.',
+  name_chars: 'Tên chỉ gồm chữ, số, khoảng trắng và dấu _ - . (phải có ít nhất một chữ).',
+  name_blocked: 'Tên này không dùng được. Chọn tên khác nhé.',
+  name_taken: 'Tên này đã có người dùng. Thử thêm một chữ hay một con số.',
+  rename_slow_down: 'Bạn đổi tên nhiều quá. Đợi một lúc rồi đổi tiếp.',
 }
+
+/** Bảng xếp hạng được giữ trong bộ nhớ chừng này (ms); đổi tên, ẩn khỏi bảng, xoá tài khoản thì xoá ngay. */
+export const BOARD_CACHE_MS = 30_000
+/** Đổi tên: tối đa 5 lần mỗi giờ mỗi người. */
+const RENAME_MAX = 5
+const RENAME_WINDOW_MS = 60 * 60_000
+
+const profileBody = z
+  .object({ displayName: z.string().max(100).optional(), hideFromBoards: z.boolean().optional() })
+  .refine((p) => p.displayName !== undefined || p.hideFromBoards !== undefined)
 
 /** Giới hạn số lần thử trong một khoảng thời gian, giữ trong bộ nhớ. Một tiến độ server là đủ. */
 function limiter() {
@@ -54,13 +71,42 @@ function limiter() {
 
 export function toAccount(u: User): Account {
   const providers = [u.passwordHash ? 'email' : null, u.googleSub ? 'google' : null].filter((x): x is string => x !== null)
-  return { mode: u.isGuest ? 'guest' : 'linked', email: u.email ?? undefined, providers }
+  return {
+    mode: u.isGuest ? 'guest' : 'linked',
+    email: u.email ?? undefined,
+    providers,
+    displayName: u.displayName ?? undefined,
+    hideFromBoards: u.hideFromBoards,
+  }
+}
+
+/** Khách (hay tài khoản cũ) chưa có tên hiện thì đặt tên tự động "Cần thủ 4821"; trùng thì thử số khác. */
+async function ensureDisplayName(db: DB, u: User): Promise<User> {
+  if (u.displayName) return u
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const name = guestName(attempt)
+    if (nameProblem(name)) continue
+    try {
+      const [row] = await db
+        .update(users)
+        .set({ displayName: name, nameKey: nameKey(name) })
+        .where(and(eq(users.id, u.id), isNull(users.displayName)))
+        .returning()
+      if (row) return row
+      const [again] = await db.select().from(users).where(eq(users.id, u.id))
+      return again ?? u // người khác (tab khác) vừa đặt tên trước
+    } catch {
+      /* trùng tên (chỉ mục users_name_key): thử số khác */
+    }
+  }
+  return u
 }
 
 export function createApp(opts: AppOptions) {
   const now = opts.now ?? Date.now
   const limited = limiter()
   const app = new Hono<Env>().basePath('/api')
+  const boards = new Map<string, { rows: L.RankedRow[]; at: number }>()
 
   const fail = (c: Context, status: number, code: string) =>
     c.json({ error: { code, message: MESSAGES[code] ?? code } }, status as 400)
@@ -126,7 +172,7 @@ export function createApp(opts: AppOptions) {
       setSession(c, await createSession(db, u!.id))
     }
     await G.ensurePlayer(db, u!.id)
-    return c.json(toAccount(u!))
+    return c.json(toAccount(await ensureDisplayName(db, u!)))
   })
 
   app.get('/account', async (c) => c.json(toAccount(await requireUser(c))))
@@ -178,6 +224,7 @@ export function createApp(opts: AppOptions) {
   app.delete('/account', async (c) => {
     const u = await requireUser(c)
     await c.var.db.delete(users).where(eq(users.id, u.id)) // xoá dây chuyền mọi bảng có user_id
+    boards.clear() // biến khỏi bảng xếp hạng ngay, không đợi hết hạn bộ nhớ đệm
     deleteCookie(c, sessionCookie(), { path: '/' })
     return c.json({ ok: true })
   })
@@ -237,6 +284,7 @@ export function createApp(opts: AppOptions) {
     if (!me) {
       const [u] = await db.insert(users).values({ isGuest: false, googleSub: claims.sub, email }).returning()
       await G.ensurePlayer(db, u!.id)
+      await ensureDisplayName(db, u!)
       setSession(c, await createSession(db, u!.id))
       return back('signed_in')
     }
@@ -295,6 +343,66 @@ export function createApp(opts: AppOptions) {
     const u = await requireUser(c)
     await G.recordSighting(c.var.db, u.id, await body(c, G.sightingBody), now())
     return c.json({ ok: true })
+  })
+
+  // ---------------------------------------------------------------- tên hiện, bảng xếp hạng
+
+  /** Đổi tên hiện và/hoặc bật tắt "Ẩn tôi khỏi bảng xếp hạng". Không bao giờ nhận hay trả email ở đây. */
+  app.patch('/profile', async (c) => {
+    const p = await body(c, profileBody)
+    const db = c.var.db
+    const u = await requireUser(c)
+    const set: Partial<Pick<User, 'displayName' | 'nameKey' | 'hideFromBoards'>> = {}
+    if (p.displayName !== undefined) {
+      const name = cleanName(p.displayName)
+      const problem = nameProblem(name)
+      if (problem) return fail(c, 400, problem)
+      if (name !== u.displayName) {
+        if (limited(`rename:${u.id}`, RENAME_MAX, RENAME_WINDOW_MS, now())) return fail(c, 429, 'rename_slow_down')
+        const key = nameKey(name)
+        const [taken] = await db
+          .select({ id: users.id })
+          .from(users)
+          .where(and(eq(users.nameKey, key), ne(users.id, u.id)))
+        if (taken) return fail(c, 409, 'name_taken')
+        set.displayName = name
+        set.nameKey = key
+      }
+    }
+    if (p.hideFromBoards !== undefined) {
+      if (limited(`hide:${u.id}`, 30, 10 * 60_000, now())) return fail(c, 429, 'slow_down')
+      set.hideFromBoards = p.hideFromBoards
+    }
+    if (Object.keys(set).length === 0) return c.json(toAccount(u))
+    let updated: User | undefined
+    try {
+      ;[updated] = await db.update(users).set(set).where(eq(users.id, u.id)).returning()
+    } catch {
+      return fail(c, 409, 'name_taken') // hai người cùng lúc lấy một tên: chỉ mục duy nhất chặn người sau
+    }
+    boards.clear()
+    return c.json(toAccount(updated!))
+  })
+
+  /**
+   * GET /api/leaderboard?board=biggest|weight|species&period=all|week&location=…&species=…
+   * Top 20 giữ trong bộ nhớ BOARD_CACHE_MS; hàng của mình (cả khi ngoài top) luôn đọc mới.
+   */
+  app.get('/leaderboard', async (c) => {
+    const q = L.leaderboardQuery.parse(c.req.query())
+    const db = c.var.db
+    const u = await currentUser(c)
+    const key = `${q.board}|${q.period}|${q.location ?? ''}|${q.species ?? ''}`
+    const t = now()
+    const hit = boards.get(key)
+    // bảng theo tuần sang tuần mới thì tính lại dù còn hạn
+    const fresh = hit && t - hit.at < BOARD_CACHE_MS && L.weekStartVN(hit.at) === L.weekStartVN(t) ? hit : undefined
+    const { result, top } = await L.leaderboard(db, q, t, u ? { id: u.id, hidden: u.hideFromBoards } : null, fresh)
+    if (!fresh) {
+      if (boards.size > 2000) boards.clear()
+      boards.set(key, top)
+    }
+    return c.json(result)
   })
 
   app.notFound((c) => fail(c, 404, 'not_found'))

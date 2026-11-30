@@ -3,6 +3,8 @@ import {
   aggregateHandbook,
   type CatchRecord,
   type GameRepository,
+  LocalOnlyError,
+  NeedsServerError,
   type SessionOutcome,
   type SessionRecord,
   type Sighting,
@@ -15,8 +17,6 @@ interface LocalData {
   player: StoredPlayer | null
   sightings?: Sighting[]
 }
-
-const NO_SERVER = 'Bản này đang lưu trên máy (?store=local) nên chưa liên kết được tài khoản.'
 
 /** Lưu trên máy (localStorage). Dùng với ?store=local, và cho test. */
 export class LocalRepository implements GameRepository {
@@ -130,20 +130,28 @@ export class LocalRepository implements GameRepository {
   }
 
   async linkGoogle() {
-    throw new Error(NO_SERVER)
+    throw new LocalOnlyError()
   }
 
   async register() {
-    throw new Error(NO_SERVER)
+    throw new LocalOnlyError()
   }
 
   async login() {
-    throw new Error(NO_SERVER)
+    throw new LocalOnlyError()
   }
 
   async logout() {}
 
   async deleteAccount() {
     this.storage.removeItem(this.key)
+  }
+
+  async leaderboard(): Promise<never> {
+    throw new NeedsServerError()
+  }
+
+  async updateProfile(): Promise<never> {
+    throw new NeedsServerError()
   }
 }

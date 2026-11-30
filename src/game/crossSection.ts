@@ -37,13 +37,34 @@ export interface SceneLayout {
   seatY: number
 }
 
-/** Bố cục theo khung thật: bờ bên trái, phao ở giữa-phải (khung phao cận cảnh nằm sát mép phải). */
-export function sceneLayout(w: number, h: number): SceneLayout {
-  const k = h / WORLD_H
-  const waterY = Math.round(h * 0.47)
+/**
+ * Bố cục theo khung thật: bờ bên trái, phao ở giữa-phải (khung phao cận cảnh nằm sát mép phải).
+ * Khung dọc (điện thoại cầm dọc): tỉ lệ theo bề ngang để người câu không chiếm nửa màn hình, mặt nước cao hơn
+ * (dưới thẻ trạng thái, trên thanh hành động) và phao lùi vào giữa, không nằm dưới khung phao cận cảnh.
+ */
+export interface LayoutOptions {
+  /** đáy chỗ đang ngồi so với đáy chuẩn của hồ (chỗ sâu thì đáy vẽ thấp hơn, chỗ nông thì cao hơn) */
+  depthRatio?: number
+  /**
+   * Khung ngang: mép dưới thẻ trạng thái (px tính từ đỉnh cảnh) nếu thẻ nằm phía trên người câu. Mặt nước hạ xuống
+   * vừa đủ để đỉnh ô che (cao nhất trong cảnh người câu, khoảng 186 đơn vị trên mặt nước) không nằm sau thẻ.
+   */
+  topClear?: number
+}
+
+/** Đỉnh ô che (đồ trang trí) cao hơn mặt nước bao nhiêu đơn vị; chừa thêm vài đơn vị cho viền. */
+export const ANGLER_TOP = 190
+
+export function sceneLayout(w: number, h: number, o: LayoutOptions = {}): SceneLayout {
+  const portrait = w < h
+  const k = portrait ? Math.min(h / WORLD_H, w / 430) : h / WORLD_H
+  let waterY = Math.round(h * (portrait ? 0.42 : 0.47))
+  if (!portrait && o.topClear && o.topClear > 0) waterY = Math.min(Math.round(h * 0.6), Math.max(waterY, Math.round(o.topClear + 6 + ANGLER_TOP * k)))
   const bankX = Math.round(Math.min(Math.max(w * 0.2, 150 * k), 300 * k))
-  const floatX = Math.round(bankX + (w - bankX) * 0.6)
-  const bottomY = Math.round(h * 0.78)
+  const floatX = Math.round(bankX + (w - bankX) * (portrait ? 0.42 : 0.6))
+  const bottom0 = Math.round(h * (portrait ? 0.72 : 0.78))
+  const r = Math.min(1.35, Math.max(0.6, o.depthRatio ?? 1))
+  const bottomY = Math.round(Math.min(h * 0.94, waterY + (bottom0 - waterY) * r))
   return { w, h, k, waterY, bankX, floatX, bottomY, seatX: bankX - 70 * k, seatY: waterY - 58 * k }
 }
 

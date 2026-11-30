@@ -1,14 +1,15 @@
 import { floatPose, type FloatPose } from '../game/pose'
 import { useGame } from '../game/store'
+import { t as tr, useT } from '../i18n'
 import { waitStatus } from '../sim/game'
 import { baitOffsetCm } from '../sim/setup'
 import { setupFor } from '../game/player'
+import { DEFAULT_LOOK, lookOf } from '../game/cosmetics'
 
 /** Cận cảnh phao bằng SVG: khung phao trong chế độ 3D, cả màn hình ở chế độ văn phòng, và kho nhịp phao. */
 const SEGMENTS = 10
 const SEG = 22 // px mỗi nấc
 const ABOVE = 2 // nấc câu: 2 nấc nổi trên mặt nước
-const COLOURS = ['#C2410C', '#F2C94C', '#C2410C', '#1E2A2F']
 
 export interface XRay {
   /** mồi cách đáy bao nhiêu cm (âm = treo lửng) */
@@ -17,7 +18,27 @@ export interface XRay {
   fishNear: boolean
 }
 
-export function FloatSvg({ pose, label, alert, xray, width = 120, height = 320 }: { pose: FloatPose; label?: string; alert?: boolean; xray?: XRay; width?: number; height?: number }) {
+export function FloatSvg({
+  pose,
+  label,
+  alert,
+  xray,
+  width = 120,
+  height = 320,
+  colours = DEFAULT_LOOK.floatColours,
+  skin = 'mac_dinh',
+}: {
+  pose: FloatPose
+  label?: string
+  alert?: boolean
+  xray?: XRay
+  width?: number
+  height?: number
+  /** màu các nấc phao (đồ trang trí "Màu phao"), lặp từ ngọn xuống */
+  colours?: readonly string[]
+  /** id đồ trang trí đang dùng, cho data-float-skin */
+  skin?: string
+}) {
   const waterY = 150
   const topY = waterY - (ABOVE - pose.sink) * SEG
   const floatBottom = topY + SEGMENTS * SEG + 70
@@ -26,7 +47,7 @@ export function FloatSvg({ pose, label, alert, xray, width = 120, height = 320 }
   const baitY = Math.min(bottomY, Math.max(floatBottom + 20, bottomY + (xray ? -Math.max(-40, Math.min(40, -xray.baitOffsetCm)) * 1.4 : 0)))
   const cx = width / 2
   return (
-    <figure className="float-view" data-alert={alert ? 'on' : 'off'} aria-label="Cận cảnh phao">
+    <figure className="float-view" data-alert={alert ? 'on' : 'off'} data-float-skin={skin} aria-label={tr('float.aria')}>
       <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-hidden="true" style={{ width: '100%', height: '100%' }}>
         <defs>
           <linearGradient id="fv-water" x1="0" y1="0" x2="0" y2="1">
@@ -41,7 +62,7 @@ export function FloatSvg({ pose, label, alert, xray, width = 120, height = 320 }
           <g transform={`rotate(${(pose.tilt * 180) / Math.PI} ${cx} ${waterY})`}>
             <line x1={cx} x2={cx} y1={0} y2={topY} stroke="var(--text-muted)" strokeWidth="0.8" />
             {Array.from({ length: SEGMENTS }, (_, i) => (
-              <rect key={i} x={cx - 4} y={topY + i * SEG} width={8} height={SEG - 2} rx={2} fill={COLOURS[i % COLOURS.length]} opacity={topY + i * SEG > waterY ? 0.55 : 1} />
+              <rect key={i} x={cx - 4} y={topY + i * SEG} width={8} height={SEG - 2} rx={2} fill={colours[i % colours.length]} opacity={topY + i * SEG > waterY ? 0.55 : 1} />
             ))}
             <rect x={cx - 6} y={topY + SEGMENTS * SEG} width={12} height={70} rx={6} fill="#E8DCC3" opacity={0.6} />
             {xray && (
@@ -76,9 +97,11 @@ export function FloatView({ size = 'inset' }: { size?: 'inset' | 'full' }) {
   const game = useGame((s) => s.game)
   const now = useGame((s) => s.now)
   const prefs = useGame((s) => s.prefs)
+  const t = useT()
   const player = useGame((s) => s.player)
   const loc = useGame((s) => s.cfg.location)
   const pose = floatPose(game, now)
+  const look = lookOf(player)
   const w = waitStatus(game, now)
   const xray: XRay | undefined = prefs.xray ? { baitOffsetCm: baitOffsetCm(loc, setupFor(player, loc, 27)), fishNear: w === 'nibbling' || w === 'window' } : undefined
   return (
@@ -87,7 +110,9 @@ export function FloatView({ size = 'inset' }: { size?: 'inset' | 'full' }) {
         pose={pose}
         alert={w === 'nibbling' || w === 'window'}
         xray={xray}
-        label={game.phase === 'fighting' || game.phase === 'landable' ? 'Cá đang kéo' : 'Chưa quăng'}
+        colours={look.floatColours}
+        skin={look.floatId}
+        label={game.phase === 'fighting' || game.phase === 'landable' ? t('float.fighting') : t('float.notCast')}
       />
     </div>
   )

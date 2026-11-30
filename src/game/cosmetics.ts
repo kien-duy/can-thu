@@ -1,0 +1,102 @@
+/**
+ * Đồ trang trí: CHỈ đổi hình thức. Không hàm nào ở đây được đụng tới setupFor, sim cá cắn, kéo cá hay giá bán;
+ * test `cosmetics.test.ts` chạy cùng một lượt câu có và không có đồ trang trí, kết quả phải y hệt.
+ * Hàm thuần, trả về Op như player.ts.
+ */
+import { COSMETICS, type Cosmetic, type CosmeticSlot } from '../content'
+import { t } from '../i18n'
+import type { Op, PlayerState } from './player'
+
+export const SLOTS: readonly CosmeticSlot[] = ['float', 'outfit', 'line', 'seat', 'shade']
+/** Tên ô đồ trang trí theo ngôn ngữ đang dùng. */
+export const slotLabel = (slot: CosmeticSlot): string => t(`slot.${slot}`)
+
+/** Hình mặc định khi chưa dùng đồ nào (giống hệt hình trước khi có đồ trang trí). */
+export const DEFAULT_LOOK = {
+  floatColours: ['#C2410C', '#F2C94C', '#C2410C', '#1E2A2F'] as readonly string[],
+  /** dây trong mặt cắt 2D và trong cảnh 3D (cảnh 3D dùng vàng đậm hơn cho nổi trên trời sáng) */
+  line2d: '#e8f25a',
+  line3d: '#ffd54a',
+  shirt: '#4f7a8c',
+  hat: '#e9d9a6',
+  hatRim: '#b9a46c',
+}
+
+export interface Look {
+  floatId: string
+  floatColours: readonly string[]
+  lineId: string
+  line2d: string
+  line3d: string
+  outfitId: string
+  shirt: string
+  hat: string
+  hatRim: string
+  seat: { id: string; colour: string; stripe: string } | null
+  shade: { id: string; colour: string; stripe: string } | null
+}
+
+const byId = new Map(COSMETICS.map((c) => [c.id, c]))
+export const cosmeticOf = (id: string): Cosmetic | undefined => byId.get(id)
+
+/** Món đang dùng ở một ô; món không có trong túi hoặc không còn trong content thì coi như không dùng. */
+function worn(p: PlayerState, slot: CosmeticSlot): Cosmetic | undefined {
+  const id = p.cosmetics.equipped[slot]
+  if (!id || !p.cosmetics.owned.includes(id)) return undefined
+  const c = byId.get(id)
+  return c && c.slot === slot ? c : undefined
+}
+
+/** Hình đang mặc, đã lấp mặc định: FloatView, CrossSection, Scene3D đọc từ đây. */
+export function lookOf(p: PlayerState): Look {
+  const f = worn(p, 'float')
+  const l = worn(p, 'line')
+  const o = worn(p, 'outfit')
+  const s = worn(p, 'seat')
+  const sh = worn(p, 'shade')
+  return {
+    floatId: f?.id ?? 'mac_dinh',
+    floatColours: f?.colours ?? DEFAULT_LOOK.floatColours,
+    lineId: l?.id ?? 'mac_dinh',
+    line2d: l?.colour ?? DEFAULT_LOOK.line2d,
+    line3d: l?.colour ?? DEFAULT_LOOK.line3d,
+    outfitId: o?.id ?? 'mac_dinh',
+    shirt: o?.shirt ?? DEFAULT_LOOK.shirt,
+    hat: o?.hat ?? DEFAULT_LOOK.hat,
+    hatRim: o?.hatRim ?? DEFAULT_LOOK.hatRim,
+    seat: s ? { id: s.id, colour: s.colour!, stripe: s.stripe! } : null,
+    shade: sh ? { id: sh.id, colour: sh.colour!, stripe: sh.stripe! } : null,
+  }
+}
+
+/** Mua bằng xu: trừ xu, cho vào túi, dùng luôn. Đồ chỉ mở bằng thành tích thì không mua được. */
+export function buyCosmetic(p: PlayerState, id: string): Op {
+  const c = byId.get(id)
+  if (!c) return { ok: false, error: t('err.noItem') }
+  if (p.cosmetics.owned.includes(id)) return { ok: false, error: t('err.owned') }
+  if (c.priceXu === undefined) return { ok: false, error: t('err.achOnly') }
+  if (p.coins < c.priceXu) return { ok: false, error: t('err.short', { n: c.priceXu - p.coins }) }
+  return {
+    ok: true,
+    state: { ...p, coins: p.coins - c.priceXu, cosmetics: { owned: [...p.cosmetics.owned, id], equipped: { ...p.cosmetics.equipped, [c.slot]: id } } },
+  }
+}
+
+/** Dùng một món (id) hoặc bỏ dùng cả ô (null, về hình mặc định). */
+export function equipCosmetic(p: PlayerState, slot: CosmeticSlot, id: string | null): Op {
+  if (id === null) {
+    const equipped = { ...p.cosmetics.equipped }
+    delete equipped[slot]
+    return { ok: true, state: { ...p, cosmetics: { ...p.cosmetics, equipped } } }
+  }
+  const c = byId.get(id)
+  if (!c || c.slot !== slot) return { ok: false, error: t('err.noItem') }
+  if (!p.cosmetics.owned.includes(id)) return { ok: false, error: t('err.notOwned') }
+  return { ok: true, state: { ...p, cosmetics: { ...p.cosmetics, equipped: { ...p.cosmetics.equipped, [slot]: id } } } }
+}
+
+/** Thành tích tặng đồ: cho vào túi (không tự dùng, để không đổi hình người chơi đã chọn). Đã có thì giữ nguyên. */
+export function grantCosmetic(p: PlayerState, id: string): PlayerState {
+  if (p.cosmetics.owned.includes(id) || !byId.has(id)) return p
+  return { ...p, cosmetics: { ...p.cosmetics, owned: [...p.cosmetics.owned, id] } }
+}

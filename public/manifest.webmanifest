@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "Cần Thủ: câu đài giữa giờ làm",
+  "short_name": "Cần Thủ",
+  "description": "Game câu đài cho dân văn phòng: thả câu rồi quay lại làm việc, cá rỉa mồi thì phao báo.",
+  "lang": "vi",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#1d5c73",
+  "background_color": "#f6f1e7",
+  "categories": ["games", "sports"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { type Location, SPECIES, speciesOf } from '../content'
 import { floatOffset, judgeStrike, planSpeciesBite, roundAt, type SpeciesBitePlan, type StrikeResult } from '../sim/bite'
 import { createRng } from '../sim/rng'
+import { nm, tc, useT } from '../i18n'
 import { FloatSvg } from './FloatView'
 
 /**
@@ -24,23 +25,20 @@ function demoPlan(speciesId: string, seed: number, t0: number): SpeciesBitePlan 
     saleFactor: 1,
     theme: 'fee_pond',
     species: [{ id: speciesId, weight: 1 }],
+    en: { name: 'demo', summary: '-' },
   }
   return planSpeciesBite(createRng(seed), loc, SPECIES, { castAt: t0, settledAt: t0, hour: 12, timeScale: DEMO_SCALE })
 }
 
-const VERDICT: Record<StrikeResult, string> = {
-  hooked: 'Dính! Đúng nhịp ăn thật.',
-  too_early: 'Sớm quá: cá mới rỉa thử.',
-  too_late: 'Muộn rồi: cá đã nhả mồi.',
-  nothing: 'Chưa có cá: phao chưa báo gì.',
-}
+const VERDICT = { hooked: 'lab.hooked', too_early: 'lab.early', too_late: 'lab.late', nothing: 'lab.nothing' } as const satisfies Record<StrikeResult, string>
 
 export function RhythmLab({ unlocked }: { unlocked: Set<string> }) {
   const list = SPECIES.filter((s) => unlocked.has(s.id))
   const [speciesId, setSpecies] = useState(list[0]?.id ?? 'ro_phi_den')
   const [run, setRun] = useState(() => ({ seed: 1, t0: Date.now() }))
   const [now, setNow] = useState(() => Date.now())
-  const [verdict, setVerdict] = useState<string>()
+  const [verdict, setVerdict] = useState<StrikeResult>()
+  const t = useT()
   const plan = useMemo(() => demoPlan(speciesId, run.seed, run.t0), [speciesId, run])
   useEffect(() => {
     let raf = 0
@@ -51,10 +49,10 @@ export function RhythmLab({ unlocked }: { unlocked: Set<string> }) {
     raf = requestAnimationFrame(f)
     return () => cancelAnimationFrame(raf)
   }, [])
-  if (list.length === 0) return <p className="muted">Câu được một loài để mở nhịp phao của loài đó.</p>
+  if (list.length === 0) return <p className="muted">{t('lab.locked')}</p>
   const sp = speciesOf(speciesId)
   const round = roundAt(plan, now)
-  const phase = now < plan.nibbleStart ? 'Chờ cá…' : now < round.strikeOpen ? 'Cá đang rỉa: chờ' : now <= round.strikeClose ? 'Ăn thật: GIẬT!' : 'Cá nhả mồi'
+  const phase = now < plan.nibbleStart ? t('lab.waiting') : now < round.strikeOpen ? t('lab.nibbling') : now <= round.strikeClose ? t('lab.window') : t('lab.gone')
   const restart = (sid = speciesId) => {
     setSpecies(sid)
     setRun((r) => ({ seed: r.seed + 1, t0: Date.now() }))
@@ -65,7 +63,7 @@ export function RhythmLab({ unlocked }: { unlocked: Set<string> }) {
       <div className="row">
         {list.map((s) => (
           <button key={s.id} type="button" className={`choice choice--inline${s.id === speciesId ? ' is-active' : ''}`} aria-pressed={s.id === speciesId} onClick={() => restart(s.id)}>
-            {s.nameVi}
+            {nm(s)}
           </button>
         ))}
       </div>
@@ -75,21 +73,21 @@ export function RhythmLab({ unlocked }: { unlocked: Set<string> }) {
         </div>
         <div className="stack">
           <p>
-            <strong>{sp.nameVi}:</strong> {sp.floatTell}
+            <strong>{nm(sp)}:</strong> {tc(sp, 'floatTell')}
           </p>
           <p className="muted" aria-live="polite">
             {phase}
           </p>
           <div className="row">
-            <button type="button" className="primary" data-testid="lab-strike" onClick={() => setVerdict(VERDICT[judgeStrike(plan, Date.now())])}>
-              Giật!
+            <button type="button" className="primary" data-testid="lab-strike" onClick={() => setVerdict(judgeStrike(plan, Date.now()))}>
+              {t('lab.strike')}
             </button>
             <button type="button" className="ghost" onClick={() => restart()}>
-              Xem lại
+              {t('lab.replay')}
             </button>
           </div>
-          {verdict && <p data-testid="lab-verdict">{verdict}</p>}
-          <p className="muted small">Chạy nhanh gấp khoảng 3 lần thật. Cửa sổ giật vẫn giữ đúng độ dài như khi câu.</p>
+          {verdict && <p data-testid="lab-verdict">{t(VERDICT[verdict])}</p>}
+          <p className="muted small">{t('lab.note')}</p>
         </div>
       </div>
     </div>

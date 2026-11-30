@@ -6,7 +6,9 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? 'github' : 'list',
-  use: { baseURL: 'http://localhost:4173', trace: 'retain-on-failure' },
+  // locale vi-VN: game chọn ngôn ngữ theo navigator.language; các e2e cũ khớp chữ tiếng Việt nên ép tiếng Việt,
+  // không phụ thuộc ngôn ngữ của máy chạy test. Test tiếng Anh (i18n.spec.ts) tự đặt locale en-US.
+  use: { baseURL: 'http://localhost:4173', trace: 'retain-on-failure', locale: 'vi-VN' },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     { name: 'firefox', use: { ...devices['Desktop Firefox'] } },

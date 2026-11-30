@@ -17,20 +17,6 @@ export function localHour(ms: number, timeZone = DEVICE_TZ): number {
   return Number(h) % 24
 }
 
-export function clockLabel(ms: number, timeZone = DEVICE_TZ): string {
-  return new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone }).format(ms)
-}
-
-export function dayPart(hour: number): string {
-  if (hour < 5) return 'Đêm'
-  if (hour < 8) return 'Sáng sớm'
-  if (hour < 11) return 'Buổi sáng'
-  if (hour < 14) return 'Trưa'
-  if (hour < 17) return 'Buổi chiều'
-  if (hour < 19) return 'Chiều tà'
-  return 'Tối'
-}
-
 function hashString(s: string): number {
   let h = 2166136261
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
@@ -54,16 +40,4 @@ export function weatherFor(ms: number, loc: Location, timeZone = DEVICE_TZ): Wea
     windMs: Math.round(between(rng, 0.5, 4.5) * 10) / 10,
     waterTempC: Math.round((tempC - between(rng, 1, 3)) * 10) / 10,
   }
-}
-
-export const WEATHER_LABEL: Record<WeatherKind, string> = {
-  sunny: 'Nắng',
-  cloudy: 'Nhiều mây',
-  rain: 'Mưa',
-  storm: 'Giông',
-  fog: 'Sương mù',
-}
-
-export function dateTimeLabel(ms: number, timeZone = DEVICE_TZ): string {
-  return new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone }).format(ms)
 }

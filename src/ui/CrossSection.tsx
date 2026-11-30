@@ -23,11 +23,15 @@ import {
   splash,
   surfaceY,
 } from '../game/crossSection'
-import { setupFor } from '../game/player'
+import { locationOf, type Seat } from '../content'
+import { npcPlaces } from '../game/neighbours'
+import { setupFor, snackNow } from '../game/player'
 import { floatPose } from '../game/pose'
-import { useGame } from '../game/store'
+import { SNACK_MS, useGame, worldClock } from '../game/store'
+import { lookOf } from '../game/cosmetics'
 import type { GameState, Result } from '../sim/game'
 import { isSurging } from '../sim/fight'
+import { seatOf } from '../sim/seat'
 import { baitOffsetCm } from '../sim/setup'
 import { localHour } from '../sim/world'
 
@@ -80,19 +84,49 @@ function useFrameClock(calm: boolean): number {
 
 function useBoxSize() {
   const ref = useRef<HTMLDivElement>(null)
-  const [size, setSize] = useState({ w: 1280, h: 720 })
+  const [size, setSize] = useState({ w: 1280, h: 720, clear: 0 })
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    const ro = new ResizeObserver(([e]) => {
-      const r = e!.contentRect
-      if (r.width > 0 && r.height > 0) setSize({ w: Math.round(r.width), h: Math.round(r.height) })
-    })
+    // thẻ trạng thái nằm trên người câu (góc trên trái) thì báo cho bố cục, để ô che không nằm sau thẻ
+    const status = document.querySelector('.topbar .status')
+    const measure = () => {
+      const r = el.getBoundingClientRect()
+      const s = status?.getBoundingClientRect()
+      const clear = s && s.width > 0 && s.left - r.left < r.width * 0.3 ? Math.round(s.bottom - r.top) : 0
+      if (r.width > 0 && r.height > 0) setSize({ w: Math.round(r.width), h: Math.round(r.height), clear })
+    }
+    const ro = new ResizeObserver(measure)
     ro.observe(el)
+    if (status) ro.observe(status)
     return () => ro.disconnect()
   }, [])
   return { ref, ...size }
 }
+
+/** Chỗ người chơi đang ngồi (mặc định khi chưa vào ca). */
+function useSeat(): Seat | null {
+  return useGame((s) => (s.session ? seatOf(locationOf(s.session.locationId), s.player.seats[s.session.locationId]) : null))
+}
+
+/** Hàng xóm đang ngồi câu: chấm nhỏ ở bờ xa, theo thứ tự chỗ ngồi. */
+function useNeighbours() {
+  const session = useGame((s) => s.session)
+  const mySeat = useGame((s) => (s.session ? s.player.seats[s.session.locationId] : undefined))
+  const cfg = useGame((s) => s.cfg)
+  const t5 = useGame((s) => Math.floor(s.now / 5000) * 5000)
+  return useMemo(() => {
+    if (!session) return []
+    const base = locationOf(session.locationId)
+    const seats = base.seats ?? []
+    return npcPlaces(base, t5, seatOf(base, mySeat).id, worldClock(cfg))
+      .filter((p) => p.where.kind === 'seat')
+      .map((p) => ({ npc: p.npc, slot: seats.findIndex((s) => s.id === (p.where as { seatId: string }).seatId) }))
+  }, [session, mySeat, cfg, t5])
+}
+
+/** Vị trí (phần bề ngang mặt nước, tính từ mép bờ) của hàng xóm ở bờ xa theo chỗ ngồi. */
+const FAR_SLOTS = [0.12, 0.3, 0.48, 0.66, 0.8]
 
 /** Một hình bóng cá chung cho mọi loài: mõm ở gốc toạ độ, quay sang phải. */
 const FISH_PATH = 'M0,0 C-6,-9 -30,-12 -46,-4 L-60,-11 L-56,0 L-60,11 L-46,4 C-30,12 -6,9 0,0 Z'
@@ -125,11 +159,17 @@ export function CrossSection() {
   const mood = useMemo(() => moodFor(hour, weather), [hour, weather])
   const calm = useReducedMotion()
   const t = useFrameClock(calm)
-  const { ref, w, h } = useBoxSize()
-  const l: SceneLayout = useMemo(() => sceneLayout(w, h), [w, h])
+  const { ref, w, h, clear } = useBoxSize()
+  const seat = useSeat()
+  const depthRatio = seat ? seat.bottomDepthCm / locationOf(loc.id).bottomDepthCm : 1
+  const l: SceneLayout = useMemo(() => sceneLayout(w, h, { depthRatio, topClear: clear }), [w, h, depthRatio, clear])
+  const neighbours = useNeighbours()
+  const snack = useGame((s) => snackNow(s.player, Math.floor(s.now / 10_000) * 10_000, SNACK_MS))
   const ambient = useMemo(() => ambientShadows(seed, calm ? 3 : 6), [seed, calm])
   const specks = useMemo(() => particles(seed, calm ? 24 : 48), [seed, calm])
   const offsetCm = useMemo(() => baitOffsetCm(loc, setupFor(player, loc, 27)), [loc, player])
+  // đồ trang trí: chỉ đổi màu, không đổi gì trong sim
+  const look = useMemo(() => lookOf(player), [player])
   const { k, waterY } = l
 
   const sinceResult = result && resultSeen.result === result ? Math.max(0, t - resultSeen.at) : 1e9
@@ -261,7 +301,10 @@ export function CrossSection() {
       data-testid="cross-section"
       data-shadow={mainState}
       data-line={lineState}
+      data-line-colour={look.lineId}
       data-calm={calm ? 'yes' : 'no'}
+      data-seat-kind={seat?.kind ?? 'open'}
+      data-neighbours={neighbours.length}
     >
       <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} aria-hidden="true">
         <defs>
@@ -316,6 +359,24 @@ export function CrossSection() {
           }).join(' ')} L${w} ${waterY} Z`}
           fill={mood.trees}
         />
+        {/* hàng xóm câu ở bờ xa: dáng ngồi nhỏ xíu, áo theo màu từng người */}
+        <g data-testid="neighbours-2d" opacity={0.9}>
+          {neighbours.map(({ npc, slot }) => {
+            const x = l.bankX + (w - l.bankX) * (FAR_SLOTS[slot] ?? 0.5)
+            const y = waterY - 1.5 * k
+            const s = k * 0.55
+            return (
+              <g key={npc.id} data-npc={npc.id} transform={`translate(${pt(x, y)}) scale(${s.toFixed(3)})`}>
+                <path d="M-6 0 L-6 -10 L6 -10" stroke="#2f2a24" strokeWidth={2} fill="none" />
+                <rect x={-4} y={-30} width={9} height={18} rx={3} fill={npc.shirt} />
+                <circle cx={0} cy={-35} r={5} fill="#d9a77c" />
+                <path d="M-10 -36 L0 -46 L10 -36 Z" fill={npc.hat} />
+                <path d="M4 -22 L44 -52" stroke="#5b4630" strokeWidth={1.6} />
+                <path d="M44 -52 Q50 -20 52 0" stroke="#e6dfc8" strokeWidth={0.6} fill="none" />
+              </g>
+            )
+          })}
+        </g>
 
         {/* nước, đáy */}
         <rect x="0" y={waterY} width={w} height={h - waterY} fill="url(#cs-water)" />
@@ -384,9 +445,9 @@ export function CrossSection() {
 
         {/* phao */}
         {(phase === 'sinking' || phase === 'waiting') && fp.visible && (
-          <g data-testid="float-2d" data-alert={nibbling ? 'on' : 'off'} transform={`rotate(${((fp.tilt * 180) / Math.PI).toFixed(1)} ${l.floatX} ${floatWaterY.toFixed(1)})`}>
+          <g data-testid="float-2d" data-alert={nibbling ? 'on' : 'off'} data-float-skin={look.floatId} transform={`rotate(${((fp.tilt * 180) / Math.PI).toFixed(1)} ${l.floatX} ${floatWaterY.toFixed(1)})`}>
             {Array.from({ length: 6 }, (_, i) => (
-              <rect key={i} x={l.floatX - 1.6 * k} y={floatTop.y + i * 4 * k} width={3.2 * k} height={3.6 * k} fill={i % 2 ? '#f2c94c' : '#c2410c'} />
+              <rect key={i} x={l.floatX - 1.6 * k} y={floatTop.y + i * 4 * k} width={3.2 * k} height={3.6 * k} fill={look.floatColours[i % 2]} />
             ))}
             <ellipse cx={l.floatX} cy={floatTop.y + 30 * k} rx={3.4 * k} ry={8 * k} fill="#e8dcc3" opacity="0.75" />
           </g>
@@ -399,24 +460,106 @@ export function CrossSection() {
           </g>
         )}
 
+        {/* nét riêng của chỗ ngồi: lau sậy mọc ven nước, cống nước chảy vào, cọc tre ở chỗ sâu */}
+        {seat?.kind === 'reeds' && (
+          <g data-testid="seat-reeds" stroke="#9a8a3a" strokeLinecap="round">
+            {Array.from({ length: 11 }, (_, i) => {
+              const x = l.bankX + (4 + i * 8) * k
+              const top = waterY - (28 + ((i * 17) % 23)) * k
+              const sway = calm ? 0 : Math.sin(t / 900 + i) * 2 * k
+              return (
+                <g key={i}>
+                  <path d={`M${pt(x, bottomAt(l, x))} Q${pt(x + sway / 2, waterY)} ${pt(x + sway, top)}`} strokeWidth={1.6 * k} fill="none" />
+                  <ellipse cx={x + sway} cy={top} rx={1.6 * k} ry={5 * k} fill="#7a5a2e" stroke="none" />
+                </g>
+              )
+            })}
+          </g>
+        )}
+        {seat?.kind === 'inlet' && (
+          <g data-testid="seat-inlet">
+            <rect x={l.bankX - 44 * k} y={waterY - 30 * k} width={30 * k} height={18 * k} rx={2 * k} fill="#8f949a" />
+            <circle cx={l.bankX - 16 * k} cy={waterY - 21 * k} r={7 * k} fill="#3a3f44" />
+            <path d={`M${pt(l.bankX - 12 * k, waterY - 20 * k)} Q${pt(l.bankX + 6 * k, waterY - 18 * k)} ${pt(l.bankX + 14 * k, waterY)}`} stroke="#d6ece8" strokeWidth={4 * k} fill="none" opacity={0.75} strokeDasharray={calm ? undefined : `${6 * k} ${4 * k}`} strokeDashoffset={calm ? 0 : -((t / 40) % (10 * k))} />
+            <ellipse cx={l.bankX + 16 * k} cy={waterY + 1 * k} rx={14 * k} ry={2.5 * k} fill="#eef5ec" opacity={0.6} />
+          </g>
+        )}
+        {seat?.kind === 'deep' && (
+          <g data-testid="seat-deep" fill="#7a6a3a">
+            {[0.2, 0.26].map((f, i) => {
+              const x = l.bankX + (w - l.bankX) * f
+              return <rect key={i} x={x} y={waterY - (22 - i * 8) * k} width={3 * k} height={(40 - i * 8) * k} rx={1 * k} />
+            })}
+          </g>
+        )}
+
         {/* bờ, ghế, người câu */}
         <g
           data-testid="angler"
           data-straining={pose.straining ? 'yes' : 'no'}
           data-rod={pose.snapped ? 'snapped' : 'ok'}
           data-lean={Math.round(pose.lean)}
+          data-outfit={look.outfitId}
+          data-seat={look.seat?.id ?? 'none'}
+          data-shade={look.shade?.id ?? 'none'}
         >
+          {/* chỗ có bóng cây: gốc cây sau lưng, tán vươn ra mặt nước */}
+          {seat?.kind === 'shade' && (
+            <g data-testid="seat-tree">
+              <path d={`M${pt(hip.x - 52 * k, waterY - 34 * k)} Q${pt(hip.x - 50 * k, waterY - 120 * k)} ${pt(hip.x - 18 * k, waterY - 170 * k)}`} stroke="#5b4630" strokeWidth={10 * k} fill="none" strokeLinecap="round" />
+              <circle cx={hip.x - 22 * k} cy={waterY - 176 * k} r={40 * k} fill="#3f6b3a" />
+              <circle cx={hip.x + 26 * k} cy={waterY - 168 * k} r={34 * k} fill="#4f7d43" />
+              <circle cx={hip.x + 64 * k} cy={waterY - 152 * k} r={24 * k} fill="#5a8a4a" />
+            </g>
+          )}
+          {/* ô che (đồ trang trí): cắm sau ghế, vẽ trước để nằm sau người câu */}
+          {look.shade && (
+            <g data-testid="shade">
+              <line x1={hip.x - 30 * k} y1={waterY - 34 * k} x2={hip.x - 12 * k} y2={hip.y - 96 * k} stroke="#4a4038" strokeWidth={2.2 * k} strokeLinecap="round" />
+              <path
+                d={`M${pt(hip.x - 66 * k, hip.y - 78 * k)} Q${pt(hip.x - 12 * k, hip.y - 128 * k)} ${pt(hip.x + 42 * k, hip.y - 78 * k)} Z`}
+                fill={look.shade.colour}
+              />
+              <path
+                d={`M${pt(hip.x - 12 * k, hip.y - 103 * k)} L${pt(hip.x - 40 * k, hip.y - 78 * k)} M${pt(hip.x - 12 * k, hip.y - 103 * k)} L${pt(hip.x + 16 * k, hip.y - 78 * k)}`}
+                stroke={look.shade.stripe}
+                strokeWidth={3 * k}
+                opacity={0.8}
+              />
+            </g>
+          )}
           <path d={`M0 ${(waterY - 34 * k).toFixed(1)} L${pt(l.bankX - 46 * k, waterY - 34 * k)}`} stroke="#5f7d3e" strokeWidth={5 * k} />
           {/* ghế */}
           <path d={`M${pt(hip.x - 14 * k, hip.y + 4 * k)} L${pt(hip.x + 12 * k, hip.y + 4 * k)} M${pt(hip.x - 10 * k, hip.y + 4 * k)} L${pt(hip.x + 8 * k, waterY - 34 * k)} M${pt(hip.x + 8 * k, hip.y + 4 * k)} L${pt(hip.x - 10 * k, waterY - 34 * k)}`} stroke="#3b2f22" strokeWidth={3 * k} strokeLinecap="round" />
+          {/* đệm ghế (đồ trang trí) */}
+          {look.seat && (
+            <g data-testid="seat-cushion">
+              <rect x={hip.x - 16 * k} y={hip.y - 1 * k} width={30 * k} height={6 * k} rx={2.5 * k} fill={look.seat.colour} />
+              <path d={`M${pt(hip.x - 8 * k, hip.y - 1 * k)} v${(6 * k).toFixed(1)} M${pt(hip.x, hip.y - 1 * k)} v${(6 * k).toFixed(1)} M${pt(hip.x + 8 * k, hip.y - 1 * k)} v${(6 * k).toFixed(1)}`} stroke={look.seat.stripe} strokeWidth={1.6 * k} />
+            </g>
+          )}
+          {/* món mua ở quán nước: để dưới đất cạnh ghế (chỉ để ngắm) */}
+          {snack && (
+            <g data-testid="snack-2d" data-snack={snack.id} transform={`translate(${pt(hip.x - 30 * k, waterY - 34 * k)}) scale(${k.toFixed(3)})`}>
+              {snack.icon === 'glass' && <path d="M-4 -12 L4 -12 L3 0 L-3 0 Z" fill={snack.colour} stroke="#f4f1e6" strokeWidth={0.8} />}
+              {snack.icon === 'cup' && (
+                <g>
+                  <path d="M-4 -10 L4 -10 L3.4 0 L-3.4 0 Z" fill="#f4f1e6" />
+                  <rect x={-3.6} y={-9} width={7.2} height={4} fill={snack.colour} />
+                </g>
+              )}
+              {snack.icon === 'corn' && <ellipse cx={0} cy={-4} rx={7} ry={3} fill={snack.colour} stroke="#7a9a3a" strokeWidth={1.2} />}
+              {snack.icon === 'bread' && <rect x={-8} y={-6} width={16} height={6} rx={3} fill={snack.colour} />}
+            </g>
+          )}
           {/* chân */}
           <path d={`M${pt(hip.x, hip.y)} L${pt(hip.x + 26 * k, hip.y - 2 * k)} L${pt(hip.x + 30 * k, waterY - 36 * k)}`} stroke="#2f3a44" strokeWidth={8 * k} strokeLinecap="round" strokeLinejoin="round" fill="none" />
           {/* thân, đầu, nón lá */}
-          <line x1={hip.x} y1={hip.y} x2={shoulder.x} y2={shoulder.y} stroke="#4f7a8c" strokeWidth={14 * k} strokeLinecap="round" />
+          <line x1={hip.x} y1={hip.y} x2={shoulder.x} y2={shoulder.y} stroke={look.shirt} strokeWidth={14 * k} strokeLinecap="round" />
           <circle cx={head.x} cy={head.y} r={8 * k} fill="#d9a77c" />
-          <path d={`M${pt(head.x - 17 * k, head.y - 2 * k)} L${pt(head.x - Math.sin(lean) * 14 * k, head.y - 16 * k)} L${pt(head.x + 17 * k, head.y - 2 * k)} Z`} fill="#e9d9a6" stroke="#b9a46c" strokeWidth={1} />
+          <path d={`M${pt(head.x - 17 * k, head.y - 2 * k)} L${pt(head.x - Math.sin(lean) * 14 * k, head.y - 16 * k)} L${pt(head.x + 17 * k, head.y - 2 * k)} Z`} fill={look.hat} stroke={look.hatRim} strokeWidth={1} data-testid="hat" />
           {/* tay cầm cần: gồng thì tay duỗi căng về sau */}
-          <path d={`M${pt(shoulder.x, shoulder.y + 2 * k)} L${pt((shoulder.x + grip.x) / 2 + 2 * k, (shoulder.y + grip.y) / 2 + (pose.straining ? 2 : 8) * k)} L${pt(grip.x, grip.y)}`} stroke="#4f7a8c" strokeWidth={6 * k} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          <path d={`M${pt(shoulder.x, shoulder.y + 2 * k)} L${pt((shoulder.x + grip.x) / 2 + 2 * k, (shoulder.y + grip.y) / 2 + (pose.straining ? 2 : 8) * k)} L${pt(grip.x, grip.y)}`} stroke={look.shirt} strokeWidth={6 * k} strokeLinecap="round" strokeLinejoin="round" fill="none" />
           <circle cx={grip.x} cy={grip.y} r={3.6 * k} fill="#d9a77c" />
           {/* cần */}
           {pose.snapped ? (
@@ -433,7 +576,7 @@ export function CrossSection() {
         {mood.dim > 0 && <rect x="0" y="0" width={w} height={h} fill="#0b1620" opacity={mood.dim} />}
 
         {/* dây câu */}
-        <path d={linePath} stroke="#e8f25a" strokeWidth={Math.max(1, 1.1 * k)} fill="none" strokeLinecap="round" opacity={lineState === 'slack' ? 0.75 : 0.95} />
+        <path d={linePath} stroke={look.line2d} strokeWidth={Math.max(1, 1.1 * k)} fill="none" strokeLinecap="round" opacity={lineState === 'slack' ? 0.75 : 0.95} />
         {lineState === 'rig' && phase !== 'result' && (
           <g>
             <rect x={rigHang.x - 1.5 * k} y={rigHang.y - 22 * k} width={3 * k} height={14 * k} fill="#c2410c" />

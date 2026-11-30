@@ -3,6 +3,7 @@
  * nên tải lại trang hay đổi máy vẫn thấy cùng bộ. Tiến độ lưu trong player state.
  */
 import { QUESTS, type QuestTemplate } from '../content'
+import { interpolate, tc } from '../i18n'
 import { between, createRng } from '../sim/rng'
 
 export interface Quest {
@@ -49,7 +50,7 @@ export function dailyQuests(date: string, level: number): Quest[] {
       id: `${date}:${t.id}`,
       templateId: t.id,
       kind: t.kind,
-      text: t.textVi.replace('{n}', String(Math.floor(n))).replace('{kg}', String(kg)),
+      text: interpolate(tc(t, 'text'), { n: Math.floor(n), kg: kg ?? '' }),
       target: t.kind === 'catch_weight' || t.kind === 'profit_shift' ? 1 : Math.floor(n),
       rewardXu: reward,
       rewardXp: t.rewardXp,

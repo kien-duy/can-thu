@@ -39,16 +39,16 @@ Nhiệm vụ ngày,economy,should,yes,yes,
 Kỷ lục cá to nhất theo loài,handbook,should,yes,yes,
 Cài đặt chất lượng đồ hoạ Thấp/Vừa/Cao,settings,should,no,yes,
 Cài đặt cỡ khung phao / kiểu kéo cá,settings,should,yes,yes,"cỡ khung phao có; hai kiểu kéo cá: nút và phím (giữ để ghì, A/D) hoặc rê chuột, ngón tay (giữ để ghì, rê ngang để dòng)"
-Thành tích có bậc,meta,could,yes,no,Bản gốc 101 bậc / 34 danh hiệu
+Thành tích có bậc,meta,could,yes,yes,"2026-11-27: 19 thành tích, 56 bậc đồng/bạc/vàng, 17 danh hiệu (bản gốc 101 bậc / 34 danh hiệu). content/achievements.json, chấm bằng hàm thuần src/game/achievements.ts, lưu trong blob tiến độ. Thêm → Thành tích; e2e tests/e2e/achievements.spec.ts"
 Mặt cắt 2D,visual,could,yes,yes,"Cài đặt → Cảnh câu → Mặt cắt 2D: SVG, không tải 3D; nước đục, bóng cá không lộ loài, bóng cá cắn câu theo đúng kế hoạch cắn của sim; người câu gồng khi giữ nút; mặt hồ có sóng, gợn, lấp lánh, theo giờ và thời tiết"
-Hàng xóm NPC câu cá quanh hồ,visual,could,yes,no,
-Sơ đồ hồ đổi chỗ ngồi,locations,could,yes,no,
-Đi dạo quanh hồ / quán nước,world,could,yes,no,
-Đồ trang trí (chỉ đổi hình thức),meta,could,yes,no,
-Tiếng Anh,settings,could,no,no,
-PWA cài lên màn hình chính,platform,could,yes,no,
-Mobile,platform,could,yes,no,
-Bảng xếp hạng,meta,could,yes,no,Cần chuyển logic lên server
+Hàng xóm NPC câu cá quanh hồ,visual,could,yes,yes,"2–3 người mỗi hồ (locations.json), tất định theo thời gian (src/game/neighbours.ts): đổi chỗ mỗi ~25 phút, ra quán, về nhà ban đêm; lên cá thật theo loài của hồ; lời gợi ý lấy từ sim (mồi hợp giờ ăn, độ sâu chỗ ngồi, dây khoẻ hơn cần, nước nóng, ổ nhạt), tối đa một lời mỗi 4 phút, không đọc qua aria-live. Thấy ở sơ đồ, bờ xa mặt cắt 2D và cảnh 3D"
+Sơ đồ hồ đổi chỗ ngồi,locations,could,yes,yes,"Thêm → Sơ đồ hồ. 4–5 chỗ mỗi hồ (cống/suối, bóng cây, chỗ sâu, lau cạn): đáy, thời gian chờ, lệch nhẹ trọng số loài, bóng mát lúc trưa. Không chỗ nào hơn hẳn (đo lại trong replica/economy.md, ±8 %). Chỉ đổi khi đã nhấc cần; mất ổ và độ sâu đã dò. Mặt cắt 2D đổi đáy và vẽ cây/lau/cống, 3D có cây/lau/cống/cọc. e2e tests/e2e/world.spec.ts"
+Đi dạo quanh hồ / quán nước,world,could,yes,yes,"Bấm bờ trên sơ đồ để đi dạo (cần nhấc cần). Quán nước: 5 món 5–20 xu chỉ để vui (cốc cạnh ghế, câu cảm thán), mẹo của chủ quán, bảng cá to hôm nay (hàng xóm + của mình, chỉ trên máy). Chưa làm điểm ngắm sinh vật"
+Đồ trang trí (chỉ đổi hình thức),meta,could,yes,yes,"2026-11-27: 21 món (phao, áo nón, dây, đệm ghế, ô), 14 món bán 60–250 xu ở Cửa hàng → Trang trí, 7 món tặng theo thành tích. Vẽ ở khung phao, mặt cắt 2D, cảnh 3D (phao, dây). Unit test chứng minh sim không đổi"
+Tiếng Anh,settings,could,no,yes,"2026-11-27: Cài đặt → ""Ngôn ngữ / Language"" (prefs.lang; chưa lưu thì theo navigator.language: vi* là tiếng Việt, còn lại tiếng Anh; ?lang=vi|en ép một lần mở). Chuỗi trong src/i18n/vi.ts (gốc) và en.ts (kiểu Dict bắt thiếu khoá), t() có tham số và số nhiều Intl.PluralRules, số/xu/kg/giờ qua Intl. Nội dung JSON có khối en song song; sổ tay giữ tên tiếng Việt làm phụ đề. Lỗi server dịch theo mã. e2e tests/e2e/i18n.spec.ts (máy tính + 375×812), test sót chuỗi src/i18n/leftovers.test.ts"
+PWA cài lên màn hình chính,platform,could,yes,yes,"2026-11-27: manifest, icon 192/512/maskable, service worker tự viết (scripts/pwa-plugin.ts) lưu sẵn vỏ trang và file build, mở được khi mất mạng, không lưu /api; báo ""Có bản mới"". e2e tests/e2e/pwa.spec.ts"
+Mobile,platform,could,yes,yes,"2026-11-27: bố cục dọc 360–390 px và xoay ngang, nút chạm ≥ 44 px, vùng an toàn tai thỏ, màn cảm ứng mặc định kéo cá kiểu rê. e2e tests/e2e/mobile.spec.ts (Pixel 7, iPhone 13 giả lập); chưa thử trên máy thật"
+Bảng xếp hạng,meta,could,yes,yes,"2026-11-27: cá to nhất (theo loài / mọi loài), tổng kg, số loài; theo địa điểm; tuần này (giờ VN) hoặc mọi lúc; top 20 + hạng mình. Chỉ tính cá server đã ghi; cá nhanh bất thường, ca quá nặng, chỗ ngồi lạ bị gắn cờ và không tính. Tên hiện không trùng, lọc từ tục, ẩn khỏi bảng. Trận kéo vẫn chạy ở client nên chưa chống được client sửa mã. e2e tests/e2e/leaderboard.spec.ts"
 Chơi online cùng hồ + chat,social,skip,yes,no,Mạng lưới người dùng của họ; ngoài phạm vi bản đầu
 Giải đấu người thật theo giờ,social,skip,yes,no,
 Hội câu / bạn bè / tin nhắn,social,skip,yes,no,

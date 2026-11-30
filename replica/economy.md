@@ -121,3 +121,116 @@ Nhận xét:
 - Hồ núi Mây lỡ nhiều hơn (49 %), có lẽ vì chờ cá lâu (45–160 s): cá thường tới khi mồi đã gần rã, nên còn ít đợt rỉa lại. Chưa đo tách riêng. Vẫn dưới 60 %.
 - Không chỉnh giá: người chơi chăm giữ đúng mục tiêu 2–5 (lãi ~430 xu/giờ ở hồ, cả bộ đồ nghề sau ~10 giờ, sông ~0,7 lần hồ, núi ~1,05 lần). Hạ giá để kéo nửa idle về "vài chục xu" sẽ làm hỏng các mục tiêu này mà vẫn giữ nguyên tỉ lệ chênh, nên mục tiêu 1 được viết lại thay vì chỉnh giá.
 - Nửa idle nay mua được lưỡi số 5 + cần carbon (cần thêm 450 xu) sau khoảng 2 giờ, cả bộ đồ nghề sau khoảng 20 giờ (trước: 12 giờ và vài tuần). Nửa idle cũng lên cấp nhanh hơn trước khoảng 3 lần (theo số cá); chưa đo xp riêng.
+
+## Đồ trang trí (2026-11-27)
+
+Chỉ đổi hình thức, không đụng sim, giá bán hay đồ nghề. Là chỗ tiêu xu cho người đã đủ đồ, nên giá đặt thấp hơn hẳn món nâng cấp đầu tiên (cần carbon 800 xu): một món đắt nhất bằng khoảng 35 phút người chơi chăm (~430 xu/giờ) hoặc hơn 1 giờ nửa idle (~210 xu/giờ). Mua cả 14 món bán được tốn 1 880 xu, khoảng 4,5 giờ chơi chăm.
+
+| Ô | Món | Giá (xu) |
+|---|---|---:|
+| Màu phao | Phao kẹo bông | 100 |
+| | Phao sọc lá mạ | 120 |
+| | Phao tím chiều | 150 |
+| | Phao huỳnh quang | 200 |
+| Áo, nón | Sơ mi công sở | 80 |
+| | Áo cam, nón xanh | 150 |
+| | Áo rằn ri | 200 |
+| Màu dây | Dây đỏ | 60 |
+| | Dây trắng | 60 |
+| | Dây xanh ngọc | 80 |
+| Đệm ghế | Đệm xanh dương | 80 |
+| | Đệm ca rô | 100 |
+| Ô che | Ô che nắng xanh | 250 |
+| | Ô cam | 250 |
+
+Không bán, tặng theo thành tích: Nón lá vàng (Đầy rọng, bạc: 50 con), Phao tre mộc (Cần tre vẫn chiến, bạc: con 2 kg bằng cần tre), Dây vàng kim (Tiền bán cá, bạc: 10 000 xu), Áo kẻ sọc (Nhìn xuyên mặt nước, bạc: 20 con trong mặt cắt 2D), Ô sọc mưa (Đội mưa ngồi câu, bạc: 10 con lúc mưa), Phao đom đóm (Câu đêm, vàng: 50 con), Đệm hoa sen (Việc nào ra việc nấy, vàng: 150 nhiệm vụ).
+
+Thành tích không thưởng xu, nên thu nhập theo giờ ở các bảng trên không đổi.
+
+## Chỗ ngồi quanh hồ (2026-11-27)
+
+Mỗi hồ có 4–5 chỗ ngồi (`seats` trong `content/locations.json`). Chỗ đầu tiên là chỗ mặc định, không lệch gì: số đo ở các bảng trên vẫn đúng ở chỗ đó (bản lưu cũ cũng vào chỗ này). Các chỗ khác lệch nhẹ qua đúng code sim (`src/sim/seat.ts`): đáy sâu nông (`bottomDepthCm`, dò đáy ra số khác), thời gian chờ cá (`waitMul`), trọng số loài (`tilt`, chỉ trong số loài sẵn có của hồ nên server vẫn nhận cá), bóng mát (`shadeC`: nước mát hơn 2 °C lúc 10–15 h trời nắng hoặc nhiều mây).
+
+| Hồ | Chỗ | đáy | chờ | lệch loài |
+|---|---|---:|---:|---|
+| Hồ Đồng Xanh | Bờ đập giữa (mặc định) | 1,8 m | ×1 | |
+| | Cửa cống nước vào | 1,6 m | ×0,97 | trôi, chim trắng ×1,4; chép ×1,1; rô phi, điêu hồng ×0,85 |
+| | Gốc sì bóng mát | 1,75 m | ×1,04 | diếc ×1,6; điêu hồng ×1,2; rô phi ×0,9; bóng mát |
+| | Góc sâu cuối hồ | 2,3 m | ×1,15 | trắm cỏ, mè hoa ×2; chép ×1,4; rô phi ×0,85 |
+| | Bãi lau nước nông | 1,25 m | ×0,9 | rô phi ×1,25; điêu hồng ×1,2; chép ×0,6; trắm cỏ, mè hoa ×0,4 |
+| Bến sông làng | Cầu tre bến làng (mặc định) | 2,4 m | ×1 | |
+| | Cửa lạch đổ ra sông | 2,1 m | ×0,92 | mương ×1,3; chày ×1,4; ngạnh ×0,8; lăng ×0,7 |
+| | Bụi tre rủ bóng | 2,3 m | ×1,04 | diếc, rô đồng ×1,4; mương ×0,9; bóng mát |
+| | Vực nước xoáy | 3,2 m | ×1,15 | chép ×1,3; lăng ×1,2; ngạnh ×1,15; mương ×0,75 |
+| Hồ núi Mây | Mỏm đá nhô (mặc định) | 4,2 m | ×1 | |
+| | Chỗ suối đổ vào | 3,6 m | ×0,9 | diếc ×1,4; chép ×1,25; mè trắng ×0,85; trắm đen ×0,7 |
+| | Dưới rặng thông | 4,0 m | ×1,04 | trắm cỏ ×1,3; chép ×1,2; mè trắng ×0,9; bóng mát |
+| | Vịnh lau cạn | 3,0 m | ×0,92 | diếc ×1,5; chép ×1,2; mè trắng ×0,75; trắm đen ×0,5 |
+
+Đo bằng script cũ (cùng cách đo ở đầu trang, 100 ca mỗi cấu hình, mỗi chỗ cùng 100 seed), thêm vòng lặp qua các chỗ ngồi; người chơi dò đáy lại ở chỗ mình ngồi, nhiệt độ nước tính cả bóng mát. Bảng đầy đủ:
+
+| Cấu hình | Chỗ | Kiểu | lỡ cắn | cá/h | kg/h | bán/h | mồi/h | **lãi/h** | lỗ |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Hồ Đồng Xanh, đồ cấp 1, vé 1 h | Bờ đập giữa | chăm | 7 % | 39,7 | 22,5 | 490 | 29 | **431** | 0 % |
+|  |  | nửa idle | 36 % | 21,5 | 12,0 | 262 | 25 | **207** | 0 % |
+|  |  | nửa idle nhanh | 19 % | 33,2 | 18,6 | 404 | 29 | **345** | 0 % |
+|  | Cửa cống nước vào | chăm | 7 % | 39,3 | 22,9 | 497 | 29 | **438** | 0 % |
+|  |  | nửa idle | 36 % | 21,5 | 12,3 | 267 | 25 | **212** | 0 % |
+|  |  | nửa idle nhanh | 20 % | 32,7 | 18,9 | 410 | 28 | **351** | 0 % |
+|  | Gốc sì bóng mát | chăm | 7 % | 37,5 | 20,8 | 480 | 28 | **422** | 0 % |
+|  |  | nửa idle | 37 % | 20,2 | 11,3 | 259 | 24 | **205** | 0 % |
+|  |  | nửa idle nhanh | 20 % | 31,0 | 17,0 | 392 | 28 | **335** | 0 % |
+|  | Góc sâu cuối hồ | chăm | 8 % | 34,9 | 22,6 | 493 | 27 | **436** | 0 % |
+|  |  | nửa idle | 38 % | 18,7 | 12,1 | 264 | 23 | **211** | 0 % |
+|  |  | nửa idle nhanh | 20 % | 28,8 | 18,5 | 402 | 26 | **346** | 0 % |
+|  | Bãi lau nước nông | chăm | 8 % | 43,9 | 22,3 | 484 | 32 | **422** | 0 % |
+|  |  | nửa idle | 34 % | 24,7 | 12,5 | 275 | 27 | **218** | 0 % |
+|  |  | nửa idle nhanh | 18 % | 37,1 | 18,8 | 409 | 31 | **348** | 0 % |
+| Bến sông làng, cấp 2, cám thơm | Cầu tre bến làng | chăm | 8 % | 36,2 | 10,1 | 317 | 19 | **298** | 0 % |
+|  |  | nửa idle | 46 % | 16,1 | 4,5 | 139 | 16 | **123** | 0 % |
+|  |  | nửa idle nhanh | 24 % | 27,5 | 8,1 | 248 | 18 | **230** | 0 % |
+|  | Cửa lạch đổ ra sông | chăm | 8 % | 39,9 | 10,0 | 296 | 21 | **276** | 0 % |
+|  |  | nửa idle | 41 % | 19,1 | 5,0 | 149 | 17 | **133** | 0 % |
+|  |  | nửa idle nhanh | 24 % | 30,2 | 8,1 | 240 | 19 | **221** | 0 % |
+|  | Bụi tre rủ bóng | chăm | 8 % | 34,9 | 9,9 | 321 | 19 | **302** | 0 % |
+|  |  | nửa idle | 48 % | 15,3 | 4,4 | 141 | 16 | **125** | 0 % |
+|  |  | nửa idle nhanh | 24 % | 26,8 | 8,0 | 256 | 18 | **239** | 0 % |
+|  | Vực nước xoáy | chăm | 8 % | 31,4 | 10,4 | 329 | 18 | **312** | 0 % |
+|  |  | nửa idle | 54 % | 12,4 | 4,3 | 134 | 15 | **118** | 0 % |
+|  |  | nửa idle nhanh | 26 % | 23,7 | 8,3 | 260 | 17 | **243** | 0 % |
+| Hồ núi Mây, cấp 4, ngô chua, lửng, lưỡi 8 | Mỏm đá nhô | chăm | 8 % | 25,4 | 61,0 | 474 | 19 | **455** | 0 % |
+|  |  | nửa idle | 49 % | 12,1 | 29,1 | 229 | 17 | **212** | 0 % |
+|  |  | nửa idle nhanh | 19 % | 22,0 | 52,5 | 409 | 19 | **390** | 0 % |
+|  | Chỗ suối đổ vào | chăm | 8 % | 25,5 | 61,4 | 483 | 19 | **464** | 0 % |
+|  |  | nửa idle | 47 % | 12,6 | 30,2 | 241 | 17 | **224** | 0 % |
+|  |  | nửa idle nhanh | 19 % | 22,1 | 52,9 | 419 | 19 | **400** | 0 % |
+|  | Dưới rặng thông | chăm | 8 % | 24,8 | 60,6 | 496 | 19 | **478** | 0 % |
+|  |  | nửa idle | 49 % | 11,9 | 28,9 | 239 | 17 | **222** | 0 % |
+|  |  | nửa idle nhanh | 19 % | 21,5 | 51,8 | 423 | 18 | **405** | 0 % |
+|  | Vịnh lau cạn | chăm | 8 % | 24,7 | 60,0 | 474 | 19 | **455** | 0 % |
+|  |  | nửa idle | 49 % | 11,8 | 28,1 | 223 | 17 | **206** | 0 % |
+|  |  | nửa idle nhanh | 19 % | 21,3 | 51,2 | 407 | 18 | **389** | 0 % |
+
+Lãi/giờ so với chỗ mặc định (chăm / nửa idle / nửa idle nhanh):
+
+- Hồ Đồng Xanh: cống +2 / +2 / +2 %, gốc sì −2 / −1 / −3 %, góc sâu +1 / +2 / 0 %, bãi lau −2 / +5 / +1 %.
+- Bến sông: cửa lạch −7 / +8 / −4 %, bụi tre +1 / +2 / +4 %, vực xoáy +5 / −4 / +6 %.
+- Hồ núi Mây: suối đổ +2 / +6 / +3 %, rặng thông +5 / +5 / +4 %, vịnh lau 0 / −3 / 0 %.
+
+Mọi chỗ nằm trong ±8 % chỗ mặc định. Không chỗ nào nhất ở cả ba kiểu người chơi: ở hồ dịch vụ cống nhỉnh nhất với người chơi chăm và nửa idle nhanh, bãi lau nhỉnh nhất với nửa idle; ở sông vực xoáy hợp người chăm, cửa lạch hợp người nửa idle; ở núi rặng thông nhỉnh nhất khi chăm, suối đổ khi nửa idle. Chênh lệch nhỏ cỡ sai số đo (100 ca), nên chọn chỗ là chọn kiểu câu (cá nhiều mà nhỏ, hay ít mà to, cá to cần lưỡi to) chứ không phải chọn chỗ "đúng". Đợt chỉnh trước khi chốt: cống ban đầu chờ ×0,9 và trôi, chim trắng ×1,6 thì hơn mặc định 6–11 % ở cả ba kiểu, nên hạ xuống; vực xoáy ban đầu lăng ×1,6, ngạnh ×1,4 thì hơn 13 % với người chăm, nên hạ. Unit test `src/sim/seat.test.ts` kiểm thêm một thước đo nhanh tất định (tốc độ ≈ 1/chờ, giá trị một con ≈ trung bình giá × cân thường gặp): không chỗ nào vừa nhanh nhất vừa đắt nhất, thu nhập ước tính trong ±12 %.
+
+Hàng xóm (NPC) chỉ để ngắm và nói chuyện: không bán cá, không ảnh hưởng sim hay thu nhập.
+
+## Quán nước (2026-11-27)
+
+Đồ ăn uống chỉ để vui (`content/stall.json`): mua xong thì có cốc để cạnh ghế (nửa giờ) và một câu cảm thán, không có tác dụng gì tới câu (unit test chạy cùng lượt câu có và không có món, kết quả y hệt).
+
+| Món | Giá (xu) |
+|---|---:|
+| Trà đá | 5 |
+| Nước mía | 10 |
+| Ngô luộc | 10 |
+| Cà phê sữa đá | 15 |
+| Bánh mì pa tê | 20 |
+
+Món đắt nhất bằng khoảng 3 phút người chơi chăm (~430 xu/giờ) hoặc 6 phút nửa idle. Uống một cốc mỗi ca 2 giờ tốn chưa tới 2 % lãi, nên không tính vào các bảng thu nhập.

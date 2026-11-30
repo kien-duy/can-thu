@@ -1,11 +1,13 @@
 // Các thao tác ghi/đọc dữ liệu của một người chơi, kèm kiểm tra giới hạn cơ bản (chống gian lận thô).
 // Thay cho các hàm RPC security definer của bản Supabase cũ; quy tắc giữ nguyên.
-import { and, desc, eq, gt, isNull, lte, ne, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, isNull, lt, lte, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { CREATURES, LOCATIONS, SPECIES } from '../src/content'
 import type { CatchRecord, HandbookEntry, SessionRecord, Sighting, StoredPlayer } from '../src/data/types'
 import type { DB } from './db/client'
 import { catches, fishingSessions, playerState, wildlifeSightings } from './db/schema'
+import { minFightMs, shiftWeightCapG, type SuspectReason } from './plausible'
+import { seatsOf } from '../src/sim/seat'
 
 export class GameError extends Error {
   constructor(
@@ -57,6 +59,8 @@ export const catchBody = z.object({
   bait: json,
   rig: json,
   fate,
+  /** chỗ ngồi (content/locations.json); bản client cũ không gửi */
+  seatId: z.string().max(64).optional(),
 })
 export const fateBody = z.object({ fate })
 export const playerBody = z.object({
@@ -170,8 +174,14 @@ export async function endSession(db: DB, userId: string, id: string, e: z.infer<
 // ---------------------------------------------------------------- cá
 
 /**
- * Kiểm tra: ca thuộc về người gọi; thời điểm câu nằm trong ca (cho trễ 10 phút); cân nặng trong giới hạn của loài;
- * loài có ở địa điểm đó; không quá 6 con mỗi 60 giây. Gửi lại cùng id thì bỏ qua.
+ * Từ chối: ca không thuộc về người gọi; thời điểm câu ngoài ca (cho trễ 10 phút) hoặc ở tương lai; cân nặng ngoài
+ * giới hạn của loài; loài không có ở địa điểm đó; quá 6 con mỗi 60 giây. Gửi lại cùng id thì bỏ qua.
+ *
+ * Gắn cờ đáng ngờ (vẫn lưu, vẫn vào sổ tay, không lên bảng xếp hạng), xem server/plausible.ts:
+ *   too_fast      lên bờ sớm hơn thời gian kéo tối thiểu kể từ con cá trước (hoặc từ lúc mở ca),
+ *                 hoặc con cá kế sau (đã ghi trước, hàng đợi offline gửi lệch thứ tự) tới quá sớm sau con này;
+ *   shift_weight  tổng cân trong ca vượt 40 kg + 300 kg mỗi giờ đã câu;
+ *   unknown_seat  client gửi chỗ ngồi không có ở địa điểm đó (thường là bản client cũ, nên không từ chối).
  */
 export async function recordCatch(db: DB, userId: string, c: z.infer<typeof catchBody>, now = Date.now()) {
   const [dup] = await db
@@ -200,6 +210,7 @@ export async function recordCatch(db: DB, userId: string, c: z.infer<typeof catc
     .from(catches)
     .where(and(eq(catches.userId, userId), gt(catches.caughtAt, new Date(c.caughtAt - MIN)), lte(catches.caughtAt, new Date(c.caughtAt))))
   if (recent >= MAX_CATCHES_PER_MINUTE) throw new GameError('too_many_catches', 429)
+  const suspect = await plausibility(db, userId, s, c)
   await db
     .insert(catches)
     .values({
@@ -217,8 +228,46 @@ export async function recordCatch(db: DB, userId: string, c: z.infer<typeof catc
       bait: c.bait,
       rig: c.rig,
       fate: c.fate,
+      seatId: c.seatId ?? null,
+      suspect: suspect.length > 0 ? suspect.join(',') : null,
     })
     .onConflictDoNothing({ target: catches.id })
+}
+
+async function plausibility(db: DB, userId: string, s: SessionRow, c: z.infer<typeof catchBody>): Promise<SuspectReason[]> {
+  const out: SuspectReason[] = []
+  const loc = locationById.get(s.locationId)!
+  const sp = speciesById.get(c.speciesId)!
+  const castMin = loc.castDistanceM[0]
+  const at = new Date(c.caughtAt)
+  // con cá ngay trước (mọi ca của người này; cùng mili giây cũng tính) và ngay sau
+  const [prev] = await db
+    .select({ caughtAt: catches.caughtAt })
+    .from(catches)
+    .where(and(eq(catches.userId, userId), lte(catches.caughtAt, at)))
+    .orderBy(desc(catches.caughtAt))
+    .limit(1)
+  const [next] = await db
+    .select({ caughtAt: catches.caughtAt, speciesId: catches.speciesId, weightG: catches.weightG, locationId: catches.locationId })
+    .from(catches)
+    .where(and(eq(catches.userId, userId), gt(catches.caughtAt, at)))
+    .orderBy(asc(catches.caughtAt))
+    .limit(1)
+  const since = Math.max(s.startedAt.getTime(), prev?.caughtAt.getTime() ?? -Infinity)
+  let fast = c.caughtAt - since < minFightMs(sp, c.weightG, castMin)
+  if (next) {
+    const nsp = speciesById.get(next.speciesId)
+    const nloc = locationById.get(next.locationId)
+    if (nsp && next.caughtAt.getTime() - c.caughtAt < minFightMs(nsp, next.weightG, nloc?.castDistanceM[0] ?? 0)) fast = true
+  }
+  if (fast) out.push('too_fast')
+  const [{ total } = { total: 0 }] = await db
+    .select({ total: sql<number>`coalesce(sum(${catches.weightG}), 0)::int` })
+    .from(catches)
+    .where(and(eq(catches.sessionId, s.id), lt(catches.caughtAt, at)))
+  if (Number(total) + c.weightG > shiftWeightCapG(c.caughtAt - s.startedAt.getTime())) out.push('shift_weight')
+  if (c.seatId !== undefined && !seatsOf(loc).some((x) => x.id === c.seatId)) out.push('unknown_seat')
+  return out
 }
 
 export async function setCatchFate(db: DB, userId: string, id: string, f: z.infer<typeof fate>) {

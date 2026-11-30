@@ -11,11 +11,16 @@ import * as THREE from 'three'
 import { Line2 } from 'three/examples/jsm/lines/Line2.js'
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js'
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
-import { type Creature, CREATURES } from '../content'
+import { type Creature, CREATURES, locationOf, type Seat } from '../content'
+import { fovFor } from '../game/camera'
+import { cosmeticOf, DEFAULT_LOOK, lookOf } from '../game/cosmetics'
+import { npcPlaces } from '../game/neighbours'
+import { snackNow } from '../game/player'
 import { floatPose } from '../game/pose'
-import { type Quality, useGame } from '../game/store'
+import { type Quality, SNACK_MS, useGame, worldClock } from '../game/store'
 import { waitStatus } from '../sim/game'
 import { createRng, type Rng } from '../sim/rng'
+import { seatOf } from '../sim/seat'
 import { localHour } from '../sim/world'
 
 const SEG = 0.06 // m mỗi nấc, phóng to so với thật để nhìn rõ từ bờ
@@ -233,7 +238,9 @@ function Float() {
   const group = useRef<THREE.Group>(null)
   const ring = useRef<THREE.Mesh>(null)
   const last = useRef({ off: 0, ringAt: -10 })
-  const colours = ['#C2410C', '#F2C94C', '#C2410C', '#1E2A2F']
+  // đồ trang trí "Màu phao": chỉ đổi màu nấc
+  const skin = useGame((s) => lookOf(s.player).floatId)
+  const colours = cosmeticOf(skin)?.colours ?? DEFAULT_LOOK.floatColours
   useFrame(({ clock }) => {
     const { game, now } = useGame.getState()
     const g = group.current
@@ -287,7 +294,6 @@ const ROD_STEER_TILT = 0.32
 const BROKEN_TIP_HANG = -2.2
 const BROKEN_TIP_SWING = -0.6
 const LINE_POINTS = 16
-const LINE_COLOUR = '#ffd54a' // dây màu huỳnh quang: nổi trên cả trời sáng lẫn nước xanh
 
 function RodPiece({ i }: { i: number }) {
   return (
@@ -316,7 +322,8 @@ function RodAndLine() {
   const line = useMemo(() => {
     const geo = new LineGeometry()
     geo.setPositions(new Array(LINE_POINTS * 3).fill(0))
-    const l = new Line2(geo, new LineMaterial({ color: LINE_COLOUR, linewidth: 2, transparent: true, opacity: 0.9 }))
+    // dây mặc định vàng huỳnh quang (nổi trên cả trời sáng lẫn nước xanh); đồ trang trí "Màu dây" đổi màu, đổi trong useFrame
+    const l = new Line2(geo, new LineMaterial({ color: lookOf(useGame.getState().player).line3d, linewidth: 2, transparent: true, opacity: 0.9 }))
     l.frustumCulled = false // điểm dây đổi mỗi khung hình, khối bao không cập nhật
     return l
   }, [])
@@ -336,8 +343,14 @@ function RodAndLine() {
   /** chỗ cá lúc cuối trận: cần gãy thì dây chùng từ khúc ngọn rũ về đó */
   const lastFish = useRef(new THREE.Vector3(0.2, 0, -7))
   const tmp = useMemo(() => ({ start: new THREE.Vector3(), p: new THREE.Vector3() }), [])
+  const lineColour = useRef('')
   useFrame(({ clock }, delta) => {
-    const { game, now } = useGame.getState()
+    const { game, now, player } = useGame.getState()
+    const colour = lookOf(player).line3d
+    if (colour !== lineColour.current) {
+      lineColour.current = colour
+      ;(line.material as LineMaterial).color.set(colour)
+    }
     const fighting = (game.phase === 'fighting' || game.phase === 'landable') && !!game.fight
     const broken = game.phase === 'result' && game.result?.kind === 'rod_broke'
     const tension = fighting ? Math.min(1.2, game.fight?.tension ?? 0) : 0
@@ -572,6 +585,152 @@ function Visitor({ creature, startedAt, untilMs }: { creature: Creature; started
   )
 }
 
+// ---------------------------------------------------------------- chỗ ngồi, hàng xóm, món ở quán
+
+/** Nét riêng của chỗ đang ngồi, nhìn thấy từ góc ngồi câu: tán cây trên đầu, lau trước mặt, cống bên trái, cọc tre. */
+function SeatProps({ kind }: { kind: Seat['kind'] }) {
+  if (kind === 'shade') {
+    return (
+      <group>
+        <mesh position={[-2.6, 1.6, -0.4]}>
+          <cylinderGeometry args={[0.16, 0.24, 3.4, 6]} />
+          <meshStandardMaterial color="#5b4630" flatShading />
+        </mesh>
+        {[
+          [-2.2, 3.4, -1.2, 1.7],
+          [-0.8, 3.7, -2.4, 1.4],
+          [-3.2, 3.1, -2.6, 1.3],
+        ].map(([x, y, z, r], i) => (
+          <mesh key={i} position={[x!, y!, z!]}>
+            <icosahedronGeometry args={[r!, 0]} />
+            <meshStandardMaterial color={i % 2 ? '#4f7d43' : '#3f6b3a'} flatShading />
+          </mesh>
+        ))}
+      </group>
+    )
+  }
+  if (kind === 'reeds') {
+    const rng = createRng(77)
+    const stalks = Array.from({ length: 36 }, () => {
+      const left = rng() < 0.5
+      return { x: left ? -3.5 + rng() * 3 : 1.6 + rng() * 2.6, z: -1.2 - rng() * 2.6, h: 0.7 + rng() * 0.8, lean: (rng() - 0.5) * 0.3 }
+    })
+    return (
+      <group>
+        {stalks.map((s, i) => (
+          <group key={i} position={[s.x, 0, s.z]} rotation={[0, 0, s.lean]}>
+            <mesh position={[0, s.h / 2, 0]}>
+              <cylinderGeometry args={[0.012, 0.02, s.h, 4]} />
+              <meshStandardMaterial color="#8a9a4a" />
+            </mesh>
+            <mesh position={[0, s.h, 0]}>
+              <capsuleGeometry args={[0.03, 0.12, 2, 4]} />
+              <meshStandardMaterial color="#7a5a2e" />
+            </mesh>
+          </group>
+        ))}
+      </group>
+    )
+  }
+  if (kind === 'inlet') {
+    return (
+      <group position={[-3.2, 0.25, -1.6]}>
+        <mesh rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.35, 0.35, 1.4, 10, 1, true]} />
+          <meshStandardMaterial color="#8f949a" side={THREE.DoubleSide} flatShading />
+        </mesh>
+        <mesh position={[1.1, -0.2, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[0.7, 16]} />
+          <meshBasicMaterial color="#eef5ec" transparent opacity={0.55} />
+        </mesh>
+      </group>
+    )
+  }
+  if (kind === 'deep') {
+    return (
+      <group>
+        {[
+          [-2.4, -4.5],
+          [-2.1, -4.9],
+          [2.8, -6],
+        ].map(([x, z], i) => (
+          <mesh key={i} position={[x!, 0.4, z!]} rotation={[0.05 * i, 0, 0.08 * (i - 1)]}>
+            <cylinderGeometry args={[0.05, 0.06, 1.4, 5]} />
+            <meshStandardMaterial color="#7a6a3a" flatShading />
+          </mesh>
+        ))}
+      </group>
+    )
+  }
+  return null
+}
+
+/** Chỗ ngồi của hàng xóm ở bờ xa (theo thứ tự chỗ ngồi trong locations.json). Hai chỗ đầu thấy được cả khi cầm dọc. */
+const NPC_SPOTS: readonly [number, number][] = [
+  [-6, -28.6],
+  [7, -28.6],
+  [-14, -28.4],
+  [15, -28.4],
+  [-1.5, -28.8],
+]
+
+function Neighbours3D() {
+  const session = useGame((s) => s.session)
+  const mySeat = useGame((s) => (s.session ? s.player.seats[s.session.locationId] : undefined))
+  const cfg = useGame((s) => s.cfg)
+  const t5 = useGame((s) => Math.floor(s.now / 5000) * 5000)
+  const sitting = useMemo(() => {
+    if (!session) return []
+    const base = locationOf(session.locationId)
+    const seats = base.seats ?? []
+    return npcPlaces(base, t5, seatOf(base, mySeat).id, worldClock(cfg)).flatMap((p) => (p.where.kind === 'seat' ? [{ npc: p.npc, slot: seats.findIndex((s) => s.id === (p.where as { seatId: string }).seatId) }] : []))
+  }, [session, mySeat, cfg, t5])
+  return (
+    <group>
+      {sitting.map(({ npc, slot }) => {
+        const [x, z] = NPC_SPOTS[slot] ?? NPC_SPOTS[0]!
+        return (
+          <group key={npc.id} position={[x, 0.6, z]} scale={1.6}>
+            <mesh position={[0, 0.25, 0]}>
+              <boxGeometry args={[0.4, 0.5, 0.4]} />
+              <meshStandardMaterial color="#3b2f22" flatShading />
+            </mesh>
+            <mesh position={[0, 0.8, 0]}>
+              <boxGeometry args={[0.38, 0.6, 0.28]} />
+              <meshStandardMaterial color={npc.shirt} flatShading />
+            </mesh>
+            <mesh position={[0, 1.22, 0]}>
+              <sphereGeometry args={[0.14, 8, 6]} />
+              <meshStandardMaterial color="#d9a77c" flatShading />
+            </mesh>
+            <mesh position={[0, 1.38, 0]}>
+              <coneGeometry args={[0.32, 0.18, 10]} />
+              <meshStandardMaterial color={npc.hat} flatShading />
+            </mesh>
+            {/* cần chĩa ra mặt nước (về phía người chơi) */}
+            <mesh position={[0, 1.2, 1.1]} rotation={[Math.PI / 2.6, 0, 0]}>
+              <cylinderGeometry args={[0.012, 0.025, 2.6, 4]} />
+              <meshStandardMaterial color="#5b4630" />
+            </mesh>
+          </group>
+        )
+      })}
+    </group>
+  )
+}
+
+/** Món mua ở quán nước: để trên thùng đá cạnh ghế (thấy ở góc rộng). */
+function Snack3D() {
+  const snack = useGame((s) => snackNow(s.player, Math.floor(s.now / 10_000) * 10_000, SNACK_MS))
+  if (!snack) return null
+  return (
+    <mesh position={[0.9, 0.58, 1.4]}>
+      {snack.icon === 'bread' ? <capsuleGeometry args={[0.05, 0.2, 2, 6]} /> : <cylinderGeometry args={[0.05, 0.04, 0.14, 8]} />}
+      <meshStandardMaterial color={snack.colour} />
+    </mesh>
+  )
+}
+
 function Wildlife() {
   const visitor = useGame((s) => s.visitor)
   if (!visitor) return null
@@ -589,7 +748,12 @@ const WIDE = new THREE.Vector3(0, 7, 9)
 function CameraRig() {
   const { camera } = useThree()
   const look = useRef(new THREE.Vector3(0, 0.3, -7))
-  useFrame((_, dt) => {
+  useFrame(({ size }, dt) => {
+    const fov = fovFor(size.width / size.height)
+    if (camera instanceof THREE.PerspectiveCamera && Math.abs(camera.fov - fov) > 0.01) {
+      camera.fov = fov
+      camera.updateProjectionMatrix()
+    }
     const { game, now, prefs } = useGame.getState()
     const d = game.cast?.distanceM ?? 7
     const w = waitStatus(game, now)
@@ -609,6 +773,7 @@ function CameraRig() {
 export function Scene3D() {
   const hour = useGame((s) => localHour(Math.floor(s.now / 600_000) * 600_000)) // đổi trời mỗi 10 phút
   const theme = useGame((s) => s.cfg.location.theme)
+  const seatKind = useGame((s) => (s.session ? seatOf(locationOf(s.session.locationId), s.player.seats[s.session.locationId]).kind : 'open'))
   const quality = useGame((s) => s.prefs.quality)
   const covered = useGame((s) => s.panel !== null || s.shiftOver || !s.session) // có bảng che: vẽ thưa lại
   const weather = useGame((s) => s.session?.weather.kind ?? 'sunny')
@@ -643,6 +808,9 @@ export function Scene3D() {
       <fog attach="fog" args={[fogColour, 25, fogFar]} />
       <Water theme={theme} hour={hour} quality={quality} />
       <Scenery theme={theme} quality={quality} night={night} />
+      <SeatProps kind={seatKind} />
+      <Neighbours3D />
+      <Snack3D />
       <Float />
       <RodAndLine />
       <Wildlife />

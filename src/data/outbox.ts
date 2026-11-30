@@ -1,4 +1,21 @@
-import { aggregateHandbook, type CatchRecord, type GameRepository, mergeHandbook, type SessionOutcome, type SessionRecord, type StoredPlayer } from './types'
+import { ApiError } from './api'
+import {
+  aggregateHandbook,
+  boardKey,
+  type CatchRecord,
+  type GameRepository,
+  type Leaderboard,
+  type LeaderboardQuery,
+  mergeHandbook,
+  type ProfilePatch,
+  type SessionOutcome,
+  type SessionRecord,
+  type StoredPlayer,
+} from './types'
+
+/** Giữ lại vài bảng xếp hạng đã tải để mất mạng vẫn xem được (kèm giờ tải). */
+const BOARDS_KEY = 'can-thu:boards:v1'
+const BOARDS_KEEP = 12
 
 /**
  * Hàng đợi ghi offline. Mọi lệnh ghi vào server đi qua đây: lưu xuống máy trước, gửi theo đúng thứ tự,
@@ -188,5 +205,45 @@ export class OutboxRepository implements GameRepository {
   async deleteAccount() {
     await this.inner.deleteAccount()
     this.save([])
+    try {
+      this.storage.setItem(BOARDS_KEY, '[]')
+    } catch {
+      /* bỏ qua */
+    }
+  }
+
+  private savedBoards(): { key: string; at: number; board: Leaderboard }[] {
+    try {
+      return JSON.parse(this.storage.getItem(BOARDS_KEY) ?? '[]')
+    } catch {
+      return []
+    }
+  }
+
+  /**
+   * Gửi nốt cá còn trong hàng đợi trước (để hạng của mình đúng), rồi tải bảng. Mất mạng (hoặc server lỗi 5xx)
+   * thì trả bảng đã tải lần trước, kèm `offline.fetchedAt`; chưa tải lần nào thì báo lỗi như thường.
+   */
+  async leaderboard(q: LeaderboardQuery): Promise<Leaderboard> {
+    await this.flush()
+    const key = boardKey(q)
+    try {
+      const board = await this.inner.leaderboard(q)
+      const keep = [{ key, at: Date.now(), board }, ...this.savedBoards().filter((b) => b.key !== key)].slice(0, BOARDS_KEEP)
+      try {
+        this.storage.setItem(BOARDS_KEY, JSON.stringify(keep))
+      } catch {
+        /* đầy bộ nhớ: bỏ qua */
+      }
+      return board
+    } catch (e) {
+      if (e instanceof ApiError && e.status < 500) throw e
+      const saved = this.savedBoards().find((b) => b.key === key)
+      if (!saved) throw e
+      return { ...saved.board, offline: { fetchedAt: saved.at } }
+    }
+  }
+  async updateProfile(p: ProfilePatch) {
+    return this.inner.updateProfile(p)
   }
 }

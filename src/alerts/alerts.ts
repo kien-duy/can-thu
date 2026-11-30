@@ -1,9 +1,12 @@
 // Báo động khi người chơi đang ở tab/ứng dụng khác: đổi tiêu đề tab, một tiếng "tách" khẽ,
 // và thông báo hệ thống nếu người chơi đã cho phép (xin quyền sau con cá đầu tiên, không xin lúc mở game).
 // Timer nằm trong worker; tin nhắn từ worker tới trang không bị bóp như timer nên thông báo gửi từ trang.
+import { t } from '../i18n'
+import { showNotice } from '../pwa/register'
 import type { AlertKind, FromAlertWorker, ToAlertWorker } from './timer.worker'
 
-const BASE_TITLE = 'Cần Thủ'
+/** Tên game giữ nguyên ở mọi ngôn ngữ. */
+const BASE_TITLE = t('brand')
 
 export class Alerts {
   private worker: Worker | undefined
@@ -55,22 +58,22 @@ export class Alerts {
   private fire(kind: AlertKind) {
     if (!document.hidden) return
     this.pending++
-    document.title = kind === 'nibble' ? `• Phao đang động · ${this.locationName()}` : `• Có cá! · ${BASE_TITLE}`
+    document.title = kind === 'nibble' ? t('alert.tabNibble', { loc: this.locationName() }) : t('alert.tabBite', { brand: BASE_TITLE })
     this.tap(kind === 'nibble' ? 660 : 880)
     if (this.notify && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-      try {
-        const n = new Notification(kind === 'nibble' ? 'Phao đang động' : 'Có cá!', {
-          body: kind === 'nibble' ? `Có cá quanh mồi ở ${this.locationName()}. Quay lại xem phao.` : 'Phao đang báo ăn thật, giật đi!',
+      // qua service worker nếu có (Chrome Android không cho `new Notification` trong trang), không thì cách cũ
+      void showNotice(
+        kind === 'nibble' ? t('alert.nibble') : t('alert.bite'),
+        {
+          body: kind === 'nibble' ? t('alert.nibbleBody', { loc: this.locationName() }) : t('alert.biteBody'),
           tag: 'can-thu-bite',
           silent: true,
-        })
-        n.onclick = () => {
-          window.focus()
-          n.close()
-        }
-      } catch {
-        /* một số trình duyệt chỉ cho gửi qua service worker: vẫn còn tiêu đề tab và âm thanh */
-      }
+          icon: '/icons/icon-192.png',
+        },
+        () => window.focus(),
+      ).catch(() => {
+        /* không gửi được thông báo: vẫn còn tiêu đề tab và âm thanh */
+      })
     }
   }
 

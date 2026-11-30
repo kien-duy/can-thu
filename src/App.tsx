@@ -1,13 +1,19 @@
-import { Component, lazy, type ReactNode, Suspense, useEffect } from 'react'
+import { Component, lazy, type ReactNode, Suspense, useEffect, useLayoutEffect, useRef } from 'react'
+import { locationOf } from './content'
+import { seatIdAt } from './game/player'
 import { useGame } from './game/store'
+import { t as tr, useLang, useT } from './i18n'
 import { waitStatus } from './sim/game'
 import { AccountPanel } from './ui/AccountPanel'
+import { AchievementsPanel } from './ui/AchievementsPanel'
 import { CrossSection } from './ui/CrossSection'
 import { useGameLoop, useKeyboard } from './ui/controls'
 import { FightPad } from './ui/FightPad'
 import { FloatView } from './ui/FloatView'
 import { Handbook } from './ui/Handbook'
-import { ActionBar, NotifyPrompt, StatusCard, Toasts } from './ui/Hud'
+import { ActionBar, NotifyPrompt, StatusCard, Toasts, UpdateToast } from './ui/Hud'
+import { LakeMap } from './ui/LakeMap'
+import { LeaderboardPanel } from './ui/Leaderboard'
 import { claimableCount, QuestsPanel } from './ui/QuestsPanel'
 import { SettingsPanel } from './ui/SettingsPanel'
 import { ShiftPicker, ShiftSummary } from './ui/Shift'
@@ -22,11 +28,12 @@ class SceneBoundary extends Component<{ children: ReactNode }, { failed: boolean
     return { failed: true }
   }
   render() {
-    return this.state.failed ? <p className="scene-fallback muted">Máy này không vẽ được 3D. Vẫn câu bình thường bằng khung phao.</p> : this.props.children
+    return this.state.failed ? <p className="scene-fallback muted">{tr('app.no3d')}</p> : this.props.children
   }
 }
 
 export function App() {
+  const t = useT()
   const view = useGame((s) => s.view)
   const phase = useGame((s) => s.game.phase)
   const wait = useGame((s) => waitStatus(s.game, s.now))
@@ -42,15 +49,45 @@ export function App() {
   const fightStyle = useGame((s) => s.prefs.fightStyle)
   const scene = useGame((s) => s.prefs.scene)
   const claimable = useGame(claimableCount)
+  const seat = useGame((s) => (s.session ? seatIdAt(s.player, locationOf(s.session.locationId)) : ''))
   useGameLoop()
   useKeyboard()
   useEffect(() => {
     void useGame.getState().boot()
   }, [])
+  // <html lang> do setLang đặt; mô tả trang theo ngôn ngữ đang dùng (tên game giữ nguyên)
+  const lang = useLang()
+  useEffect(() => {
+    document.querySelector('meta[name="description"]')?.setAttribute('content', `${tr('brand')}: ${tr('brand.tagline')}`)
+  }, [lang])
   const open = useGame.getState().openPanel
+  const appRef = useRef<HTMLDivElement>(null)
+  const topbarRef = useRef<HTMLElement>(null)
+  // mép dưới thanh trên (thẻ trạng thái + menu) và mép trên thanh hành động → biến CSS: trên điện thoại thông báo
+  // nằm ngay trên thanh hành động, không che thẻ trạng thái, người câu và phao (xem app.css)
+  useLayoutEffect(() => {
+    const bar = topbarRef.current
+    const root = appRef.current
+    if (!bar || !root || typeof ResizeObserver === 'undefined') return
+    const action = root.querySelector('.action')
+    const sync = () => {
+      root.style.setProperty('--hud-bottom', `${Math.round(bar.getBoundingClientRect().bottom)}px`)
+      if (action) root.style.setProperty('--action-top', `${Math.round(action.getBoundingClientRect().top)}px`)
+    }
+    sync()
+    const ro = new ResizeObserver(sync)
+    ro.observe(bar)
+    if (action) ro.observe(action)
+    addEventListener('resize', sync)
+    return () => {
+      ro.disconnect()
+      removeEventListener('resize', sync)
+    }
+  }, [])
 
   return (
     <div
+      ref={appRef}
       className={`app app--${view}`}
       data-testid="app"
       data-phase={phase}
@@ -60,6 +97,7 @@ export function App() {
       data-fight-style={fightStyle}
       data-scene={view === 'office' ? 'office' : scene}
       data-repo={repoKind}
+      data-seat={seat}
       data-shift={!booted ? 'loading' : shiftOver ? 'over' : inShift ? 'on' : 'none'}
     >
       {/* Mặt cắt 2D: chỉ SVG, không tải và không gắn Scene3D (đỡ cho máy văn phòng yếu) */}
@@ -73,42 +111,58 @@ export function App() {
       )}
       {/* mặt kéo cá nằm trên cảnh 3D nhưng dưới thanh trên, khung phao và thanh hành động (cùng z-index thì phần tử sau vẽ đè) */}
       <FightPad />
-      <header className="topbar">
+      <header className="topbar" ref={topbarRef}>
         <StatusCard />
-        <nav className="topbar__actions" aria-label="Menu">
+        <nav className="topbar__actions" aria-label={t('app.menu')}>
           <button type="button" className="ghost" onClick={() => open('tray')} data-testid="open-tray">
-            Chuẩn bị
+            {t('app.prep')}
           </button>
           <button type="button" className="ghost" onClick={() => open('handbook')} data-testid="open-handbook">
-            Sổ tay
+            {t('app.handbook')}
           </button>
           <button type="button" className="ghost" onClick={() => open('quests')} data-testid="open-quests">
-            Nhiệm vụ{claimable > 0 && <span className="badge" aria-label={`${claimable} nhiệm vụ nhận thưởng được`}>{claimable}</span>}
+            {t('app.quests')}
+            {claimable > 0 && (
+              <span className="badge" aria-label={t('app.claimable', { n: claimable })}>
+                {claimable}
+              </span>
+            )}
           </button>
           <button type="button" className="ghost" onClick={() => open('shop')} data-testid="open-shop">
-            Cửa hàng
+            {t('app.shop')}
           </button>
           <details className="more">
-            <summary className="ghost">Thêm</summary>
+            <summary className="ghost">{t('app.more')}</summary>
             <div className="more__menu card" onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')}>
+              {inShift && (
+                <button type="button" className="ghost" data-testid="open-map" onClick={() => open('map')}>
+                  {t('app.map')}
+                </button>
+              )}
               <button type="button" className="ghost" onClick={() => useGame.getState().setView(view === '3d' ? 'office' : '3d')}>
-                {view === '3d' ? 'Chế độ văn phòng' : scene === '2d' ? 'Mặt cắt 2D' : 'Cảnh 3D'}
+                {view === '3d' ? t('app.office') : scene === '2d' ? t('app.view2d') : t('app.view3d')}
               </button>
               {view === '3d' && scene === '3d' && (
                 <button type="button" className="ghost" onClick={() => useGame.getState().setPrefs({ wide: !wide })}>
-                  {wide ? 'Góc ngồi câu' : 'Góc rộng toàn cảnh'}
+                  {wide ? t('app.seatCam') : t('app.wideCam')}
                 </button>
               )}
               {inShift && (
                 <button type="button" className="ghost" data-testid="end-shift" onClick={() => useGame.getState().endShiftEarly()}>
-                  {paidShift ? 'Kết thúc ca sớm' : 'Về (cân cá)'}
+                  {paidShift ? t('app.endEarly') : t('app.goHome')}
                 </button>
               )}
-              <button type="button" className="ghost" onClick={() => open('settings')}>
-                Cài đặt
+              <button type="button" className="ghost" data-testid="open-achievements" onClick={() => open('achievements')}>
+                {t('app.achievements')}
               </button>
-              <button type="button" className="ghost" onClick={() => open('account')}>
-                Tài khoản
+              <button type="button" className="ghost" data-testid="open-leaderboard" onClick={() => open('leaderboard')}>
+                {t('app.leaderboard')}
+              </button>
+              <button type="button" className="ghost" data-testid="open-settings" onClick={() => open('settings')}>
+                {t('app.settings')}
+              </button>
+              <button type="button" className="ghost" data-testid="open-account" onClick={() => open('account')}>
+                {t('app.account')}
               </button>
             </div>
           </details>
@@ -120,6 +174,7 @@ export function App() {
       <ActionBar />
       <NotifyPrompt />
       <Toasts />
+      <UpdateToast />
       {booted && !inShift && <ShiftPicker />}
       {shiftOver && <ShiftSummary />}
       {panel === 'handbook' && <Handbook />}
@@ -127,7 +182,10 @@ export function App() {
       {panel === 'shop' && <Shop />}
       {panel === 'account' && <AccountPanel />}
       {panel === 'quests' && <QuestsPanel />}
+      {panel === 'achievements' && <AchievementsPanel />}
       {panel === 'settings' && <SettingsPanel />}
+      {panel === 'map' && inShift && <LakeMap />}
+      {panel === 'leaderboard' && <LeaderboardPanel />}
     </div>
   )
 }

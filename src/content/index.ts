@@ -1,21 +1,32 @@
 // Nội dung game: đọc JSON trong /content và kiểm tra bằng zod ngay khi nạp module.
 // Thêm loài, địa điểm, nguyên liệu, đồ nghề = thêm dữ liệu, không phải sửa code.
 import { z } from 'zod'
+import achievementsJson from '../../content/achievements.json'
 import baitJson from '../../content/bait.json'
+import cosmeticsJson from '../../content/cosmetics.json'
 import creaturesJson from '../../content/creatures.json'
 import gearJson from '../../content/gear.json'
 import locationsJson from '../../content/locations.json'
 import questsJson from '../../content/quests.json'
 import speciesJson from '../../content/species.json'
+import stallJson from '../../content/stall.json'
 
 const range = z.tuple([z.number(), z.number()]).refine(([a, b]) => b > a, 'range: max phải > min')
 const id = z.string().regex(/^[a-z0-9_]{2,40}$/)
 const unit = z.number().min(0).max(1)
+const text = z.string().min(1)
+/**
+ * Bản tiếng Anh của một mục: khối `en` cạnh các trường tiếng Việt, cùng tên trường bỏ hậu tố Vi
+ * (`nameVi` → `en.name`, `textVi` → `en.text`, `moodVi` → `en.mood`). Bắt buộc: thiếu là lỗi lúc nạp nội dung.
+ * Đọc bằng `tc()` / `nm()` trong src/i18n/content.ts.
+ */
+const en = <S extends z.ZodRawShape>(shape: S) => z.object(shape)
+const enName = en({ name: text })
+const enNameNote = en({ name: text, note: text })
 
 export const AxesSchema = z.object({ fishy: unit, sweet: unit, sour: unit, loose: unit })
 export type Axes = z.infer<typeof AxesSchema>
 export const AXES = ['fishy', 'sweet', 'sour', 'loose'] as const
-export const AXIS_LABEL: Record<(typeof AXES)[number], string> = { fishy: 'Tanh', sweet: 'Thơm ngọt', sour: 'Chua', loose: 'Độ tơi' }
 
 export const SpeciesSchema = z.object({
   id,
@@ -43,6 +54,41 @@ export const SpeciesSchema = z.object({
     decoy: z.object({ amp: unit, everySec: range }),
     signal: z.object({ kind: z.enum(['sink', 'rise', 'slow_sink']), amp: z.number().positive().max(3) }),
   }),
+  en: en({ name: text, summary: text, facts: z.array(text).min(1), depth: text, floatTell: text, scientific: text.optional() }),
+})
+
+const hexColour = z.string().regex(/^#[0-9a-fA-F]{6}$/)
+/** Toạ độ trên sơ đồ hồ (khung 100 × 70). */
+const MapPoint = z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(70) })
+
+/**
+ * Chỗ ngồi quanh hồ. Mỗi chỗ chỉ lệch nhẹ so với hồ: đáy sâu nông (dò đáy ra số khác), cá tới nhanh chậm,
+ * trọng số loài (chỉ trong số loài sẵn có của hồ, nên server vẫn nhận cá), bóng mát làm nước mát hơn lúc trưa nắng.
+ */
+export const SeatSchema = z.object({
+  id,
+  nameVi: z.string().min(1),
+  kind: z.enum(['open', 'inlet', 'shade', 'deep', 'reeds']),
+  note: z.string().min(1),
+  bottomDepthCm: z.number().int().positive(),
+  /** nhân thời gian chờ cá của hồ (nhỏ hơn 1 = cá tới nhanh hơn) */
+  waitMul: z.number().min(0.7).max(1.4),
+  /** bóng mát: nước mát hơn ngần này °C lúc 10–15 h trời nắng hoặc nhiều mây */
+  shadeC: z.number().min(0).max(4).default(0),
+  /** nhân trọng số loài của hồ; loài không ghi = 1 */
+  tilt: z.record(id, z.number().positive().max(3)).default({}),
+  map: MapPoint,
+  en: enNameNote,
+})
+
+/** Hàng xóm câu quanh hồ: chỉ để ngắm và trò chuyện, không ảnh hưởng sim. */
+export const NpcSchema = z.object({
+  id,
+  nameVi: z.string().min(1),
+  note: z.string().min(1),
+  shirt: hexColour,
+  hat: hexColour,
+  en: enNameNote,
 })
 
 export const LocationSchema = z.object({
@@ -60,6 +106,31 @@ export const LocationSchema = z.object({
   saleFactor: z.number().positive().max(1),
   theme: z.enum(['fee_pond', 'river', 'mountain']),
   species: z.array(z.object({ id, weight: z.number().positive() })).min(1),
+  /** chỗ ngồi; chỗ đầu tiên là chỗ mặc định (giữ nguyên số đo kinh tế cũ). Không có = một chỗ duy nhất theo số của hồ */
+  seats: z.array(SeatSchema).min(2).optional(),
+  npcs: z.array(NpcSchema).max(4).optional(),
+  stall: z.object({ nameVi: z.string().min(1), map: MapPoint, en: enName }).optional(),
+  en: en({ name: text, summary: text }),
+})
+
+/** Quán nước: đồ ăn uống chỉ để vui (hiện cốc cạnh người câu, một câu cảm thán), không có tác dụng gì tới câu. */
+const StallSchema = z.object({
+  note: z.string().min(1),
+  items: z
+    .array(
+      z.object({
+        id,
+        nameVi: z.string().min(1),
+        priceXu: z.number().int().positive().max(100),
+        icon: z.enum(['glass', 'cup', 'corn', 'bread']),
+        colour: hexColour,
+        moodVi: z.string().min(1),
+        en: en({ name: text, mood: text }),
+      }),
+    )
+    .min(1),
+  tips: z.array(z.string().min(1)).min(1),
+  en: en({ note: text, tips: z.array(text).min(1) }),
 })
 
 export const IngredientSchema = z.object({
@@ -69,6 +140,7 @@ export const IngredientSchema = z.object({
   axes: z.object({ fishy: unit, sweet: unit, sour: unit, loose: z.number().min(-1).max(1) }),
   packScoops: z.number().int().positive(),
   packXu: z.number().int().positive(),
+  en: enNameNote,
 })
 
 export const RecipeSchema = z.object({
@@ -76,6 +148,7 @@ export const RecipeSchema = z.object({
   nameVi: z.string().min(1),
   for: z.array(id),
   scoops: z.record(id, z.number().int().positive()),
+  en: enName,
 })
 
 const BaitSchema = z.object({
@@ -85,7 +158,7 @@ const BaitSchema = z.object({
   starterStock: z.record(id, z.number().int().nonnegative()),
 })
 
-const priced = { id, nameVi: z.string().min(1), note: z.string().min(1), priceXu: z.number().int().nonnegative(), minLevel: z.number().int().positive() }
+const priced = { id, nameVi: z.string().min(1), note: z.string().min(1), priceXu: z.number().int().nonnegative(), minLevel: z.number().int().positive(), en: enNameNote }
 export const RigSchema = z.object({
   id,
   nameVi: z.string().min(1),
@@ -94,6 +167,7 @@ export const RigSchema = z.object({
   bottomOffsetCm: z.number(),
   sensitivity: z.number().positive(),
   falseBites: z.number().nonnegative(),
+  en: en({ name: text, tag: text, note: text }),
 })
 const GearSchema = z.object({
   rigs: z.array(RigSchema),
@@ -114,6 +188,7 @@ export const CreatureSchema = z.object({
   weathers: z.array(z.enum(['sunny', 'cloudy', 'rain', 'storm', 'fog'])).min(1),
   weight: z.number().positive(),
   note: z.string().min(1),
+  en: enNameNote,
 })
 
 const QuestTemplateSchema = z.object({
@@ -127,12 +202,58 @@ const QuestTemplateSchema = z.object({
   minLevel: z.number().int().positive().optional(),
   rewardXu: z.tuple([z.number().int(), z.number().int()]),
   rewardXp: z.number().int().nonnegative(),
+  en: en({ text }),
 })
 const QuestsSchema = z.object({ perDay: z.number().int().positive(), templates: z.array(QuestTemplateSchema).min(1) })
 
+const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/)
+
+/** Thành tích: mỗi bậc (đồng, bạc, vàng theo thứ tự) là một mốc `n` của một chỉ số; bậc có thể tặng danh hiệu hoặc đồ trang trí. */
+const AchievementSchema = z.object({
+  id,
+  nameVi: z.string().min(1),
+  /** {n} = mốc của bậc kế tiếp; {kg} = mốc tính bằng kg (chỉ số theo gam); {h} = mốc tính bằng giờ (chỉ số theo phút) */
+  textVi: z.string().min(1),
+  metric: z.enum(['catches', 'species', 'species_catches', 'best_at', 'night', 'rain', 'sightings', 'starter_best', 'minutes', 'xu_earned', 'late_round', 'view_2d', 'profit_shifts', 'quests', 'released', 'level', 'locations']),
+  /** loài (species_catches) hoặc địa điểm (best_at) */
+  param: id.optional(),
+  tiers: z
+    .array(z.object({ n: z.number().int().positive(), title: z.object({ id, nameVi: z.string().min(1), en: enName }).optional(), cosmetic: id.optional() }))
+    .min(1)
+    .max(3)
+    .refine((ts) => ts.every((t, i) => i === 0 || t.n > ts[i - 1]!.n), 'tiers: mốc phải tăng dần'),
+  en: en({ name: text, text }),
+})
+
+/** Đồ trang trí: chỉ đổi hình thức. Không có priceXu = chỉ mở bằng thành tích. */
+const CosmeticSchema = z.object({
+  id,
+  slot: z.enum(['float', 'outfit', 'line', 'seat', 'shade']),
+  nameVi: z.string().min(1),
+  note: z.string().min(1),
+  priceXu: z.number().int().positive().optional(),
+  /** phao: màu các nấc, lặp lại từ ngọn xuống */
+  colours: z.array(hex).length(4).optional(),
+  /** người câu (mặt cắt 2D): áo, nón, viền nón */
+  shirt: hex.optional(),
+  hat: hex.optional(),
+  hatRim: hex.optional(),
+  /** dây, đệm ghế, ô */
+  colour: hex.optional(),
+  stripe: hex.optional(),
+  en: enNameNote,
+})
+
+export type Achievement = z.infer<typeof AchievementSchema>
+export type AchievementMetric = Achievement['metric']
+export type Cosmetic = z.infer<typeof CosmeticSchema>
+export type CosmeticSlot = Cosmetic['slot']
 export type Creature = z.infer<typeof CreatureSchema>
 export type QuestTemplate = z.infer<typeof QuestTemplateSchema>
 export type Species = z.infer<typeof SpeciesSchema>
+export type Seat = z.infer<typeof SeatSchema>
+export type Npc = z.infer<typeof NpcSchema>
+export type StallItem = z.infer<typeof StallSchema>['items'][number]
 export type Location = z.infer<typeof LocationSchema>
 export type Ingredient = z.infer<typeof IngredientSchema>
 export type Recipe = z.infer<typeof RecipeSchema>
@@ -149,6 +270,9 @@ export const BAIT = BaitSchema.parse(baitJson)
 export const GEAR = GearSchema.parse(gearJson)
 export const CREATURES: readonly Creature[] = z.array(CreatureSchema).parse(creaturesJson)
 export const QUESTS = QuestsSchema.parse(questsJson)
+export const ACHIEVEMENTS: readonly Achievement[] = z.object({ achievements: z.array(AchievementSchema).min(1) }).parse(achievementsJson).achievements
+export const STALL = StallSchema.parse(stallJson)
+export const COSMETICS: readonly Cosmetic[] = z.object({ items: z.array(CosmeticSchema).min(1) }).parse(cosmeticsJson).items
 
 const speciesById = new Map(SPECIES.map((s) => [s.id, s]))
 const ingredientIds = new Set(BAIT.ingredients.map((i) => i.id))
@@ -156,6 +280,15 @@ const ingredientIds = new Set(BAIT.ingredients.map((i) => i.id))
 // Kiểm tra chéo: mọi id trỏ tới phải có thật.
 for (const loc of LOCATIONS) {
   for (const s of loc.species) if (!speciesById.has(s.id)) throw new Error(`content: ${loc.id} trỏ tới loài không có: ${s.id}`)
+  // chỗ ngồi chỉ được lệch trọng số loài sẵn có của hồ: server kiểm cá theo danh sách loài của hồ
+  const here = new Set(loc.species.map((s) => s.id))
+  const seatIds = new Set<string>()
+  for (const seat of loc.seats ?? []) {
+    if (seatIds.has(seat.id)) throw new Error(`content: ${loc.id} trùng chỗ ngồi ${seat.id}`)
+    seatIds.add(seat.id)
+    for (const k of Object.keys(seat.tilt)) if (!here.has(k)) throw new Error(`content: chỗ ${seat.id} ở ${loc.id} lệch về loài không có ở hồ: ${k}`)
+  }
+  if (loc.seats && loc.npcs && loc.npcs.length >= loc.seats.length) throw new Error(`content: ${loc.id} có nhiều hàng xóm hơn chỗ ngồi trống`)
 }
 for (const r of BAIT.recipes) {
   for (const k of Object.keys(r.scoops)) if (!ingredientIds.has(k)) throw new Error(`content: bài ${r.id} dùng nguyên liệu không có: ${k}`)
@@ -166,6 +299,36 @@ for (const c of CREATURES) for (const l of c.locations) if (!locationIds.has(l))
 for (const q of QUESTS.templates) {
   if (q.species && !speciesById.has(q.species)) throw new Error(`content: nhiệm vụ ${q.id} trỏ tới loài không có`)
   if (q.location && !locationIds.has(q.location)) throw new Error(`content: nhiệm vụ ${q.id} trỏ tới địa điểm không có`)
+}
+{
+  const cosmeticIds = new Set<string>()
+  const need: Record<CosmeticSlot, (keyof Cosmetic)[]> = { float: ['colours'], outfit: ['shirt', 'hat', 'hatRim'], line: ['colour'], seat: ['colour', 'stripe'], shade: ['colour', 'stripe'] }
+  for (const c of COSMETICS) {
+    if (cosmeticIds.has(c.id)) throw new Error(`content: đồ trang trí ${c.id} bị trùng id`)
+    cosmeticIds.add(c.id)
+    for (const k of need[c.slot]) if (c[k] === undefined) throw new Error(`content: đồ trang trí ${c.id} thiếu ${k}`)
+  }
+  const achIds = new Set<string>()
+  const titleIds = new Set<string>()
+  const rewarded = new Set<string>()
+  for (const a of ACHIEVEMENTS) {
+    if (achIds.has(a.id)) throw new Error(`content: thành tích ${a.id} bị trùng id`)
+    achIds.add(a.id)
+    if (a.metric === 'species_catches' && !(a.param && speciesById.has(a.param))) throw new Error(`content: thành tích ${a.id} cần loài`)
+    if (a.metric === 'best_at' && !(a.param && locationIds.has(a.param))) throw new Error(`content: thành tích ${a.id} cần địa điểm`)
+    for (const t of a.tiers) {
+      if (t.title) {
+        if (titleIds.has(t.title.id)) throw new Error(`content: danh hiệu ${t.title.id} bị trùng`)
+        titleIds.add(t.title.id)
+      }
+      if (t.cosmetic) {
+        if (!cosmeticIds.has(t.cosmetic)) throw new Error(`content: thành tích ${a.id} tặng đồ không có: ${t.cosmetic}`)
+        rewarded.add(t.cosmetic)
+      }
+    }
+  }
+  // đồ không bán thì phải có thành tích nào đó tặng, không thì không ai có được
+  for (const c of COSMETICS) if (c.priceXu === undefined && !rewarded.has(c.id)) throw new Error(`content: đồ trang trí ${c.id} không bán mà cũng không thành tích nào tặng`)
 }
 for (const k of Object.keys(BAIT.starterStock)) if (!ingredientIds.has(k)) throw new Error(`content: starterStock có ${k}`)
 {
