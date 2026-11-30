@@ -1,0 +1,41 @@
+/**
+ * Model 3D CC0 của Kenney Nature Kit 2.1 (https://kenney.nl/assets/nature-kit), nằm ở public/models/kenney.
+ * Đường dẫn phải viết đủ thành chuỗi: danh sách lưu sẵn của service worker (src/pwa/precache.ts) lần theo tên file
+ * nhắc trong chunk Scene3D, nhờ vậy cảnh 3D chạy được khi mất mạng. Mỗi file có một dòng trong ASSETS.md.
+ * File này không import gì để test đọc được trong Node.
+ */
+export const MODELS = {
+  tree_default: '/models/kenney/tree_default.glb',
+  tree_oak: '/models/kenney/tree_oak.glb',
+  tree_fat: '/models/kenney/tree_fat.glb',
+  tree_palmTall: '/models/kenney/tree_palmTall.glb',
+  tree_palmBend: '/models/kenney/tree_palmBend.glb',
+  tree_pineRoundA: '/models/kenney/tree_pineRoundA.glb',
+  tree_pineTallA: '/models/kenney/tree_pineTallA.glb',
+  crops_bambooStageA: '/models/kenney/crops_bambooStageA.glb',
+  crops_bambooStageB: '/models/kenney/crops_bambooStageB.glb',
+  plant_bush: '/models/kenney/plant_bush.glb',
+  plant_bushLarge: '/models/kenney/plant_bushLarge.glb',
+  grass: '/models/kenney/grass.glb',
+  grass_large: '/models/kenney/grass_large.glb',
+  plant_flatTall: '/models/kenney/plant_flatTall.glb',
+  lily_large: '/models/kenney/lily_large.glb',
+  lily_small: '/models/kenney/lily_small.glb',
+  rock_largeA: '/models/kenney/rock_largeA.glb',
+  rock_smallA: '/models/kenney/rock_smallA.glb',
+  rock_tallA: '/models/kenney/rock_tallA.glb',
+  stone_largeB: '/models/kenney/stone_largeB.glb',
+  log: '/models/kenney/log.glb',
+  stump_old: '/models/kenney/stump_old.glb',
+} as const
+
+export type ModelId = keyof typeof MODELS
+
+/**
+ * Thú có xương và hoạt hình (Idle, Walk, Eating) của Quaternius, Ultimate Animated Animal Pack (CC0,
+ * https://quaternius.com/packs/ultimateanimatedanimals.html), đóng gói lại bằng scripts/gltf-repack.py.
+ */
+export const ANIMAL_MODELS = {
+  buffalo: '/models/quaternius/Bull.glb',
+  deer: '/models/quaternius/Deer.glb',
+} as const

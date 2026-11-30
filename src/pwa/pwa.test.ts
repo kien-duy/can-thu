@@ -29,6 +29,7 @@ describe('service worker: request nào đi đường nào', () => {
     expect(strategyFor(at('/assets/main-abc.js'), O, 'cors')).toBe('asset')
     expect(strategyFor(at('/icons/icon-192.png'), O, 'no-cors')).toBe('asset')
     expect(strategyFor(at('/manifest.webmanifest'), O, 'cors')).toBe('asset')
+    expect(strategyFor(at('/models/kenney/tree_oak.glb'), O, 'cors')).toBe('asset') // model 3D: chạy được khi mất mạng
     expect(strategyFor(new URL('https://fonts.example/a.css'), O, 'cors')).toBe('skip')
     expect(strategyFor(at('/assets/main-abc.js'), O, 'cors', 'HEAD')).toBe('skip')
   })
@@ -65,6 +66,19 @@ describe('danh sách lưu sẵn', () => {
       '/index.html',
       '/manifest.webmanifest',
     ])
+  })
+
+  it('lần theo cả model 3D (.glb) mà chunk cảnh 3D nhắc tới, không kéo theo file giấy phép', () => {
+    const files = {
+      'index.html': '<script src="/assets/main-1.js"></script>',
+      'assets/main-1.js': 'import("./Scene3D-2.js")',
+      'assets/Scene3D-2.js': 'const M={tree_oak:"/models/kenney/tree_oak.glb",buffalo:"/models/quaternius/Bull.glb"}',
+      'models/kenney/tree_oak.glb': '',
+      'models/kenney/License.txt': '',
+      'models/quaternius/Bull.glb': '',
+      'models/kenney/rock_old.glb': '', // không ai nhắc: không lưu
+    }
+    expect(precacheList(files)).toEqual(['/assets/Scene3D-2.js', '/assets/main-1.js', '/index.html', '/models/kenney/tree_oak.glb', '/models/quaternius/Bull.glb'])
   })
 })
 

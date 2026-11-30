@@ -1,12 +1,13 @@
 /* eslint-disable react-hooks/immutability -- R3F: cập nhật đối tượng three trong useFrame là cách dùng chuẩn */
 /**
  * Cảnh 3D low-poly (M3): mỗi địa điểm một cảnh riêng, nước bằng shader, trời theo giờ thật,
- * sinh vật ghé qua, camera tự lại gần phao khi cá rỉa. Toàn bộ hình dựng bằng khối cơ bản của three
- * (không dùng tài nguyên ngoài), nên ASSETS.md vẫn trống.
+ * sinh vật ghé qua, camera tự lại gần phao khi cá rỉa. Cây cỏ, đá, sen súng dùng model CC0 của Kenney, trâu và nai
+ * dùng model có hoạt hình của Quaternius (scene3d/kit.tsx, nguồn ghi trong ASSETS.md); người câu, cần, dây, phao,
+ * ô dù, cầu tre, hàng xóm, thú nhỏ vẫn dựng bằng khối. Model tải hỏng thì nhóm đó quay về hình khối cũ bên dưới.
  */
 import { Sky, Stars } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
+import { type ReactNode, Suspense, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { Line2 } from 'three/examples/jsm/lines/Line2.js'
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js'
@@ -19,12 +20,14 @@ import { snackNow } from '../game/player'
 import { floatPose } from '../game/pose'
 import { type Quality, SNACK_MS, useGame, worldClock } from '../game/store'
 import { waitStatus } from '../sim/game'
-import { createRng, type Rng } from '../sim/rng'
+import { createRng } from '../sim/rng'
 import { seatOf } from '../sim/seat'
 import { localHour } from '../sim/world'
+import { AnimalModel, type AnimalAction, isAnimal, ModelBoundary, ModelGroups, ModelSet } from './scene3d/kit'
+import { baseLayout, densityOf, type Placement, sceneryModels, seatModels, type Theme } from './scene3d/layout'
+import type { ModelId } from './scene3d/models'
 
 const SEG = 0.06 // m mỗi nấc, phóng to so với thật để nhìn rõ từ bờ
-type Theme = 'fee_pond' | 'river' | 'mountain'
 
 const THEME = {
   fee_pond: { deep: '#1f5a6b', shallow: '#3f8a8f', ground: '#6f8f4e', fog: '#dfe9ee' },
@@ -106,10 +109,11 @@ function Water({ theme, hour, quality }: { theme: Theme; hour: number; quality: 
 
 // ---------------------------------------------------------------- cảnh vật theo địa điểm
 
-function Tree({ x, z, h, kind, colour }: { x: number; z: number; h: number; kind: 'cone' | 'round' | 'bamboo'; colour: string }) {
+/** Cây dựng bằng khối: chỉ còn dùng khi model không tải được. */
+function Tree({ x, y = 0.4, z, h, kind, colour }: { x: number; y?: number; z: number; h: number; kind: 'cone' | 'round' | 'bamboo'; colour: string }) {
   if (kind === 'bamboo') {
     return (
-      <group position={[x, 0.4, z]}>
+      <group position={[x, y, z]}>
         {[-0.3, 0, 0.35, 0.15].map((dx, i) => (
           <mesh key={i} position={[dx, h / 2, (i % 2) * 0.3]} rotation={[0, 0, dx * 0.15]}>
             <cylinderGeometry args={[0.06, 0.08, h, 5]} />
@@ -124,7 +128,7 @@ function Tree({ x, z, h, kind, colour }: { x: number; z: number; h: number; kind
     )
   }
   return (
-    <group position={[x, 0.4, z]}>
+    <group position={[x, y, z]}>
       <mesh position={[0, h * 0.2, 0]}>
         <cylinderGeometry args={[0.12, 0.18, h * 0.4, 5]} />
         <meshStandardMaterial color="#5b4630" flatShading />
@@ -137,25 +141,44 @@ function Tree({ x, z, h, kind, colour }: { x: number; z: number; h: number; kind
   )
 }
 
-function scatter(rng: Rng, n: number, f: (rng: Rng, i: number) => { x: number; z: number; h: number }) {
-  return Array.from({ length: n }, (_, i) => f(rng, i))
+/** Hình khối thay cho một nhóm model không tải được (giống cảnh cũ: cây khối, đĩa sen, cọng lau); đá, cỏ thì bỏ. */
+function primitiveFor(id: ModelId, items: Placement[]): ReactNode {
+  if (id.startsWith('tree_') || id.startsWith('crops_bamboo')) {
+    const kind = id.startsWith('crops_bamboo') ? 'bamboo' : id.startsWith('tree_pine') ? 'cone' : 'round'
+    return items.map((p, i) => <Tree key={i} x={p.x} y={p.y} z={p.z} h={p.h} kind={kind} colour={i % 3 ? '#3F6B3A' : '#507d3f'} />)
+  }
+  if (id === 'lily_large' || id === 'lily_small') {
+    return items.map((p, i) => (
+      <group key={i} position={[p.x, 0.03, p.z]}>
+        <mesh rotation={[-Math.PI / 2, 0, p.ry]}>
+          <circleGeometry args={[id === 'lily_large' ? 0.6 : 0.4, 7]} />
+          <meshStandardMaterial color="#4f8a46" side={THREE.DoubleSide} flatShading />
+        </mesh>
+        {id === 'lily_large' && (
+          <mesh position={[0.1, 0.18, 0]}>
+            <coneGeometry args={[0.12, 0.25, 6]} />
+            <meshStandardMaterial color="#e89ab0" flatShading />
+          </mesh>
+        )}
+      </group>
+    ))
+  }
+  if (id === 'plant_flatTall') {
+    return items.map((p, i) => (
+      <mesh key={i} position={[p.x, p.h / 2, p.z]} rotation={[0.1, 0, (i % 5) * 0.06 - 0.12]}>
+        <cylinderGeometry args={[0.01, 0.02, p.h, 3]} />
+        <meshStandardMaterial color="#8a9a4a" />
+      </mesh>
+    ))
+  }
+  return null
 }
 
 function Scenery({ theme, quality, night }: { theme: Theme; quality: Quality; night: boolean }) {
   const t = THEME[theme]
-  const density = quality === 'low' ? 0.5 : quality === 'medium' ? 1 : 1.6
-  const items = useMemo(() => {
-    const rng = createRng(theme.length * 977 + 3)
-    return {
-      far: scatter(rng, Math.round(26 * density), (r) => ({ x: (r() - 0.5) * 80, z: -31 - r() * 8, h: 3 + r() * 4 })),
-      side: scatter(rng, Math.round(10 * density), (r, i) => ({ x: (i % 2 ? 1 : -1) * ((theme === 'river' ? 14 : 9) + r() * 10), z: -6 - r() * 22, h: 2.5 + r() * 3 })),
-      lotus: scatter(rng, theme === 'fee_pond' ? 14 : 0, (r) => ({ x: -8 + r() * 5, z: -6 - r() * 8, h: 0.4 + r() * 0.4 })),
-      reeds: scatter(rng, theme === 'river' ? Math.round(30 * density) : 0, (r, i) => ({ x: (i % 2 ? 1 : -1) * (4 + r() * 8), z: -1.5 - r() * 3, h: 0.6 + r() * 0.7 })),
-      peaks: scatter(rng, theme === 'mountain' ? 7 : 0, (r, i) => ({ x: -70 + i * 22 + r() * 8, z: -60 - r() * 20, h: 25 + r() * 25 })),
-      umbrellas: scatter(rng, theme === 'fee_pond' ? 6 : 0, (r, i) => ({ x: -20 + i * 8 + r(), z: -27.5, h: 2 })),
-    }
-  }, [theme, density])
-  const kind: 'cone' | 'round' | 'bamboo' = theme === 'mountain' ? 'cone' : theme === 'river' ? 'bamboo' : 'round'
+  // núi xa, ô dù vẫn dựng bằng khối; cây cỏ đá là model (scene3d/layout.ts)
+  const items = useMemo(() => baseLayout(theme, densityOf(quality)), [theme, quality])
+  const models = useMemo(() => sceneryModels(theme, quality), [theme, quality])
   return (
     <>
       <mesh position={[0, -0.2, 3]} receiveShadow>
@@ -170,32 +193,7 @@ function Scenery({ theme, quality, night }: { theme: Theme; quality: Quality; ni
         <boxGeometry args={[110, 0.8, 12]} />
         <meshStandardMaterial color={t.ground} flatShading />
       </mesh>
-      {items.far.map((p, i) => (
-        <Tree key={`f${i}`} {...p} kind={kind} colour={i % 3 ? '#3F6B3A' : '#507d3f'} />
-      ))}
-      {items.side.map((p, i) => (
-        <Tree key={`s${i}`} {...p} kind={kind} colour={i % 2 ? '#456f3c' : '#5a8243'} />
-      ))}
-      {items.lotus.map((p, i) => (
-        <group key={`l${i}`} position={[p.x, 0.03, p.z]}>
-          <mesh rotation={[-Math.PI / 2, 0, i]}>
-            <circleGeometry args={[p.h, 7]} />
-            <meshStandardMaterial color="#4f8a46" side={THREE.DoubleSide} flatShading />
-          </mesh>
-          {i % 4 === 0 && (
-            <mesh position={[0.1, 0.18, 0]}>
-              <coneGeometry args={[0.12, 0.25, 6]} />
-              <meshStandardMaterial color="#e89ab0" flatShading />
-            </mesh>
-          )}
-        </group>
-      ))}
-      {items.reeds.map((p, i) => (
-        <mesh key={`r${i}`} position={[p.x, p.h / 2, p.z]} rotation={[0.1, 0, (i % 5) * 0.06 - 0.12]}>
-          <cylinderGeometry args={[0.01, 0.02, p.h, 3]} />
-          <meshStandardMaterial color="#8a9a4a" />
-        </mesh>
-      ))}
+      <ModelGroups items={models} theme={theme} fallback={primitiveFor} />
       {items.peaks.map((p, i) => (
         <mesh key={`p${i}`} position={[p.x, p.h / 2 - 1, p.z]}>
           <coneGeometry args={[p.h * 0.7, p.h, 6]} />
@@ -497,6 +495,9 @@ const LOOKS: Record<Exclude<Creature['visual'], 'firefly'>, Look> = {
 /** Mỗi kiểu sinh vật một quỹ đạo theo tiến độ lượt ghé (0..1). */
 function Visitor({ creature, startedAt, untilMs }: { creature: Creature; startedAt: number; untilMs: number }) {
   const g = useRef<THREE.Group>(null)
+  /** trâu, nai bằng model: đang đi hay đứng ăn (AnimalModel đọc để đổi hoạt hình) */
+  const action = useRef<AnimalAction>('Walk')
+  const usingModel = useRef(false)
   const wingL = useRef<THREE.Mesh>(null)
   const wingR = useRef<THREE.Mesh>(null)
   useFrame(({ clock }) => {
@@ -529,8 +530,18 @@ function Visitor({ creature, startedAt, untilMs }: { creature: Creature; started
       case 'monkey': {
         const walkIn = Math.min(1, p / 0.3)
         const walkOut = p > 0.8 ? (p - 0.8) / 0.2 : 0
-        grp.position.set(creature.visual === 'monkey' ? -10 : 12 - walkIn * 3 + walkOut * 3, 0.4, -27 + walkIn * 2 - walkOut * 2)
-        grp.rotation.x = p > 0.35 && p < 0.75 ? 0.25 : 0 // cúi xuống uống nước
+        const drinking = p > 0.35 && p < 0.75
+        const x = creature.visual === 'monkey' ? -10 : 12 - walkIn * 3 + walkOut * 3
+        const z = -27 + walkIn * 2 - walkOut * 2
+        if (isAnimal(creature.visual) && usingModel.current) {
+          // model có chân: trâu lội xuống nước ngập nửa chân, nai đứng mép nước; đầu model hướng +z, quay theo hướng đi
+          grp.position.set(x, creature.visual === 'buffalo' ? -0.35 : -0.05, creature.visual === 'deer' ? z - 0.8 : z)
+          grp.rotation.set(0, p > 0.8 ? Math.atan2(3, -2) : Math.atan2(-3, 2), 0)
+          action.current = p < 0.3 || p > 0.8 ? 'Walk' : drinking ? 'Eating' : 'Idle'
+        } else {
+          grp.position.set(x, 0.4, z)
+          grp.rotation.x = drinking ? 0.25 : 0 // cúi xuống uống nước
+        }
         break
       }
       case 'frog':
@@ -557,8 +568,8 @@ function Visitor({ creature, startedAt, untilMs }: { creature: Creature; started
     )
   }
   const b = LOOKS[creature.visual]
-  return (
-    <group ref={g}>
+  const body = (
+    <>
       <mesh>
         <boxGeometry args={b.size} />
         <meshStandardMaterial color={b.colour} flatShading />
@@ -581,14 +592,42 @@ function Visitor({ creature, startedAt, untilMs }: { creature: Creature; started
           </mesh>
         </>
       )}
-    </group>
+    </>
   )
+  if (isAnimal(creature.visual)) {
+    // model trâu/nai; tải hỏng thì về khối hộp cũ
+    return (
+      <group ref={g}>
+        <ModelBoundary fallback={body}>
+          <Suspense fallback={null}>
+            <AnimalModel kind={creature.visual} action={action} usingModelRef={usingModel} fallback={body} />
+          </Suspense>
+        </ModelBoundary>
+      </group>
+    )
+  }
+  return <group ref={g}>{body}</group>
 }
 
 // ---------------------------------------------------------------- chỗ ngồi, hàng xóm, món ở quán
 
-/** Nét riêng của chỗ đang ngồi, nhìn thấy từ góc ngồi câu: tán cây trên đầu, lau trước mặt, cống bên trái, cọc tre. */
-function SeatProps({ kind }: { kind: Seat['kind'] }) {
+/**
+ * Nét riêng của chỗ đang ngồi, nhìn thấy từ góc ngồi câu: tán cây trên đầu, lau trước mặt, cống bên trái, cọc tre.
+ * Cây và lau là model (theo địa điểm: cây sanh, bụi tre, thông); cống và cọc tre vẫn dựng bằng khối.
+ */
+function SeatProps({ kind, theme }: { kind: Seat['kind']; theme: Theme }) {
+  const items = useMemo(() => seatModels(kind, theme), [kind, theme])
+  const built = kind === 'shade' || kind === 'reeds'
+  return (
+    <>
+      {!built && <SeatPropsPrimitive kind={kind} />}
+      <ModelSet items={items} theme={theme} fallback={built ? <SeatPropsPrimitive kind={kind} /> : null} />
+    </>
+  )
+}
+
+/** Chỗ ngồi dựng bằng khối: cống, cọc tre luôn dùng; tán cây và lau chỉ khi model không tải được. */
+function SeatPropsPrimitive({ kind }: { kind: Seat['kind'] }) {
   if (kind === 'shade') {
     return (
       <group>
@@ -808,7 +847,7 @@ export function Scene3D() {
       <fog attach="fog" args={[fogColour, 25, fogFar]} />
       <Water theme={theme} hour={hour} quality={quality} />
       <Scenery theme={theme} quality={quality} night={night} />
-      <SeatProps kind={seatKind} />
+      <SeatProps kind={seatKind} theme={theme} />
       <Neighbours3D />
       <Snack3D />
       <Float />

@@ -1,0 +1,65 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { type Placement, sceneryModels, seatModels, type Theme } from './layout'
+import { ANIMAL_MODELS, MODELS } from './models'
+
+const THEMES: Theme[] = ['fee_pond', 'river', 'mountain']
+const SEATS = ['open', 'inlet', 'shade', 'deep', 'reeds']
+const PUBLIC = resolve(import.meta.dirname, '../../../public')
+
+describe('bố cục cảnh vật 3D', () => {
+  it('không model nào chắn phao và dây: hành lang giữa từ chân người câu ra tới 16 m để trống', () => {
+    for (const theme of THEMES) {
+      const all: Placement[] = [...sceneryModels(theme, 'high'), ...SEATS.flatMap((k) => seatModels(k, theme))]
+      const blocking = all.filter((p) => p.z < -0.5 && p.z > -16 && Math.abs(p.x - 0.2) < 1.1)
+      expect(blocking, theme).toEqual([])
+    }
+  })
+
+  it('máy yếu ít model hơn, máy mạnh nhiều hơn', () => {
+    for (const theme of THEMES) {
+      const [low, med, high] = (['low', 'medium', 'high'] as const).map((q) => sceneryModels(theme, q).length)
+      expect(low).toBeLessThan(med!)
+      expect(med).toBeLessThan(high!)
+    }
+  })
+
+  it('cùng địa điểm, cùng mức đồ hoạ thì cùng bố cục (không nhảy cây mỗi lần vẽ lại)', () => {
+    expect(sceneryModels('river', 'medium')).toEqual(sceneryModels('river', 'medium'))
+  })
+
+  it('mỗi địa điểm đúng kiểu cảnh: hồ dịch vụ cây tán tròn + sen, bến sông tre + dừa, hồ núi thông + đá', () => {
+    const ids = (t: Theme) => new Set(sceneryModels(t, 'medium').map((p) => p.m))
+    expect([...ids('fee_pond')]).toEqual(expect.arrayContaining(['tree_oak', 'lily_large']))
+    expect([...ids('fee_pond')].some((m) => m.startsWith('tree_pine') || m.startsWith('crops_bamboo'))).toBe(false)
+    expect([...ids('river')]).toEqual(expect.arrayContaining(['crops_bambooStageB', 'tree_palmTall', 'plant_flatTall']))
+    expect([...ids('mountain')]).toEqual(expect.arrayContaining(['tree_pineTallA', 'rock_tallA', 'stone_largeB']))
+    expect([...ids('mountain')].some((m) => m.startsWith('tree_palm') || m.startsWith('crops_bamboo'))).toBe(false)
+    expect(seatModels('reeds', 'fee_pond').some((p) => p.m === 'plant_flatTall')).toBe(true)
+  })
+})
+
+describe('file model', () => {
+  const files = [...Object.values(MODELS), ...Object.values(ANIMAL_MODELS)]
+
+  it('mọi model khai báo đều có file, và mọi model Kenney đều được đặt vào cảnh (không chở file thừa)', () => {
+    for (const url of files) expect(() => statSync(join(PUBLIC, url))).not.toThrow()
+    const used = new Set(THEMES.flatMap((t) => [...sceneryModels(t, 'high'), ...SEATS.flatMap((k) => seatModels(k, t))].map((p) => p.m)))
+    expect([...used].sort()).toEqual(Object.keys(MODELS).sort())
+    const onDisk = readdirSync(join(PUBLIC, 'models/kenney')).filter((f) => f.endsWith('.glb'))
+    expect(onDisk.sort()).toEqual(Object.values(MODELS).map((u) => u.slice(u.lastIndexOf('/') + 1)).sort())
+  })
+
+  it('mỗi file có một dòng nguồn trong ASSETS.md, thư mục có giấy phép', () => {
+    const assets = readFileSync(resolve(PUBLIC, '../ASSETS.md'), 'utf8')
+    for (const url of files) expect(assets, url).toContain(`public${url}`)
+    expect(() => statSync(join(PUBLIC, 'models/kenney/License.txt'))).not.toThrow()
+    expect(() => statSync(join(PUBLIC, 'models/quaternius/License.txt'))).not.toThrow()
+  })
+
+  it('tổng dung lượng model nhỏ (dưới 1,5 MB: service worker lưu sẵn cả bộ)', () => {
+    const total = files.reduce((s, u) => s + statSync(join(PUBLIC, u)).size, 0)
+    expect(total).toBeLessThan(1.5 * 1024 * 1024)
+  })
+})

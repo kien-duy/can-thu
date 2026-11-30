@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { app, castLine, enterShift, fightUntilLandable, strikeOnWindow } from './helpers'
 
 /**
- * Mặt cắt 2D: chọn trong Cài đặt, cảnh vẽ bằng SVG (không có canvas WebGL, không tải Scene3D), bóng cá theo kế hoạch cắn,
+ * Mặt cắt 2D: chọn trong Cài đặt, cảnh vẽ bằng SVG (không có canvas WebGL, không tải Scene3D, không tải model .glb), bóng cá theo kế hoạch cắn,
  * người câu gồng khi giữ nút. CS_SHOTS=<thư mục> thì chụp thêm ảnh từng lúc để xem bằng mắt.
  */
 const shots = process.env.CS_SHOTS
@@ -10,8 +10,10 @@ const shots = process.env.CS_SHOTS
 test('mặt cắt 2D: chọn trong Cài đặt, không gắn 3D, quăng, giật, kéo và vớt được cá', async ({ page }, info) => {
   test.setTimeout(150_000)
   const scene3d: string[] = []
+  const models: string[] = []
   page.on('request', (r) => {
     if (/Scene3D/.test(r.url())) scene3d.push(r.url())
+    if (/\.glb(\?|$)/.test(r.url())) models.push(r.url())
   })
   const shot = async (name: string) => {
     if (shots) await page.screenshot({ path: `${shots}/${info.project.name}-${name}.png` })
@@ -68,4 +70,5 @@ test('mặt cắt 2D: chọn trong Cài đặt, không gắn 3D, quăng, giật,
 
   await expect(page.locator('canvas')).toHaveCount(0)
   expect(scene3d).toEqual([])
+  expect(models).toEqual([]) // model 3D (.glb) chỉ tải khi cảnh 3D gắn
 })

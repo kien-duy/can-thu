@@ -40,6 +40,9 @@ test('service worker đăng ký ở bản production, lưu sẵn vỏ trang, kh�
   expect(sw.urls).toContain('/manifest.webmanifest')
   expect(sw.urls.some((u) => /^\/assets\/main-.+\.js$/.test(u))).toBe(true)
   expect(sw.urls.some((u) => /^\/assets\/Scene3D-.+\.js$/.test(u))).toBe(true) // cảnh 3D tải lười cũng có sẵn
+  // model 3D của cảnh cũng lưu sẵn: mất mạng vẫn có cây cỏ, trâu, nai
+  expect(sw.urls).toEqual(expect.arrayContaining(['/models/kenney/tree_oak.glb', '/models/kenney/lily_large.glb', '/models/quaternius/Bull.glb', '/models/quaternius/Deer.glb']))
+  expect(sw.urls.some((u) => u.endsWith('License.txt'))).toBe(false)
   expect(sw.urls.some((u) => u.startsWith('/api'))).toBe(false)
   expect(sw.urls.some((u) => u.includes('spike'))).toBe(false)
 
