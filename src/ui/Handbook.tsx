@@ -3,6 +3,7 @@ import { CREATURES, LOCATIONS, locationOf, SPECIES, speciesOf } from '../content
 import { kg, useGame } from '../game/store'
 import { bowlLabel, dateTimeLabel as date, weatherLabel } from '../game/labels'
 import { nm, num, tc, useLang, useT } from '../i18n'
+import { skyAt } from '../sim/world'
 import { RhythmLab } from './RhythmLab'
 import { Sheet, Tabs } from './Sheet'
 
@@ -121,7 +122,7 @@ function Journal() {
               <div className="muted small">{nm(locationOf(c.locationId))}</div>
             </td>
             <td className="small">
-              {weatherLabel(c.weatherKind)}
+              {weatherLabel(skyAt(c.weatherKind, c.localHour))}
               {c.waterTempC !== undefined && t('book.waterAt', { c: num(c.waterTempC, { max: 1 }) })}
               {typeof c.bait.label === 'string' && <div className="muted">{t('book.bait', { name: bowlLabel(c.bait.label) })}</div>}
               {c.depthCm !== undefined && <div className="muted">{t('book.floatAt', { cm: c.depthCm })}</div>}

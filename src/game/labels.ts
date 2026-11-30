@@ -1,8 +1,8 @@
 /** Nhãn hiển thị cho giờ, buổi, thời tiết, chỗ ngồi: theo ngôn ngữ đang dùng (sim chỉ giữ phần tính toán). */
 import { BAIT, type Seat } from '../content'
-import type { WeatherKind } from '../data/types'
+import type { Weather } from '../data/types'
 import { clock, dateTime, metres, nm, num, t, tIn } from '../i18n'
-import { DEVICE_TZ } from '../sim/world'
+import { airTempAt, DEVICE_TZ, type SkyLook, skyAt } from '../sim/world'
 
 export const clockLabel = (ms: number, timeZone = DEVICE_TZ): string => clock(ms, timeZone)
 export const dateTimeLabel = (ms: number, timeZone = DEVICE_TZ): string => dateTime(ms, timeZone)
@@ -17,8 +17,10 @@ export function dayPart(hour: number): string {
   return t('day.evening')
 }
 
-export function weatherLabel(kind: WeatherKind): string {
+export function weatherLabel(kind: SkyLook): string {
   switch (kind) {
+    case 'clear':
+      return t('weather.clear')
     case 'sunny':
       return t('weather.sunny')
     case 'cloudy':
@@ -30,6 +32,11 @@ export function weatherLabel(kind: WeatherKind): string {
     case 'fog':
       return t('weather.fog')
   }
+}
+
+/** Trời và nhiệt độ không khí đúng với giờ đang xem (ngày nắng thì đêm là "trời quang", đêm mát hơn trưa). */
+export function weatherNow(w: Pick<Weather, 'kind' | 'tempC'>, hour: number): { sky: string; air: string } {
+  return { sky: weatherLabel(skyAt(w.kind, hour)), air: num(airTempAt(w, hour), { max: 1 }) }
 }
 
 /** Mô tả ngắn tác dụng của chỗ ngồi, cho sơ đồ hồ. */

@@ -17,6 +17,7 @@ import { createRng } from '../sim/rng'
 import { nextVisit, type Visit } from '../sim/wildlife'
 import { seatedLocation, seatOf, seatWaterTempC } from '../sim/seat'
 import { localHour, weatherFor } from '../sim/world'
+import { countResult, emptyStats, parseStats, type ShiftStats } from './shiftStats'
 import * as A from './achievements'
 import { cosmeticOf } from './cosmetics'
 import * as N from './neighbours'
@@ -74,6 +75,8 @@ interface Store {
   keepnet: CatchRecord[]
   /** ca đã hết giờ (hoặc người chơi kết thúc sớm): đang hiện bảng tổng kết */
   shiftOver: boolean
+  /** lượt cá cắn, giật dính, lỡ trong ca đang câu (cho bảng hết ca) */
+  shiftStats: ShiftStats
   handbook: HandbookEntry[]
   journal: CatchRecord[]
   panel: Panel
@@ -141,6 +144,7 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
   playerVersion: 0,
   keepnet: [],
   shiftOver: false,
+  shiftStats: emptyStats(),
   handbook: [],
   journal: [],
   panel: null,
@@ -166,6 +170,7 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
           session: open,
           cfg: { ...get().cfg, location: seatedFor(get().player, open.locationId) },
           keepnet: recent.filter((c) => c.sessionId === open.id && c.fate === 'kept').reverse(),
+          shiftStats: parseStats(readPref(STATS_KEY), open.id) ?? emptyStats(),
         })
       }
       set({ handbook: await repo.handbook(), sightings: await repo.sightings(), repoError: undefined })
@@ -269,7 +274,7 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
       plannedEndAt: paid && hours !== null ? now + hours * HOUR_MS : undefined,
       weather: weatherFor(now, loc),
     }
-    set({ player: r.state, session, keepnet: [], shiftOver: false, game: initialState(now), cfg: { ...get().cfg, location: seatedFor(r.state, loc.id) }, visitor: undefined, nextVisit: undefined, chat: undefined, chatLog: [] })
+    set({ player: r.state, session, keepnet: [], shiftOver: false, shiftStats: emptyStats(), game: initialState(now), cfg: { ...get().cfg, location: seatedFor(r.state, loc.id) }, visitor: undefined, nextVisit: undefined, chat: undefined, chatLog: [] })
     scheduleSave(0)
     try {
       await repo.startSession(session)
@@ -303,7 +308,7 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     const outcome = keepnet.length === 0 ? 'abandoned' : choice === 'sell' ? 'sold' : 'released'
     const profit = session.kind === 'paid_shift' && choice === 'sell' && earned > session.ticketCoins
     next = A.noteShift(next, { minutes: (Date.now() - session.startedAt) / 60_000, earned, released: choice === 'release' ? keepnet.length : 0, profit })
-    set({ player: next, session: undefined, keepnet: [], shiftOver: false, game: initialState(Date.now()), visitor: undefined, nextVisit: undefined })
+    set({ player: next, session: undefined, keepnet: [], shiftOver: false, shiftStats: emptyStats(), game: initialState(Date.now()), visitor: undefined, nextVisit: undefined })
     if (profit) questEvent({ type: 'profit_shift' })
     scheduleSave(0)
     const net = earned - session.ticketCoins
@@ -556,6 +561,9 @@ function hashStr(s: string): number {
   return h >>> 0
 }
 
+/** số liệu lượt cắn của ca đang câu: lưu trên máy để tải lại trang giữa ca không mất */
+const STATS_KEY = 'can-thu:shift-stats'
+
 function readPref(k: string): string | null {
   try {
     return localStorage.getItem(k)
@@ -686,6 +694,13 @@ function onTransition(prev: GameState, next: GameState) {
     hookedRound = Math.max(0, roundsOf(prev.bite).indexOf(roundAt(prev.bite, next.lastTick)))
   }
   if (next.phase === 'fighting' || next.phase === 'result') st.alerts.clear()
+  if (next.phase === 'result' && prev.phase !== 'result' && next.result && st.session) {
+    const shiftStats = countResult(st.shiftStats, next.result)
+    if (shiftStats !== st.shiftStats) {
+      useGame.setState({ shiftStats })
+      writePref(STATS_KEY, JSON.stringify({ sessionId: st.session.id, ...shiftStats }))
+    }
+  }
   if (next.phase === 'result' && prev.phase !== 'result' && next.result?.kind === 'landed') void saveCatch(next)
   if (next.phase === 'result' && prev.phase !== 'result' && next.result?.kind === 'rod_broke') {
     const broken = rodOf(next.result.rodId ?? st.player.equipped.rod)
