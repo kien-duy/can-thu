@@ -38,9 +38,9 @@ test('câu tự do ở bến sông: không mất vé, sinh vật ghé qua đư�
 test('xả mồi mở ổ tốn 3 lần móc; nhiệm vụ đếm cá', async ({ page }) => {
   test.setTimeout(90_000)
   await enterShift(page)
-  await expect(page.getByText(/còn 40 lần móc/)).toBeVisible()
+  await expect(page.getByTestId('bait-chip')).toContainText('còn 40 lần móc')
   await page.getByTestId('chum').click()
-  await expect(page.getByText(/còn 37 lần móc/)).toBeVisible()
+  await expect(page.getByTestId('bait-chip')).toContainText('còn 37 lần móc')
   await expect(page.getByText(/Ổ: 35%/)).toBeVisible()
   await castLine(page)
   await strikeOnWindow(page)

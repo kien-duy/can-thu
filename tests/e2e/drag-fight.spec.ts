@@ -5,7 +5,7 @@ test('kiểu kéo "rê": chọn trong Cài đặt, rê để dòng cần, một 
   test.setTimeout(120_000)
   await enterShift(page)
   await expect(app(page)).toHaveAttribute('data-fight-style', 'keys')
-  await expect(page.getByTestId('controls-hint')).toHaveText('Space · Dòng: A/D · Vớt: E')
+  await expect(page.getByTestId('controls-hint')).toHaveText(/Space.*dòng.*vớt/)
 
   await page.getByTestId('more').click() // nút Thêm (getByText còn khớp cả lời hàng xóm có chữ "thêm")
   await page.getByRole('button', { name: 'Cài đặt' }).click()

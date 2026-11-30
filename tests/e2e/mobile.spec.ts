@@ -87,7 +87,8 @@ test('điện thoại: mọi cỡ màn đều vừa, nút đủ to, mặc địn
   await expect(app(page)).toHaveAttribute('data-shift', 'on')
   // chưa lưu cài đặt nào, màn cảm ứng: kéo cá bằng ngón tay
   await expect(app(page)).toHaveAttribute('data-fight-style', 'drag')
-  await expect(page.getByTestId('controls-hint')).toHaveText('Kéo cá: giữ ngón tay để ghì, rê ngang để dòng')
+  // máy cảm ứng: không hiện dòng phím tắt (lời gợi ý trong trận kéo đã nói cách rê ngón tay)
+  await expect(page.getByTestId('controls-hint')).toHaveCount(0)
 
   for (const size of SIZES) {
     await page.setViewportSize(size)

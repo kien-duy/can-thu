@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { speciesOf } from '../content'
 import { initFight } from '../sim/fight'
 import { initialState, type GameState } from '../sim/game'
-import { actionFor, announceFor, announceTight } from './hints'
+import { actionFor, announceFor, announceTight, hintIsAnnounced } from './hints'
 
 /** trận kéo đang diễn ra, chỉnh vài thông số của cá */
 function fighting(over: Partial<NonNullable<GameState['fight']>> = {}, reeling = false): GameState {
@@ -57,5 +57,16 @@ describe('gợi ý kéo cá trên máy cảm ứng', () => {
     expect(right).not.toContain('D hoặc')
     // máy có bàn phím: vẫn nhắc phím
     expect(actionFor(fighting({ fishDir: 1, rodSide: 0, tension: 0.4 }), 0, { hasBait: true, sounded: true, fightStyle: 'keys' }).hint).toContain('giữ A hoặc ◀')
+  })
+})
+
+describe('lời gợi ý trùng lời đọc', () => {
+  it('ngoài trận kéo lời đọc đúng bằng lời gợi ý (bản trên màn hình ẩn khỏi trình đọc); trong trận kéo thì khác', () => {
+    const waiting: GameState = { ...initialState(0), phase: 'ready' }
+    expect(hintIsAnnounced(waiting)).toBe(true)
+    expect(announceFor(waiting, 0, undefined, '')).toBe(actionFor(waiting, 0).hint)
+    const f = fighting({ fishDir: -1, rodSide: 0, tension: 0.5 })
+    expect(hintIsAnnounced(f)).toBe(false)
+    expect(announceFor(f, 0, undefined, '')).not.toBe(actionFor(f, 0).hint)
   })
 })

@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useGame } from '../game/store'
 import { localHour } from '../sim/world'
+import { noteKeyUse } from '../game/tips'
 
 /** Một nút hành động chính, cùng nghĩa cho chuột, chạm và phím Space. */
 export function primaryDown() {
@@ -43,6 +44,8 @@ export function useKeyboard() {
     const steerHeld = () => steer(held[held.length - 1] ?? 0)
     const down = (e: KeyboardEvent) => {
       if (isTyping(e) || e.repeat) return
+      // đếm phím tắt đã dùng: quen tay rồi thì dòng phím tắt dưới nút chính tự ẩn
+      if (e.code === 'Space' || e.code === 'KeyE' || STEER_KEYS[e.code]) noteKeyUse()
       const side = STEER_KEYS[e.code]
       if (side) {
         const phase = useGame.getState().game.phase

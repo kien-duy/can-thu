@@ -5,11 +5,14 @@ import { waitStatus } from '../sim/game'
 import { baitOffsetCm } from '../sim/setup'
 import { setupFor } from '../game/player'
 import { DEFAULT_LOOK, lookOf } from '../game/cosmetics'
+import { setTips, useTips } from '../game/tips'
+import type { ReactNode } from 'react'
+import { FishOnIcon, FloatIcon, RodIcon } from './HudIcons'
 
 /** Cận cảnh phao bằng SVG: khung phao trong chế độ 3D, cả màn hình ở chế độ văn phòng, và kho nhịp phao. */
 const SEGMENTS = 10
 const SEG = 22 // px mỗi nấc
-const ABOVE = 2 // nấc câu: 2 nấc nổi trên mặt nước
+const ABOVE = 2 // nấc câu: 2 nấc nổi trên mặt nước (vạch nấc bên trái khung)
 
 export interface XRay {
   /** mồi cách đáy bao nhiêu cm (âm = treo lửng) */
@@ -21,6 +24,7 @@ export interface XRay {
 export function FloatSvg({
   pose,
   label,
+  labelIcon,
   alert,
   xray,
   width = 120,
@@ -30,6 +34,8 @@ export function FloatSvg({
 }: {
   pose: FloatPose
   label?: string
+  /** biểu tượng đi kèm chữ trạng thái (khi phao chưa quăng hoặc cá đang kéo) */
+  labelIcon?: ReactNode
   alert?: boolean
   xray?: XRay
   width?: number
@@ -47,7 +53,7 @@ export function FloatSvg({
   const baitY = Math.min(bottomY, Math.max(floatBottom + 20, bottomY + (xray ? -Math.max(-40, Math.min(40, -xray.baitOffsetCm)) * 1.4 : 0)))
   const cx = width / 2
   return (
-    <figure className="float-view" data-alert={alert ? 'on' : 'off'} data-float-skin={skin} aria-label={tr('float.aria')}>
+    <figure className="float-view" data-alert={alert ? 'on' : 'off'} data-float-skin={skin} aria-label={tr('float.aria')} title={tr('float.marksTitle', { n: ABOVE })}>
       <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-hidden="true" style={{ width: '100%', height: '100%' }}>
         <defs>
           <linearGradient id="fv-water" x1="0" y1="0" x2="0" y2="1">
@@ -76,19 +82,23 @@ export function FloatSvg({
               </g>
             )}
           </g>
-        ) : (
-          <text x={cx} y={waterY - 20} textAnchor="middle" fontSize="11" fill="var(--text-muted)">
-            {label}
-          </text>
-        )}
+        ) : null}
         {xray && pose.visible && xray.fishNear && <ellipse className="fish-shadow" cx={cx + 22} cy={baitY - 8} rx={22} ry={7} fill="#0f1a1f" opacity="0.55" />}
         <line x1="0" x2={width} y1={waterY} y2={waterY} stroke="var(--on-water)" strokeOpacity="0.6" />
-        {[1, 2].map((n) => (
-          <text key={n} x="8" y={waterY - (n - 0.5) * SEG + 4} fontSize="10" fill="var(--text-muted)">
-            {n}
+        {/* vạch nấc câu (cố định theo mặt nước): lúc yên ngọn phao nổi đúng ABOVE nấc; ngọn lệch khỏi vạch là cá động mồi */}
+        <g className="float-view__marks" stroke="var(--text-muted)" strokeWidth="1.2">
+          <path d={`M10 ${waterY - ABOVE * SEG} h6 M10 ${waterY - ABOVE * SEG} V${waterY} M10 ${waterY - SEG} h4`} fill="none" />
+          <text x="19" y={waterY - ABOVE * SEG + 9} fontSize="9" fill="var(--text-muted)" stroke="none">
+            {tr('float.marks', { n: ABOVE })}
           </text>
-        ))}
+        </g>
       </svg>
+      {!pose.visible && label && (
+        <figcaption className="float-view__status" data-testid="float-status">
+          {labelIcon}
+          <span>{label}</span>
+        </figcaption>
+      )}
     </figure>
   )
 }
@@ -103,16 +113,33 @@ export function FloatView({ size = 'inset' }: { size?: 'inset' | 'full' }) {
   const pose = floatPose(game, now)
   const look = lookOf(player)
   const w = waitStatus(game, now)
+  const collapsed = useTips((s) => s.floatCollapsed)
+  const fishOn = game.phase === 'fighting' || game.phase === 'landable'
   const xray: XRay | undefined = prefs.xray ? { baitOffsetCm: baitOffsetCm(loc, setupFor(player, loc, 27)), fishNear: w === 'nibbling' || w === 'window' } : undefined
   return (
-    <div className={`float-frame float-frame--${size} float-frame--${prefs.floatSize}`}>
+    <div className={`float-frame float-frame--${size} float-frame--${prefs.floatSize}${collapsed && size === 'inset' ? ' is-collapsed' : ''}`} data-alert={w === 'nibbling' || w === 'window' ? 'on' : 'off'}>
+      {/* điện thoại: thu khung phao thành một nút tròn nhỏ (nút nhấp nháy khi cá động phao); máy tính không có nút này */}
+      {size === 'inset' && (
+        <button
+          type="button"
+          className="ghost float-frame__toggle"
+          data-testid="float-toggle"
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? t('float.expand') : t('float.collapse')}
+          title={collapsed ? t('float.expand') : t('float.collapse')}
+          onClick={() => setTips({ floatCollapsed: !collapsed })}
+        >
+          {collapsed ? <FloatIcon /> : <span aria-hidden="true">–</span>}
+        </button>
+      )}
       <FloatSvg
         pose={pose}
         alert={w === 'nibbling' || w === 'window'}
         xray={xray}
         colours={look.floatColours}
         skin={look.floatId}
-        label={game.phase === 'fighting' || game.phase === 'landable' ? t('float.fighting') : t('float.notCast')}
+        label={fishOn ? t('float.fighting') : t('float.notCast')}
+        labelIcon={fishOn ? <FishOnIcon /> : <RodIcon />}
       />
     </div>
   )

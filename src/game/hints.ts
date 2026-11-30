@@ -73,6 +73,12 @@ export function announceFor(s: GameState, now: number, ctx: HintContext | undefi
   return announceDir(f.fishDir)
 }
 
+/**
+ * Lời gợi ý trên màn hình có trùng lời đọc không (ngoài trận kéo announceFor đọc đúng lời gợi ý). Trùng thì bản
+ * trên màn hình đặt aria-hidden, để trình đọc màn hình không gặp cùng một câu hai lần.
+ */
+export const hintIsAnnounced = (s: GameState) => s.phase !== 'fighting'
+
 function fightHint(s: GameState, style: FightStyle, touch: boolean): string {
   const f = s.fight
   const drag = style === 'drag'

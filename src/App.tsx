@@ -13,10 +13,11 @@ import { useGameLoop, useKeyboard } from './ui/controls'
 import { FightPad } from './ui/FightPad'
 import { FloatView } from './ui/FloatView'
 import { Handbook } from './ui/Handbook'
-import { ActionBar, NotifyPrompt, StatusCard, Toasts, UpdateToast } from './ui/Hud'
+import { ActionBar, NotifyPrompt, StatusCard, Toasts, UpdateToast, useSoundTip } from './ui/Hud'
 import { LakeMap } from './ui/LakeMap'
 import { LeaderboardPanel } from './ui/Leaderboard'
 import { claimableCount, QuestsPanel } from './ui/QuestsPanel'
+import { SceneLoader } from './ui/SceneLoader'
 import { SettingsPanel } from './ui/SettingsPanel'
 import { ShiftPicker, ShiftSummary } from './ui/Shift'
 import { Shop } from './ui/Shop'
@@ -55,6 +56,8 @@ export function App() {
   const anglerVisible = useCamView((s) => s.anglerVisible)
   const anglerStool = useCamView((s) => s.anglerStool)
   const scene3d = view === '3d' && scene === '3d'
+  // nhắc dò đáy đang hiện (lúc chờ quăng): chấm sáng trên nút Chuẩn bị chỉ chỗ cần bấm
+  const soundTip = useSoundTip() && (phase === 'ready' || phase === 'result')
   const seat = useGame((s) => (s.session ? seatIdAt(s.player, locationOf(s.session.locationId)) : ''))
   useGameLoop()
   useKeyboard()
@@ -130,12 +133,14 @@ export function App() {
           </Suspense>
         </SceneBoundary>
       )}
+      {/* màn chờ tới khi cảnh 3D vẽ khung đầu (tải code 3D, dựng shader mất vài giây trên điện thoại) */}
+      {scene3d && <SceneLoader />}
       {/* mặt kéo cá nằm trên cảnh 3D nhưng dưới thanh trên, khung phao và thanh hành động (cùng z-index thì phần tử sau vẽ đè) */}
       <FightPad />
       <header className="topbar" ref={topbarRef}>
         <StatusCard />
         <nav className="topbar__actions" aria-label={t('app.menu')}>
-          <button type="button" className="ghost" onClick={() => open('tray')} data-testid="open-tray">
+          <button type="button" className="ghost" onClick={() => open('tray')} data-testid="open-tray" data-attention={soundTip ? 'on' : undefined}>
             {t('app.prep')}
           </button>
           <button type="button" className="ghost" onClick={() => open('handbook')} data-testid="open-handbook">
