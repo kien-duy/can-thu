@@ -18,7 +18,7 @@ Bỏ Supabase, chuyển sang mô hình caro-clone: server Hono trong `server/`, 
 - [x] Sửa lỗi cũ trong hàng đợi offline: `flush()` lúc hàng đợi trống làm kẹt mọi lệnh ghi sau đó
 - [x] Màn chọn vé có lối "Đã có tài khoản? Đăng nhập" (trước đây màn này che menu, máy mới không đăng nhập được)
 - [ ] 🙋 Liên kết Google: đã code (`/api/auth/google`), chưa thử vì cần OAuth client trong Google Cloud của bạn
-- [ ] Dọn tài khoản khách bỏ hoang (chưa câu con nào, quá 30 ngày không mở) và phiên hết hạn (`sweepSessions` đã có, chưa gọi định kỳ)
+- [x] Dọn tài khoản khách bỏ hoang (chưa câu con nào, quá 30 ngày không mở) và phiên hết hạn (xong 2026-12-01, xem mục 6)
 - [ ] 🙋 Quên mật khẩu: chưa có (cần gửi email)
 
 ## 2. Làm dở
@@ -98,9 +98,15 @@ Mobile:
 
 Rà lại sau khi gộp (2026-11-30):
 
-- [ ] Ảnh bìa hồ ở màn chọn chỗ luôn vẽ trời nắng có mặt trời, kể cả lúc 21:37 (đêm); nên theo giờ như `skyAt`
-- [ ] 🙋 Mốc trải nghiệm do agent tự chọn, cần duyệt: thôi nhắc dò đáy sau 3 con cá; ẩn dòng phím tắt sau 12 lần bấm (`src/game/tips.ts`)
+- [x] Ảnh bìa hồ ở màn chọn chỗ luôn vẽ trời nắng có mặt trời, kể cả lúc 21:37 (đêm) (xong 2026-12-01: `artLook` trong `src/ui/art/look.ts` chọn ngày / chiều tà / đêm và mây / mưa / giông / sương theo `skyAt` và thời tiết từng hồ; đêm có trăng, sao, đèn lồng. Chưa đổi: mô tả cho trình đọc màn hình `art.*` vẫn tả ban ngày; trên điện thoại ảnh bìa bị cắt thấp)
+- [ ] 🙋 Duyệt các mốc trải nghiệm trong `src/game/tips.ts` (do agent chọn, đổi được ở một chỗ): thôi nhắc dò đáy sau 3 con cá hoặc khi đã mở Chuẩn bị; nút Chuẩn bị có chữ ở 3 ca đầu rồi chỉ còn icon; chữ hướng dẫn trận kéo chỉ ở 2 trận đầu; dòng phím tắt chỉ ở ca đầu (hoặc ẩn sau 12 lần bấm); thông báo tự ẩn sau 3,8 s. Ngoài ra thẻ trạng thái bỏ tên hồ, buổi, danh hiệu ra khỏi hàng chính (chỉ còn trong phần chi tiết khi rê chuột/chạm): giữ vậy hay đưa tên hồ lại?
 - [ ] e2e cảnh 3D/camera (`orbit-camera.spec.ts`, `m3.spec.ts` model hỏng) chập chờn khi máy tải nặng: chạy song song thì có lần hỏng, chạy một worker thì pass
+- [x] Dọn tài khoản khách bỏ hoang (xem mục 1) và phiên hết hạn (xong 2026-12-01: `server/sweep.ts`, chạy 5 s sau khi server khởi động rồi mỗi 6 giờ, tắt bằng `SWEEP_INTERVAL_MIN=0`; khách bị xoá khi chưa gắn email/Google, chưa có cá nào và `last_seen_at` quá 30 ngày; migration `drizzle/0002_last_seen.sql` đặt mốc cũ là lúc migrate nên deploy xong không ai bị xoá ngay)
+- [ ] Hình cá thật thay hình SVG tự vẽ (chủ dự án chọn 2026-11-30: hình SVG "không tạo cảm giác vừa câu được cá thật"): ảnh chụp thật tách nền cho 15 loài, nguồn CC0 / CC BY / public domain (Wikimedia Commons, iNaturalist), cùng hướng đầu, cùng góc ngang thân, cùng tông; trình bày như thẻ tiêu bản (nền giấy, thước đo, tên Việt + tên khoa học, cân nặng); bóng mờ trong Sổ tay lấy từ chính ảnh; ghi nguồn và tác giả vào `ASSETS.md`. Bước 1: tìm ảnh, kiểm giấy phép, làm bảng xem trước cho chủ dự án duyệt. Bước 2 (sau khi duyệt): thay vào thẻ "Câu được!" và Sổ tay, thêm cá quẫy, kim cân, chiều dài ước tính
+- [ ] 🙋 Quy tắc dọn khách, cần duyệt: (1) khách chưa có cá nhưng đã có xu, đồ mua, sinh vật đã gặp vẫn bị xoá sau 30 ngày; (2) "mở game" chỉ tính khi gọi API, khách chơi offline quá 30 ngày mà chưa có cá trên server sẽ mất tài khoản; (3) câu DELETE không chia lô, chưa thử trên Neon thật
+- [x] Hình cá thật, bước 1 (xong 2026-12-01): 43 ảnh ứng viên cho 15 loài, kèm tác giả và giấy phép. Xem: mở `replica/fish-candidates/index.html` bằng trình duyệt (ảnh tải thẳng từ Wikimedia / iNaturalist, repo không chứa file ảnh); dữ liệu nguồn ở `replica/fish-candidates/manifest.json` (cờ `recommended` là ảnh đề xuất). Ở máy nhà còn bản đã tải về (13 MB) trong scratchpad của phiên Claude, không có trên máy công ty
+- [ ] 🙋 Hình cá thật, cần chủ dự án quyết trước bước 2: (1) chọn ảnh cho từng loài (mặc định theo đề xuất); (2) có nhận ảnh CC BY-SA không: 4 ảnh đề xuất là BY-SA (điêu hồng, diếc, trôi, lăng), BY-SA buộc phần ảnh đã chỉnh cũng phải chia sẻ theo BY-SA; (3) trôi: chưa có ảnh tốt của đúng loài *Cirrhinus molitorella* (tạm là ảnh chụp qua kính bể ở chợ Hồng Kông, hoặc thay bằng trôi Ấn Độ *Labeo rohita*, khác loài); (4) ngạnh: ảnh chỉ chắc tới chi *Cranoglanis*; (5) trắm đen: ảnh nền trắng chỉ có cá con. Duyệt xong thì bước 2: tách nền (máy chưa có công cụ, cần cài ví dụ `rembg` hoặc làm bằng tay), lật cho cùng hướng đầu, thay vào thẻ "Câu được!" và Sổ tay, ghi nguồn vào `ASSETS.md`
+- [x] Bớt chữ trên màn câu (xong 2026-12-01, chủ dự án duyệt danh sách): menu chỉ icon, thẻ trạng thái một hàng icon, gợi ý rút gọn có mũi tên chỉ nút, trận kéo dùng nút sáng nhấp nháy thay câu chữ, khung phao và chip ổ chỉ icon, thông báo có icon và chữ ngắn. Câu đầy đủ vẫn đọc được bằng trình đọc màn hình
 
 ## Ghi chú cho lần làm tiếp
 

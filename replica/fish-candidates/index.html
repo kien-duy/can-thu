@@ -1,0 +1,240 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ảnh cá ứng viên</title><style>
+:root{--bg:#f4f1ea;--fg:#222;--muted:#666;--line:#d8d2c4;--accent:#d2691e;--card:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1d1c1a;--fg:#eee;--muted:#aaa;--line:#444;--card:#2a2926}}
+body{background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif;margin:0;padding:16px}
+h1{margin:0 0 4px}a{color:var(--accent)}
+.note{color:var(--muted);max-width:1100px}
+.row{display:grid;grid-template-columns:200px 1fr;gap:16px;border-top:1px solid var(--line);padding:14px 0}
+.row h2{margin:0;font-size:20px}.sid{font:12px monospace;color:var(--muted)}.row p{font-size:12px;color:var(--muted)}
+.cands{display:flex;gap:12px;flex-wrap:wrap}
+.cand{margin:0;width:340px;background:var(--card);border:2px solid var(--line);border-radius:8px;overflow:hidden}
+.cand.rec{border:4px solid var(--accent);box-shadow:0 0 0 3px rgba(210,105,30,.25)}
+.cand .img{height:220px;background:#ccc;display:flex;align-items:center;justify-content:center}
+.cand img{max-width:100%;max-height:100%}
+.cand figcaption{padding:8px;font-size:12px}
+.badge{background:var(--accent);color:#fff;border-radius:4px;padding:0 5px;font-size:11px}.badge.sa{background:#6a5acd}
+.missing{color:#b00;padding:20px}
+.cards{display:flex;gap:24px;flex-wrap:wrap;padding:12px 0 30px}
+.card{position:relative;width:440px;padding:22px 26px 18px;background:#f8f1dc;
+ background-image:radial-gradient(rgba(120,90,40,.08) 1px,transparent 1px);background-size:5px 5px;
+ border:1px solid #d9caa0;box-shadow:0 3px 10px rgba(0,0,0,.18);color:#3b2f1e;font-family:Georgia,serif}
+.pin{position:absolute;top:8px;left:50%;width:12px;height:12px;border-radius:50%;background:#a33;box-shadow:0 1px 2px #000}
+.fish{height:200px;display:flex;align-items:center;justify-content:center}
+.fish img{max-width:100%;max-height:100%;mix-blend-mode:multiply;filter:saturate(1.05) contrast(1.05)}
+.ruler{position:relative;height:26px;margin-top:8px;border-top:2px solid #3b2f1e;
+ background:repeating-linear-gradient(90deg,#3b2f1e 0 1px,transparent 1px calc(100%/var(--n))) top/100% 7px no-repeat,
+ repeating-linear-gradient(90deg,#3b2f1e 0 1.5px,transparent 1.5px calc(1000%/var(--n))) top/100% 13px no-repeat;font:11px monospace}
+.ruler span{position:absolute;top:13px;left:0}.ruler .mid{left:50%;transform:translateX(-50%)}.ruler .end{right:0;left:auto}
+.label{margin-top:10px;border-top:1px dashed #b8a67a;padding-top:8px;text-align:center}
+.vi{font-size:22px;font-weight:bold;letter-spacing:.5px}.sci{font-style:italic;font-size:15px}
+.credit{font:10px system-ui;color:#7a6a4a;margin-top:4px}
+@media (max-width:700px){.row{grid-template-columns:1fr}.cand,.card{width:100%}}
+</style></head><body>
+<h1>Ảnh chụp thật cho 15 loài cá</h1>
+<p class="note">Ảnh tải thẳng từ máy chủ nguồn (Wikimedia Commons, iNaturalist); cần mạng. Không có file ảnh nào nhúng trong trang. Viền cam đậm = ảnh đề xuất. Nhãn tím BY-SA = giấy phép chia sẻ tương tự, cần chủ dự án quyết. Mọi ảnh đều CC0 / Public domain / CC BY / CC BY-SA, đã lọc bỏ NC, ND. Hướng đầu "phải" thì khi dùng sẽ lật ngang. Kích thước width/height là của file gốc; file trong raw/ là bản thu nhỏ ~1280 px (iNaturalist: 1024 px).</p>
+<h2>Thử thẻ tiêu bản</h2>
+<p class="note">Nền giấy ngà, thước cm, nhãn tên. Chưa tách nền: ảnh dùng mix-blend-mode: multiply nên nền sáng hoà vào giấy, nền tối thì vẫn lộ. Thước đo chỉ minh hoạ, chưa khớp tỉ lệ thật.</p>
+<div class="cards"><div class="card"><div class="pin"></div>
+<div class="fish"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Common_Carp_%28Cyprinus_carpio%29_%2851022534501%29.jpg/960px-Common_Carp_%28Cyprinus_carpio%29_%2851022534501%29.jpg" style="" alt=""></div>
+<div class="ruler" style="--n:60"><span>0</span><span class="mid">30</span><span class="end">60 cm</span></div>
+<div class="label"><div class="vi">Chép</div><div class="sci">Cyprinus carpio</div>
+<div class="credit">Ảnh: USFWS Mountain Prairie · Public domain</div></div></div><div class="card"><div class="pin"></div>
+<div class="fish"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/A_testudineus.jpg/960px-A_testudineus.jpg" style="" alt=""></div>
+<div class="ruler" style="--n:20"><span>0</span><span class="mid">10</span><span class="end">20 cm</span></div>
+<div class="label"><div class="vi">Rô đồng</div><div class="sci">Anabas testudineus</div>
+<div class="credit">Ảnh: Dr. M. Shahadat Hossain · CC BY 3.0</div></div></div><div class="card"><div class="pin"></div>
+<div class="fish"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Silver_Carp_Adult_%28Hypophthalmichthys_molitrix%29.jpg/960px-Silver_Carp_Adult_%28Hypophthalmichthys_molitrix%29.jpg" style="" alt=""></div>
+<div class="ruler" style="--n:70"><span>0</span><span class="mid">35</span><span class="end">70 cm</span></div>
+<div class="label"><div class="vi">Mè trắng</div><div class="sci">Hypophthalmichthys molitrix</div>
+<div class="credit">Ảnh: USFWS Mountain-Prairie · Public domain</div></div></div></div>
+<h2>Ứng viên theo loài</h2>
+<section class="row"><header><h2>Rô phi đen</h2><i>Oreochromis mossambicus</i>
+<div class="sid">ro_phi_den</div><p></p></header><div class="cands"><figure class="cand rec">
+<div class="img"><img src="https://upload.wikimedia.org/wikipedia/commons/c/ce/Oreochromis_mossambica.jpg" alt="Rô phi đen"></div>
+<figcaption><span class="badge">Đề xuất</span> 
+<b>Nilesh Heda</b> · <a href="https://creativecommons.org/publicdomain/mark/1.0/">Public domain</a> · 824×397 · đầu phải<br>
+Tiêu bản tươi đã tách nền sẵn (nền trắng), có vạch tỉ lệ 10,16 cm phải xoá. Sắc nét nhưng nhỏ (824 px).<br><a href="https://commons.wikimedia.org/wiki/File:Oreochromis_mossambica.jpg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/c/ce/Oreochromis_mossambica.jpg">File gốc</a></figcaption></figure><figure class="cand">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/Mossambicus_tilapia.png/960px-Mossambicus_tilapia.png" alt="Rô phi đen"></div>
+<figcaption><span class="badge sa">BY-SA</span> 
+<b>Yeamin S Riyadh</b> · <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a> · 1235×1080 · đầu trái<br>
+Nền trắng, cá tươi, đủ thân. Hơi chụp chéo, ánh sáng phẳng.<br><a href="https://commons.wikimedia.org/wiki/File:Mossambicus_tilapia.png">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/c/ca/Mossambicus_tilapia.png">File gốc</a></figcaption></figure><figure class="cand">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/2/20/Tilapia_mossambica_Pune.JPG/960px-Tilapia_mossambica_Pune.JPG" alt="Rô phi đen"></div>
+<figcaption><span class="badge sa">BY-SA</span> 
+<b>AshLin</b> · <a href="https://creativecommons.org/licenses/by-sa/3.0">CC BY-SA 3.0</a> · 1024×683 · đầu trái<br>
+Cá vừa câu nằm trên cỏ, màu đen đặc trưng con đực. Nền cỏ khó tách hơn; 1024 px.<br><a href="https://commons.wikimedia.org/wiki/File:Tilapia_mossambica_Pune.JPG">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/2/20/Tilapia_mossambica_Pune.JPG">File gốc</a></figcaption></figure></div></section><section class="row"><header><h2>Điêu hồng</h2><i>Oreochromis sp. (dòng rô phi đỏ lai)</i>
+<div class="sid">dieu_hong</div><p>Rô phi đỏ lai không có tên khoa học riêng; ảnh 1 là pla thapthim (Thái), 2-3 chụp ở Việt Nam.</p></header><div class="cands"><figure class="cand rec">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/Pla_thapthim.jpg/960px-Pla_thapthim.jpg" alt="Điêu hồng"></div>
+<figcaption><span class="badge">Đề xuất</span> <span class="badge sa">BY-SA</span> 
+<b>Takeaway</b> · <a href="https://creativecommons.org/licenses/by-sa/3.0">CC BY-SA 3.0</a> · 1920×1254 · đầu trái<br>
+Rô phi đỏ (pla thapthim, Thái) nằm trên ván gỗ tối, đủ thân, màu hồng đặc trưng. Nền tối tương phản tốt, dễ tách.<br><a href="https://commons.wikimedia.org/wiki/File:Pla_thapthim.jpg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/3/39/Pla_thapthim.jpg">File gốc</a></figcaption></figure><figure class="cand">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/C%C3%A1_%C4%91%C3%B4ng_l%E1%BA%A1nh_l%C3%A0m_s%E1%BA%B5n_%E1%BB%9F_Si%C3%AAu_th%E1%BB%8B_BigC_th7n2022_%28c%C3%A1_di%C3%AAu_h%E1%BB%93ng_nguy%C3%AAn_con%29.jpg/960px-C%C3%A1_%C4%91%C3%B4ng_l%E1%BA%A1nh_l%C3%A0m_s%E1%BA%B5n_%E1%BB%9F_Si%C3%AAu_th%E1%BB%8B_BigC_th7n2022_%28c%C3%A1_di%C3%AAu_h%E1%BB%93ng_nguy%C3%AAn_con%29.jpg" alt="Điêu hồng"></div>
+<figcaption>
+<b>Phương Huy</b> · <a href="http://creativecommons.org/publicdomain/zero/1.0/deed.en">CC0</a> · 3545×3024 · đầu phải<br>
+Ảnh chụp ở Việt Nam: cá điêu hồng làm sẵn trên đá lạnh ở siêu thị (đã mổ mang). Đủ thân nhưng nhìn rõ là cá đã sơ chế.<br><a href="https://commons.wikimedia.org/wiki/File:C%C3%A1_%C4%91%C3%B4ng_l%E1%BA%A1nh_l%C3%A0m_s%E1%BA%B5n_%E1%BB%9F_Si%C3%AAu_th%E1%BB%8B_BigC_th7n2022_(c%C3%A1_di%C3%AAu_h%E1%BB%93ng_nguy%C3%AAn_con).jpg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/2/2c/C%C3%A1_%C4%91%C3%B4ng_l%E1%BA%A1nh_l%C3%A0m_s%E1%BA%B5n_%E1%BB%9F_Si%C3%AAu_th%E1%BB%8B_BigC_th7n2022_%28c%C3%A1_di%C3%AAu_h%E1%BB%93ng_nguy%C3%AAn_con%29.jpg">File gốc</a></figcaption></figure><figure class="cand">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/C%C3%A1_di%C3%AAu_h%E1%BB%93ng_s%E1%BB%91ng_%E1%BB%9F_ST%2C_ng29th9n2023_%281%29.jpg/960px-C%C3%A1_di%C3%AAu_h%E1%BB%93ng_s%E1%BB%91ng_%E1%BB%9F_ST%2C_ng29th9n2023_%281%29.jpg" alt="Điêu hồng"></div>
+<figcaption>
+<b>Phương Huy</b> · <a href="http://creativecommons.org/publicdomain/zero/1.0/deed.en">CC0</a> · 3024×3798 · đầu phải<br>
+Cá điêu hồng sống trong bể siêu thị ở Việt Nam, hai con, khung dọc. Chỉ để tham khảo màu.<br><a href="https://commons.wikimedia.org/wiki/File:C%C3%A1_di%C3%AAu_h%E1%BB%93ng_s%E1%BB%91ng_%E1%BB%9F_ST,_ng29th9n2023_(1).jpg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/d/d2/C%C3%A1_di%C3%AAu_h%E1%BB%93ng_s%E1%BB%91ng_%E1%BB%9F_ST%2C_ng29th9n2023_%281%29.jpg">File gốc</a></figcaption></figure></div></section><section class="row"><header><h2>Chép</h2><i>Cyprinus carpio</i>
+<div class="sid">chep</div><p></p></header><div class="cands"><figure class="cand rec">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Common_Carp_%28Cyprinus_carpio%29_%2851022534501%29.jpg/960px-Common_Carp_%28Cyprinus_carpio%29_%2851022534501%29.jpg" alt="Chép"></div>
+<figcaption><span class="badge">Đề xuất</span> 
+<b>USFWS Mountain Prairie</b> · <a href="https://creativecommons.org/publicdomain/mark/1.0/">Public domain</a> · 5254×2627 · đầu trái<br>
+USFWS, nền trắng studio, đủ thân, rất sắc (gốc 5254 px). Gần như ảnh tiêu bản sẵn.<br><a href="https://commons.wikimedia.org/wiki/File:Common_Carp_(Cyprinus_carpio)_(51022534501).jpg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/6/60/Common_Carp_%28Cyprinus_carpio%29_%2851022534501%29.jpg">File gốc</a></figcaption></figure><figure class="cand">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/Cyprinus_carpio.jpeg/960px-Cyprinus_carpio.jpeg" alt="Chép"></div>
+<figcaption><span class="badge sa">BY-SA</span> 
+<b>Dezidor</b> · <a href="http://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a> · 2816×2112 · đầu phải<br>
+Cá vừa câu nằm trên cỏ, đủ thân, sáng tốt. Nền cỏ khó tách hơn.<br><a href="https://commons.wikimedia.org/wiki/File:Cyprinus_carpio.jpeg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/9/9b/Cyprinus_carpio.jpeg">File gốc</a></figcaption></figure></div></section><section class="row"><header><h2>Diếc</h2><i>Carassius auratus</i>
+<div class="sid">diec</div><p>Ảnh đề xuất mô tả gốc ghi là goldfish nhưng là dạng hoang dã màu bạc.</p></header><div class="cands"><figure class="cand rec">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/Carassius_auratus_2.png/960px-Carassius_auratus_2.png" alt="Diếc"></div>
+<figcaption><span class="badge">Đề xuất</span> <span class="badge sa">BY-SA</span> 
+<b>Original: Ffish.asia (Derivative work: Ellicrum)</b> · <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a> · 3149×2286 · đầu trái<br>
+Nền trong suốt (đã tách nền), dạng hoang dã màu bạc, không phải cá vàng cảnh. Mô tả gốc ghi &quot;Goldfish&quot; nhưng hình là dạng diếc tự nhiên (ảnh gốc của Ffish.asia).<br><a href="https://commons.wikimedia.org/wiki/File:Carassius_auratus_2.png">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/e/ea/Carassius_auratus_2.png">File gốc</a></figcaption></figure><figure class="cand">
+<div class="img"><img src="https://inaturalist-open-data.s3.amazonaws.com/photos/568272158/large.jpg" alt="Diếc"></div>
+<figcaption>
+<b>(c) Roman, some rights reserved (CC BY)</b> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 1200×800 · đầu phải<br>
+Cá vừa câu trên cỏ khô, đủ thân. Nhận dạng iNaturalist là Carassius gibelio (diếc Phổ), loài rất gần, khó phân biệt bằng mắt.<br><a href="https://www.inaturalist.org/observations/314624616">Trang nguồn</a> · <a href="https://inaturalist-open-data.s3.amazonaws.com/photos/568272158/original.jpg">File gốc</a></figcaption></figure><figure class="cand">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/Carassius_auratus_grandoculis2.jpg/960px-Carassius_auratus_grandoculis2.jpg" alt="Diếc"></div>
+<figcaption><span class="badge sa">BY-SA</span> 
+<b>KENPEI</b> · <a href="http://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a> · 1389×986 · đầu phải<br>
+C. auratus grandoculis trong hồ kính thuỷ cung, hơi mờ. Chỉ dự phòng.<br><a href="https://commons.wikimedia.org/wiki/File:Carassius_auratus_grandoculis2.jpg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/3/3e/Carassius_auratus_grandoculis2.jpg">File gốc</a></figcaption></figure></div></section><section class="row"><header><h2>Trắm cỏ</h2><i>Ctenopharyngodon idella</i>
+<div class="sid">tram_co</div><p></p></header><div class="cands"><figure class="cand">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/Grass_Carp_%28Ctenopharyngodon_idella%29_%2852209716029%29.jpg/960px-Grass_Carp_%28Ctenopharyngodon_idella%29_%2852209716029%29.jpg" alt="Trắm cỏ"></div>
+<figcaption>
+<b>USFWS Mountain Prairie</b> · <a href="https://creativecommons.org/publicdomain/mark/1.0/">Public domain</a> · 6945×2017 · đầu phải<br>
+USFWS, nền trắng studio, đủ thân, rất dài (gốc 6945 px).<br><a href="https://commons.wikimedia.org/wiki/File:Grass_Carp_(Ctenopharyngodon_idella)_(52209716029).jpg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/f/f2/Grass_Carp_%28Ctenopharyngodon_idella%29_%2852209716029%29.jpg">File gốc</a></figcaption></figure><figure class="cand rec">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/Grass_Carp_%28Ctenopharyngodon_idella%29_%2852209715989%29.jpg/960px-Grass_Carp_%28Ctenopharyngodon_idella%29_%2852209715989%29.jpg" alt="Trắm cỏ"></div>
+<figcaption><span class="badge">Đề xuất</span> 
+<b>USFWS Mountain Prairie</b> · <a href="https://creativecommons.org/publicdomain/mark/1.0/">Public domain</a> · 5721×2464 · đầu phải<br>
+USFWS &quot;grass carp portrait&quot;, nền trắng, đủ vây, màu tự nhiên.<br><a href="https://commons.wikimedia.org/wiki/File:Grass_Carp_(Ctenopharyngodon_idella)_(52209715989).jpg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/9/97/Grass_Carp_%28Ctenopharyngodon_idella%29_%2852209715989%29.jpg">File gốc</a></figcaption></figure><figure class="cand">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Ctenopharyngodon_idella.png/960px-Ctenopharyngodon_idella.png" alt="Trắm cỏ"></div>
+<figcaption><span class="badge sa">BY-SA</span> 
+<b>Original: OptimusPrimeBot (Derivative work: Ellicrum)</b> · <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a> · 3642×2673 · đầu phải<br>
+Nền trong suốt sẵn, đủ thân, cá nhỏ hơn.<br><a href="https://commons.wikimedia.org/wiki/File:Ctenopharyngodon_idella.png">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/b/b8/Ctenopharyngodon_idella.png">File gốc</a></figcaption></figure></div></section><section class="row"><header><h2>Mè hoa</h2><i>Hypophthalmichthys nobilis</i>
+<div class="sid">me_hoa</div><p></p></header><div class="cands"><figure class="cand rec">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/Aristichthys_nobilis.jpg/960px-Aristichthys_nobilis.jpg" alt="Mè hoa"></div>
+<figcaption><span class="badge">Đề xuất</span> 
+<b>Dezidor</b> · <a href="https://creativecommons.org/licenses/by/3.0">CC BY 3.0</a> · 3865×2576 · đầu trái<br>
+Cá trưởng thành trên tuyết có thước dây, nền trắng gần như tách sẵn, đủ thân.<br><a href="https://commons.wikimedia.org/wiki/File:Aristichthys_nobilis.jpg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/0/0d/Aristichthys_nobilis.jpg">File gốc</a></figcaption></figure><figure class="cand">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Bighead_carp_%28March_2012%29.jpg/960px-Bighead_carp_%28March_2012%29.jpg" alt="Mè hoa"></div>
+<figcaption>
+<b>Invasive Carp Regional Coordinating Committee</b> · <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a> · 4608×3072 · đầu phải<br>
+Cá trưởng thành trên sàn gỗ, đủ thân, ánh sáng dịu.<br><a href="https://commons.wikimedia.org/wiki/File:Bighead_carp_(March_2012).jpg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/f/ff/Bighead_carp_%28March_2012%29.jpg">File gốc</a></figcaption></figure><figure class="cand">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Bighead_Carp_Juvenile_%28Hypophthalmichthys_nobilis%29_%281%29_%2851222514651%29.jpg/960px-Bighead_Carp_Juvenile_%28Hypophthalmichthys_nobilis%29_%281%29_%2851222514651%29.jpg" alt="Mè hoa"></div>
+<figcaption>
+<b>USFWS Mountain Prairie</b> · <a href="https://creativecommons.org/publicdomain/mark/1.0/">Public domain</a> · 5206×2519 · đầu phải<br>
+USFWS nền trắng studio nhưng là cá con (đầu to, thân ngắn hơn cá lớn).<br><a href="https://commons.wikimedia.org/wiki/File:Bighead_Carp_Juvenile_(Hypophthalmichthys_nobilis)_(1)_(51222514651).jpg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/4/41/Bighead_Carp_Juvenile_%28Hypophthalmichthys_nobilis%29_%281%29_%2851222514651%29.jpg">File gốc</a></figcaption></figure></div></section><section class="row"><header><h2>Trôi</h2><i>Cirrhinus molitorella</i>
+<div class="sid">troi</div><p>THIẾU: không có ảnh Cirrhinus molitorella ngoài nước, đủ thân, giấy phép mở. Đề xuất tạm ảnh bể chợ; cần tìm thêm (hoặc tự chụp).</p></header><div class="cands"><figure class="cand">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/HK_SKD_%E5%B0%87%E8%BB%8D%E6%BE%B3_TKO_%E5%AF%B6%E7%90%B3_Po_Lam_Estate_Place_Market_May_2021_SS2_36.jpg/960px-HK_SKD_%E5%B0%87%E8%BB%8D%E6%BE%B3_TKO_%E5%AF%B6%E7%90%B3_Po_Lam_Estate_Place_Market_May_2021_SS2_36.jpg" alt="Trôi"></div>
+<figcaption><span class="badge sa">BY-SA</span> 
+<b>Pos Lam Wrowury Uemkpoa</b> · <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a> · 4128×3096 · đầu phải<br>
+Cá trôi (鯪魚) trong bể kính chợ Hồng Kông, hai con chồng nhau, có phản chiếu kính. Chất lượng kém cho thẻ tiêu bản.<br><a href="https://commons.wikimedia.org/wiki/File:HK_SKD_%E5%B0%87%E8%BB%8D%E6%BE%B3_TKO_%E5%AF%B6%E7%90%B3_Po_Lam_Estate_Place_Market_May_2021_SS2_36.jpg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/8/80/HK_SKD_%E5%B0%87%E8%BB%8D%E6%BE%B3_TKO_%E5%AF%B6%E7%90%B3_Po_Lam_Estate_Place_Market_May_2021_SS2_36.jpg">File gốc</a></figcaption></figure><figure class="cand rec">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/HK_SKD_%E5%B0%87%E8%BB%8D%E6%BE%B3_TKO_%E5%AF%B6%E7%90%B3_Po_Lam_Estate_Place_Market_May_2021_SS2_37.jpg/960px-HK_SKD_%E5%B0%87%E8%BB%8D%E6%BE%B3_TKO_%E5%AF%B6%E7%90%B3_Po_Lam_Estate_Place_Market_May_2021_SS2_37.jpg" alt="Trôi"></div>
+<figcaption><span class="badge">Đề xuất</span> <span class="badge sa">BY-SA</span> 
+<b>Pos Lam Wrowury Uemkpoa</b> · <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a> · 4128×3096 · đầu phải<br>
+Cùng bể chợ Hồng Kông, một con rõ hơn, vẫn qua kính.<br><a href="https://commons.wikimedia.org/wiki/File:HK_SKD_%E5%B0%87%E8%BB%8D%E6%BE%B3_TKO_%E5%AF%B6%E7%90%B3_Po_Lam_Estate_Place_Market_May_2021_SS2_37.jpg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/1/19/HK_SKD_%E5%B0%87%E8%BB%8D%E6%BE%B3_TKO_%E5%AF%B6%E7%90%B3_Po_Lam_Estate_Place_Market_May_2021_SS2_37.jpg">File gốc</a></figcaption></figure><figure class="cand">
+<div class="img"><img src="https://inaturalist-open-data.s3.amazonaws.com/photos/25696759/large.jpg" alt="Trôi"></div>
+<figcaption>
+<b>(c) portioid, some rights reserved (CC BY)</b> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 2048×1583 · đầu trái<br>
+Cá dưới nước suối, nhìn từ trên xuống, mờ. Chỉ để đối chiếu nhận dạng.<br><a href="https://www.inaturalist.org/observations/16994948">Trang nguồn</a> · <a href="https://inaturalist-open-data.s3.amazonaws.com/photos/25696759/original.jpg">File gốc</a></figcaption></figure><figure class="cand">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/Labeo_rohita.JPG/960px-Labeo_rohita.JPG" alt="Trôi"></div>
+<figcaption><span class="badge sa">BY-SA</span> 
+<b>Khalid Mahmood</b> · <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a> · 2048×1536 · đầu phải<br>
+KHÁC LOÀI: Labeo rohita (trôi Ấn Độ) trên khăn, đủ thân, rõ. Chỉ là phương án thay thế nếu chấp nhận dùng trôi Ấn.<br><a href="https://commons.wikimedia.org/wiki/File:Labeo_rohita.JPG">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/d/d1/Labeo_rohita.JPG">File gốc</a></figcaption></figure></div></section><section class="row"><header><h2>Chim trắng</h2><i>Piaractus brachypomus</i>
+<div class="sid">chim_trang</div><p></p></header><div class="cands"><figure class="cand rec">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/Piaractus_brachypomus_208962529.jpg/960px-Piaractus_brachypomus_208962529.jpg" alt="Chim trắng"></div>
+<figcaption><span class="badge">Đề xuất</span> 
+<b>w_endo</b> · <a href="http://creativecommons.org/publicdomain/zero/1.0/deed.en">CC0</a> · 2048×1362 · đầu phải<br>
+Cá chim trắng nằm trên ván gỗ, bụng đỏ rõ, đủ thân, sáng tốt.<br><a href="https://commons.wikimedia.org/wiki/File:Piaractus_brachypomus_208962529.jpg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/d/df/Piaractus_brachypomus_208962529.jpg">File gốc</a></figcaption></figure><figure class="cand">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Piaractus_brachypomus_567199717.jpg/960px-Piaractus_brachypomus_567199717.jpg" alt="Chim trắng"></div>
+<figcaption>
+<b>renjus box</b> · <a href="https://creativecommons.org/licenses/by/4.0">CC BY 4.0</a> · 2048×1388 · đầu phải<br>
+Cá trên gỗ, đủ thân, lớn, có chút vật khác lẫn ở góc.<br><a href="https://commons.wikimedia.org/wiki/File:Piaractus_brachypomus_567199717.jpg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/3/32/Piaractus_brachypomus_567199717.jpg">File gốc</a></figcaption></figure><figure class="cand">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Piaractus.jpg/960px-Piaractus.jpg" alt="Chim trắng"></div>
+<figcaption><span class="badge sa">BY-SA</span> 
+<b>Jonathan (Jon) Armbruster</b> · <a href="https://creativecommons.org/licenses/by-sa/2.0">CC BY-SA 2.0</a> · 3264×2448 · đầu phải<br>
+Cá nhỏ trên khay nhựa xanh có bút chì làm tỉ lệ; nền đơn sắc dễ tách.<br><a href="https://commons.wikimedia.org/wiki/File:Piaractus.jpg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/6/6a/Piaractus.jpg">File gốc</a></figcaption></figure></div></section><section class="row"><header><h2>Mương</h2><i>Hemiculter leucisculus</i>
+<div class="sid">muong</div><p></p></header><div class="cands"><figure class="cand rec">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/Hemiculter_leucisculus_-_Yung-Lun_Lin_-_585167828.jpeg/960px-Hemiculter_leucisculus_-_Yung-Lun_Lin_-_585167828.jpeg" alt="Mương"></div>
+<figcaption><span class="badge">Đề xuất</span> 
+<b>Yung-Lun Lin</b> · <a href="https://creativecommons.org/licenses/by/4.0">CC BY 4.0</a> · 2048×1365 · đầu phải<br>
+Trong khay chụp ảnh có thước cm, đủ thân, sắc. Có phản chiếu kính nhẹ.<br><a href="https://commons.wikimedia.org/wiki/File:Hemiculter_leucisculus_-_Yung-Lun_Lin_-_585167828.jpeg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/8/8b/Hemiculter_leucisculus_-_Yung-Lun_Lin_-_585167828.jpeg">File gốc</a></figcaption></figure><figure class="cand">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/Hemiculter_leucisculus_Taijiang_National_Park.jpg/960px-Hemiculter_leucisculus_Taijiang_National_Park.jpg" alt="Mương"></div>
+<figcaption><span class="badge sa">BY-SA</span> 
+<b>Tiouraren (Y.-C. Tsai)</b> · <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a> · 1472×499 · đầu phải<br>
+Nền đen studio, đủ thân, rất dễ tách nền.<br><a href="https://commons.wikimedia.org/wiki/File:Hemiculter_leucisculus_Taijiang_National_Park.jpg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/1/19/Hemiculter_leucisculus_Taijiang_National_Park.jpg">File gốc</a></figcaption></figure><figure class="cand">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/%D0%92%D0%BE%D1%81%D1%82%D1%80%D0%BE%D0%B1%D1%80%D1%8E%D1%88%D0%BA%D0%B8%2C_%D0%BF%D0%BE%D0%B9%D0%BC%D0%B0%D0%BD%D0%BD%D1%8B%D0%B5_%D0%B2_%D0%90%D0%BC%D1%83%D1%80%D0%B5.JPG/960px-%D0%92%D0%BE%D1%81%D1%82%D1%80%D0%BE%D0%B1%D1%80%D1%8E%D1%88%D0%BA%D0%B8%2C_%D0%BF%D0%BE%D0%B9%D0%BC%D0%B0%D0%BD%D0%BD%D1%8B%D0%B5_%D0%B2_%D0%90%D0%BC%D1%83%D1%80%D0%B5.JPG" alt="Mương"></div>
+<figcaption><span class="badge sa">BY-SA</span> 
+<b>Andshel</b> · <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a> · 3648×2736 · đầu trái<br>
+Hai con vừa câu ở sông Amur trên đá, đủ thân.<br><a href="https://commons.wikimedia.org/wiki/File:%D0%92%D0%BE%D1%81%D1%82%D1%80%D0%BE%D0%B1%D1%80%D1%8E%D1%88%D0%BA%D0%B8,_%D0%BF%D0%BE%D0%B9%D0%BC%D0%B0%D0%BD%D0%BD%D1%8B%D0%B5_%D0%B2_%D0%90%D0%BC%D1%83%D1%80%D0%B5.JPG">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/b/b2/%D0%92%D0%BE%D1%81%D1%82%D1%80%D0%BE%D0%B1%D1%80%D1%8E%D1%88%D0%BA%D0%B8%2C_%D0%BF%D0%BE%D0%B9%D0%BC%D0%B0%D0%BD%D0%BD%D1%8B%D0%B5_%D0%B2_%D0%90%D0%BC%D1%83%D1%80%D0%B5.JPG">File gốc</a></figcaption></figure></div></section><section class="row"><header><h2>Rô đồng</h2><i>Anabas testudineus</i>
+<div class="sid">ro_dong</div><p></p></header><div class="cands"><figure class="cand rec">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/A_testudineus.jpg/960px-A_testudineus.jpg" alt="Rô đồng"></div>
+<figcaption><span class="badge">Đề xuất</span> 
+<b>Dr. M. Shahadat Hossain</b> · <a href="https://creativecommons.org/licenses/by/3.0">CC BY 3.0</a> · 1500×679 · đầu trái<br>
+Nền trắng, đủ thân, vây gai rõ, màu đẹp. Gần như ảnh tiêu bản sẵn.<br><a href="https://commons.wikimedia.org/wiki/File:A_testudineus.jpg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/1/11/A_testudineus.jpg">File gốc</a></figcaption></figure><figure class="cand">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/Anabas_testudineus_122907898.jpg/960px-Anabas_testudineus_122907898.jpg" alt="Rô đồng"></div>
+<figcaption>
+<b>Ameet Mandavia</b> · <a href="https://creativecommons.org/licenses/by/4.0">CC BY 4.0</a> · 2048×969 · đầu phải<br>
+Trên đá có thước kim loại, đủ thân.<br><a href="https://commons.wikimedia.org/wiki/File:Anabas_testudineus_122907898.jpg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/3/33/Anabas_testudineus_122907898.jpg">File gốc</a></figcaption></figure><figure class="cand">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Anabas_testudineus_climbing_perch.jpg/960px-Anabas_testudineus_climbing_perch.jpg" alt="Rô đồng"></div>
+<figcaption><span class="badge sa">BY-SA</span> 
+<b>Nayan j Nath</b> · <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a> · 2296×1292 · đầu phải<br>
+Nền sáng, đủ thân, màu vàng xanh.<br><a href="https://commons.wikimedia.org/wiki/File:Anabas_testudineus_climbing_perch.jpg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/b/b7/Anabas_testudineus_climbing_perch.jpg">File gốc</a></figcaption></figure></div></section><section class="row"><header><h2>Chày mắt đỏ</h2><i>Squaliobarbus curriculus</i>
+<div class="sid">chay_mat_do</div><p>Ít ảnh: chỉ 1 ảnh Commons (thuỷ cung) và 1 quan sát iNaturalist.</p></header><div class="cands"><figure class="cand">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Squaliobarbus_curriculus%2C_Seocheon.jpg/960px-Squaliobarbus_curriculus%2C_Seocheon.jpg" alt="Chày mắt đỏ"></div>
+<figcaption><span class="badge sa">BY-SA</span> 
+<b>Gaeho77</b> · <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a> · 4160×2340 · đầu phải<br>
+Trong hồ kính thuỷ cung Hàn Quốc, đủ thân, mắt đỏ rõ. Nền đá sỏi khó tách.<br><a href="https://commons.wikimedia.org/wiki/File:Squaliobarbus_curriculus,_Seocheon.jpg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/b/ba/Squaliobarbus_curriculus%2C_Seocheon.jpg">File gốc</a></figcaption></figure><figure class="cand rec">
+<div class="img"><img src="https://inaturalist-open-data.s3.amazonaws.com/photos/650804128/large.jpg" alt="Chày mắt đỏ"></div>
+<figcaption><span class="badge">Đề xuất</span> 
+<b>ex16forlife (iNaturalist), không giữ bản quyền</b> · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a> · 1536×2048 · đầu lên trên (khung dọc)<br>
+Chụp ở Phú Thọ, Việt Nam: cá vừa câu trên sàn gỗ, đủ thân, chụp dọc nên phải xoay 90°. File gốc 1536×2048 (bản đã tải 768×1024).<br><a href="https://www.inaturalist.org/observations/356857878">Trang nguồn</a> · <a href="https://inaturalist-open-data.s3.amazonaws.com/photos/650804128/original.jpg">File gốc</a></figcaption></figure></div></section><section class="row"><header><h2>Ngạnh</h2><i>Cranoglanis henrici</i>
+<div class="sid">nganh</div><p>Ít ảnh, nhận dạng chỉ đến chi Cranoglanis. Không có ảnh C. henrici giấy phép mở.</p></header><div class="cands"><figure class="cand rec">
+<div class="img"><img src="https://inaturalist-open-data.s3.amazonaws.com/photos/650717101/large.jpg" alt="Ngạnh"></div>
+<figcaption><span class="badge">Đề xuất</span> 
+<b>ex16forlife (iNaturalist), không giữ bản quyền</b> · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a> · 2048×1536 · đầu trái<br>
+Cá ngạnh trên lòng bàn tay, đủ thân, râu dài rõ. Chụp ở Hoà Bình, Việt Nam; nhận dạng research grade nhưng chỉ đến chi Cranoglanis (miền Bắc VN có C. henrici). Tay che một phần bụng.<br><a href="https://www.inaturalist.org/observations/356810297">Trang nguồn</a> · <a href="https://inaturalist-open-data.s3.amazonaws.com/photos/650717101/original.jpg">File gốc</a></figcaption></figure><figure class="cand">
+<div class="img"><img src="https://inaturalist-open-data.s3.amazonaws.com/photos/650717180/large.jpg" alt="Ngạnh"></div>
+<figcaption>
+<b>ex16forlife (iNaturalist), không giữ bản quyền</b> · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a> · 2048×1536 · đầu trái<br>
+Cùng con cá, tay cầm đuôi, thân thẳng hơn.<br><a href="https://www.inaturalist.org/observations/356810297">Trang nguồn</a> · <a href="https://inaturalist-open-data.s3.amazonaws.com/photos/650717180/original.jpg">File gốc</a></figcaption></figure></div></section><section class="row"><header><h2>Lăng</h2><i>Hemibagrus sp.</i>
+<div class="sid">lang</div><p>Không có ảnh H. wyckioides đẹp; các ứng viên là H. capitulum / nemurus / planiceps. Cả ba đều CC BY-SA.</p></header><div class="cands"><figure class="cand rec">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Hemib_capit_100614-3501_awr.JPG/960px-Hemib_capit_100614-3501_awr.JPG" alt="Lăng"></div>
+<figcaption><span class="badge">Đề xuất</span> <span class="badge sa">BY-SA</span> 
+<b>Wibowo Djatmiko (Wie146)</b> · <a href="https://creativecommons.org/licenses/by-sa/3.0">CC BY-SA 3.0</a> · 2500×1373 · đầu phải<br>
+Hemibagrus capitulum vừa câu trên ván gỗ có thước, đủ thân, vây lưng dựng, rất rõ.<br><a href="https://commons.wikimedia.org/wiki/File:Hemib_capit_100614-3501_awr.JPG">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/3/32/Hemib_capit_100614-3501_awr.JPG">File gốc</a></figcaption></figure><figure class="cand">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Hemib_nemur_171208-DSC0004_chd.JPG/960px-Hemib_nemur_171208-DSC0004_chd.JPG" alt="Lăng"></div>
+<figcaption><span class="badge sa">BY-SA</span> 
+<b>Wibowo Djatmiko (Wie146)</b> · <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a> · 3000×1500 · đầu phải<br>
+Hemibagrus nemurus (lăng vàng) cầm tay trên nền đen; tay che một phần thân.<br><a href="https://commons.wikimedia.org/wiki/File:Hemib_nemur_171208-DSC0004_chd.JPG">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/3/37/Hemib_nemur_171208-DSC0004_chd.JPG">File gốc</a></figcaption></figure><figure class="cand">
+<div class="img"><img src="https://inaturalist-open-data.s3.amazonaws.com/photos/453422751/large.jpeg" alt="Lăng"></div>
+<figcaption><span class="badge sa">BY-SA</span> 
+<b>(c) Seno Nur Rohman, some rights reserved (CC BY-SA)</b> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · 1827×999 · đầu phải<br>
+Hemibagrus planiceps trên nền vải vàng, đủ thân.<br><a href="https://www.inaturalist.org/observations/253251732">Trang nguồn</a> · <a href="https://inaturalist-open-data.s3.amazonaws.com/photos/453422751/original.jpeg">File gốc</a></figcaption></figure></div></section><section class="row"><header><h2>Trắm đen</h2><i>Mylopharyngodon piceus</i>
+<div class="sid">tram_den</div><p>Ảnh nền trắng đều là cá con; cá trưởng thành chỉ có ảnh dưới nước.</p></header><div class="cands"><figure class="cand rec">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/Juvenile_black_carp.jpg/960px-Juvenile_black_carp.jpg" alt="Trắm đen"></div>
+<figcaption><span class="badge">Đề xuất</span> 
+<b>Columbia Environmental Research Center</b> · <a href="https://creativecommons.org/publicdomain/mark/1.0/">Public domain</a> · 6016×4016 · đầu trái<br>
+USGS, cá con trên nền trắng có thước, đủ thân, màu đen đặc trưng.<br><a href="https://commons.wikimedia.org/wiki/File:Juvenile_black_carp.jpg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/5/55/Juvenile_black_carp.jpg">File gốc</a></figcaption></figure><figure class="cand">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/Schwarzer_Amur_%28Mylopharyngodon_piceus%29%2C_juvenile.jpg/960px-Schwarzer_Amur_%28Mylopharyngodon_piceus%29%2C_juvenile.jpg" alt="Trắm đen"></div>
+<figcaption>
+<b>USFWS Fish and Aquatic Conservation</b> · <a href="https://creativecommons.org/publicdomain/mark/1.0/">Public domain</a> · 7807×4456 · đầu trái<br>
+USFWS, cá con nền trắng studio; màu nhạt, dễ nhầm với trắm cỏ.<br><a href="https://commons.wikimedia.org/wiki/File:Schwarzer_Amur_(Mylopharyngodon_piceus),_juvenile.jpg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/8/8a/Schwarzer_Amur_%28Mylopharyngodon_piceus%29%2C_juvenile.jpg">File gốc</a></figcaption></figure><figure class="cand">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Black_carp_adult.png/960px-Black_carp_adult.png" alt="Trắm đen"></div>
+<figcaption>
+<b>Ryan Hagerty/USFWS</b> · <a href="https://creativecommons.org/publicdomain/mark/1.0/">Public domain</a> · 1196×791 · đầu phải<br>
+USFWS, cá trưởng thành chụp dưới nước (bể), nền nước xanh nhạt; thân đủ.<br><a href="https://commons.wikimedia.org/wiki/File:Black_carp_adult.png">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/8/84/Black_carp_adult.png">File gốc</a></figcaption></figure></div></section><section class="row"><header><h2>Mè trắng</h2><i>Hypophthalmichthys molitrix</i>
+<div class="sid">me_trang</div><p></p></header><div class="cands"><figure class="cand rec">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Silver_Carp_Adult_%28Hypophthalmichthys_molitrix%29.jpg/960px-Silver_Carp_Adult_%28Hypophthalmichthys_molitrix%29.jpg" alt="Mè trắng"></div>
+<figcaption><span class="badge">Đề xuất</span> 
+<b>USFWS Mountain-Prairie</b> · <a href="https://creativecommons.org/publicdomain/mark/1.0/">Public domain</a> · 6075×2162 · đầu trái<br>
+USFWS &quot;Silver Carp Adult&quot;, nền trắng studio, đủ thân, rất sắc.<br><a href="https://commons.wikimedia.org/wiki/File:Silver_Carp_Adult_(Hypophthalmichthys_molitrix).jpg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/1/11/Silver_Carp_Adult_%28Hypophthalmichthys_molitrix%29.jpg">File gốc</a></figcaption></figure><figure class="cand">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Silver_Carp_Adult_%28Hypophthalmichthys_molitrix%29_%2852209470058%29.jpg/960px-Silver_Carp_Adult_%28Hypophthalmichthys_molitrix%29_%2852209470058%29.jpg" alt="Mè trắng"></div>
+<figcaption>
+<b>USFWS Mountain Prairie</b> · <a href="https://creativecommons.org/publicdomain/mark/1.0/">Public domain</a> · 5911×2894 · đầu trái<br>
+USFWS cá trưởng thành, nền trắng, cùng loạt ảnh.<br><a href="https://commons.wikimedia.org/wiki/File:Silver_Carp_Adult_(Hypophthalmichthys_molitrix)_(52209470058).jpg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/8/80/Silver_Carp_Adult_%28Hypophthalmichthys_molitrix%29_%2852209470058%29.jpg">File gốc</a></figcaption></figure><figure class="cand">
+<div class="img"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Hypophthalmichthys_molitrix_%282%29.jpg/960px-Hypophthalmichthys_molitrix_%282%29.jpg" alt="Mè trắng"></div>
+<figcaption>
+<b>Dezidor</b> · <a href="https://creativecommons.org/licenses/by/3.0">CC BY 3.0</a> · 4416×3312 · đầu trái<br>
+Trên tuyết có thước dây, đủ thân, cùng tác giả ảnh mè hoa #1.<br><a href="https://commons.wikimedia.org/wiki/File:Hypophthalmichthys_molitrix_(2).jpg">Trang nguồn</a> · <a href="https://upload.wikimedia.org/wikipedia/commons/a/a1/Hypophthalmichthys_molitrix_%282%29.jpg">File gốc</a></figcaption></figure></div></section>
+</body></html>

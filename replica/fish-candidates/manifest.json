@@ -1,0 +1,1065 @@
+{
+ "generated": "2026-12-01",
+ "note": "Kích thước width/height là của file gốc; file trong raw/ là bản thu nhỏ ~1280 px (iNaturalist: 1024 px).",
+ "license_policy": "Chỉ nhận CC0, Public domain, CC BY; CC BY-SA đánh dấu riêng. Loại NC, ND.",
+ "card_demo": [
+  "chep",
+  "ro_dong",
+  "me_trang"
+ ],
+ "species": [
+  {
+   "id": "ro_phi_den",
+   "name_vi": "Rô phi đen",
+   "scientific": "Oreochromis mossambicus",
+   "recommended": "ro_phi_den_1.jpg",
+   "summary_note": "",
+   "candidates": [
+    {
+     "species_id": "ro_phi_den",
+     "file": "ro_phi_den_1.jpg",
+     "local_file": "ro_phi_den_1.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Oreochromis_mossambica.jpg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/c/ce/Oreochromis_mossambica.jpg",
+     "thumb_url": "https://upload.wikimedia.org/wikipedia/commons/c/ce/Oreochromis_mossambica.jpg",
+     "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/c/ce/Oreochromis_mossambica.jpg",
+     "author": "Nilesh Heda",
+     "license": {
+      "code": "Public domain",
+      "url": "https://creativecommons.org/publicdomain/mark/1.0/"
+     },
+     "width": 824,
+     "height": 397,
+     "head_direction": "phải",
+     "notes": "Tiêu bản tươi đã tách nền sẵn (nền trắng), có vạch tỉ lệ 10,16 cm phải xoá. Sắc nét nhưng nhỏ (824 px).",
+     "id_check": "Oreochromis mossambicus",
+     "recommended": true
+    },
+    {
+     "species_id": "ro_phi_den",
+     "file": "ro_phi_den_2.png",
+     "local_file": "ro_phi_den_2.png",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Mossambicus_tilapia.png",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/c/ca/Mossambicus_tilapia.png",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/Mossambicus_tilapia.png/960px-Mossambicus_tilapia.png",
+     "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/c/ca/Mossambicus_tilapia.png",
+     "author": "Yeamin S Riyadh",
+     "license": {
+      "code": "CC BY-SA 4.0",
+      "url": "https://creativecommons.org/licenses/by-sa/4.0"
+     },
+     "width": 1235,
+     "height": 1080,
+     "head_direction": "trái",
+     "notes": "Nền trắng, cá tươi, đủ thân. Hơi chụp chéo, ánh sáng phẳng.",
+     "id_check": "Oreochromis mossambicus",
+     "recommended": false
+    },
+    {
+     "species_id": "ro_phi_den",
+     "file": "ro_phi_den_3.jpg",
+     "local_file": "ro_phi_den_3.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Tilapia_mossambica_Pune.JPG",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/2/20/Tilapia_mossambica_Pune.JPG",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/20/Tilapia_mossambica_Pune.JPG/960px-Tilapia_mossambica_Pune.JPG",
+     "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/2/20/Tilapia_mossambica_Pune.JPG",
+     "author": "AshLin",
+     "license": {
+      "code": "CC BY-SA 3.0",
+      "url": "https://creativecommons.org/licenses/by-sa/3.0"
+     },
+     "width": 1024,
+     "height": 683,
+     "head_direction": "trái",
+     "notes": "Cá vừa câu nằm trên cỏ, màu đen đặc trưng con đực. Nền cỏ khó tách hơn; 1024 px.",
+     "id_check": "Oreochromis mossambicus",
+     "recommended": false
+    }
+   ],
+   "demo_length_cm": 40
+  },
+  {
+   "id": "dieu_hong",
+   "name_vi": "Điêu hồng",
+   "scientific": "Oreochromis sp. (dòng rô phi đỏ lai)",
+   "recommended": "dieu_hong_1.jpg",
+   "summary_note": "Rô phi đỏ lai không có tên khoa học riêng; ảnh 1 là pla thapthim (Thái), 2-3 chụp ở Việt Nam.",
+   "candidates": [
+    {
+     "species_id": "dieu_hong",
+     "file": "dieu_hong_1.jpg",
+     "local_file": "dieu_hong_1.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Pla_thapthim.jpg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/3/39/Pla_thapthim.jpg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/Pla_thapthim.jpg/960px-Pla_thapthim.jpg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/Pla_thapthim.jpg/1280px-Pla_thapthim.jpg",
+     "author": "Takeaway",
+     "license": {
+      "code": "CC BY-SA 3.0",
+      "url": "https://creativecommons.org/licenses/by-sa/3.0"
+     },
+     "width": 1920,
+     "height": 1254,
+     "head_direction": "trái",
+     "notes": "Rô phi đỏ (pla thapthim, Thái) nằm trên ván gỗ tối, đủ thân, màu hồng đặc trưng. Nền tối tương phản tốt, dễ tách.",
+     "id_check": "Oreochromis niloticus",
+     "recommended": true
+    },
+    {
+     "species_id": "dieu_hong",
+     "file": "dieu_hong_2.jpg",
+     "local_file": "dieu_hong_2.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:C%C3%A1_%C4%91%C3%B4ng_l%E1%BA%A1nh_l%C3%A0m_s%E1%BA%B5n_%E1%BB%9F_Si%C3%AAu_th%E1%BB%8B_BigC_th7n2022_(c%C3%A1_di%C3%AAu_h%E1%BB%93ng_nguy%C3%AAn_con).jpg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/2/2c/C%C3%A1_%C4%91%C3%B4ng_l%E1%BA%A1nh_l%C3%A0m_s%E1%BA%B5n_%E1%BB%9F_Si%C3%AAu_th%E1%BB%8B_BigC_th7n2022_%28c%C3%A1_di%C3%AAu_h%E1%BB%93ng_nguy%C3%AAn_con%29.jpg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/C%C3%A1_%C4%91%C3%B4ng_l%E1%BA%A1nh_l%C3%A0m_s%E1%BA%B5n_%E1%BB%9F_Si%C3%AAu_th%E1%BB%8B_BigC_th7n2022_%28c%C3%A1_di%C3%AAu_h%E1%BB%93ng_nguy%C3%AAn_con%29.jpg/960px-C%C3%A1_%C4%91%C3%B4ng_l%E1%BA%A1nh_l%C3%A0m_s%E1%BA%B5n_%E1%BB%9F_Si%C3%AAu_th%E1%BB%8B_BigC_th7n2022_%28c%C3%A1_di%C3%AAu_h%E1%BB%93ng_nguy%C3%AAn_con%29.jpg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/C%C3%A1_%C4%91%C3%B4ng_l%E1%BA%A1nh_l%C3%A0m_s%E1%BA%B5n_%E1%BB%9F_Si%C3%AAu_th%E1%BB%8B_BigC_th7n2022_%28c%C3%A1_di%C3%AAu_h%E1%BB%93ng_nguy%C3%AAn_con%29.jpg/1280px-C%C3%A1_%C4%91%C3%B4ng_l%E1%BA%A1nh_l%C3%A0m_s%E1%BA%B5n_%E1%BB%9F_Si%C3%AAu_th%E1%BB%8B_BigC_th7n2022_%28c%C3%A1_di%C3%AAu_h%E1%BB%93ng_nguy%C3%AAn_con%29.jpg",
+     "author": "Phương Huy",
+     "license": {
+      "code": "CC0",
+      "url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+     },
+     "width": 3545,
+     "height": 3024,
+     "head_direction": "phải",
+     "notes": "Ảnh chụp ở Việt Nam: cá điêu hồng làm sẵn trên đá lạnh ở siêu thị (đã mổ mang). Đủ thân nhưng nhìn rõ là cá đã sơ chế.",
+     "id_check": "",
+     "recommended": false
+    },
+    {
+     "species_id": "dieu_hong",
+     "file": "dieu_hong_3.jpg",
+     "local_file": "dieu_hong_3.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:C%C3%A1_di%C3%AAu_h%E1%BB%93ng_s%E1%BB%91ng_%E1%BB%9F_ST,_ng29th9n2023_(1).jpg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/d/d2/C%C3%A1_di%C3%AAu_h%E1%BB%93ng_s%E1%BB%91ng_%E1%BB%9F_ST%2C_ng29th9n2023_%281%29.jpg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/C%C3%A1_di%C3%AAu_h%E1%BB%93ng_s%E1%BB%91ng_%E1%BB%9F_ST%2C_ng29th9n2023_%281%29.jpg/960px-C%C3%A1_di%C3%AAu_h%E1%BB%93ng_s%E1%BB%91ng_%E1%BB%9F_ST%2C_ng29th9n2023_%281%29.jpg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/C%C3%A1_di%C3%AAu_h%E1%BB%93ng_s%E1%BB%91ng_%E1%BB%9F_ST%2C_ng29th9n2023_%281%29.jpg/1280px-C%C3%A1_di%C3%AAu_h%E1%BB%93ng_s%E1%BB%91ng_%E1%BB%9F_ST%2C_ng29th9n2023_%281%29.jpg",
+     "author": "Phương Huy",
+     "license": {
+      "code": "CC0",
+      "url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+     },
+     "width": 3024,
+     "height": 3798,
+     "head_direction": "phải",
+     "notes": "Cá điêu hồng sống trong bể siêu thị ở Việt Nam, hai con, khung dọc. Chỉ để tham khảo màu.",
+     "id_check": "",
+     "recommended": false
+    }
+   ],
+   "demo_length_cm": 40
+  },
+  {
+   "id": "chep",
+   "name_vi": "Chép",
+   "scientific": "Cyprinus carpio",
+   "recommended": "chep_1.jpg",
+   "summary_note": "",
+   "candidates": [
+    {
+     "species_id": "chep",
+     "file": "chep_1.jpg",
+     "local_file": "chep_1.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Common_Carp_(Cyprinus_carpio)_(51022534501).jpg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/6/60/Common_Carp_%28Cyprinus_carpio%29_%2851022534501%29.jpg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Common_Carp_%28Cyprinus_carpio%29_%2851022534501%29.jpg/960px-Common_Carp_%28Cyprinus_carpio%29_%2851022534501%29.jpg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Common_Carp_%28Cyprinus_carpio%29_%2851022534501%29.jpg/1280px-Common_Carp_%28Cyprinus_carpio%29_%2851022534501%29.jpg",
+     "author": "USFWS Mountain Prairie",
+     "license": {
+      "code": "Public domain",
+      "url": "https://creativecommons.org/publicdomain/mark/1.0/"
+     },
+     "width": 5254,
+     "height": 2627,
+     "head_direction": "trái",
+     "notes": "USFWS, nền trắng studio, đủ thân, rất sắc (gốc 5254 px). Gần như ảnh tiêu bản sẵn.",
+     "id_check": "Cyprinus carpio",
+     "recommended": true
+    },
+    {
+     "species_id": "chep",
+     "file": "chep_3.jpeg",
+     "local_file": "chep_3.jpeg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Cyprinus_carpio.jpeg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/9/9b/Cyprinus_carpio.jpeg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/Cyprinus_carpio.jpeg/960px-Cyprinus_carpio.jpeg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/Cyprinus_carpio.jpeg/1280px-Cyprinus_carpio.jpeg",
+     "author": "Dezidor",
+     "license": {
+      "code": "CC BY-SA 3.0",
+      "url": "http://creativecommons.org/licenses/by-sa/3.0/"
+     },
+     "width": 2816,
+     "height": 2112,
+     "head_direction": "phải",
+     "notes": "Cá vừa câu nằm trên cỏ, đủ thân, sáng tốt. Nền cỏ khó tách hơn.",
+     "id_check": "",
+     "recommended": false
+    }
+   ],
+   "demo_length_cm": 60
+  },
+  {
+   "id": "diec",
+   "name_vi": "Diếc",
+   "scientific": "Carassius auratus",
+   "recommended": "diec_1.png",
+   "summary_note": "Ảnh đề xuất mô tả gốc ghi là goldfish nhưng là dạng hoang dã màu bạc.",
+   "candidates": [
+    {
+     "species_id": "diec",
+     "file": "diec_1.png",
+     "local_file": "diec_1.png",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Carassius_auratus_2.png",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/e/ea/Carassius_auratus_2.png",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/Carassius_auratus_2.png/960px-Carassius_auratus_2.png",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/Carassius_auratus_2.png/1280px-Carassius_auratus_2.png",
+     "author": "Original: Ffish.asia (Derivative work: Ellicrum)",
+     "license": {
+      "code": "CC BY-SA 4.0",
+      "url": "https://creativecommons.org/licenses/by-sa/4.0"
+     },
+     "width": 3149,
+     "height": 2286,
+     "head_direction": "trái",
+     "notes": "Nền trong suốt (đã tách nền), dạng hoang dã màu bạc, không phải cá vàng cảnh. Mô tả gốc ghi \"Goldfish\" nhưng hình là dạng diếc tự nhiên (ảnh gốc của Ffish.asia).",
+     "id_check": "Carassius auratus",
+     "recommended": true
+    },
+    {
+     "species_id": "diec",
+     "file": "diec_2.jpg",
+     "local_file": "diec_2.jpg",
+     "source": "iNaturalist",
+     "page_url": "https://www.inaturalist.org/observations/314624616",
+     "file_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/568272158/original.jpg",
+     "thumb_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/568272158/large.jpg",
+     "downloaded_from": "https://inaturalist-open-data.s3.amazonaws.com/photos/568272158/large.jpg",
+     "author": "(c) Roman, some rights reserved (CC BY)",
+     "license": {
+      "code": "CC BY 4.0",
+      "url": "https://creativecommons.org/licenses/by/4.0/"
+     },
+     "width": 1200,
+     "height": 800,
+     "head_direction": "phải",
+     "notes": "Cá vừa câu trên cỏ khô, đủ thân. Nhận dạng iNaturalist là Carassius gibelio (diếc Phổ), loài rất gần, khó phân biệt bằng mắt.",
+     "id_check": "Carassius gibelio",
+     "recommended": false
+    },
+    {
+     "species_id": "diec",
+     "file": "diec_3.jpg",
+     "local_file": "diec_3.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Carassius_auratus_grandoculis2.jpg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/3/3e/Carassius_auratus_grandoculis2.jpg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/Carassius_auratus_grandoculis2.jpg/960px-Carassius_auratus_grandoculis2.jpg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/Carassius_auratus_grandoculis2.jpg/1280px-Carassius_auratus_grandoculis2.jpg",
+     "author": "KENPEI",
+     "license": {
+      "code": "CC BY-SA 3.0",
+      "url": "http://creativecommons.org/licenses/by-sa/3.0/"
+     },
+     "width": 1389,
+     "height": 986,
+     "head_direction": "phải",
+     "notes": "C. auratus grandoculis trong hồ kính thuỷ cung, hơi mờ. Chỉ dự phòng.",
+     "id_check": "Carassius auratus grandoculis",
+     "recommended": false
+    }
+   ],
+   "demo_length_cm": 40
+  },
+  {
+   "id": "tram_co",
+   "name_vi": "Trắm cỏ",
+   "scientific": "Ctenopharyngodon idella",
+   "recommended": "tram_co_2.jpg",
+   "summary_note": "",
+   "candidates": [
+    {
+     "species_id": "tram_co",
+     "file": "tram_co_1.jpg",
+     "local_file": "tram_co_1.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Grass_Carp_(Ctenopharyngodon_idella)_(52209716029).jpg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/f/f2/Grass_Carp_%28Ctenopharyngodon_idella%29_%2852209716029%29.jpg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/Grass_Carp_%28Ctenopharyngodon_idella%29_%2852209716029%29.jpg/960px-Grass_Carp_%28Ctenopharyngodon_idella%29_%2852209716029%29.jpg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/Grass_Carp_%28Ctenopharyngodon_idella%29_%2852209716029%29.jpg/1280px-Grass_Carp_%28Ctenopharyngodon_idella%29_%2852209716029%29.jpg",
+     "author": "USFWS Mountain Prairie",
+     "license": {
+      "code": "Public domain",
+      "url": "https://creativecommons.org/publicdomain/mark/1.0/"
+     },
+     "width": 6945,
+     "height": 2017,
+     "head_direction": "phải",
+     "notes": "USFWS, nền trắng studio, đủ thân, rất dài (gốc 6945 px).",
+     "id_check": "Ctenopharyngodon idella",
+     "recommended": false
+    },
+    {
+     "species_id": "tram_co",
+     "file": "tram_co_2.jpg",
+     "local_file": "tram_co_2.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Grass_Carp_(Ctenopharyngodon_idella)_(52209715989).jpg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/9/97/Grass_Carp_%28Ctenopharyngodon_idella%29_%2852209715989%29.jpg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/Grass_Carp_%28Ctenopharyngodon_idella%29_%2852209715989%29.jpg/960px-Grass_Carp_%28Ctenopharyngodon_idella%29_%2852209715989%29.jpg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/Grass_Carp_%28Ctenopharyngodon_idella%29_%2852209715989%29.jpg/1280px-Grass_Carp_%28Ctenopharyngodon_idella%29_%2852209715989%29.jpg",
+     "author": "USFWS Mountain Prairie",
+     "license": {
+      "code": "Public domain",
+      "url": "https://creativecommons.org/publicdomain/mark/1.0/"
+     },
+     "width": 5721,
+     "height": 2464,
+     "head_direction": "phải",
+     "notes": "USFWS \"grass carp portrait\", nền trắng, đủ vây, màu tự nhiên.",
+     "id_check": "Ctenopharyngodon idella",
+     "recommended": true
+    },
+    {
+     "species_id": "tram_co",
+     "file": "tram_co_3.png",
+     "local_file": "tram_co_3.png",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Ctenopharyngodon_idella.png",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/b/b8/Ctenopharyngodon_idella.png",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Ctenopharyngodon_idella.png/960px-Ctenopharyngodon_idella.png",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Ctenopharyngodon_idella.png/1280px-Ctenopharyngodon_idella.png",
+     "author": "Original: OptimusPrimeBot (Derivative work: Ellicrum)",
+     "license": {
+      "code": "CC BY-SA 4.0",
+      "url": "https://creativecommons.org/licenses/by-sa/4.0"
+     },
+     "width": 3642,
+     "height": 2673,
+     "head_direction": "phải",
+     "notes": "Nền trong suốt sẵn, đủ thân, cá nhỏ hơn.",
+     "id_check": "Ctenopharyngodon idella",
+     "recommended": false
+    }
+   ],
+   "demo_length_cm": 40
+  },
+  {
+   "id": "me_hoa",
+   "name_vi": "Mè hoa",
+   "scientific": "Hypophthalmichthys nobilis",
+   "recommended": "me_hoa_1.jpg",
+   "summary_note": "",
+   "candidates": [
+    {
+     "species_id": "me_hoa",
+     "file": "me_hoa_1.jpg",
+     "local_file": "me_hoa_1.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Aristichthys_nobilis.jpg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/0/0d/Aristichthys_nobilis.jpg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/Aristichthys_nobilis.jpg/960px-Aristichthys_nobilis.jpg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/Aristichthys_nobilis.jpg/1280px-Aristichthys_nobilis.jpg",
+     "author": "Dezidor",
+     "license": {
+      "code": "CC BY 3.0",
+      "url": "https://creativecommons.org/licenses/by/3.0"
+     },
+     "width": 3865,
+     "height": 2576,
+     "head_direction": "trái",
+     "notes": "Cá trưởng thành trên tuyết có thước dây, nền trắng gần như tách sẵn, đủ thân.",
+     "id_check": "Hypophthalmichthys nobilis",
+     "recommended": true
+    },
+    {
+     "species_id": "me_hoa",
+     "file": "me_hoa_2.jpg",
+     "local_file": "me_hoa_2.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Bighead_carp_(March_2012).jpg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/f/ff/Bighead_carp_%28March_2012%29.jpg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Bighead_carp_%28March_2012%29.jpg/960px-Bighead_carp_%28March_2012%29.jpg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Bighead_carp_%28March_2012%29.jpg/1280px-Bighead_carp_%28March_2012%29.jpg",
+     "author": "Invasive Carp Regional Coordinating Committee",
+     "license": {
+      "code": "CC BY 2.0",
+      "url": "https://creativecommons.org/licenses/by/2.0"
+     },
+     "width": 4608,
+     "height": 3072,
+     "head_direction": "phải",
+     "notes": "Cá trưởng thành trên sàn gỗ, đủ thân, ánh sáng dịu.",
+     "id_check": "Hypophthalmichthys nobilis",
+     "recommended": false
+    },
+    {
+     "species_id": "me_hoa",
+     "file": "me_hoa_3.jpg",
+     "local_file": "me_hoa_3.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Bighead_Carp_Juvenile_(Hypophthalmichthys_nobilis)_(1)_(51222514651).jpg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/4/41/Bighead_Carp_Juvenile_%28Hypophthalmichthys_nobilis%29_%281%29_%2851222514651%29.jpg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Bighead_Carp_Juvenile_%28Hypophthalmichthys_nobilis%29_%281%29_%2851222514651%29.jpg/960px-Bighead_Carp_Juvenile_%28Hypophthalmichthys_nobilis%29_%281%29_%2851222514651%29.jpg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Bighead_Carp_Juvenile_%28Hypophthalmichthys_nobilis%29_%281%29_%2851222514651%29.jpg/1280px-Bighead_Carp_Juvenile_%28Hypophthalmichthys_nobilis%29_%281%29_%2851222514651%29.jpg",
+     "author": "USFWS Mountain Prairie",
+     "license": {
+      "code": "Public domain",
+      "url": "https://creativecommons.org/publicdomain/mark/1.0/"
+     },
+     "width": 5206,
+     "height": 2519,
+     "head_direction": "phải",
+     "notes": "USFWS nền trắng studio nhưng là cá con (đầu to, thân ngắn hơn cá lớn).",
+     "id_check": "Hypophthalmichthys nobilis",
+     "recommended": false
+    }
+   ],
+   "demo_length_cm": 40
+  },
+  {
+   "id": "troi",
+   "name_vi": "Trôi",
+   "scientific": "Cirrhinus molitorella",
+   "recommended": "troi_2.jpg",
+   "summary_note": "THIẾU: không có ảnh Cirrhinus molitorella ngoài nước, đủ thân, giấy phép mở. Đề xuất tạm ảnh bể chợ; cần tìm thêm (hoặc tự chụp).",
+   "candidates": [
+    {
+     "species_id": "troi",
+     "file": "troi_1.jpg",
+     "local_file": "troi_1.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:HK_SKD_%E5%B0%87%E8%BB%8D%E6%BE%B3_TKO_%E5%AF%B6%E7%90%B3_Po_Lam_Estate_Place_Market_May_2021_SS2_36.jpg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/8/80/HK_SKD_%E5%B0%87%E8%BB%8D%E6%BE%B3_TKO_%E5%AF%B6%E7%90%B3_Po_Lam_Estate_Place_Market_May_2021_SS2_36.jpg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/HK_SKD_%E5%B0%87%E8%BB%8D%E6%BE%B3_TKO_%E5%AF%B6%E7%90%B3_Po_Lam_Estate_Place_Market_May_2021_SS2_36.jpg/960px-HK_SKD_%E5%B0%87%E8%BB%8D%E6%BE%B3_TKO_%E5%AF%B6%E7%90%B3_Po_Lam_Estate_Place_Market_May_2021_SS2_36.jpg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/HK_SKD_%E5%B0%87%E8%BB%8D%E6%BE%B3_TKO_%E5%AF%B6%E7%90%B3_Po_Lam_Estate_Place_Market_May_2021_SS2_36.jpg/1280px-HK_SKD_%E5%B0%87%E8%BB%8D%E6%BE%B3_TKO_%E5%AF%B6%E7%90%B3_Po_Lam_Estate_Place_Market_May_2021_SS2_36.jpg",
+     "author": "Pos Lam Wrowury Uemkpoa",
+     "license": {
+      "code": "CC BY-SA 4.0",
+      "url": "https://creativecommons.org/licenses/by-sa/4.0"
+     },
+     "width": 4128,
+     "height": 3096,
+     "head_direction": "phải",
+     "notes": "Cá trôi (鯪魚) trong bể kính chợ Hồng Kông, hai con chồng nhau, có phản chiếu kính. Chất lượng kém cho thẻ tiêu bản.",
+     "id_check": "Cirrhinus molitorella",
+     "recommended": false
+    },
+    {
+     "species_id": "troi",
+     "file": "troi_2.jpg",
+     "local_file": "troi_2.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:HK_SKD_%E5%B0%87%E8%BB%8D%E6%BE%B3_TKO_%E5%AF%B6%E7%90%B3_Po_Lam_Estate_Place_Market_May_2021_SS2_37.jpg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/1/19/HK_SKD_%E5%B0%87%E8%BB%8D%E6%BE%B3_TKO_%E5%AF%B6%E7%90%B3_Po_Lam_Estate_Place_Market_May_2021_SS2_37.jpg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/HK_SKD_%E5%B0%87%E8%BB%8D%E6%BE%B3_TKO_%E5%AF%B6%E7%90%B3_Po_Lam_Estate_Place_Market_May_2021_SS2_37.jpg/960px-HK_SKD_%E5%B0%87%E8%BB%8D%E6%BE%B3_TKO_%E5%AF%B6%E7%90%B3_Po_Lam_Estate_Place_Market_May_2021_SS2_37.jpg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/HK_SKD_%E5%B0%87%E8%BB%8D%E6%BE%B3_TKO_%E5%AF%B6%E7%90%B3_Po_Lam_Estate_Place_Market_May_2021_SS2_37.jpg/1280px-HK_SKD_%E5%B0%87%E8%BB%8D%E6%BE%B3_TKO_%E5%AF%B6%E7%90%B3_Po_Lam_Estate_Place_Market_May_2021_SS2_37.jpg",
+     "author": "Pos Lam Wrowury Uemkpoa",
+     "license": {
+      "code": "CC BY-SA 4.0",
+      "url": "https://creativecommons.org/licenses/by-sa/4.0"
+     },
+     "width": 4128,
+     "height": 3096,
+     "head_direction": "phải",
+     "notes": "Cùng bể chợ Hồng Kông, một con rõ hơn, vẫn qua kính.",
+     "id_check": "Carassius",
+     "recommended": true
+    },
+    {
+     "species_id": "troi",
+     "file": "troi_3.jpg",
+     "local_file": "troi_3.jpg",
+     "source": "iNaturalist",
+     "page_url": "https://www.inaturalist.org/observations/16994948",
+     "file_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/25696759/original.jpg",
+     "thumb_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/25696759/large.jpg",
+     "downloaded_from": "https://inaturalist-open-data.s3.amazonaws.com/photos/25696759/large.jpg",
+     "author": "(c) portioid, some rights reserved (CC BY)",
+     "license": {
+      "code": "CC BY 4.0",
+      "url": "https://creativecommons.org/licenses/by/4.0/"
+     },
+     "width": 2048,
+     "height": 1583,
+     "head_direction": "trái",
+     "notes": "Cá dưới nước suối, nhìn từ trên xuống, mờ. Chỉ để đối chiếu nhận dạng.",
+     "id_check": "Disymphia molitorella | research",
+     "recommended": false
+    },
+    {
+     "species_id": "troi",
+     "file": "troi_4.jpg",
+     "local_file": "troi_4.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Labeo_rohita.JPG",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/d/d1/Labeo_rohita.JPG",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/Labeo_rohita.JPG/960px-Labeo_rohita.JPG",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/Labeo_rohita.JPG/1280px-Labeo_rohita.JPG",
+     "author": "Khalid Mahmood",
+     "license": {
+      "code": "CC BY-SA 4.0",
+      "url": "https://creativecommons.org/licenses/by-sa/4.0"
+     },
+     "width": 2048,
+     "height": 1536,
+     "head_direction": "phải",
+     "notes": "KHÁC LOÀI: Labeo rohita (trôi Ấn Độ) trên khăn, đủ thân, rõ. Chỉ là phương án thay thế nếu chấp nhận dùng trôi Ấn.",
+     "id_check": "Labeo rohita",
+     "recommended": false
+    }
+   ],
+   "demo_length_cm": 40
+  },
+  {
+   "id": "chim_trang",
+   "name_vi": "Chim trắng",
+   "scientific": "Piaractus brachypomus",
+   "recommended": "chim_trang_1.jpg",
+   "summary_note": "",
+   "candidates": [
+    {
+     "species_id": "chim_trang",
+     "file": "chim_trang_1.jpg",
+     "local_file": "chim_trang_1.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Piaractus_brachypomus_208962529.jpg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/d/df/Piaractus_brachypomus_208962529.jpg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/Piaractus_brachypomus_208962529.jpg/960px-Piaractus_brachypomus_208962529.jpg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/Piaractus_brachypomus_208962529.jpg/1280px-Piaractus_brachypomus_208962529.jpg",
+     "author": "w_endo",
+     "license": {
+      "code": "CC0",
+      "url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+     },
+     "width": 2048,
+     "height": 1362,
+     "head_direction": "phải",
+     "notes": "Cá chim trắng nằm trên ván gỗ, bụng đỏ rõ, đủ thân, sáng tốt.",
+     "id_check": "Piaractus brachypomus",
+     "recommended": true
+    },
+    {
+     "species_id": "chim_trang",
+     "file": "chim_trang_2.jpg",
+     "local_file": "chim_trang_2.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Piaractus_brachypomus_567199717.jpg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/3/32/Piaractus_brachypomus_567199717.jpg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Piaractus_brachypomus_567199717.jpg/960px-Piaractus_brachypomus_567199717.jpg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Piaractus_brachypomus_567199717.jpg/1280px-Piaractus_brachypomus_567199717.jpg",
+     "author": "renjus box",
+     "license": {
+      "code": "CC BY 4.0",
+      "url": "https://creativecommons.org/licenses/by/4.0"
+     },
+     "width": 2048,
+     "height": 1388,
+     "head_direction": "phải",
+     "notes": "Cá trên gỗ, đủ thân, lớn, có chút vật khác lẫn ở góc.",
+     "id_check": "Piaractus brachypomus",
+     "recommended": false
+    },
+    {
+     "species_id": "chim_trang",
+     "file": "chim_trang_3.jpg",
+     "local_file": "chim_trang_3.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Piaractus.jpg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/6/6a/Piaractus.jpg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Piaractus.jpg/960px-Piaractus.jpg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Piaractus.jpg/1280px-Piaractus.jpg",
+     "author": "Jonathan (Jon) Armbruster",
+     "license": {
+      "code": "CC BY-SA 2.0",
+      "url": "https://creativecommons.org/licenses/by-sa/2.0"
+     },
+     "width": 3264,
+     "height": 2448,
+     "head_direction": "phải",
+     "notes": "Cá nhỏ trên khay nhựa xanh có bút chì làm tỉ lệ; nền đơn sắc dễ tách.",
+     "id_check": "Piaractus",
+     "recommended": false
+    }
+   ],
+   "demo_length_cm": 40
+  },
+  {
+   "id": "muong",
+   "name_vi": "Mương",
+   "scientific": "Hemiculter leucisculus",
+   "recommended": "muong_1.jpeg",
+   "summary_note": "",
+   "candidates": [
+    {
+     "species_id": "muong",
+     "file": "muong_1.jpeg",
+     "local_file": "muong_1.jpeg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Hemiculter_leucisculus_-_Yung-Lun_Lin_-_585167828.jpeg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/8/8b/Hemiculter_leucisculus_-_Yung-Lun_Lin_-_585167828.jpeg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/Hemiculter_leucisculus_-_Yung-Lun_Lin_-_585167828.jpeg/960px-Hemiculter_leucisculus_-_Yung-Lun_Lin_-_585167828.jpeg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/Hemiculter_leucisculus_-_Yung-Lun_Lin_-_585167828.jpeg/1280px-Hemiculter_leucisculus_-_Yung-Lun_Lin_-_585167828.jpeg",
+     "author": "Yung-Lun Lin",
+     "license": {
+      "code": "CC BY 4.0",
+      "url": "https://creativecommons.org/licenses/by/4.0"
+     },
+     "width": 2048,
+     "height": 1365,
+     "head_direction": "phải",
+     "notes": "Trong khay chụp ảnh có thước cm, đủ thân, sắc. Có phản chiếu kính nhẹ.",
+     "id_check": "Hemiculter leucisculus",
+     "recommended": true
+    },
+    {
+     "species_id": "muong",
+     "file": "muong_2.jpg",
+     "local_file": "muong_2.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Hemiculter_leucisculus_Taijiang_National_Park.jpg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/1/19/Hemiculter_leucisculus_Taijiang_National_Park.jpg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/Hemiculter_leucisculus_Taijiang_National_Park.jpg/960px-Hemiculter_leucisculus_Taijiang_National_Park.jpg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/Hemiculter_leucisculus_Taijiang_National_Park.jpg/1280px-Hemiculter_leucisculus_Taijiang_National_Park.jpg",
+     "author": "Tiouraren (Y.-C. Tsai)",
+     "license": {
+      "code": "CC BY-SA 4.0",
+      "url": "https://creativecommons.org/licenses/by-sa/4.0"
+     },
+     "width": 1472,
+     "height": 499,
+     "head_direction": "phải",
+     "notes": "Nền đen studio, đủ thân, rất dễ tách nền.",
+     "id_check": "Hemiculter",
+     "recommended": false
+    },
+    {
+     "species_id": "muong",
+     "file": "muong_3.jpg",
+     "local_file": "muong_3.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:%D0%92%D0%BE%D1%81%D1%82%D1%80%D0%BE%D0%B1%D1%80%D1%8E%D1%88%D0%BA%D0%B8,_%D0%BF%D0%BE%D0%B9%D0%BC%D0%B0%D0%BD%D0%BD%D1%8B%D0%B5_%D0%B2_%D0%90%D0%BC%D1%83%D1%80%D0%B5.JPG",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/b/b2/%D0%92%D0%BE%D1%81%D1%82%D1%80%D0%BE%D0%B1%D1%80%D1%8E%D1%88%D0%BA%D0%B8%2C_%D0%BF%D0%BE%D0%B9%D0%BC%D0%B0%D0%BD%D0%BD%D1%8B%D0%B5_%D0%B2_%D0%90%D0%BC%D1%83%D1%80%D0%B5.JPG",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/%D0%92%D0%BE%D1%81%D1%82%D1%80%D0%BE%D0%B1%D1%80%D1%8E%D1%88%D0%BA%D0%B8%2C_%D0%BF%D0%BE%D0%B9%D0%BC%D0%B0%D0%BD%D0%BD%D1%8B%D0%B5_%D0%B2_%D0%90%D0%BC%D1%83%D1%80%D0%B5.JPG/960px-%D0%92%D0%BE%D1%81%D1%82%D1%80%D0%BE%D0%B1%D1%80%D1%8E%D1%88%D0%BA%D0%B8%2C_%D0%BF%D0%BE%D0%B9%D0%BC%D0%B0%D0%BD%D0%BD%D1%8B%D0%B5_%D0%B2_%D0%90%D0%BC%D1%83%D1%80%D0%B5.JPG",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/%D0%92%D0%BE%D1%81%D1%82%D1%80%D0%BE%D0%B1%D1%80%D1%8E%D1%88%D0%BA%D0%B8%2C_%D0%BF%D0%BE%D0%B9%D0%BC%D0%B0%D0%BD%D0%BD%D1%8B%D0%B5_%D0%B2_%D0%90%D0%BC%D1%83%D1%80%D0%B5.JPG/1280px-%D0%92%D0%BE%D1%81%D1%82%D1%80%D0%BE%D0%B1%D1%80%D1%8E%D1%88%D0%BA%D0%B8%2C_%D0%BF%D0%BE%D0%B9%D0%BC%D0%B0%D0%BD%D0%BD%D1%8B%D0%B5_%D0%B2_%D0%90%D0%BC%D1%83%D1%80%D0%B5.JPG",
+     "author": "Andshel",
+     "license": {
+      "code": "CC BY-SA 4.0",
+      "url": "https://creativecommons.org/licenses/by-sa/4.0"
+     },
+     "width": 3648,
+     "height": 2736,
+     "head_direction": "trái",
+     "notes": "Hai con vừa câu ở sông Amur trên đá, đủ thân.",
+     "id_check": "Hemiculter",
+     "recommended": false
+    }
+   ],
+   "demo_length_cm": 40
+  },
+  {
+   "id": "ro_dong",
+   "name_vi": "Rô đồng",
+   "scientific": "Anabas testudineus",
+   "recommended": "ro_dong_1.jpg",
+   "summary_note": "",
+   "candidates": [
+    {
+     "species_id": "ro_dong",
+     "file": "ro_dong_1.jpg",
+     "local_file": "ro_dong_1.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:A_testudineus.jpg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/1/11/A_testudineus.jpg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/A_testudineus.jpg/960px-A_testudineus.jpg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/A_testudineus.jpg/1280px-A_testudineus.jpg",
+     "author": "Dr. M. Shahadat Hossain",
+     "license": {
+      "code": "CC BY 3.0",
+      "url": "https://creativecommons.org/licenses/by/3.0"
+     },
+     "width": 1500,
+     "height": 679,
+     "head_direction": "trái",
+     "notes": "Nền trắng, đủ thân, vây gai rõ, màu đẹp. Gần như ảnh tiêu bản sẵn.",
+     "id_check": "Anabas testudineus",
+     "recommended": true
+    },
+    {
+     "species_id": "ro_dong",
+     "file": "ro_dong_2.jpg",
+     "local_file": "ro_dong_2.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Anabas_testudineus_122907898.jpg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/3/33/Anabas_testudineus_122907898.jpg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/Anabas_testudineus_122907898.jpg/960px-Anabas_testudineus_122907898.jpg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/Anabas_testudineus_122907898.jpg/1280px-Anabas_testudineus_122907898.jpg",
+     "author": "Ameet Mandavia",
+     "license": {
+      "code": "CC BY 4.0",
+      "url": "https://creativecommons.org/licenses/by/4.0"
+     },
+     "width": 2048,
+     "height": 969,
+     "head_direction": "phải",
+     "notes": "Trên đá có thước kim loại, đủ thân.",
+     "id_check": "Anabas testudineus",
+     "recommended": false
+    },
+    {
+     "species_id": "ro_dong",
+     "file": "ro_dong_3.jpg",
+     "local_file": "ro_dong_3.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Anabas_testudineus_climbing_perch.jpg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/b/b7/Anabas_testudineus_climbing_perch.jpg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Anabas_testudineus_climbing_perch.jpg/960px-Anabas_testudineus_climbing_perch.jpg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Anabas_testudineus_climbing_perch.jpg/1280px-Anabas_testudineus_climbing_perch.jpg",
+     "author": "Nayan j Nath",
+     "license": {
+      "code": "CC BY-SA 4.0",
+      "url": "https://creativecommons.org/licenses/by-sa/4.0"
+     },
+     "width": 2296,
+     "height": 1292,
+     "head_direction": "phải",
+     "notes": "Nền sáng, đủ thân, màu vàng xanh.",
+     "id_check": "Anabas testudineus",
+     "recommended": false
+    }
+   ],
+   "demo_length_cm": 20
+  },
+  {
+   "id": "chay_mat_do",
+   "name_vi": "Chày mắt đỏ",
+   "scientific": "Squaliobarbus curriculus",
+   "recommended": "chay_mat_do_2.jpg",
+   "summary_note": "Ít ảnh: chỉ 1 ảnh Commons (thuỷ cung) và 1 quan sát iNaturalist.",
+   "candidates": [
+    {
+     "species_id": "chay_mat_do",
+     "file": "chay_mat_do_1.jpg",
+     "local_file": "chay_mat_do_1.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Squaliobarbus_curriculus,_Seocheon.jpg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/b/ba/Squaliobarbus_curriculus%2C_Seocheon.jpg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Squaliobarbus_curriculus%2C_Seocheon.jpg/960px-Squaliobarbus_curriculus%2C_Seocheon.jpg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Squaliobarbus_curriculus%2C_Seocheon.jpg/1280px-Squaliobarbus_curriculus%2C_Seocheon.jpg",
+     "author": "Gaeho77",
+     "license": {
+      "code": "CC BY-SA 4.0",
+      "url": "https://creativecommons.org/licenses/by-sa/4.0"
+     },
+     "width": 4160,
+     "height": 2340,
+     "head_direction": "phải",
+     "notes": "Trong hồ kính thuỷ cung Hàn Quốc, đủ thân, mắt đỏ rõ. Nền đá sỏi khó tách.",
+     "id_check": "Squaliobarbus curriculus",
+     "recommended": false
+    },
+    {
+     "species_id": "chay_mat_do",
+     "file": "chay_mat_do_2.jpg",
+     "local_file": "chay_mat_do_2.jpg",
+     "source": "iNaturalist",
+     "page_url": "https://www.inaturalist.org/observations/356857878",
+     "file_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/650804128/original.jpg",
+     "thumb_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/650804128/large.jpg",
+     "downloaded_from": "https://inaturalist-open-data.s3.amazonaws.com/photos/650804128/large.jpg",
+     "author": "ex16forlife (iNaturalist), không giữ bản quyền",
+     "license": {
+      "code": "CC0 1.0",
+      "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+     },
+     "width": 1536,
+     "height": 2048,
+     "head_direction": "lên trên (khung dọc)",
+     "notes": "Chụp ở Phú Thọ, Việt Nam: cá vừa câu trên sàn gỗ, đủ thân, chụp dọc nên phải xoay 90°. File gốc 1536×2048 (bản đã tải 768×1024).",
+     "id_check": "Squaliobarbus curriculus",
+     "recommended": true
+    }
+   ],
+   "demo_length_cm": 40
+  },
+  {
+   "id": "nganh",
+   "name_vi": "Ngạnh",
+   "scientific": "Cranoglanis henrici",
+   "recommended": "nganh_1.jpg",
+   "summary_note": "Ít ảnh, nhận dạng chỉ đến chi Cranoglanis. Không có ảnh C. henrici giấy phép mở.",
+   "candidates": [
+    {
+     "species_id": "nganh",
+     "file": "nganh_1.jpg",
+     "local_file": "nganh_1.jpg",
+     "source": "iNaturalist",
+     "page_url": "https://www.inaturalist.org/observations/356810297",
+     "file_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/650717101/original.jpg",
+     "thumb_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/650717101/large.jpg",
+     "downloaded_from": "https://inaturalist-open-data.s3.amazonaws.com/photos/650717101/large.jpg",
+     "author": "ex16forlife (iNaturalist), không giữ bản quyền",
+     "license": {
+      "code": "CC0 1.0",
+      "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+     },
+     "width": 2048,
+     "height": 1536,
+     "head_direction": "trái",
+     "notes": "Cá ngạnh trên lòng bàn tay, đủ thân, râu dài rõ. Chụp ở Hoà Bình, Việt Nam; nhận dạng research grade nhưng chỉ đến chi Cranoglanis (miền Bắc VN có C. henrici). Tay che một phần bụng.",
+     "id_check": "Cranoglanis",
+     "recommended": true
+    },
+    {
+     "species_id": "nganh",
+     "file": "nganh_2.jpg",
+     "local_file": "nganh_2.jpg",
+     "source": "iNaturalist",
+     "page_url": "https://www.inaturalist.org/observations/356810297",
+     "file_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/650717180/original.jpg",
+     "thumb_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/650717180/large.jpg",
+     "downloaded_from": "https://inaturalist-open-data.s3.amazonaws.com/photos/650717180/large.jpg",
+     "author": "ex16forlife (iNaturalist), không giữ bản quyền",
+     "license": {
+      "code": "CC0 1.0",
+      "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+     },
+     "width": 2048,
+     "height": 1536,
+     "head_direction": "trái",
+     "notes": "Cùng con cá, tay cầm đuôi, thân thẳng hơn.",
+     "id_check": "Cranoglanis",
+     "recommended": false
+    }
+   ],
+   "demo_length_cm": 40
+  },
+  {
+   "id": "lang",
+   "name_vi": "Lăng",
+   "scientific": "Hemibagrus sp.",
+   "recommended": "lang_1.jpg",
+   "summary_note": "Không có ảnh H. wyckioides đẹp; các ứng viên là H. capitulum / nemurus / planiceps. Cả ba đều CC BY-SA.",
+   "candidates": [
+    {
+     "species_id": "lang",
+     "file": "lang_1.jpg",
+     "local_file": "lang_1.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Hemib_capit_100614-3501_awr.JPG",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/3/32/Hemib_capit_100614-3501_awr.JPG",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Hemib_capit_100614-3501_awr.JPG/960px-Hemib_capit_100614-3501_awr.JPG",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Hemib_capit_100614-3501_awr.JPG/1280px-Hemib_capit_100614-3501_awr.JPG",
+     "author": "Wibowo Djatmiko (Wie146)",
+     "license": {
+      "code": "CC BY-SA 3.0",
+      "url": "https://creativecommons.org/licenses/by-sa/3.0"
+     },
+     "width": 2500,
+     "height": 1373,
+     "head_direction": "phải",
+     "notes": "Hemibagrus capitulum vừa câu trên ván gỗ có thước, đủ thân, vây lưng dựng, rất rõ.",
+     "id_check": "Hemibagrus capitulum",
+     "recommended": true
+    },
+    {
+     "species_id": "lang",
+     "file": "lang_2.jpg",
+     "local_file": "lang_2.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Hemib_nemur_171208-DSC0004_chd.JPG",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/3/37/Hemib_nemur_171208-DSC0004_chd.JPG",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Hemib_nemur_171208-DSC0004_chd.JPG/960px-Hemib_nemur_171208-DSC0004_chd.JPG",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Hemib_nemur_171208-DSC0004_chd.JPG/1280px-Hemib_nemur_171208-DSC0004_chd.JPG",
+     "author": "Wibowo Djatmiko (Wie146)",
+     "license": {
+      "code": "CC BY-SA 4.0",
+      "url": "https://creativecommons.org/licenses/by-sa/4.0"
+     },
+     "width": 3000,
+     "height": 1500,
+     "head_direction": "phải",
+     "notes": "Hemibagrus nemurus (lăng vàng) cầm tay trên nền đen; tay che một phần thân.",
+     "id_check": "Hemibagrus nemurus",
+     "recommended": false
+    },
+    {
+     "species_id": "lang",
+     "file": "lang_3.jpeg",
+     "local_file": "lang_3.jpeg",
+     "source": "iNaturalist",
+     "page_url": "https://www.inaturalist.org/observations/253251732",
+     "file_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/453422751/original.jpeg",
+     "thumb_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/453422751/large.jpeg",
+     "downloaded_from": "https://inaturalist-open-data.s3.amazonaws.com/photos/453422751/large.jpeg",
+     "author": "(c) Seno Nur Rohman, some rights reserved (CC BY-SA)",
+     "license": {
+      "code": "CC BY-SA 4.0",
+      "url": "https://creativecommons.org/licenses/by-sa/4.0/"
+     },
+     "width": 1827,
+     "height": 999,
+     "head_direction": "phải",
+     "notes": "Hemibagrus planiceps trên nền vải vàng, đủ thân.",
+     "id_check": "Hemibagrus planiceps",
+     "recommended": false
+    }
+   ],
+   "demo_length_cm": 40
+  },
+  {
+   "id": "tram_den",
+   "name_vi": "Trắm đen",
+   "scientific": "Mylopharyngodon piceus",
+   "recommended": "tram_den_1.jpg",
+   "summary_note": "Ảnh nền trắng đều là cá con; cá trưởng thành chỉ có ảnh dưới nước.",
+   "candidates": [
+    {
+     "species_id": "tram_den",
+     "file": "tram_den_1.jpg",
+     "local_file": "tram_den_1.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Juvenile_black_carp.jpg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/5/55/Juvenile_black_carp.jpg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/Juvenile_black_carp.jpg/960px-Juvenile_black_carp.jpg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/Juvenile_black_carp.jpg/1280px-Juvenile_black_carp.jpg",
+     "author": "Columbia Environmental Research Center",
+     "license": {
+      "code": "Public domain",
+      "url": "https://creativecommons.org/publicdomain/mark/1.0/"
+     },
+     "width": 6016,
+     "height": 4016,
+     "head_direction": "trái",
+     "notes": "USGS, cá con trên nền trắng có thước, đủ thân, màu đen đặc trưng.",
+     "id_check": "Mylopharyngodon piceus",
+     "recommended": true
+    },
+    {
+     "species_id": "tram_den",
+     "file": "tram_den_2.jpg",
+     "local_file": "tram_den_2.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Schwarzer_Amur_(Mylopharyngodon_piceus),_juvenile.jpg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/8/8a/Schwarzer_Amur_%28Mylopharyngodon_piceus%29%2C_juvenile.jpg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/Schwarzer_Amur_%28Mylopharyngodon_piceus%29%2C_juvenile.jpg/960px-Schwarzer_Amur_%28Mylopharyngodon_piceus%29%2C_juvenile.jpg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/Schwarzer_Amur_%28Mylopharyngodon_piceus%29%2C_juvenile.jpg/1280px-Schwarzer_Amur_%28Mylopharyngodon_piceus%29%2C_juvenile.jpg",
+     "author": "USFWS Fish and Aquatic Conservation",
+     "license": {
+      "code": "Public domain",
+      "url": "https://creativecommons.org/publicdomain/mark/1.0/"
+     },
+     "width": 7807,
+     "height": 4456,
+     "head_direction": "trái",
+     "notes": "USFWS, cá con nền trắng studio; màu nhạt, dễ nhầm với trắm cỏ.",
+     "id_check": "Mylopharyngodon piceus",
+     "recommended": false
+    },
+    {
+     "species_id": "tram_den",
+     "file": "tram_den_3.png",
+     "local_file": "tram_den_3.png",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Black_carp_adult.png",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/8/84/Black_carp_adult.png",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Black_carp_adult.png/960px-Black_carp_adult.png",
+     "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/8/84/Black_carp_adult.png",
+     "author": "Ryan Hagerty/USFWS",
+     "license": {
+      "code": "Public domain",
+      "url": "https://creativecommons.org/publicdomain/mark/1.0/"
+     },
+     "width": 1196,
+     "height": 791,
+     "head_direction": "phải",
+     "notes": "USFWS, cá trưởng thành chụp dưới nước (bể), nền nước xanh nhạt; thân đủ.",
+     "id_check": "Mylopharyngodon piceus",
+     "recommended": false
+    }
+   ],
+   "demo_length_cm": 40
+  },
+  {
+   "id": "me_trang",
+   "name_vi": "Mè trắng",
+   "scientific": "Hypophthalmichthys molitrix",
+   "recommended": "me_trang_1.jpg",
+   "summary_note": "",
+   "candidates": [
+    {
+     "species_id": "me_trang",
+     "file": "me_trang_1.jpg",
+     "local_file": "me_trang_1.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Silver_Carp_Adult_(Hypophthalmichthys_molitrix).jpg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/1/11/Silver_Carp_Adult_%28Hypophthalmichthys_molitrix%29.jpg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Silver_Carp_Adult_%28Hypophthalmichthys_molitrix%29.jpg/960px-Silver_Carp_Adult_%28Hypophthalmichthys_molitrix%29.jpg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Silver_Carp_Adult_%28Hypophthalmichthys_molitrix%29.jpg/1280px-Silver_Carp_Adult_%28Hypophthalmichthys_molitrix%29.jpg",
+     "author": "USFWS Mountain-Prairie",
+     "license": {
+      "code": "Public domain",
+      "url": "https://creativecommons.org/publicdomain/mark/1.0/"
+     },
+     "width": 6075,
+     "height": 2162,
+     "head_direction": "trái",
+     "notes": "USFWS \"Silver Carp Adult\", nền trắng studio, đủ thân, rất sắc.",
+     "id_check": "Hypophthalmichthys molitrix",
+     "recommended": true
+    },
+    {
+     "species_id": "me_trang",
+     "file": "me_trang_2.jpg",
+     "local_file": "me_trang_2.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Silver_Carp_Adult_(Hypophthalmichthys_molitrix)_(52209470058).jpg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/8/80/Silver_Carp_Adult_%28Hypophthalmichthys_molitrix%29_%2852209470058%29.jpg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Silver_Carp_Adult_%28Hypophthalmichthys_molitrix%29_%2852209470058%29.jpg/960px-Silver_Carp_Adult_%28Hypophthalmichthys_molitrix%29_%2852209470058%29.jpg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Silver_Carp_Adult_%28Hypophthalmichthys_molitrix%29_%2852209470058%29.jpg/1280px-Silver_Carp_Adult_%28Hypophthalmichthys_molitrix%29_%2852209470058%29.jpg",
+     "author": "USFWS Mountain Prairie",
+     "license": {
+      "code": "Public domain",
+      "url": "https://creativecommons.org/publicdomain/mark/1.0/"
+     },
+     "width": 5911,
+     "height": 2894,
+     "head_direction": "trái",
+     "notes": "USFWS cá trưởng thành, nền trắng, cùng loạt ảnh.",
+     "id_check": "",
+     "recommended": false
+    },
+    {
+     "species_id": "me_trang",
+     "file": "me_trang_3.jpg",
+     "local_file": "me_trang_3.jpg",
+     "source": "Wikimedia Commons",
+     "page_url": "https://commons.wikimedia.org/wiki/File:Hypophthalmichthys_molitrix_(2).jpg",
+     "file_url": "https://upload.wikimedia.org/wikipedia/commons/a/a1/Hypophthalmichthys_molitrix_%282%29.jpg",
+     "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Hypophthalmichthys_molitrix_%282%29.jpg/960px-Hypophthalmichthys_molitrix_%282%29.jpg",
+     "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Hypophthalmichthys_molitrix_%282%29.jpg/1280px-Hypophthalmichthys_molitrix_%282%29.jpg",
+     "author": "Dezidor",
+     "license": {
+      "code": "CC BY 3.0",
+      "url": "https://creativecommons.org/licenses/by/3.0"
+     },
+     "width": 4416,
+     "height": 3312,
+     "head_direction": "trái",
+     "notes": "Trên tuyết có thước dây, đủ thân, cùng tác giả ảnh mè hoa #1.",
+     "id_check": "Hypophthalmichthys molitrix",
+     "recommended": false
+    }
+   ],
+   "demo_length_cm": 70
+  }
+ ]
+}
