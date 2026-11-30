@@ -5,6 +5,7 @@ import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
 import { createApp, optionsFromEnv } from './app'
 import { closeDb, getDb } from './db/client'
+import { startSweeper, sweepIntervalFromEnv } from './sweep'
 
 const port = Number(process.env.PORT || 8787)
 const hostname = process.env.HOST ?? '0.0.0.0'
@@ -31,6 +32,8 @@ await getDb()
 const server = serve({ fetch: root.fetch, port, hostname }, () => {
   console.log(`> Cần Thủ: http://localhost:${port}`)
 })
+// Dọn phiên hết hạn và khách bỏ hoang: lần đầu sau 5 giây, rồi mỗi SWEEP_INTERVAL_MIN phút (mặc định 6 giờ).
+const stopSweeper = startSweeper(getDb, sweepIntervalFromEnv())
 
 let closing = false
 const stop = (signal: string) => {
@@ -38,6 +41,7 @@ const stop = (signal: string) => {
   closing = true
   console.log(`> ${signal}: đang đóng`)
   setTimeout(() => process.exit(1), 10_000).unref()
+  stopSweeper()
   server.close()
   closeDb()
     .catch((e) => console.error('đóng DB lỗi', e))

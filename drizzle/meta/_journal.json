@@ -15,6 +15,13 @@
       "when": 1795770395400,
       "tag": "0001_leaderboard",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796056917728,
+      "tag": "0002_last_seen",
+      "breakpoints": true
     }
   ]
 }

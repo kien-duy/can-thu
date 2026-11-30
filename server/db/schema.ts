@@ -33,6 +33,11 @@ export const users = pgTable(
     nameKey: text('name_key'),
     /** "Ẩn tôi khỏi bảng xếp hạng" */
     hideFromBoards: boolean('hide_from_boards').notNull().default(false),
+    /**
+     * Lần cuối mở game (phiên được dùng). Chỉ ghi lại khi mốc cũ hơn vài giờ (server/auth/session.ts), không phải
+     * mỗi request. server/sweep.ts dựa vào cột này để dọn khách bỏ hoang.
+     */
+    lastSeenAt: tstz('last_seen_at').notNull().defaultNow(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
