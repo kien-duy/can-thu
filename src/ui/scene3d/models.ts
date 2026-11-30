@@ -39,3 +39,17 @@ export const ANIMAL_MODELS = {
   buffalo: '/models/quaternius/Bull.glb',
   deer: '/models/quaternius/Deer.glb',
 } as const
+
+/**
+ * Người (có xương, hoạt hình Idle, Walk, SitDown, Victory) của Quaternius, Ultimate Animated Character Pack (CC0,
+ * https://quaternius.com/packs/ultimatedanimatedcharacter.html), đóng gói lại bằng scripts/gltf-repack.py.
+ * Hàng xóm chọn model theo scene3d/people.ts; người chơi dùng `male`.
+ */
+export const CHARACTER_MODELS = {
+  male: '/models/quaternius-characters/Casual_Male.glb',
+  male2: '/models/quaternius-characters/Casual2_Male.glb',
+  bald: '/models/quaternius-characters/Casual_Bald.glb',
+  female: '/models/quaternius-characters/Casual_Female.glb',
+} as const
+
+export type CharacterId = keyof typeof CHARACTER_MODELS

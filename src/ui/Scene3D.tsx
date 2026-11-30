@@ -1,21 +1,22 @@
 /* eslint-disable react-hooks/immutability -- R3F: cập nhật đối tượng three trong useFrame là cách dùng chuẩn */
 /**
  * Cảnh 3D low-poly (M3): mỗi địa điểm một cảnh riêng, nước bằng shader, trời theo giờ thật,
- * sinh vật ghé qua, camera tự lại gần phao khi cá rỉa. Cây cỏ, đá, sen súng dùng model CC0 của Kenney, trâu và nai
- * dùng model có hoạt hình của Quaternius (scene3d/kit.tsx, nguồn ghi trong ASSETS.md); người câu, cần, dây, phao,
- * ô dù, cầu tre, hàng xóm, thú nhỏ vẫn dựng bằng khối. Model tải hỏng thì nhóm đó quay về hình khối cũ bên dưới.
+ * sinh vật ghé qua, camera tự lại gần phao khi cá rỉa. Cây cỏ, đá, sen súng dùng model CC0 của Kenney; trâu, nai,
+ * hàng xóm và thân người chơi (góc rộng) dùng model có hoạt hình của Quaternius (scene3d/kit.tsx, scene3d/people3d.tsx,
+ * nguồn ghi trong ASSETS.md); cần, dây, phao, ô dù, cầu tre, thú nhỏ vẫn dựng bằng khối. Model tải hỏng thì nhóm đó
+ * quay về hình khối cũ bên dưới.
  */
 import { Sky, Stars } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { type ReactNode, Suspense, useMemo, useRef } from 'react'
+import { type ReactNode, type RefObject, Suspense, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { Line2 } from 'three/examples/jsm/lines/Line2.js'
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js'
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
-import { type Creature, CREATURES, locationOf, type Seat } from '../content'
+import { type Creature, CREATURES, locationOf, type Npc, type Seat } from '../content'
 import { fovFor } from '../game/camera'
 import { cosmeticOf, DEFAULT_LOOK, lookOf } from '../game/cosmetics'
-import { npcPlaces } from '../game/neighbours'
+import { npcCatchesBetween, npcPlaces } from '../game/neighbours'
 import { snackNow } from '../game/player'
 import { floatPose } from '../game/pose'
 import { type Quality, SNACK_MS, useGame, worldClock } from '../game/store'
@@ -26,6 +27,8 @@ import { localHour } from '../sim/world'
 import { AnimalModel, type AnimalAction, isAnimal, ModelBoundary, ModelGroups, ModelSet } from './scene3d/kit'
 import { baseLayout, densityOf, type Placement, sceneryModels, seatModels, type Theme } from './scene3d/layout'
 import type { ModelId } from './scene3d/models'
+import { npcTarget } from './scene3d/people'
+import { NpcCharacter, PlayerAngler, VICTORY_MS } from './scene3d/people3d'
 
 const SEG = 0.06 // m mỗi nấc, phóng to so với thật để nhìn rõ từ bờ
 
@@ -316,7 +319,8 @@ function Splinters() {
   )
 }
 
-function RodAndLine() {
+/** rootRef: gốc cần (để người câu ở góc rộng đặt tay lên cần); chỉ đọc, không đổi cách cần chạy. */
+function RodAndLine({ rootRef }: { rootRef: RefObject<THREE.Group | null> }) {
   const line = useMemo(() => {
     const geo = new LineGeometry()
     geo.setPositions(new Array(LINE_POINTS * 3).fill(0))
@@ -325,7 +329,7 @@ function RodAndLine() {
     l.frustumCulled = false // điểm dây đổi mỗi khung hình, khối bao không cập nhật
     return l
   }, [])
-  const root = useRef<THREE.Group>(null)
+  const root = rootRef
   const piece0 = useRef<THREE.Group>(null)
   const piece1 = useRef<THREE.Group>(null)
   const piece2 = useRef<THREE.Group>(null)
@@ -704,54 +708,67 @@ function SeatPropsPrimitive({ kind }: { kind: Seat['kind'] }) {
   return null
 }
 
-/** Chỗ ngồi của hàng xóm ở bờ xa (theo thứ tự chỗ ngồi trong locations.json). Hai chỗ đầu thấy được cả khi cầm dọc. */
-const NPC_SPOTS: readonly [number, number][] = [
-  [-6, -28.6],
-  [7, -28.6],
-  [-14, -28.4],
-  [15, -28.4],
-  [-1.5, -28.8],
-]
+/** Hàng xóm dựng bằng khối (như trước khi có model người): chỉ còn dùng khi model không tải được, chỉ vẽ lúc đang ngồi. */
+function ProceduralNpc({ npc, at }: { npc: Npc; at: readonly [number, number] }) {
+  return (
+    <group position={[at[0], 0.6, at[1]]} scale={1.6}>
+      <mesh position={[0, 0.25, 0]}>
+        <boxGeometry args={[0.4, 0.5, 0.4]} />
+        <meshStandardMaterial color="#3b2f22" flatShading />
+      </mesh>
+      <mesh position={[0, 0.8, 0]}>
+        <boxGeometry args={[0.38, 0.6, 0.28]} />
+        <meshStandardMaterial color={npc.shirt} flatShading />
+      </mesh>
+      <mesh position={[0, 1.22, 0]}>
+        <sphereGeometry args={[0.14, 8, 6]} />
+        <meshStandardMaterial color="#d9a77c" flatShading />
+      </mesh>
+      <mesh position={[0, 1.38, 0]}>
+        <coneGeometry args={[0.32, 0.18, 10]} />
+        <meshStandardMaterial color={npc.hat} flatShading />
+      </mesh>
+      {/* cần chĩa ra mặt nước (về phía người chơi) */}
+      <mesh position={[0, 1.2, 1.1]} rotation={[Math.PI / 2.6, 0, 0]}>
+        <cylinderGeometry args={[0.012, 0.025, 2.6, 4]} />
+        <meshStandardMaterial color="#5b4630" />
+      </mesh>
+    </group>
+  )
+}
 
-function Neighbours3D() {
+/**
+ * Hàng xóm ở bờ xa (model người của Quaternius, scene3d/people3d.tsx): ngồi câu ở chỗ của mình, hết ca thì đứng dậy
+ * đi sang chỗ khác, ra quán hoặc về (đi khuất khỏi khung hình), lên cá thì đứng dậy mừng. Ai ngồi đâu và lúc nào lên
+ * cá đều tính từ neighbours.ts (tất định theo giờ), nên khớp với bản đồ hồ và lời khoe cá ở quán.
+ */
+function Neighbours3D({ theme, quality }: { theme: Theme; quality: Quality }) {
   const session = useGame((s) => s.session)
   const mySeat = useGame((s) => (s.session ? s.player.seats[s.session.locationId] : undefined))
   const cfg = useGame((s) => s.cfg)
   const t5 = useGame((s) => Math.floor(s.now / 5000) * 5000)
-  const sitting = useMemo(() => {
+  const people = useMemo(() => {
     if (!session) return []
     const base = locationOf(session.locationId)
     const seats = base.seats ?? []
-    return npcPlaces(base, t5, seatOf(base, mySeat).id, worldClock(cfg)).flatMap((p) => (p.where.kind === 'seat' ? [{ npc: p.npc, slot: seats.findIndex((s) => s.id === (p.where as { seatId: string }).seatId) }] : []))
+    const clock = worldClock(cfg)
+    // lên cá trong khoảng đang vẽ (5 s tới) và vừa xong (còn đang mừng)
+    const catches = npcCatchesBetween(base, t5 - VICTORY_MS, t5 + 6000, clock)
+    return npcPlaces(base, t5, seatOf(base, mySeat).id, clock).map((p) => {
+      const where = p.where.kind === 'seat' ? { kind: 'seat' as const, slot: seats.findIndex((s) => s.id === (p.where as { seatId: string }).seatId) } : p.where
+      return { npc: p.npc, target: npcTarget(where, base.stall?.map.x), wins: catches.filter((c) => c.npcId === p.npc.id).map((c) => c.at) }
+    })
   }, [session, mySeat, cfg, t5])
   return (
     <group>
-      {sitting.map(({ npc, slot }) => {
-        const [x, z] = NPC_SPOTS[slot] ?? NPC_SPOTS[0]!
+      {people.map(({ npc, target, wins }) => {
+        const fallback = target.seated ? <ProceduralNpc npc={npc} at={target.at} /> : null
         return (
-          <group key={npc.id} position={[x, 0.6, z]} scale={1.6}>
-            <mesh position={[0, 0.25, 0]}>
-              <boxGeometry args={[0.4, 0.5, 0.4]} />
-              <meshStandardMaterial color="#3b2f22" flatShading />
-            </mesh>
-            <mesh position={[0, 0.8, 0]}>
-              <boxGeometry args={[0.38, 0.6, 0.28]} />
-              <meshStandardMaterial color={npc.shirt} flatShading />
-            </mesh>
-            <mesh position={[0, 1.22, 0]}>
-              <sphereGeometry args={[0.14, 8, 6]} />
-              <meshStandardMaterial color="#d9a77c" flatShading />
-            </mesh>
-            <mesh position={[0, 1.38, 0]}>
-              <coneGeometry args={[0.32, 0.18, 10]} />
-              <meshStandardMaterial color={npc.hat} flatShading />
-            </mesh>
-            {/* cần chĩa ra mặt nước (về phía người chơi) */}
-            <mesh position={[0, 1.2, 1.1]} rotation={[Math.PI / 2.6, 0, 0]}>
-              <cylinderGeometry args={[0.012, 0.025, 2.6, 4]} />
-              <meshStandardMaterial color="#5b4630" />
-            </mesh>
-          </group>
+          <ModelBoundary key={npc.id} fallback={fallback}>
+            <Suspense fallback={null}>
+              <NpcCharacter npc={npc} target={target} wins={wins} theme={theme} quality={quality} fallback={fallback} />
+            </Suspense>
+          </ModelBoundary>
         )
       })}
     </group>
@@ -819,6 +836,7 @@ export function Scene3D() {
   const night = isNight(hour)
   const fogColour = night ? '#16242e' : THEME[theme].fog
   const fogFar = weather === 'fog' || (theme === 'mountain' && hour < 8) ? 45 : 120
+  const rodRoot = useRef<THREE.Group>(null)
   return (
     <Canvas
       className="scene"
@@ -848,10 +866,11 @@ export function Scene3D() {
       <Water theme={theme} hour={hour} quality={quality} />
       <Scenery theme={theme} quality={quality} night={night} />
       <SeatProps kind={seatKind} theme={theme} />
-      <Neighbours3D />
+      <Neighbours3D theme={theme} quality={quality} />
       <Snack3D />
       <Float />
-      <RodAndLine />
+      <RodAndLine rootRef={rodRoot} />
+      <PlayerAngler rodRoot={rodRoot} theme={theme} quality={quality} />
       <Wildlife />
       <CameraRig />
     </Canvas>

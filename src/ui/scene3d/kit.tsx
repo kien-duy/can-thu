@@ -1,7 +1,7 @@
 /**
  * Model ngoài cho cảnh 3D: cây cỏ đá của Kenney (tô lại theo bảng màu của game, vẽ gộp bằng InstancedMesh) và
- * trâu, nai của Quaternius (có xương, có hoạt hình). Chỉ Scene3D import file này, nên model chỉ tải khi cảnh 3D gắn;
- * mặt cắt 2D không tải file .glb nào. Tải hỏng thì từng nhóm quay về hình dựng bằng khối như trước, không làm sập cảnh.
+ * trâu, nai, người của Quaternius (có xương, có hoạt hình; người dựng ở scene3d/people3d.tsx). Chỉ cảnh 3D import
+ * file này, nên model chỉ tải khi cảnh 3D gắn; mặt cắt 2D không tải file .glb nào. Tải hỏng thì từng nhóm quay về hình dựng bằng khối như trước, không làm sập cảnh.
  */
 import { useAnimations } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
@@ -11,7 +11,7 @@ import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { Placement, Theme } from './layout'
-import { ANIMAL_MODELS, type ModelId, MODELS } from './models'
+import { ANIMAL_MODELS, CHARACTER_MODELS, type ModelId, MODELS } from './models'
 
 /**
  * Tải model một lần cho mỗi đường dẫn, hỏng thì trả null thay vì ném lỗi. Không dùng useGLTF của drei ở đây:
@@ -41,10 +41,10 @@ function loadSet(ids: ModelId[]) {
   return p
 }
 /** Đọc model trong lúc vẽ (treo Suspense tới khi tải xong); null = không tải được. */
-const useModel = (url: string) => use(loadModel(url))
+export const useModel = (url: string) => use(loadModel(url))
 
 // tải sẵn ngay khi chunk cảnh 3D được nạp (chỉ lúc cảnh 3D gắn)
-for (const url of Object.values(MODELS)) void loadModel(url)
+for (const url of [...Object.values(MODELS), ...Object.values(CHARACTER_MODELS)]) void loadModel(url)
 
 // ---------------------------------------------------------------- bảng màu
 

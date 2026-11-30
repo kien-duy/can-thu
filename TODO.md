@@ -56,7 +56,7 @@ Bỏ Supabase, chuyển sang mô hình caro-clone: server Hono trong `server/`, 
 - [ ] 🙋 Đo báo động 10 phút trên Chrome và Safari thật: `npm run dev`, mở `/spike.html`, "Đo đầy đủ", bật thông báo, rời tab 10 phút, rồi chép JSON vào `replica/m0-spike-results.md`
 - [ ] 🙋 Thử trên điện thoại thật (iPhone Safari, Android Chrome): cài lên màn hình chính, kéo cá bằng ngón tay, thông báo cá cắn qua service worker, tai thỏ và thanh công cụ Safari. Mọi thứ mới thử bằng giả lập của Playwright
 - [ ] 🙋 Nhờ người bản ngữ đọc lại bản tiếng Anh (`src/i18n/en.ts`, khối `en` trong `content/*.json`)
-- [x] 🙋 Đồ hoạ: chọn model CC0 (Kenney, Quaternius, Poly Haven) hoặc nhờ người vẽ theo logo brief trong `replica/brand.md`; ghi nguồn vào `ASSETS.md` — xong 2026-11-30: cây, tre, dừa, thông, cỏ, lau, sen súng, đá, gỗ trong cảnh 3D dùng Kenney Nature Kit 2.1 (tô lại theo bảng màu, vẽ gộp bằng InstancedMesh); trâu (từ model bò, tô xám đen) và nai ghé qua dùng model có hoạt hình của Quaternius (đi, đứng ăn). Logo vẫn theo brief cũ
+- [x] 🙋 Đồ hoạ: chọn model CC0 (Kenney, Quaternius, Poly Haven) hoặc nhờ người vẽ theo logo brief trong `replica/brand.md`; ghi nguồn vào `ASSETS.md` — xong 2026-11-30: cây, tre, dừa, thông, cỏ, lau, sen súng, đá, gỗ trong cảnh 3D dùng Kenney Nature Kit 2.1 (tô lại theo bảng màu, vẽ gộp bằng InstancedMesh); trâu (từ model bò, tô xám đen) và nai ghé qua dùng model có hoạt hình của Quaternius (đi, đứng ăn). 2026-11-30: xong người: hàng xóm và thân người chơi (góc rộng) dùng model có hoạt hình của Quaternius Ultimate Animated Character Pack (ngồi câu, đi đổi chỗ / ra quán / về, đứng dậy mừng khi lên cá; tô lại da, áo, quần, nón lá; tải hỏng thì về hình khối cũ). Logo vẫn theo brief cũ
 
 ## Ghi chú cho lần làm tiếp
 

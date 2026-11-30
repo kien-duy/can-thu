@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { type Placement, sceneryModels, seatModels, type Theme } from './layout'
-import { ANIMAL_MODELS, MODELS } from './models'
+import { ANIMAL_MODELS, CHARACTER_MODELS, MODELS } from './models'
 
 const THEMES: Theme[] = ['fee_pond', 'river', 'mountain']
 const SEATS = ['open', 'inlet', 'shade', 'deep', 'reeds']
@@ -41,7 +41,7 @@ describe('bố cục cảnh vật 3D', () => {
 })
 
 describe('file model', () => {
-  const files = [...Object.values(MODELS), ...Object.values(ANIMAL_MODELS)]
+  const files = [...Object.values(MODELS), ...Object.values(ANIMAL_MODELS), ...Object.values(CHARACTER_MODELS)]
 
   it('mọi model khai báo đều có file, và mọi model Kenney đều được đặt vào cảnh (không chở file thừa)', () => {
     for (const url of files) expect(() => statSync(join(PUBLIC, url))).not.toThrow()
@@ -49,6 +49,11 @@ describe('file model', () => {
     expect([...used].sort()).toEqual(Object.keys(MODELS).sort())
     const onDisk = readdirSync(join(PUBLIC, 'models/kenney')).filter((f) => f.endsWith('.glb'))
     expect(onDisk.sort()).toEqual(Object.values(MODELS).map((u) => u.slice(u.lastIndexOf('/') + 1)).sort())
+    // thú và người: mọi .glb trên đĩa đều được khai báo (model người được dùng hết: xem people.test.ts)
+    for (const [dir, table] of [['quaternius', ANIMAL_MODELS], ['quaternius-characters', CHARACTER_MODELS]] as const) {
+      const glbs = readdirSync(join(PUBLIC, 'models', dir)).filter((f) => f.endsWith('.glb'))
+      expect(glbs.map((f) => `/models/${dir}/${f}`).sort(), dir).toEqual(Object.values(table).sort())
+    }
   })
 
   it('mỗi file có một dòng nguồn trong ASSETS.md, thư mục có giấy phép', () => {
@@ -56,10 +61,11 @@ describe('file model', () => {
     for (const url of files) expect(assets, url).toContain(`public${url}`)
     expect(() => statSync(join(PUBLIC, 'models/kenney/License.txt'))).not.toThrow()
     expect(() => statSync(join(PUBLIC, 'models/quaternius/License.txt'))).not.toThrow()
+    expect(() => statSync(join(PUBLIC, 'models/quaternius-characters/License.txt'))).not.toThrow()
   })
 
-  it('tổng dung lượng model nhỏ (dưới 1,5 MB: service worker lưu sẵn cả bộ)', () => {
+  it('tổng dung lượng model vừa phải (dưới 3,2 MB: service worker lưu sẵn cả bộ; người ~1,8 MB, thú ~0,9 MB)', () => {
     const total = files.reduce((s, u) => s + statSync(join(PUBLIC, u)).size, 0)
-    expect(total).toBeLessThan(1.5 * 1024 * 1024)
+    expect(total).toBeLessThan(3.2 * 1024 * 1024)
   })
 })

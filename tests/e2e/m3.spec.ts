@@ -105,14 +105,21 @@ test.describe('cảnh 3D có model', () => {
       await page.waitForTimeout(1500)
       await expect.poll(() => models.length).toBeGreaterThan(0)
       expect(models).toContain('/models/kenney/tree_oak.glb')
+      expect(models).toContain('/models/quaternius-characters/Casual_Male.glb') // người chơi, hàng xóm
       await page.screenshot({ path: info.outputPath(`${id}.png`) })
     })
   }
 
-  test('model 3D không tải được (mất mạng, file hỏng): cảnh vẫn vẽ bằng hình khối, không sập', async ({ page }, info) => {
+  test('model 3D không tải được (mất mạng, file hỏng): cảnh, thú, hàng xóm vẫn vẽ bằng hình khối, không sập', async ({ page }, info) => {
     const errors: string[] = []
     page.on('pageerror', (e) => errors.push(String(e)))
-    await page.route('**/*.glb', (r) => r.abort())
+    const tried: string[] = []
+    await page.route('**/*.glb', (r) => {
+      tried.push(new URL(r.request().url()).pathname)
+      return r.abort()
+    })
+    // 10 giờ sáng: hàng xóm đang ở hồ, để thử cả đường lùi của người (model có xương) về hình khối cũ
+    await page.clock.setFixedTime(new Date(2026, 10, 26, 10, 0))
     await seedPlayer(page, 1000)
     await page.goto('/?fast=1&seed=3&store=local')
     await page.getByTestId('loc-ben_song_lang').click()
@@ -124,9 +131,17 @@ test.describe('cảnh 3D có model', () => {
       ;(globalThis as unknown as { __canThu: { setState(s: object): void } }).__canThu.setState({ visitor: { creatureId: 'trau', at: Date.now() - until / 2, untilMs: until }, nextVisit: null })
     })
     await page.waitForTimeout(2000)
+    await page.screenshot({ path: info.outputPath('no-models.png') })
+    // góc rộng: có cả thân người chơi (cũng hỏng, thì chỉ còn cần như trước)
+    await page.evaluate(() => {
+      const s = (globalThis as unknown as { __canThu: { getState(): { prefs: object }; setState(s: object): void } }).__canThu
+      s.setState({ prefs: { ...s.getState().prefs, wide: true } })
+    })
+    await page.waitForTimeout(2000)
     await expect(page.locator('canvas')).toHaveCount(1)
     await expect(page.locator('.scene-fallback')).toHaveCount(0)
+    expect(tried).toEqual(expect.arrayContaining(['/models/quaternius/Bull.glb', '/models/quaternius-characters/Casual_Male.glb', '/models/quaternius-characters/Casual_Female.glb']))
     expect(errors).toEqual([])
-    await page.screenshot({ path: info.outputPath('no-models.png') })
+    await page.screenshot({ path: info.outputPath('no-models-wide.png') })
   })
 })
