@@ -29,13 +29,26 @@ async function openMap(page: Page) {
  * Hàng xóm đổi chỗ theo giờ thật (ở ?fast=1 mỗi người ngồi chừng 2 phút, lệch pha nhau). Trước đây test chọn một chỗ
  * đang trống rồi vài giây sau mới bấm "Đổi sang chỗ này"; thỉnh thoảng (đo bằng chính neighbours.ts: 1,5–5 % số lần,
  * tuỳ máy test chậm hay nhanh) đúng lúc đó một hàng xóm ngồi vào, đổi chỗ bị từ chối. Nay test đặt đồng hồ trang
- * về một mốc cố định (10:00 sáng nay, giờ ăn, hàng xóm có mặt) và dừng đồng hồ trong lúc chọn chỗ, nên ai ngồi đâu
+ * về một mốc cố định (10:00, giờ ăn, hàng xóm có mặt) và dừng đồng hồ trong lúc chọn chỗ, nên ai ngồi đâu
  * là như nhau ở mọi lần chạy, mọi trình duyệt.
+ *
+ * Mốc phải nằm trong quá khứ: server từ chối ca và cá có giờ ở tương lai (lệch quá 2 phút), và ca bắt đầu quá
+ * 24 giờ trước. Trước đây mốc là "10:00 hôm nay" theo múi giờ máy chạy test, nên CI (UTC, chạy lúc 03:13) gửi giờ
+ * ở tương lai 7 tiếng và hỏng. Nay: 10:00 hôm nay nếu đã qua 10:15; trước 9:50 thì 10:00 hôm qua (chưa tới 24 giờ);
+ * còn khoảng 9:50–10:15 thì 15:00 hôm qua (cũng là ban ngày, hàng xóm có mặt).
  */
 const PIN_AT = (() => {
-  const d = new Date()
-  d.setHours(10, 0, 0, 0)
-  return d.getTime()
+  const now = new Date()
+  const at = (daysAgo: number, hour: number) => {
+    const d = new Date(now)
+    d.setDate(d.getDate() - daysAgo)
+    d.setHours(hour, 0, 0, 0)
+    return d.getTime()
+  }
+  const t = now.getTime()
+  if (t >= at(0, 10) + 15 * 60_000) return at(0, 10)
+  if (t < at(0, 10) - 10 * 60_000) return at(1, 10)
+  return at(1, 15)
 })()
 /** Đồng hồ giả chạy bình thường từ trước PIN_AT một phút (trang tải, vào ca), tới lúc chọn chỗ thì dừng ở PIN_AT. */
 const clockFrom = { time: PIN_AT - 60_000 }

@@ -8,7 +8,14 @@ export default defineConfig({
   reporter: process.env.CI ? 'github' : 'list',
   // locale vi-VN: game chọn ngôn ngữ theo navigator.language; các e2e cũ khớp chữ tiếng Việt nên ép tiếng Việt,
   // không phụ thuộc ngôn ngữ của máy chạy test. Test tiếng Anh (i18n.spec.ts) tự đặt locale en-US.
-  use: { baseURL: 'http://localhost:4173', trace: 'retain-on-failure', locale: 'vi-VN' },
+  // timezoneId: trình duyệt dùng đúng múi giờ của tiến trình chạy test (WebKit không tự đọc biến TZ như Chromium),
+  // để giờ trong test (vd. world.spec.ts đặt đồng hồ trang về 10:00) và giờ trong trang là một.
+  use: {
+    baseURL: 'http://localhost:4173',
+    trace: 'retain-on-failure',
+    locale: 'vi-VN',
+    timezoneId: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
