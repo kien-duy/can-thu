@@ -62,6 +62,40 @@ Bỏ Supabase, chuyển sang mô hình caro-clone: server Hono trong `server/`, 
 - [ ] 🙋 Nhờ người bản ngữ đọc lại bản tiếng Anh (`src/i18n/en.ts`, khối `en` trong `content/*.json`)
 - [x] 🙋 Đồ hoạ: chọn model CC0 (Kenney, Quaternius, Poly Haven) hoặc nhờ người vẽ theo logo brief trong `replica/brand.md`; ghi nguồn vào `ASSETS.md` — xong 2026-11-30: cây, tre, dừa, thông, cỏ, lau, sen súng, đá, gỗ trong cảnh 3D dùng Kenney Nature Kit 2.1 (tô lại theo bảng màu, vẽ gộp bằng InstancedMesh); trâu (từ model bò, tô xám đen) và nai ghé qua dùng model có hoạt hình của Quaternius (đi, đứng ăn). 2026-11-30: xong người: hàng xóm và thân người chơi (góc rộng) dùng model có hoạt hình của Quaternius Ultimate Animated Character Pack (ngồi câu, đi đổi chỗ / ra quán / về, đứng dậy mừng khi lên cá; tô lại da, áo, quần, nón lá; tải hỏng thì về hình khối cũ). Logo vẫn theo brief cũ
 
+## 6. Audit trải nghiệm (2026-11-30)
+
+Chơi thử ở `?fast=1&seed=3&store=local`, desktop 1280×800 và giả lập iPhone 375×812. Chưa xem: Cài đặt, Thành tích, Bảng xếp hạng, Sơ đồ hồ, âm thanh, máy cảm ứng thật. Vấn đề lớn nhất: game gần như toàn chữ, `public/` không có ảnh hay icon nào ngoài icon app.
+
+Quá nhiều chữ, thiếu hình:
+
+- [ ] 🙋 Ảnh bìa cho mỗi hồ ở màn chọn chỗ câu (có thể chụp từ chính cảnh 3D); hover thì phóng to và chạy ảnh động. Hiện thẻ hồ chỉ là ô màu kèm chữ, bên dưới là một đoạn mô tả dài
+- [ ] 🙋 Icon cho thanh menu (Chuẩn bị, Sổ tay, Nhiệm vụ, Cửa hàng, Thêm), hiện toàn chữ
+- [ ] 🙋 Hình cho món đồ trong Cửa hàng, Mồi, Đồ nghề (cần, dây, phao, lưỡi, nguyên liệu mồi); hiện là danh sách thẻ chữ
+- [ ] 🙋 Khoảnh khắc câu được cá: thẻ lớn có hình con cá, cân nặng, hiệu ứng ăn mừng. Hiện chỉ có ba dòng thông báo chữ chồng nhau ("… vào rọng", "Trang mới trong sổ tay", "Thành tích mới…")
+- [ ] 🙋 Sổ tay: loài chưa câu nên có bóng cá mờ riêng từng loài; hiện mọi thẻ giống hệt nhau "Chưa câu được"
+- [ ] 🙋 Khung phao bên phải: hai số "2", "1" không rõ nghĩa, chữ "Chưa quăng" nhỏ
+- [ ] 🙋 Menu Thêm có 9 mục; một nút lấy cả câu hướng dẫn dài làm nhãn ("Ngoài trận kéo: rê trên cảnh để xoay quanh người câu…")
+- [ ] 🙋 Dòng cuối màn hình nhồi quá nhiều: "Mồi: Rô phi (tanh, hơi chua), còn 38 lần móc · Ổ: chưa có · Space · Dòng: A/D · Vớt: E"
+
+Cảm giác chơi:
+
+- [ ] 🙋 Quăng câu: lực có đổi khoảng cách (Hồ Đồng Xanh 5–9 m, sông 6–11 m, núi 7–13 m; `src/sim/game.ts:112`) nhưng người chơi không thấy vì `defaultPose` (`src/ui/Scene3D.tsx`) luôn quay camera nhìn thẳng vào phao, phao luôn ở giữa màn hình. Phao chỉ đi trên một đường thẳng (`x = 0.2`, không có hướng trái/phải), camera thấp 1,55 m nên 5 m với 9 m trông như nhau. Lực cũng gần như không ảnh hưởng lối chơi: chỉ làm trận kéo dài hơn, không đổi loài, tỉ lệ cắn hay ổ; chỉ có tác dụng khi dưới 15% (quăng hỏng). Hướng sửa: giữ camera đứng yên lúc quăng, cho chọn hướng, cho vị trí phao có ý nghĩa (ví dụ quăng trúng ổ mồi xả thì cá tới nhanh hơn: đây là đổi cân bằng)
+- [ ] 🙋 Bấm nhanh "Giữ để quăng" như nút thường là hỏng ngay ("Thả vội quá"): người mới thất bại lần quăng đầu, chỉ có chữ cho biết phải giữ
+- [ ] 🙋 Cảnh đêm gần như không thấy gì: cần là nét đen mảnh, phao và người câu khó nhìn. Game theo giờ thật nên ai chơi buổi tối sau giờ làm luôn gặp cảnh tối này
+- [ ] 🙋 Trận kéo không thấy con cá trong cảnh, chỉ có hai thanh "Sức cá", "Độ căng dây"
+- [ ] Trận kéo: câu "Cá chạy sang trái" hiện hai lần cùng lúc (lời gợi ý và giữa hai nút mũi tên); trong cây accessibility lời gợi ý lúc chờ cũng có hai bản giống nhau
+- [ ] 🙋 Lời gợi ý "Chưa dò đáy: mở Chuẩn bị → Cân phao…" hiện mãi, kể cả sau khi đã câu được cá; hướng dẫn chỉ bằng chữ, không chỉ vào nút
+
+Nội dung sai hoặc gây hiểu lầm:
+
+- [ ] Thời tiết hiện "Nắng · 32°C" lúc 20:14, khi đồng hồ ghi "Tối"
+- [ ] 🙋 Hết ca báo "Hôm nay cá không ăn" trong khi có cá cắn (chim trắng ăn hết mồi rồi bỏ đi): người chơi không biết mình đã lỡ
+- [ ] 🙋 Nút "Nhận" ở Nhiệm vụ chưa bấm được (disabled) nhưng vẫn màu cam, chỉ mờ 45%, trông như bấm được
+
+Mobile:
+
+- [ ] 🙋 Giao diện chiếm gần nửa màn điện thoại (thanh trên cao 126 px, lời gợi ý, nút quăng, dòng mồi, nút xả mồi); khung phao che thêm khoảng 1/3 bên phải. Lúc tải cảnh 3D màn đen vài giây, không có gì báo đang tải
+
 ## Ghi chú cho lần làm tiếp
 
 - Chạy trước mỗi lần push: `npm run typecheck && npm run lint && npm test && npm run build && npx playwright test --project=chromium --project=webkit`. Firefox không mở được trong Playwright trên máy này (lỗi môi trường); CI có chạy Firefox.
