@@ -11,8 +11,8 @@ npx vitest run src/ui/scene3d
 
 - Đất và nước của từng địa điểm mô tả ở `src/ui/scene3d/terrain.ts` (hình chữ nhật, đa giác, độ cao mặt đất). Khối đất
   trong `Scene3D.tsx` dựng từ đúng mô tả này, nên hình vẽ và bài kiểm tra không lệch nhau.
-- `src/ui/scene3d/audit.ts` gom mọi vật trong cảnh (model cây cỏ đá, ô dù, cầu tre, cống, cọc, người chơi, ghế, thùng đá,
-  hàng xóm, lối đi của hàng xóm, đường đi của trâu, nai, khỉ, vịt, ếch) và mỗi vật có chỗ được đặt:
+- `src/ui/scene3d/audit.ts` gom mọi vật trong cảnh (model cây cỏ đá, ô dù, cầu tre, cống, cọc, người chơi, ghế, thùng đá, xô mồi,
+  quán nước ở bờ xa: cột, quầy, xô đá, bàn, ghế, chỗ khách ngồi và lối từ lối đi vào ghế (`src/ui/scene3d/stall.ts`), hàng xóm, lối đi của hàng xóm, đường đi của trâu, nai, khỉ, vịt, ếch) và mỗi vật có chỗ được đặt:
   `land` (trên đất cả bàn chân), `water` (sen, cọc, trâu lội), `edge` (lau, đá bờ, nai uống nước, cống: sát mép nước,
   bên nào cũng được), `any` (phông xa, không xét đất/nước kiểu thường).
 - Phông xa quanh hồ (`src/ui/scene3d/backdrop.ts`: rặng cây, nhà ống, tháp nước, cột điện, ruộng, làng, mái đình, đồi
@@ -52,6 +52,10 @@ thêm một ảnh với `?debug=scene` cho mỗi địa điểm. Soát:
 - [ ] Tỉ lệ: cây, ô dù, bụi lau so với ghế nhựa và người ngồi câu trông hợp lý; hàng xóm bờ xa phóng to cố ý, nhưng không
       to hơn ô dù.
 - [ ] Đồ dựng bằng khối nối liền với bờ: cầu tre gác lên bờ, cống chui ra từ bờ.
+- [ ] Quán nước: mái bạt trên bốn cột chạm đất, không cây nào đâm qua mái; hàng xóm ra quán ngồi đúng ghế, quay vào bàn,
+      không cầm cần; ly trên bàn, bánh mì và ngô trên quầy không lơ lửng; quán không lọt vào hành lang dây và phao.
+- [ ] Cá vớt lên: treo dưới ngọn cần, đầu lên, thấy sườn cá; dáng và màu đúng loài (rô phi thân cao, chép thân dài, mương nhỏ);
+      lúc kéo không thấy cá (chỉ vệt bọt), kết quả mới lộ loài.
 - [ ] Giao diện không che người: thông báo, khung phao, thanh hành động không đè lên người câu, hàng xóm, phao.
 - [ ] Ban đêm: phao, dây, người câu, đèn ô dù vẫn thấy; mặt nước không đen kịt.
 - [ ] Mép cảnh: ở góc rộng và lúc xoay camera không thấy rìa khối đất, rìa mặt nước.

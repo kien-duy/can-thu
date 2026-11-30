@@ -11,7 +11,9 @@ import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { Placement, Theme } from './layout'
-import { ANIMAL_MODELS, CHARACTER_MODELS, type ModelId, MODELS } from './models'
+import { ANIMAL_MODELS, CHARACTER_MODELS, type ModelId, MODELS, PROP_MODELS, type PropId } from './models'
+import { sceneColour } from './people'
+import type { PropPlacement } from './stall'
 
 /**
  * Tải model một lần cho mỗi đường dẫn, hỏng thì trả null thay vì ném lỗi. Không dùng useGLTF của drei ở đây:
@@ -44,7 +46,7 @@ function loadSet(ids: ModelId[]) {
 export const useModel = (url: string) => use(loadModel(url))
 
 // tải sẵn ngay khi chunk cảnh 3D được nạp (chỉ lúc cảnh 3D gắn)
-for (const url of [...Object.values(MODELS), ...Object.values(CHARACTER_MODELS)]) void loadModel(url)
+for (const url of [...Object.values(MODELS), ...Object.values(CHARACTER_MODELS), ...Object.values(PROP_MODELS)]) void loadModel(url)
 
 // ---------------------------------------------------------------- bảng màu
 
@@ -295,3 +297,136 @@ function AnimalRig({ kind, gltf, action }: { kind: AnimalKind; gltf: GLTF; actio
 }
 
 export const isAnimal = (v: string): v is AnimalKind => v === 'buffalo' || v === 'deer'
+
+// ---------------------------------------------------------------- đồ vật (quán nước, cạnh ghế người chơi)
+
+/**
+ * Màu đồ vật theo vật liệu. Model Food/Survival/Mini Shop đã đổi sang màu phẳng tên `c_rrggbb` (scripts/glb-bake-colormap.py):
+ * không có trong bảng thì giữ màu đó; mọi màu đều pha nhẹ về tông của cảnh (sceneColour, như người).
+ * Khoá: `look` của bản đặt, không có thì tên model.
+ */
+export const PROP_LOOKS: Record<string, Record<string, string>> = {
+  // tủ kính bánh mì: đáy gỗ sẫm, khung nhôm sáng, kính xanh nhạt, bánh vàng (ít màu: mỗi màu một lệnh vẽ)
+  counter: { c_3d3d4f: '#4a4038', c_65657a: '#4a4038', c_7d84a3: '#b0b8bc', c_979fc1: '#b0b8bc', c_bcc4ec: '#d8e4e8', c_ba6948: '#c8843e', c_dd865f: '#c8843e', c_e9b18b: '#e8c48a' },
+  // bánh mì: vỏ vàng nâu, ruột kem
+  baguette: { c_ba6948: '#b8742e', c_e68d64: '#b8742e', c_ecb58f: '#ecd0a0' },
+  corn: { c_3fa87a: '#7f9a4a', c_ffa33b: '#e8c040', c_ffcd5e: '#e8c040' },
+  // xô đá nhựa đỏ ở quán, xô mồi nhựa xanh cạnh ghế
+  'ice-bucket': { c_8a91ad: '#c8352c', c_a4acce: '#c8352c', c_e78f65: '#3a3a3a' },
+  'bait-bucket': { c_8a91ad: '#3d7ab8', c_a4acce: '#3d7ab8', c_e78f65: '#d8d8d0' },
+  // thùng xốp trắng đựng đá
+  icebox: { c_b86746: '#d6dad4', c_e78f65: '#eef0ea', c_edb791: '#eef0ea' },
+  // ly trà đá: nước trà vàng nâu trong ly
+  'tra-da': { c_d5d5e4: '#c99a4a', c_fafafc: '#e4ecee' },
+  table: { wood: '#8a6a48' },
+}
+
+const hexOfRole = (role: string) => (/^c_[0-9a-f]{6}$/.test(role) ? `#${role.slice(2)}` : undefined)
+
+type PropPrepared = { parts: Part[]; size: [number, number, number] }
+const PROP_PREPARED = new WeakMap<THREE.Object3D, PropPrepared>()
+/** Như prepare() nhưng đặt tâm khối bao ở x = z = 0 (model đồ vật Kenney có gốc ở một góc) và nhớ cỡ ba chiều. */
+function prepareProp(scene: THREE.Object3D): PropPrepared {
+  const hit = PROP_PREPARED.get(scene)
+  if (hit) return hit
+  const base = prepare(scene)
+  const box = new THREE.Box3()
+  for (const p of base.parts) {
+    if (!p.geo.boundingBox) p.geo.computeBoundingBox()
+    box.union(p.geo.boundingBox!)
+  }
+  const cx = (box.min.x + box.max.x) / 2
+  const cz = (box.min.z + box.max.z) / 2
+  const parts = base.parts.map((p) => {
+    const geo = p.geo.clone().translate(-cx, 0, -cz)
+    geo.computeBoundingSphere()
+    return { role: p.role, geo }
+  })
+  const out = { parts, size: [Math.max(0.01, box.max.x - box.min.x), base.height, Math.max(0.01, box.max.z - box.min.z)] as [number, number, number] }
+  PROP_PREPARED.set(scene, out)
+  return out
+}
+
+export const propColour = (key: string, role: string, theme: Theme, override?: Record<string, string>) =>
+  sceneColour(override?.[role] ?? PROP_LOOKS[key]?.[role] ?? hexOfRole(role) ?? PALETTE[theme][role] ?? '#8a8c86', theme)
+
+/** Phép biến đổi của một bản đặt: cỡ là một số (chiều cao, co đều) hoặc khối bao [rộng, cao, sâu]. */
+function propMatrix(o: THREE.Object3D, p: PropPlacement, size: readonly [number, number, number]) {
+  o.position.set(p.x, p.y, p.z)
+  o.rotation.set(0, p.ry, 0)
+  if (typeof p.size === 'number') o.scale.setScalar(p.size / size[1])
+  else o.scale.set(p.size[0] / size[0], p.size[1] / size[1], p.size[2] / size[2])
+  o.updateMatrix()
+  return o.matrix
+}
+
+function PropParts({ scene, items, theme, colourKey, colours }: { scene: THREE.Object3D; items: PropPlacement[]; theme: Theme; colourKey: string; colours?: Record<string, string> }) {
+  // gộp các vật liệu cùng màu (sau khi tô lại) thành một hình: một lệnh vẽ cho mỗi màu
+  const merged = useMemo(() => {
+    const prep = prepareProp(scene)
+    const by = new Map<string, THREE.BufferGeometry[]>()
+    for (const part of prep.parts) {
+      const c = propColour(colourKey, part.role, theme, colours)
+      by.set(c, [...(by.get(c) ?? []), part.geo])
+    }
+    return { size: prep.size, parts: [...by].map(([colour, gs]) => ({ colour, geo: gs.length === 1 ? gs[0]! : mergeGeometries(gs)! })) }
+  }, [scene, theme, colourKey, colours])
+  return (
+    <>
+      {merged.parts.map((part) => (
+        <PropInstances key={part.colour} geo={part.geo} colour={part.colour} items={items} size={merged.size} />
+      ))}
+    </>
+  )
+}
+
+function PropInstances({ geo, colour, items, size }: { geo: THREE.BufferGeometry; colour: string; items: PropPlacement[]; size: readonly [number, number, number] }) {
+  const ref = useRef<THREE.InstancedMesh>(null)
+  useLayoutEffect(() => {
+    const m = ref.current
+    if (!m) return
+    const o = new THREE.Object3D()
+    items.forEach((p, i) => m.setMatrixAt(i, propMatrix(o, p, size)))
+    m.instanceMatrix.needsUpdate = true
+    m.computeBoundingSphere()
+  }, [items, size])
+  return <instancedMesh key={items.length} ref={ref} args={[geo, materialFor(colour), items.length]} castShadow />
+}
+
+function PropGroup({ id, items, theme, colourKey, colours, fallback }: { id: PropId; items: PropPlacement[]; theme: Theme; colourKey: string; colours?: Record<string, string>; fallback: ReactNode }) {
+  const gltf = useModel(PROP_MODELS[id])
+  if (!gltf) return <>{fallback}</>
+  return <PropParts scene={gltf.scene} items={items} theme={theme} colourKey={colourKey} colours={colours} />
+}
+
+/**
+ * Đồ vật bằng model (quán nước, thùng xốp, xô mồi, món mua ở quán): gộp theo model và bảng màu, mỗi màu một
+ * InstancedMesh. Model không tải được thì nhóm đó vẽ `fallback` (mặc định: không vẽ gì).
+ */
+export function PropGroups({ items, theme, colours, fallback }: { items: PropPlacement[]; theme: Theme; colours?: Record<string, string>; fallback?: (id: PropId, items: PropPlacement[]) => ReactNode }) {
+  const groups = useMemo(() => {
+    const m = new Map<string, { id: PropId; key: string; list: PropPlacement[] }>()
+    for (const p of items) {
+      const key = p.look ?? p.m
+      const k = `${p.m}|${key}`
+      const g = m.get(k) ?? { id: p.m, key, list: [] }
+      g.list.push(p)
+      m.set(k, g)
+    }
+    return [...m.values()]
+  }, [items])
+  return (
+    <>
+      {groups.map((g) => {
+        const fb = fallback?.(g.id, g.list) ?? null
+        return (
+          <ModelBoundary key={`${g.id}|${g.key}`} fallback={fb}>
+            <Suspense fallback={null}>
+              <PropGroup id={g.id} items={g.list} theme={theme} colourKey={g.key} colours={colours} fallback={fb} />
+            </Suspense>
+          </ModelBoundary>
+        )
+      })}
+    </>
+  )
+}

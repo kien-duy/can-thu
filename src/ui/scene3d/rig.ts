@@ -97,6 +97,8 @@ export class CharacterRig {
   /** độ của tư thế ngồi câu đang áp (0..1): tăng theo clip SitDown, giảm dần khi đứng dậy đi hay mừng cá */
   private poseW = 0
   mode: Mode | null = null
+  /** ngồi ghế có sẵn (ghế của quán nước): không vẽ ghế riêng dưới hông */
+  borrowedSeat = false
   /** còn bao nhiêu giây hoạt hình phải chạy (ngồi xong: 0, thôi cập nhật) */
   private busyFor = 0
   private acc = 0
@@ -174,7 +176,7 @@ export class CharacterRig {
     if (instant) this.poseW = 0
     this.mode = mode
     this.busyFor = mode === 'walk' ? Infinity : instant ? 0.05 : d + FADE + 0.1
-    this.stool.visible = mode !== 'walk'
+    this.stool.visible = mode !== 'walk' && !this.borrowedSeat
   }
 
   /** Chạy hoạt hình; ngồi yên rồi thì thôi. hz > 0: cập nhật thưa (đồ hoạ thấp). Trả về true nếu tư thế vừa đổi. */

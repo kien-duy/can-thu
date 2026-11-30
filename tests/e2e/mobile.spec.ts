@@ -26,8 +26,14 @@ async function press(target: Locator, ms: number) {
 
 type Box = { sel: string; x: number; y: number; r: number; b: number; w: number; h: number } | null
 
-/** Không cuộn ngang; các nút trong màn hình và to ít nhất 44×44; các khối chính không đè lên nhau. */
+/**
+ * Không cuộn ngang; các nút trong màn hình và to ít nhất 44×44; các khối chính không đè lên nhau.
+ * Đo một lần (page.evaluate không tự đợi), nên trước hết đợi mọi nút cần đo hiện ra: màn chọn vé chỉ vẽ sau khi game
+ * nạp xong bản lưu (data-shift hết "loading"). Máy CI ít nhân chạy hai worker cùng lúc nên React vẽ chậm hơn sự kiện
+ * load của trang; trước đây test đo ngay sau goto và không thấy nút vé (máy nhiều nhân thì vẽ kịp nên vẫn qua).
+ */
 async function expectFits(page: Page, controls: string[], blocks: string[] = []) {
+  for (const sel of controls) await expect(page.locator(sel).first(), `không thấy ${sel}`).toBeVisible()
   const m = await page.evaluate(
     ([controls, blocks]) => {
       const box = (sel: string) => {

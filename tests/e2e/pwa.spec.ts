@@ -55,6 +55,13 @@ test('service worker đăng ký ở bản production, lưu sẵn vỏ trang, kh�
 
 test('có bản mới đang chờ: hiện "Có bản mới", bấm thì kích hoạt và tải lại', async ({ page }) => {
   await page.goto('/?fast=1&seed=3&store=local')
+  // đợi game nạp xong và service worker cài xong, điều khiển trang: lần cài đầu của bản thật không được chen vào
+  // giữa lúc test giả lập "có bản mới" (máy CI chậm: trước đây bản thật cài xong sau bước giả lập và thay mất hàm giả)
+  await expect(page.getByTestId('app')).toHaveAttribute('data-shift', 'none')
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+    if (!navigator.serviceWorker.controller) await new Promise((ok) => navigator.serviceWorker.addEventListener('controllerchange', ok, { once: true }))
+  })
   await expect(page.getByTestId('update-toast')).toHaveCount(0)
   // giả lập lúc register.ts báo có bản mới (khó dựng hai bản build trong một lần chạy e2e)
   await page.evaluate(() => {

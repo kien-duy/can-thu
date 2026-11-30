@@ -20,7 +20,7 @@ import { type Quality, useGame } from '../../game/store'
 import { useModel } from './kit'
 import { FAR_BANK_Y, NEAR_BANK_Y, type Theme } from './layout'
 import { CHARACTER_MODELS } from './models'
-import { type CharacterLook, npcLook, NPC_SCALE, NPC_WALK_SPEED, PLAYER_SCALE, PLAYER_SPOT, PLAYER_YAW, playerLook, type Spot, walkPath } from './people'
+import { type CharacterLook, npcLook, NPC_SCALE, NPC_WALK_SPEED, PLAYER_SCALE, PLAYER_SPOT, PLAYER_YAW, playerLook, type Spot, walkAlong, walkPath } from './people'
 import { CharacterRig, geometries, LINE_MATERIAL, material, type Mode, VICTORY_MS } from './rig'
 
 export { CharacterRig, VICTORY_MS }
@@ -48,9 +48,11 @@ class NpcRod {
     root.add(this.line)
   }
 
-  place(rig: CharacterRig) {
+  place(rig: CharacterRig, stowed = false) {
     const root = rig.root
-    if (!rig.fist || !rig.mode) return
+    this.group.visible = !stowed
+    if (stowed) this.line.visible = false
+    if (stowed || !rig.fist || !rig.mode) return
     root.updateWorldMatrix(true, true)
     rig.fist.getWorldPosition(tmpV)
     this.group.position.copy(root.worldToLocal(tmpV))
@@ -79,6 +81,10 @@ class NpcRod {
 export interface NpcTarget {
   at: Spot
   seated: boolean
+  /** hướng mặt khi ngồi (0 = nhìn ra hồ) */
+  ry?: number
+  /** ngồi ở quán nước: cất cần, ngồi ghế của quán */
+  atStall?: boolean
 }
 
 /** Một hàng xóm bằng model; tải hỏng thì vẽ `fallback`. `wins`: lúc người này lên cá (đứng dậy mừng VICTORY_MS). */
@@ -111,6 +117,7 @@ function NpcRig({ gltf, look, target, wins, theme, quality }: { gltf: GLTF; look
       // lần đầu: đã ngồi sẵn ở chỗ (hoặc đang ở ngoài khung hình), không đi vào
       w.goal = target.at
       w.pos = [target.at[0], target.at[1]]
+      rig.borrowedSeat = !!target.atStall
       rig.setMode(target.seated ? 'sit' : 'walk', true)
       moved = true
     } else if (w.goal[0] !== target.at[0] || w.goal[1] !== target.at[1]) {
@@ -118,28 +125,29 @@ function NpcRig({ gltf, look, target, wins, theme, quality }: { gltf: GLTF; look
       w.path = walkPath(w.pos, target.at)
     }
     let walking = false
-    let step = NPC_WALK_SPEED * Math.min(delta, 0.1)
-    while (w.path.length && step > 0) {
-      const [px, pz] = w.path[0]!
-      const dx = px - w.pos[0]
-      const dz = pz - w.pos[1]
-      const dist = Math.hypot(dx, dz)
-      if (dist > 1e-4) root.rotation.y = Math.atan2(dx, dz)
-      const k = Math.min(1, step / Math.max(dist, 1e-6))
-      w.pos = [w.pos[0] + dx * k, w.pos[1] + dz * k]
-      step -= dist * k
-      if (k >= 1) w.path.shift()
+    if (w.path.length) {
+      const next = walkAlong(w.pos, w.path, NPC_WALK_SPEED * Math.min(delta, 0.1))
+      w.pos = next.pos
+      if (next.heading !== null) root.rotation.y = next.heading
       walking = moved = true
     }
     root.position.set(w.pos[0], FAR_BANK_Y, w.pos[1])
     const arrived = !w.path.length
     root.visible = !arrived || target.seated
     if (!root.visible) return
-    if (arrived) root.rotation.y = 0 // ngồi nhìn ra mặt hồ (về phía người chơi)
+    // ngồi câu nhìn ra mặt hồ (về phía người chơi); ở quán thì quay vào bàn
+    if (arrived) root.rotation.y = target.ry ?? 0
+    const stall = arrived && !!target.atStall
+    if (rig.borrowedSeat !== stall) {
+      rig.borrowedSeat = stall
+      moved = true
+    }
     const now = useGame.getState().now
-    const cheering = arrived && wins.some((at) => now >= at && now < at + VICTORY_MS)
+    // ở quán không câu nên không có cá để mừng
+    const cheering = arrived && !stall && wins.some((at) => now >= at && now < at + VICTORY_MS)
     rig.setMode(walking ? 'walk' : cheering ? 'victory' : 'sit')
-    if (rig.update(delta, quality === 'low' ? 15 : 0) || moved) rod.place(rig)
+    rig.stool.visible = rig.mode !== 'walk' && !rig.borrowedSeat
+    if (rig.update(delta, quality === 'low' ? 15 : 0) || moved) rod.place(rig, stall)
   })
   return <primitive object={parts.rig.root} />
 }

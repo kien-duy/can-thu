@@ -1,9 +1,12 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { CORRIDOR, type Placement, sceneryModels, seatModels, type Theme } from './layout'
+import { fishLook, FISH_MODEL_OF } from './fish'
+import { CORRIDOR, type Placement, playerSeatProps, sceneryModels, seatModels, type Theme } from './layout'
+import { SNACK_MODEL, stallLayout } from './stall'
+import { SPECIES } from '../../content'
 import type { SeatKind } from './terrain'
-import { ANIMAL_MODELS, CHARACTER_MODELS, MODELS } from './models'
+import { ANIMAL_MODELS, CHARACTER_MODELS, FISH_MODELS, MODELS, PROP_MODELS } from './models'
 
 const THEMES: Theme[] = ['fee_pond', 'river', 'mountain']
 const SEATS: SeatKind[] = ['open', 'inlet', 'shade', 'deep', 'reeds']
@@ -43,7 +46,7 @@ describe('bố cục cảnh vật 3D', () => {
 })
 
 describe('file model', () => {
-  const files = [...Object.values(MODELS), ...Object.values(ANIMAL_MODELS), ...Object.values(CHARACTER_MODELS)]
+  const files = [...Object.values(MODELS), ...Object.values(ANIMAL_MODELS), ...Object.values(CHARACTER_MODELS), ...Object.values(PROP_MODELS), ...Object.values(FISH_MODELS)]
 
   it('mọi model khai báo đều có file, và mọi model Kenney đều được đặt vào cảnh (không chở file thừa)', () => {
     for (const url of files) expect(() => statSync(join(PUBLIC, url))).not.toThrow()
@@ -52,7 +55,7 @@ describe('file model', () => {
     const onDisk = readdirSync(join(PUBLIC, 'models/kenney')).filter((f) => f.endsWith('.glb'))
     expect(onDisk.sort()).toEqual(Object.values(MODELS).map((u) => u.slice(u.lastIndexOf('/') + 1)).sort())
     // thú và người: mọi .glb trên đĩa đều được khai báo (model người được dùng hết: xem people.test.ts)
-    for (const [dir, table] of [['quaternius', ANIMAL_MODELS], ['quaternius-characters', CHARACTER_MODELS]] as const) {
+    for (const [dir, table] of [['quaternius', ANIMAL_MODELS], ['quaternius-characters', CHARACTER_MODELS], ['kenney-props', PROP_MODELS], ['quaternius-fish', FISH_MODELS]] as const) {
       const glbs = readdirSync(join(PUBLIC, 'models', dir)).filter((f) => f.endsWith('.glb'))
       expect(glbs.map((f) => `/models/${dir}/${f}`).sort(), dir).toEqual(Object.values(table).sort())
     }
@@ -64,6 +67,20 @@ describe('file model', () => {
     expect(() => statSync(join(PUBLIC, 'models/kenney/License.txt'))).not.toThrow()
     expect(() => statSync(join(PUBLIC, 'models/quaternius/License.txt'))).not.toThrow()
     expect(() => statSync(join(PUBLIC, 'models/quaternius-characters/License.txt'))).not.toThrow()
+    expect(() => statSync(join(PUBLIC, 'models/quaternius-fish/License.txt'))).not.toThrow()
+    for (const kit of ['furniture-kit', 'food-kit', 'mini-shop', 'survival-kit']) expect(() => statSync(join(PUBLIC, `models/kenney-props/License-${kit}.txt`)), kit).not.toThrow()
+  })
+
+  it('mọi đồ vật Kenney và mọi model cá đều được dùng (quán nước, cạnh ghế, món ở quán, cá vớt lên)', () => {
+    const props = new Set([...stallLayout(1).props, ...playerSeatProps()].map((p) => p.m as string))
+    for (const s of Object.values(SNACK_MODEL)) props.add(s.m)
+    const fish = new Set(SPECIES.map((s) => FISH_MODEL_OF[fishLook(s.id, s.typicalG).shape]))
+    for (const url of fish) {
+      const id = Object.entries(PROP_MODELS).find(([, u]) => u === url)?.[0]
+      if (id) props.add(id)
+    }
+    expect([...props].sort()).toEqual(Object.keys(PROP_MODELS).sort())
+    expect(Object.values(FISH_MODELS).every((u) => fish.has(u))).toBe(true)
   })
 
   it('tổng dung lượng model vừa phải (dưới 3,2 MB: service worker lưu sẵn cả bộ; người ~1,8 MB, thú ~0,9 MB)', () => {

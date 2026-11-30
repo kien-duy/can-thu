@@ -5,7 +5,13 @@
 export function registerServiceWorker(onUpdate: (apply: () => void) => void): void {
   if (!import.meta.env.PROD || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return
   const sw = navigator.serviceWorker
-  const offer = (waiting: ServiceWorker) =>
+  let reg: ServiceWorkerRegistration | undefined
+  // Chỉ báo khi thật sự có bản mới đang chờ, và trang đang do một bản khác (bản cũ) điều khiển. Lần cài đầu thì
+  // không: máy chậm có khi nhận sự kiện 'installed' trễ, sau lúc chính bản vừa cài đã kích hoạt và nhận điều khiển
+  // trang (clients.claim), nên trước đây trang vừa mở lần đầu cũng hiện "Có bản mới" mà bấm "Tải lại" chẳng có gì
+  // để kích hoạt, trang không tải lại.
+  const offer = (waiting: ServiceWorker) => {
+    if (!sw.controller || waiting === sw.controller || reg?.waiting !== waiting) return
     onUpdate(() => {
       let reloaded = false
       sw.addEventListener('controllerchange', () => {
@@ -15,20 +21,21 @@ export function registerServiceWorker(onUpdate: (apply: () => void) => void): vo
       })
       waiting.postMessage({ type: 'skip-waiting' })
     })
+  }
   const start = async () => {
     try {
-      const reg = await sw.register('/sw.js', { scope: '/' })
-      // lần đầu cài (chưa có bản cũ điều khiển trang) thì không có gì để "tải lại"
-      if (reg.waiting && sw.controller) offer(reg.waiting)
-      reg.addEventListener('updatefound', () => {
-        const next = reg.installing
+      const r = await sw.register('/sw.js', { scope: '/' })
+      reg = r
+      if (r.waiting) offer(r.waiting)
+      r.addEventListener('updatefound', () => {
+        const next = r.installing
         next?.addEventListener('statechange', () => {
-          if (next.state === 'installed' && sw.controller) offer(next)
+          if (next.state === 'installed') offer(next)
         })
       })
       // người chơi để tab mở cả ngày: quay lại tab thì hỏi server xem có bản mới không
       document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) void reg.update().catch(() => undefined)
+        if (!document.hidden) void r.update().catch(() => undefined)
       })
     } catch {
       /* trình duyệt chặn (chế độ riêng tư, http không phải localhost): game vẫn chạy, chỉ không mở được khi mất mạng */

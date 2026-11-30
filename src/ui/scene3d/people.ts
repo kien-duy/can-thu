@@ -187,12 +187,52 @@ export const NPC_WALK_SPEED = 1.3 // m/s
 
 export type Spot = readonly [number, number]
 
-/** Đích của một hàng xóm: chỗ ngồi, hoặc ngoài khung hình (bên quán, bên đường về). */
-export function npcTarget(where: { kind: 'seat'; slot: number } | { kind: 'stall' } | { kind: 'away' }, stallMapX: number | undefined): { at: Spot; seated: boolean } {
+/**
+ * Đích của một hàng xóm: chỗ ngồi câu, ghế ở quán nước (`stallSeat`: ghế còn trống ở quán trong cảnh, scene3d/stall.ts),
+ * hoặc ngoài khung hình (bên quán khi quán hết ghế, bên đường về). ry: hướng mặt khi ngồi (0 = nhìn ra hồ);
+ * atStall: ngồi ở quán (cất cần, ngồi ghế của quán).
+ */
+export function npcTarget(
+  where: { kind: 'seat'; slot: number } | { kind: 'stall' } | { kind: 'away' },
+  stallMapX: number | undefined,
+  stallSeat?: { heel: Spot; ry: number },
+): { at: Spot; seated: boolean; ry?: number; atStall?: boolean } {
   if (where.kind === 'seat') return { at: NPC_SPOTS[where.slot] ?? NPC_SPOTS[0]!, seated: true }
+  if (where.kind === 'stall' && stallSeat) return { at: stallSeat.heel, seated: true, ry: stallSeat.ry, atStall: true }
   const stallSide = (stallMapX ?? 100) < 50 ? -1 : 1
   const side = where.kind === 'stall' ? stallSide : -stallSide
   return { at: [side * OFFSTAGE_X, NPC_LANE_Z], seated: false }
+}
+
+/**
+ * Đi tiếp `step` mét dọc lối `path` (bỏ dần các điểm đã tới, sửa thẳng vào mảng) từ `pos`. Trả về chỗ mới và hướng
+ * đi (radian quanh trục đứng, null nếu không nhích). Đi chưa tới điểm kế thì dừng hẳn ở đó: trước đây phần bước còn
+ * lại tính bằng `step - dist * (step / dist)` có khi ra một số dương cực nhỏ (sai số dấu phẩy động) thay vì 0, vòng
+ * lặp cứ thế chạy mãi và treo cả trang khi một hàng xóm đang đi.
+ */
+export function walkAlong(pos: readonly [number, number], path: Spot[], step: number): { pos: [number, number]; heading: number | null } {
+  let [x, z] = pos
+  let heading: number | null = null
+  let left = step
+  while (path.length && left > 0) {
+    const [px, pz] = path[0]!
+    const dx = px - x
+    const dz = pz - z
+    const dist = Math.hypot(dx, dz)
+    if (dist > 1e-4) heading = Math.atan2(dx, dz)
+    if (dist <= left) {
+      // tới điểm này, đi tiếp phần còn lại sang điểm sau
+      x = px
+      z = pz
+      left -= dist
+      path.shift()
+    } else {
+      x += (dx / dist) * left
+      z += (dz / dist) * left
+      left = 0
+    }
+  }
+  return { pos: [x, z], heading }
 }
 
 /** Lối đi từ chỗ đang đứng tới đích: lùi ra lối đi, đi dọc lối, rồi bước vào chỗ (bỏ các chặng không cần). */

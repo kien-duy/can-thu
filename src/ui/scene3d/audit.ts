@@ -11,8 +11,9 @@
 import { CREATURES, LOCATIONS } from '../../content'
 import type { Quality } from '../../game/prefs'
 import { backdropOf, footprints, inPlay, inPolygon } from './backdrop'
-import { BRIDGE, baseLayout, CORRIDOR, CULVERT, densityOf, footprint, ICE_BOX, isRock, type PlaceClass, type Placement, sceneryModels, seatModels, solidRadius, STAKE_H, STAKE_Y, STAKES, type Theme } from './layout'
+import { BAIT_BUCKET, BRIDGE, baseLayout, CORRIDOR, CULVERT, densityOf, footprint, ICE_BOX, isRock, type PlaceClass, type Placement, sceneryModels, seatModels, solidRadius, STAKE_H, STAKE_Y, STAKES, type Theme } from './layout'
 import { NPC_LANE_Z, NPC_SPOTS, NPC_STOOL, OFFSTAGE_X, PLAYER_FEET, PLAYER_STOOL, PLAYER_STOOL_LEGS } from './people'
+import { STALL_STOOL_R, stallFor } from './stall'
 import { FAR_BANK_Y, groundAt, NEAR_BANK_Y, type SeatKind, shoreDistance, WATER_Y } from './terrain'
 import { isWalker, visitorPose, WALKER_RULES } from './visitors'
 
@@ -141,6 +142,29 @@ export function sceneItems(theme: Theme, seat: SeatKind, quality: Quality): Audi
   PLAYER_STOOL_LEGS.forEach(([x, z], i) => out.push({ name: `player stool leg #${i}`, x, y: NEAR_BANK_Y, z, r: 0.03, cls: 'land', person: true, inland: PLAYER_INLAND }))
   out.push({ name: 'player stool', x: PLAYER_STOOL[0], y: NEAR_BANK_Y, z: PLAYER_STOOL[1], r: PLAYER_STOOL[2], cls: 'land', solid: PLAYER_STOOL[2] })
   out.push({ name: 'ice box', x: ICE_BOX.x, y: NEAR_BANK_Y, z: ICE_BOX.z, r: ICE_BOX.d / 2, cls: 'land', solid: ICE_BOX.w / 2 })
+  out.push({ name: 'bait bucket', x: BAIT_BUCKET.x, y: NEAR_BANK_Y, z: BAIT_BUCKET.z, r: BAIT_BUCKET.r, cls: 'land', solid: BAIT_BUCKET.r, inland: PLAYER_INLAND })
+
+  // quán nước ở bờ xa (scene3d/stall.ts): cột, quầy, xô đá, bàn, ghế, chỗ khách ngồi và lối từ lối đi vào ghế
+  const stall = stallFor(theme)
+  if (stall) {
+    stall.poles.forEach(([x, z], i) => out.push({ name: `stall pole #${i}`, x, y: stall.y, z, r: 0.05, cls: 'land', solid: 0.05 }))
+    stall.props.forEach((p, i) => {
+      const name = `stall ${p.tag ?? p.m} #${i}`
+      // đồ để trên quầy, trên bàn: không đứng trên đất, chỉ cần nằm trong quán
+      if (p.tag === 'on counter' || p.tag === 'on table') return out.push({ name, x: p.x, y: p.y, z: p.z, r: 0.05, cls: 'land', noY: true })
+      const [w, , d] = typeof p.size === 'number' ? [p.size * 0.75, 0, p.size * 0.75] : p.size
+      out.push({ name, x: p.x, y: p.y, z: p.z, r: Math.hypot(w, d) / 2, cls: 'land', solid: Math.min(w, d) / 2 })
+    })
+    const stools: [number, number][] = [...stall.seats.map((s) => [s.stool[0], s.stool[1]] as [number, number]), [stall.stack.x, stall.stack.z]]
+    stools.forEach(([x, z], i) => out.push({ name: `stall stool #${i}`, x, y: stall.y, z, r: STALL_STOOL_R * 0.8, cls: 'land', solid: STALL_STOOL_R, person: true }))
+    stall.seats.forEach((s, i) => {
+      out.push({ name: `stall customer #${i}`, x: s.heel[0], y: stall.y, z: s.heel[1], r: 0.12, cls: 'land', solid: 0.3, person: true })
+      for (let k = 1; k <= 4; k++) {
+        const zz = NPC_LANE_Z + ((s.heel[1] - NPC_LANE_Z) * k) / 4
+        out.push({ name: `neighbour step-in to stall seat #${i} (z=${zz.toFixed(2)})`, x: s.heel[0], y: stall.y, z: zz, r: 0.12, cls: 'land', walker: true })
+      }
+    })
+  }
 
   // hàng xóm: chỗ ngồi, ghế, lối đi sau lưng, chỗ khuất hai đầu
   NPC_SPOTS.forEach(([x, z], i) => {

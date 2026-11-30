@@ -28,11 +28,15 @@ import { localHour } from '../sim/world'
 import { riverReaches, skyPalette, type SkyPalette } from './scene3d/backdrop'
 import { SkyAndBackdrop } from './scene3d/backdrop3d'
 import { reachGeometry } from './scene3d/backdropMesh'
-import { AnimalModel, type AnimalAction, isAnimal, ModelBoundary, ModelGroups, ModelSet } from './scene3d/kit'
-import { BRIDGE, baseLayout, CULVERT, densityOf, ICE_BOX, type Placement, ROD, sceneryModels, seatModels, STAKE_H, STAKE_Y, STAKES, type Theme } from './scene3d/layout'
-import type { ModelId } from './scene3d/models'
+import { LandedFish3D, LIFT } from './scene3d/fish3d'
+import { liftedFish } from './scene3d/fish'
+import { AnimalModel, type AnimalAction, isAnimal, ModelBoundary, ModelGroups, ModelSet, PropGroups } from './scene3d/kit'
+import { BRIDGE, baseLayout, CULVERT, densityOf, ICE_BOX, type Placement, playerSeatProps, ROD, sceneryModels, seatModels, STAKE_H, STAKE_Y, STAKES, type Theme } from './scene3d/layout'
+import type { ModelId, PropId } from './scene3d/models'
 import { npcTarget } from './scene3d/people'
 import { NpcCharacter, PlayerAngler, VICTORY_MS } from './scene3d/people3d'
+import { type PropPlacement, SNACK_MODEL, stallLayout, stallSideOf } from './scene3d/stall'
+import { Stall3D } from './scene3d/stall3d'
 import { FAR_BANK_Y, type Land, LAND_BOTTOM, landOf, NEAR_BANK_Y, type SeatKind, type Surface, WATER_Y } from './scene3d/terrain'
 import { visitorPose } from './scene3d/visitors'
 
@@ -236,6 +240,17 @@ function Ground({ theme, seat }: { theme: Theme; seat: SeatKind }) {
   )
 }
 
+const SEAT_PROPS = playerSeatProps()
+function seatPropFallback(id: PropId): ReactNode {
+  if (id !== 'box') return null
+  return (
+    <mesh position={[ICE_BOX.x, NEAR_BANK_Y + ICE_BOX.h / 2, ICE_BOX.z]} castShadow>
+      <boxGeometry args={[ICE_BOX.w, ICE_BOX.h, ICE_BOX.d]} />
+      <meshStandardMaterial color="#e4e8e2" />
+    </mesh>
+  )
+}
+
 function Scenery({ theme, quality, night, seat }: { theme: Theme; quality: Quality; night: boolean; seat: SeatKind }) {
   // ô dù vẫn dựng bằng khối; cây cỏ đá là model (scene3d/layout.ts); núi xa, phông xa ở scene3d/backdrop.ts
   const items = useMemo(() => baseLayout(theme, densityOf(quality)), [theme, quality])
@@ -243,10 +258,8 @@ function Scenery({ theme, quality, night, seat }: { theme: Theme; quality: Quali
   return (
     <>
       <Ground theme={theme} seat={seat} />
-      <mesh position={[ICE_BOX.x, NEAR_BANK_Y + ICE_BOX.h / 2, ICE_BOX.z]} castShadow>
-        <boxGeometry args={[ICE_BOX.w, ICE_BOX.h, ICE_BOX.d]} />
-        <meshStandardMaterial color="#1D5C73" />
-      </mesh>
+      {/* thùng xốp đựng đá và xô mồi cạnh ghế (model Kenney); tải hỏng thì thùng về khối hộp cũ, xô thì bỏ */}
+      <PropGroups items={SEAT_PROPS} theme={theme} fallback={seatPropFallback} />
       <ModelGroups items={models} theme={theme} fallback={primitiveFor} />
       {items.umbrellas.map((p, i) => (
         <group key={`u${i}`} position={[p.x, FAR_BANK_Y, p.z]}>
@@ -387,6 +400,8 @@ function RodAndLine({ rootRef }: { rootRef: RefObject<THREE.Group | null> }) {
   const lineX = useRef(0)
   const rodTilt = useRef(0)
   const brokenFold = useRef(0)
+  /** cần nhấc lên thêm lúc vớt cá (rad), trượt dần */
+  const landedLift = useRef(0)
   /** chỗ cá lúc cuối trận: cần gãy thì dây chùng từ khúc ngọn rũ về đó */
   const lastFish = useRef(new THREE.Vector3(0.2, 0, -7))
   const tmp = useMemo(() => ({ start: new THREE.Vector3(), p: new THREE.Vector3() }), [])
@@ -400,6 +415,8 @@ function RodAndLine({ rootRef }: { rootRef: RefObject<THREE.Group | null> }) {
     }
     const fighting = (game.phase === 'fighting' || game.phase === 'landable') && !!game.fight
     const broken = game.phase === 'result' && game.result?.kind === 'rod_broke'
+    // cá đã lên bờ: nhấc cá khỏi nước, treo dưới ngọn cần (scene3d/fish.ts); lúc này lời báo kết quả cũng đã nói cá gì
+    const landed = game.phase === 'result' && game.result?.kind === 'landed' ? game.result.fish : null
     const tension = fighting ? Math.min(1.2, game.fight?.tension ?? 0) : 0
     const k = Math.min(1, delta * 6)
 
@@ -415,7 +432,7 @@ function RodAndLine({ rootRef }: { rootRef: RefObject<THREE.Group | null> }) {
       end = tmp.p.set(lineX.current, -0.05, -f.distanceM)
       lastFish.current.copy(end)
       sideBend = -(lineX.current / Math.max(2, f.distanceM)) * tension * 0.4
-    } else if (broken) {
+    } else if (broken || landed) {
       end = tmp.p.copy(lastFish.current)
     } else {
       const pose = floatPose(game, now)
@@ -424,7 +441,8 @@ function RodAndLine({ rootRef }: { rootRef: RefObject<THREE.Group | null> }) {
     }
     const r = root.current
     if (r) {
-      const lift = tension * 0.35
+      landedLift.current += ((landed ? 0.06 : 0) - landedLift.current) * k
+      const lift = tension * 0.35 + landedLift.current
       const charge = game.phase === 'charging' && game.chargeStartedAt ? Math.min(1, (now - game.chargeStartedAt) / 1200) * 0.6 : 0
       r.rotation.x = ROD_PITCH + lift + charge
       const side = fighting && game.fight ? game.fight.rodSide : 0
@@ -458,12 +476,25 @@ function RodAndLine({ rootRef }: { rootRef: RefObject<THREE.Group | null> }) {
       if (tipSplinter.current) tipSplinter.current.visible = broken
     }
 
+    // ---- cá vớt lên: miệng cá theo đường nhấc từ chỗ cá cuối trận lên dưới ngọn cần; đầu dây ở miệng cá
+    LIFT.active = !!landed
+    if (landed && tipAnchor.current) {
+      root.current?.updateMatrixWorld(true)
+      tipAnchor.current.getWorldPosition(tmp.start)
+      const f = lastFish.current
+      const pose = liftedFish([f.x, Math.max(0, f.y), f.z], [tmp.start.x, tmp.start.y, tmp.start.z], Math.max(0, now - landed.caughtAt))
+      LIFT.mouth.set(...pose.mouth)
+      LIFT.swing = pose.swing
+      LIFT.flop = pose.flop
+      end = tmp.p.copy(LIFT.mouth)
+    }
+
     // ---- dây: từ đúng ngọn cần tới phao hoặc chỗ cá, võng khi chùng; gãy cần thì chùng hẳn từ khúc ngọn rũ
     line.visible = game.phase !== 'ready' && game.phase !== 'charging' && (broken || !(game.phase === 'result' && game.result?.kind !== 'landed'))
     if (line.visible && tipAnchor.current) {
       root.current?.updateMatrixWorld(true)
       tipAnchor.current.getWorldPosition(tmp.start)
-      const sag = broken ? 0.9 : fighting ? 0.4 * Math.max(0, 1 - tension) : 0.25
+      const sag = broken ? 0.9 : landed ? 0.02 : fighting ? 0.4 * Math.max(0, 1 - tension) : 0.25
       const arr = (line.geometry.attributes.instanceStart as THREE.InterleavedBufferAttribute).data.array as Float32Array
       for (let i = 0; i < LINE_POINTS; i++) {
         const u = i / (LINE_POINTS - 1)
@@ -789,15 +820,19 @@ function Neighbours3D({ theme, quality }: { theme: Theme; quality: Quality }) {
     const clock = worldClock(cfg)
     // lên cá trong khoảng đang vẽ (5 s tới) và vừa xong (còn đang mừng)
     const catches = npcCatchesBetween(base, t5 - VICTORY_MS, t5 + 6000, clock)
+    // ra quán: ngồi ghế khách còn trống của quán trong cảnh (scene3d/stall.ts); quán hết ghế thì đi khuất về phía quán
+    const stallSeats = base.stall ? stallLayout(stallSideOf(base.stall.map.x)).seats : []
+    let atStall = 0
     return npcPlaces(base, t5, seatOf(base, mySeat).id, clock).map((p) => {
       const where = p.where.kind === 'seat' ? { kind: 'seat' as const, slot: seats.findIndex((s) => s.id === (p.where as { seatId: string }).seatId) } : p.where
-      return { npc: p.npc, target: npcTarget(where, base.stall?.map.x), wins: catches.filter((c) => c.npcId === p.npc.id).map((c) => c.at) }
+      const stallSeat = where.kind === 'stall' ? stallSeats[atStall++] : undefined
+      return { npc: p.npc, target: npcTarget(where, base.stall?.map.x, stallSeat), wins: catches.filter((c) => c.npcId === p.npc.id).map((c) => c.at) }
     })
   }, [session, mySeat, cfg, t5])
   return (
     <group>
       {people.map(({ npc, target, wins }) => {
-        const fallback = target.seated ? <ProceduralNpc npc={npc} at={target.at} /> : null
+        const fallback = target.seated && !target.atStall ? <ProceduralNpc npc={npc} at={target.at} /> : null
         return (
           <ModelBoundary key={npc.id} fallback={fallback}>
             <Suspense fallback={null}>
@@ -810,16 +845,23 @@ function Neighbours3D({ theme, quality }: { theme: Theme; quality: Quality }) {
   )
 }
 
-/** Món mua ở quán nước: để trên thùng đá cạnh ghế (thấy ở góc rộng). */
-function Snack3D() {
+/** Món mua ở quán nước: để trên nắp thùng đá, sát bên ghế người chơi (thấy ở góc rộng và khi xoay camera). */
+function Snack3D({ theme }: { theme: Theme }) {
   const snack = useGame((s) => snackNow(s.player, Math.floor(s.now / 10_000) * 10_000, SNACK_MS))
+  const spec = snack ? (SNACK_MODEL[snack.icon] ?? SNACK_MODEL.glass!) : null
+  const items = useMemo<PropPlacement[]>(() => (spec ? [{ m: spec.m, x: ICE_BOX.x - ICE_BOX.w * 0.22, y: NEAR_BANK_Y + ICE_BOX.h, z: ICE_BOX.z + 0.04, ry: spec.ry, size: spec.size, look: `snack-${snack!.id}` }] : []), [spec, snack])
+  // đồ uống: màu nước trong ly, cốc (cà phê) thì màu cà phê trong cốc
+  const colours = useMemo(() => (snack && (snack.icon === 'glass' || snack.icon === 'cup') ? { c_d5d5e4: snack.colour, c_845442: snack.colour } : undefined), [snack])
   if (!snack) return null
-  return (
-    <mesh position={[ICE_BOX.x, NEAR_BANK_Y + ICE_BOX.h + 0.08, ICE_BOX.z]}>
-      {snack.icon === 'bread' ? <capsuleGeometry args={[0.05, 0.2, 2, 6]} /> : <cylinderGeometry args={[0.05, 0.04, 0.14, 8]} />}
-      <meshStandardMaterial color={snack.colour} />
-    </mesh>
-  )
+  return <PropGroups items={items} theme={theme} colours={colours} />
+}
+
+/** Quán nước của địa điểm (scene3d/stall.ts), ở bờ xa về phía quán trên bản đồ hồ. */
+function Stall({ theme, night }: { theme: Theme; night: boolean }) {
+  const mapX = useGame((s) => s.cfg.location.stall?.map.x)
+  const stall = useMemo(() => (mapX === undefined ? null : stallLayout(stallSideOf(mapX))), [mapX])
+  if (!stall) return null
+  return <Stall3D stall={stall} theme={theme} night={night} />
 }
 
 function Wildlife() {
@@ -1066,9 +1108,11 @@ export function Scene3D() {
       <Scenery theme={theme} quality={quality} night={night} seat={seatKind} />
       <SeatProps kind={seatKind} theme={theme} />
       <Neighbours3D theme={theme} quality={quality} />
-      <Snack3D />
+      <Stall theme={theme} night={night} />
+      <Snack3D theme={theme} />
       <Float />
       <RodAndLine rootRef={rodRoot} />
+      <LandedFish3D theme={theme} />
       <PlayerAngler rodRoot={rodRoot} theme={theme} quality={quality} />
       <Wildlife />
       <CameraRig />

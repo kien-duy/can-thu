@@ -53,3 +53,33 @@ export const CHARACTER_MODELS = {
 } as const
 
 export type CharacterId = keyof typeof CHARACTER_MODELS
+
+/**
+ * Đồ vật của Kenney (CC0): Furniture Kit (bàn), Food Kit (cốc, ly, ngô, bánh mì), Mini Shop (tủ bánh mì), Survival Kit
+ * (xô, thùng, cá nhỏ). Bộ Food, Survival, Mini Shop gốc tô bằng ảnh bảng màu: scripts/glb-bake-colormap.py đổi sang
+ * màu phẳng theo vật liệu `c_rrggbb`, để tô lại lúc chạy như cây cỏ. Quán nước (scene3d/stall.ts), đồ cạnh ghế người
+ * chơi, món mua ở quán, cá nhỏ khi vớt lên.
+ */
+export const PROP_MODELS = {
+  table: '/models/kenney-props/table.glb',
+  display_bread: '/models/kenney-props/display-bread.glb',
+  glass: '/models/kenney-props/glass.glb',
+  cup_tea: '/models/kenney-props/cup-tea.glb',
+  corn: '/models/kenney-props/corn.glb',
+  baguette: '/models/kenney-props/loaf-baguette.glb',
+  bucket: '/models/kenney-props/bucket.glb',
+  box: '/models/kenney-props/box.glb',
+  fish_small: '/models/kenney-props/fish.glb',
+} as const
+
+export type PropId = keyof typeof PROP_MODELS
+
+/**
+ * Cá của Quaternius, Animated Fish Pack (CC0, https://quaternius.com/packs/animatedfish.html): đổi từ .obj bằng
+ * scripts/obj2glb.py, không xương, không hoạt hình (vẫy đuôi bằng shader, scene3d/fish3d.tsx). Đầu cá hướng +z.
+ */
+export const FISH_MODELS = {
+  long: '/models/quaternius-fish/Fish1.glb',
+  disc: '/models/quaternius-fish/Fish2.glb',
+  deep: '/models/quaternius-fish/Fish3.glb',
+} as const

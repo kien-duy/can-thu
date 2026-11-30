@@ -9,6 +9,7 @@ import type { Quality } from '../../game/prefs'
 import { createRng, type Rng } from '../../sim/rng'
 import type { ModelId } from './models'
 import { NPC_SPOTS } from './people'
+import { inStallClear, type PropPlacement, stallFor } from './stall'
 import { FAR_BANK_Y, groundAt, NEAR_BANK_Y, type SeatKind, surfaceAt, waterSpan } from './terrain'
 
 export type Theme = 'fee_pond' | 'river' | 'mountain'
@@ -33,8 +34,18 @@ export const CORRIDOR = { x: 0.2, half: 0.8, zNear: -0.5, zFar: -16 } as const
 /** Cần tay của người chơi: gốc cần (m) và độ nghiêng về phía hồ quanh trục ngang (rad). Scene3D.tsx dựng cần từ đây; people.test.ts kiểm tay người câu với tới. */
 export const ROD = { butt: [0.35, 0.05, 1.95], pitch: -1.05 } as const
 
-/** Thùng đá cạnh ghế người chơi (món mua ở quán để trên nắp). */
+/** Thùng đá cạnh ghế người chơi (thùng xốp trắng, model `box` của Kenney kéo theo khối này; món mua ở quán để trên nắp). */
 export const ICE_BOX = { x: 0.9, z: 1.4, w: 0.45, h: 0.3, d: 0.35 } as const
+/** Xô mồi bên trái ghế người chơi (cần ở bên phải): tâm, cao, bán kính miệng xô (m). */
+export const BAIT_BUCKET = { x: -0.6, z: 1.62, h: 0.24, r: 0.11 } as const
+
+/** Đồ cạnh ghế người chơi bằng model: thùng xốp đựng đá (đúng khối ICE_BOX) và xô mồi. */
+export function playerSeatProps(): PropPlacement[] {
+  return [
+    { m: 'box', x: ICE_BOX.x, y: NEAR_BANK_Y, z: ICE_BOX.z, ry: 0, size: [ICE_BOX.w, ICE_BOX.h, ICE_BOX.d], look: 'icebox', tag: 'ice box' },
+    { m: 'bucket', x: BAIT_BUCKET.x, y: NEAR_BANK_Y, z: BAIT_BUCKET.z, ry: 0.7, size: [BAIT_BUCKET.r * 2, BAIT_BUCKET.h, BAIT_BUCKET.r * 2], look: 'bait-bucket', tag: 'bait bucket' },
+  ]
+}
 
 export const densityOf = (q: Quality) => (q === 'low' ? 0.5 : q === 'medium' ? 1 : 1.6)
 
@@ -265,7 +276,10 @@ export function sceneryModels(theme: Theme, quality: Quality, seat: SeatKind = '
     group('near rocks, grass')
     if (full) for (let i = 0; i < 6; i++) put(i % 2 ? 'rock_smallA' : 'grass', (i % 2 ? 1 : -1) * (3 + rng() * 3.5), NEAR_BANK_Y, 1.3 + rng() * 3, 0.3)
   }
-  return settle(out, theme, seat, yOff)
+  // quán nước ở bờ xa (scene3d/stall.ts): dọn cây, bụi, gốc cây trong vùng của quán
+  const stall = stallFor(theme)
+  const settled = settle(out, theme, seat, yOff)
+  return stall ? settled.filter((p) => !inStallClear(stall, p.x, p.z, solidRadius(p))) : settled
 }
 
 /** Model của chỗ đang ngồi: cây che trên đầu, bãi lau trước mặt, đá quanh cống. Cọc tre chỗ nước sâu vẫn dựng bằng khối. */
