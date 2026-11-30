@@ -1,0 +1,241 @@
+/**
+ * Ảnh bìa từng chỗ câu ở màn "Hôm nay câu ở đâu?": tranh SVG phẳng, low-poly, cùng bảng màu với cảnh 3D.
+ * Các phần có lớp `art-anim-*` (mây trôi, nước gợn, phao nhấp nhô, sương bay, tre đưa) chỉ chạy khi rê chuột
+ * hoặc focus vào thẻ (xem khối `.art-` cuối app.css), tắt hẳn khi người chơi chọn giảm chuyển động.
+ */
+export type LocTheme = 'fee_pond' | 'river' | 'mountain'
+
+export function LocationArt({ theme, label }: { theme: string; label?: string }) {
+  const a11y = label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true as const }
+  return (
+    <svg viewBox="0 0 240 140" preserveAspectRatio="xMidYMid slice" className={`art-scene art-scene--${theme}`} data-art={theme} {...a11y}>
+      {theme === 'river' ? <River /> : theme === 'mountain' ? <Mountain /> : <FeePond />}
+    </svg>
+  )
+}
+
+function Cloud({ x, y, s = 1, cls = 'art-anim-cloud' }: { x: number; y: number; s?: number; cls?: string }) {
+  return (
+    <g className={cls}>
+      <g transform={`translate(${x} ${y}) scale(${s})`} fill="#ffffff" opacity={0.92}>
+        <polygon points="0,10 8,3 18,4 24,-2 34,2 40,10" />
+        <polygon points="6,10 40,10 36,13 10,13" fill="#e7eef2" />
+      </g>
+    </g>
+  )
+}
+
+/** Phao câu đài: thân mảnh, đầu đỏ cam, kèm hai vòng gợn lan ra. */
+function Float({ x, y }: { x: number; y: number }) {
+  return (
+    <g>
+      <ellipse className="art-anim-ripple" cx={x} cy={y + 1} rx={9} ry={2.4} fill="none" stroke="#ffffff" strokeWidth={0.9} opacity={0.7} />
+      <ellipse className="art-anim-ripple art-anim-ripple--late" cx={x} cy={y + 1} rx={9} ry={2.4} fill="none" stroke="#ffffff" strokeWidth={0.9} opacity={0.7} />
+      <g className="art-anim-bob">
+        <rect x={x - 0.9} y={y - 12} width={1.8} height={6} fill="#c2410c" />
+        <rect x={x - 0.9} y={y - 7} width={1.8} height={3} fill="#f6f1e7" />
+        <polygon points={`${x - 2},${y - 4} ${x + 2},${y - 4} ${x + 1},${y + 1} ${x - 1},${y + 1}`} fill="#3f6b3a" />
+      </g>
+    </g>
+  )
+}
+
+/** Hồ dịch vụ: ao vuông bờ xi măng, chòi câu mái lá, ô dù, ruộng lúa và luỹ tre xa. */
+function FeePond() {
+  return (
+    <>
+      <defs>
+        <linearGradient id="art-sky-pond" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#8fc3d6" />
+          <stop offset="1" stopColor="#d9ecef" />
+        </linearGradient>
+      </defs>
+      <rect width="240" height="140" fill="url(#art-sky-pond)" />
+      <circle cx="200" cy="24" r="10" fill="#f7d27a" />
+      <Cloud x={30} y={16} />
+      <Cloud x={130} y={28} s={0.7} />
+      {/* đồi và luỹ tre xa */}
+      <polygon points="0,58 30,44 62,52 96,40 130,50 170,42 206,50 240,44 240,64 0,64" fill="#6d9a5a" />
+      <polygon points="0,62 40,50 80,58 120,48 160,56 200,49 240,56 240,66 0,66" fill="#557f45" />
+      {/* ruộng lúa: các dải xanh */}
+      <polygon points="0,64 240,64 240,74 0,76" fill="#9cc26a" />
+      <polygon points="0,70 240,68 240,72 0,74" fill="#b4d47e" />
+      {/* bờ xi măng và ao */}
+      <polygon points="12,78 228,78 240,140 0,140" fill="#c9c2b4" />
+      <polygon points="22,82 218,82 230,140 10,140" fill="#2b6f86" />
+      <polygon points="22,82 218,82 222,96 18,96" fill="#3a83a0" />
+      <polygon points="40,104 120,100 150,112 60,118" fill="#1d5c73" opacity={0.5} />
+      <g className="art-anim-shimmer" stroke="#d9ecef" strokeWidth={1} strokeLinecap="round" opacity={0.6}>
+        <line x1="40" y1="92" x2="58" y2="92" />
+        <line x1="150" y1="98" x2="172" y2="98" />
+        <line x1="96" y1="124" x2="116" y2="124" />
+      </g>
+      {/* chòi câu mái lá bên trái */}
+      <polygon points="18,62 46,62 52,70 12,70" fill="#b08442" />
+      <polygon points="18,62 32,54 46,62" fill="#c89a52" />
+      <rect x="16" y="70" width="2.5" height="12" fill="#6b4a2a" />
+      <rect x="45" y="70" width="2.5" height="12" fill="#6b4a2a" />
+      <polygon points="12,80 54,80 56,84 10,84" fill="#8a6234" />
+      {/* chòi bên phải nhỏ hơn */}
+      <polygon points="186,64 210,64 214,70 182,70" fill="#b08442" />
+      <polygon points="186,64 198,57 210,64" fill="#c89a52" />
+      <rect x="185" y="70" width="2" height="10" fill="#6b4a2a" />
+      <rect x="209" y="70" width="2" height="10" fill="#6b4a2a" />
+      {/* ô dù đỏ cam và ghế nhựa */}
+      <polygon points="124,66 140,60 156,66" fill="#c2410c" />
+      <polygon points="132,63 140,60 148,63 140,66" fill="#e2602a" />
+      <rect x="139.3" y="66" width="1.4" height="14" fill="#55636a" />
+      <rect x="134" y="75" width="8" height="5" fill="#b91c1c" />
+      {/* cần câu đài vươn ra ao */}
+      <line x1="138" y1="76" x2="96" y2="96" stroke="#1e2a2f" strokeWidth={0.9} />
+      <line x1="96" y1="96" x2="96" y2="110" stroke="#ece6da" strokeWidth={0.4} opacity={0.8} />
+      <Float x={96} y={112} />
+    </>
+  )
+}
+
+/** Bến sông làng: sông uốn chảy qua bờ tre, bãi cỏ, trâu cúi uống nước. */
+function River() {
+  return (
+    <>
+      <defs>
+        <linearGradient id="art-sky-river" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#f2c987" />
+          <stop offset="1" stopColor="#f6e6c4" />
+        </linearGradient>
+      </defs>
+      <rect width="240" height="140" fill="url(#art-sky-river)" />
+      <circle cx="56" cy="30" r="11" fill="#f9e2a4" />
+      <Cloud x={110} y={14} s={0.85} />
+      <Cloud x={176} y={30} s={0.6} />
+      {/* bờ xa */}
+      <polygon points="0,60 50,54 100,58 150,52 200,57 240,53 240,70 0,70" fill="#7a8a55" />
+      {/* sông uốn từ xa lại gần */}
+      <polygon points="0,70 240,66 240,84 170,92 120,108 60,124 0,128" fill="#3d7e8f" />
+      <polygon points="0,70 240,66 240,74 140,80 60,88 0,90" fill="#5598a6" />
+      <g className="art-anim-flow" stroke="#d6ecef" strokeWidth={1} strokeLinecap="round" fill="none" opacity={0.7} strokeDasharray="10 14">
+        <path d="M0 80 Q120 72 240 72" />
+        <path d="M0 98 Q110 88 240 80" />
+        <path d="M0 114 Q90 104 200 90" />
+      </g>
+      {/* bãi cỏ gần */}
+      <polygon points="0,128 60,124 120,108 170,92 240,84 240,140 0,140" fill="#6f9a4e" />
+      <polygon points="120,108 170,92 240,84 240,100 190,108 140,122" fill="#86ad5c" />
+      {/* luỹ tre bên trái: các nhánh lá nhọn, đưa nhẹ */}
+      {[
+        [14, 70, 1],
+        [30, 66, 1.2],
+        [46, 70, 0.9],
+        [204, 64, 1.1],
+        [222, 62, 0.95],
+      ].map(([x, y, s], i) => (
+        <g key={i} className="art-anim-sway" style={{ animationDelay: `${-i * 0.7}s` }}>
+          {/* bụi tre: mấy cây thân vàng lục cong ra ngoài, ngọn rủ, lá mác thành chùm */}
+          <g transform={`translate(${x} ${y}) scale(${s})`}>
+            {[-1, -0.4, 0.3, 1].map((k, j) => {
+              const tx = k * 16
+              const ty = -40 + Math.abs(k) * 6
+              return (
+                <g key={j}>
+                  <path d={`M${k * 2} 0 Q${k * 4} ${ty * 0.6} ${tx} ${ty}`} stroke="#9aa24a" strokeWidth={1.4} fill="none" />
+                  <polygon points={`${tx},${ty} ${tx + k * 9 - 3},${ty + 6} ${tx + k * 2},${ty + 3}`} fill="#4f7a34" />
+                  <polygon points={`${tx},${ty} ${tx + k * 6 + 4},${ty + 9} ${tx + k * 3},${ty + 4}`} fill="#5f8f3e" />
+                  <polygon points={`${tx - k * 4},${ty + 8} ${tx - k * 4 - 6},${ty + 15} ${tx - k * 4 + 1},${ty + 12}`} fill="#3f6b3a" />
+                  <polygon points={`${tx - k * 6},${ty + 14} ${tx - k * 6 + 6},${ty + 22} ${tx - k * 6},${ty + 19}`} fill="#4f7a34" />
+                </g>
+              )
+            })}
+            <polygon points="-10,-22 -2,-30 8,-24 12,-12 0,-8 -12,-12" fill="#4f7a34" opacity={0.9} />
+            <polygon points="-2,-30 8,-24 2,-18" fill="#5f8f3e" />
+          </g>
+        </g>
+      ))}
+      {/* trâu cúi đầu uống nước bên bãi cỏ */}
+      <g transform="translate(176 96)">
+        <polygon points="0,-12 26,-14 30,-4 26,4 2,4 -4,-4" fill="#4a4844" />
+        <polygon points="0,-12 26,-14 22,-8 4,-7" fill="#5c5a55" />
+        <polygon points="-4,-6 -14,-2 -16,6 -8,7 -2,2" fill="#3e3c39" />
+        <path d="M-12 -2 Q-20 -8 -14 -10 M-8 -4 Q-4 -12 -10 -12" stroke="#d8cfbd" strokeWidth={1.3} fill="none" />
+        <rect x="2" y="3" width="3" height="9" fill="#3e3c39" />
+        <rect x="9" y="3" width="3" height="9" fill="#3e3c39" />
+        <rect x="19" y="3" width="3" height="9" fill="#3e3c39" />
+        <rect x="25" y="2" width="3" height="10" fill="#3e3c39" />
+        <line x1="30" y1="-6" x2="33" y2="4" stroke="#3e3c39" strokeWidth={1.2} />
+      </g>
+      {/* cần câu từ bờ gần */}
+      <line x1="34" y1="140" x2="90" y2="94" stroke="#1e2a2f" strokeWidth={1} />
+      <line x1="90" y1="94" x2="92" y2="104" stroke="#f6f1e7" strokeWidth={0.4} opacity={0.8} />
+      <Float x={92} y={106} />
+    </>
+  )
+}
+
+/** Hồ núi Mây: núi xếp lớp kiểu low-poly, sương sớm bay ngang, rặng thông, nước sâu và trong. */
+function Mountain() {
+  return (
+    <>
+      <defs>
+        <linearGradient id="art-sky-mtn" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#b9cfd8" />
+          <stop offset="1" stopColor="#f2dcc8" />
+        </linearGradient>
+      </defs>
+      <rect width="240" height="140" fill="url(#art-sky-mtn)" />
+      <circle cx="170" cy="40" r="9" fill="#fbe3c4" opacity={0.9} />
+      {/* núi xa */}
+      <polygon points="0,70 30,34 56,52 84,20 118,58 150,28 186,56 214,30 240,48 240,76 0,76" fill="#8aa3ad" />
+      <polygon points="84,20 96,40 84,48 70,36" fill="#a5bbc3" />
+      <polygon points="150,28 160,44 148,50 138,40" fill="#a5bbc3" />
+      <polygon points="214,30 224,42 214,46 204,40" fill="#a5bbc3" />
+      {/* sương phủ lưng núi */}
+      <g className="art-anim-mist" fill="#ffffff">
+        <rect x="-20" y="50" width="120" height="7" rx="3.5" opacity={0.55} />
+        <rect x="120" y="58" width="140" height="6" rx="3" opacity={0.5} />
+      </g>
+      {/* núi gần */}
+      <polygon points="0,84 20,58 48,74 76,50 110,80 0,86" fill="#4f6f68" />
+      <polygon points="20,58 34,70 20,76 10,68" fill="#5f8178" />
+      <polygon points="130,82 168,52 196,70 222,56 240,66 240,86 130,86" fill="#45645e" />
+      <polygon points="168,52 180,66 166,72 156,62" fill="#57776f" />
+      {/* hồ sâu */}
+      <polygon points="0,84 240,82 240,140 0,140" fill="#123c52" />
+      <polygon points="0,84 240,82 240,92 0,96" fill="#1d5c73" />
+      <polygon points="60,96 100,94 92,108 52,112" fill="#2b6f86" opacity={0.6} />
+      <polygon points="150,104 196,100 190,116 144,118" fill="#2b6f86" opacity={0.45} />
+      <g className="art-anim-mist art-anim-mist--low" fill="#ffffff">
+        <rect x="40" y="86" width="110" height="5" rx="2.5" opacity={0.45} />
+      </g>
+      {/* rặng thông bờ phải */}
+      {[
+        [196, 86, 1.1],
+        [210, 88, 0.85],
+        [224, 86, 1.25],
+        [12, 90, 0.9],
+      ].map(([x, y, s], i) => (
+        <g key={i} transform={`translate(${x} ${y}) scale(${s})`}>
+          <rect x="-1" y="-4" width="2" height="5" fill="#4a3a2a" />
+          <polygon points="0,-30 -7,-14 7,-14" fill="#2f5a3a" />
+          <polygon points="0,-22 -9,-4 9,-4" fill="#28503a" />
+          <polygon points="0,-30 7,-14 0,-16" fill="#3f6b3a" />
+        </g>
+      ))}
+      {/* thuyền nan ngoài xa */}
+      <polygon points="120,92 134,92 131,95 123,95" fill="#3b2f25" />
+      <line x1="40" y1="140" x2="104" y2="104" stroke="#0f1a1f" strokeWidth={1} />
+      <line x1="104" y1="104" x2="106" y2="114" stroke="#ece6da" strokeWidth={0.4} opacity={0.7} />
+      <Float x={106} y={116} />
+    </>
+  )
+}
+
+/** Ổ khoá đặt lên ảnh bìa của chỗ chưa mở. */
+export function LockBadge() {
+  return (
+    <svg viewBox="0 0 24 24" className="art-lock" aria-hidden="true">
+      <circle cx="12" cy="12" r="11.5" fill="rgb(15 26 31 / 0.72)" />
+      <path d="M8.5 10.5V8.5a3.5 3.5 0 0 1 7 0v2" fill="none" stroke="#f6f1e7" strokeWidth={1.8} strokeLinecap="round" />
+      <rect x="7" y="10.5" width="10" height="7.5" rx="1.5" fill="#f6f1e7" />
+      <circle cx="12" cy="14" r="1.3" fill="#1e2a2f" />
+    </svg>
+  )
+}

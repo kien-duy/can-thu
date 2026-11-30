@@ -68,11 +68,11 @@ Chơi thử ở `?fast=1&seed=3&store=local`, desktop 1280×800 và giả lập 
 
 Quá nhiều chữ, thiếu hình:
 
-- [ ] 🙋 Ảnh bìa cho mỗi hồ ở màn chọn chỗ câu (có thể chụp từ chính cảnh 3D); hover thì phóng to và chạy ảnh động. Hiện thẻ hồ chỉ là ô màu kèm chữ, bên dưới là một đoạn mô tả dài
+- [x] 🙋 Ảnh bìa cho mỗi hồ ở màn chọn chỗ câu (có thể chụp từ chính cảnh 3D); hover thì phóng to và chạy ảnh động. Hiện thẻ hồ chỉ là ô màu kèm chữ, bên dưới là một đoạn mô tả dài — xong 2026-11-30: tranh SVG low-poly tự vẽ cho từng hồ (`src/ui/art/LocationArt.tsx`), rê chuột / focus thì phóng to, mây trôi, nước gợn, phao nhấp nhô (tắt khi giảm chuyển động); hồ khoá xám mờ kèm ổ khoá; mô tả rút còn câu đầu, phần sau ở nút "thêm"
 - [x] 🙋 Icon cho thanh menu (Chuẩn bị, Sổ tay, Nhiệm vụ, Cửa hàng, Thêm), hiện toàn chữ (xong 2026-11-30: bộ icon SVG tự vẽ trong `src/ui/icons/`; desktop icon + chữ, điện thoại icon to, chữ nhỏ bên dưới)
 - [x] 🙋 Hình cho món đồ trong Cửa hàng, Mồi, Đồ nghề (cần, dây, phao, lưỡi, nguyên liệu mồi); hiện là danh sách thẻ chữ (xong 2026-11-30: hình riêng từng món, cả kiểu cân, bài mồi và đồ trang trí theo màu thật; dấu tick món đã có/đang lắp; chỉ số thành thanh ngắn, lời giải thích dài ẩn sau nút ⓘ)
-- [ ] 🙋 Khoảnh khắc câu được cá: thẻ lớn có hình con cá, cân nặng, hiệu ứng ăn mừng. Hiện chỉ có ba dòng thông báo chữ chồng nhau ("… vào rọng", "Trang mới trong sổ tay", "Thành tích mới…")
-- [ ] 🙋 Sổ tay: loài chưa câu nên có bóng cá mờ riêng từng loài; hiện mọi thẻ giống hệt nhau "Chưa câu được"
+- [x] 🙋 Khoảnh khắc câu được cá: thẻ lớn có hình con cá, cân nặng, hiệu ứng ăn mừng. Hiện chỉ có ba dòng thông báo chữ chồng nhau ("… vào rọng", "Trang mới trong sổ tay", "Thành tích mới…") — xong 2026-11-30: thẻ "Câu được!" (`src/ui/CatchCard.tsx`) có hình cá, tên, cân nặng, nhãn loài mới / kỷ lục / lên cấp, pháo giấy; tự ẩn sau 6 giây, bấm để đóng, không chặn nút chính; gộp các dòng "vào rọng", "Trang mới", "kỷ lục", "Lên cấp" (thông báo thành tích vẫn riêng)
+- [x] 🙋 Sổ tay: loài chưa câu nên có bóng cá mờ riêng từng loài; hiện mọi thẻ giống hệt nhau "Chưa câu được" — xong 2026-11-30: hình cá vẽ theo tham số cho 15 loài (`src/ui/art/fish.ts`); loài đã câu hiện hình, loài chưa câu là bóng mờ đúng dáng loài
 - [ ] 🙋 Khung phao bên phải: hai số "2", "1" không rõ nghĩa, chữ "Chưa quăng" nhỏ
 - [x] 🙋 Menu Thêm có 9 mục; một nút lấy cả câu hướng dẫn dài làm nhãn ("Ngoài trận kéo: rê trên cảnh để xoay quanh người câu…") (xong 2026-11-30: mỗi mục có icon, chữ không xuống dòng; nút "Xem người câu" giữ nhãn ngắn, câu hướng dẫn chỉ nằm ở `title`; đường kẻ chia nhóm cảnh/góc nhìn, tiến độ, cài đặt/tài khoản; Kết thúc ca để riêng cuối)
 - [ ] 🙋 Dòng cuối màn hình nhồi quá nhiều: "Mồi: Rô phi (tanh, hơi chua), còn 38 lần móc · Ổ: chưa có · Space · Dòng: A/D · Vớt: E"

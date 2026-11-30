@@ -1,6 +1,6 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand'
 import { Alerts } from '../alerts/alerts'
-import { CREATURES, type Location, LOCATIONS, locationOf, rodOf, SPECIES, speciesOf } from '../content'
+import { CREATURES, type Location, LOCATIONS, locationOf, rodOf, SPECIES } from '../content'
 import {
   type Account,
   type CatchRecord,
@@ -61,6 +61,19 @@ export interface Toast {
   tone?: 'ok' | 'error' | 'ach'
 }
 
+/** Thẻ "Câu được!" (src/ui/CatchCard.tsx): con cá vừa vớt lên; id đổi mỗi con. */
+export interface CatchCard {
+  id: number
+  speciesId: string
+  weightG: number
+  /** lần đầu câu được loài này (trang mới trong sổ tay) */
+  isNew: boolean
+  /** nặng hơn kỷ lục cũ của loài này */
+  isRecord: boolean
+  /** vừa lên cấp này (không lên cấp thì không có) */
+  levelUp?: number
+}
+
 interface Store {
   cfg: GameConfig
   game: GameState
@@ -87,6 +100,7 @@ interface Store {
   toasts: Toast[]
   /** lời báo thành tích mới cho vùng đọc ẩn (data-testid="announce"); id đổi mỗi lần có lời mới */
   unlockSay?: { id: number; text: string }
+  catchCard?: CatchCard
   /** service worker đã tải bản mới, đang chờ: gọi để kích hoạt và tải lại trang (src/pwa/register.ts) */
   updateReady?: () => void
   alerts: Alerts
@@ -721,7 +735,6 @@ async function saveCatch(g: GameState) {
   if (g.result?.kind !== 'landed') return
   const st = useGame.getState()
   const fish = g.result.fish
-  const sp = speciesOf(fish.speciesId)
   const session = st.session!
   const player = st.player
   const record: CatchRecord = {
@@ -763,10 +776,8 @@ async function saveCatch(g: GameState) {
     notifyPrompt: firstEver && !player.notifyAsked && typeof Notification !== 'undefined' && Notification.permission === 'default',
   }))
   questEvent({ type: 'catch', speciesId: fish.speciesId, weightG: fish.weightG, locationId: session.locationId })
-  st.toast(tr('store.caught', { name: nm(sp), kg: kg(fish.weightG) }))
-  if (isNew) st.toast(tr('store.newPage', { name: nm(sp) }))
-  else if (fish.weightG > prevRecord) st.toast(tr('store.record', { name: nm(sp), kg: kg(fish.weightG) }))
-  if (after > before) st.toast(tr('store.levelUp', { n: after }))
+  // cá lên bờ, trang mới, kỷ lục, lên cấp: gộp vào một thẻ "Câu được!" thay cho ba bốn dòng thông báo chồng nhau
+  useGame.setState({ catchCard: { id: ++toastId, speciesId: fish.speciesId, weightG: fish.weightG, isNew, isRecord: !isNew && fish.weightG > prevRecord, levelUp: after > before ? after : undefined } })
   checkAchievements()
   try {
     await st.repo.recordCatch(record)

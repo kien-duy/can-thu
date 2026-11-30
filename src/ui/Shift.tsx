@@ -6,6 +6,7 @@ import { weatherNow } from '../game/labels'
 import { missedOf, shiftVerdict } from '../game/shiftStats'
 import { nm, num, tc, useT, xu } from '../i18n'
 import { localHour, weatherFor } from '../sim/world'
+import { LocationArt, LockBadge } from './art/LocationArt'
 import { LangSwitch } from './SettingsPanel'
 
 /** Chọn chỗ câu (S03 làm lại): mỗi địa điểm một thẻ, vé cho hồ dịch vụ, câu tự do cho sông, hồ núi. */
@@ -56,18 +57,28 @@ export function ShiftPicker() {
                 type="button"
                 role="radio"
                 aria-checked={pick === l.id}
-                className={`loc-card loc-card--${l.theme}${pick === l.id ? ' is-active' : ''}${locked ? ' is-locked' : ''}`}
+                className={`loc-card loc-card--${l.theme} art-loc${pick === l.id ? ' is-active' : ''}${locked ? ' is-locked' : ''}`}
                 data-testid={`loc-${l.id}`}
                 onClick={() => setPick(l.id)}
               >
-                <span className="loc-card__kind">{t(`kind.${l.kind}`)}</span>
-                <strong>{nm(l)}</strong>
-                <span className="small">{locked ? t('pick.locked', { n: l.minLevel }) : l.tickets.length ? t('pick.from', { price: xu(Math.min(...l.tickets.map((x) => x.priceXu))) }) : t('pick.freeNote')}</span>
+                <span className="art-loc__img">
+                  <LocationArt theme={l.theme} label={t(`art.${l.theme}`)} />
+                  {locked && (
+                    <span className="art-loc__lock" title={t('art.locked')}>
+                      <LockBadge />
+                    </span>
+                  )}
+                </span>
+                <span className="art-loc__text">
+                  <span className="loc-card__kind">{t(`kind.${l.kind}`)}</span>
+                  <strong>{nm(l)}</strong>
+                  <span className="small">{locked ? t('pick.locked', { n: l.minLevel }) : l.tickets.length ? t('pick.from', { price: xu(Math.min(...l.tickets.map((x) => x.priceXu))) }) : t('pick.freeNote')}</span>
+                </span>
               </button>
             )
           })}
         </div>
-        <p>{tc(loc, 'summary')}</p>
+        <Blurb key={loc.id} text={tc(loc, 'summary')} name={nm(loc)} />
         <p className="muted">{t('pick.today', { ...weatherNow(w, localHour(now)), water: num(w.waterTempC, { max: 1 }), n: loc.species.length })}</p>
         {!open ? (
           <p className="warn">{t('pick.needLevel', { n: loc.minLevel, level })}</p>
@@ -98,6 +109,32 @@ export function ShiftPicker() {
         )}
       </section>
     </div>
+  )
+}
+
+/**
+ * Mô tả chỗ câu, rút gọn: câu đầu luôn hiện, phần còn lại ẩn sau nút "thêm" (nội dung content/ giữ nguyên).
+ * Câu đầu dừng ở dấu chấm đầu tiên có khoảng trắng theo sau.
+ */
+function Blurb({ text, name }: { text: string; name: string }) {
+  const [open, setOpen] = useState(false)
+  const t = useT()
+  const cut = text.search(/[.!?](\s|$)/)
+  const head = cut < 0 ? text : text.slice(0, cut + 1)
+  const rest = cut < 0 ? '' : text.slice(cut + 1).trim()
+  return (
+    <p className="art-blurb" data-testid="loc-blurb">
+      {head}
+      {rest && open && <> {rest}</>}
+      {rest && (
+        <>
+          {' '}
+          <button type="button" className="link" aria-expanded={open} aria-label={open ? undefined : t('pick.moreAria', { loc: name })} onClick={() => setOpen(!open)}>
+            {open ? t('pick.less') : t('pick.more')}
+          </button>
+        </>
+      )}
+    </p>
   )
 }
 
