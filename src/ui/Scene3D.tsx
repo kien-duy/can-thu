@@ -34,14 +34,14 @@ import { CAST_FLIGHT_MS, castFlight, FIGHT_FISH_M, fightFish, fightHeading, FLOA
 import { LandedFish3D, LIFT } from './scene3d/fish3d'
 import { liftedFish } from './scene3d/fish'
 import { AnimalModel, type AnimalAction, isAnimal, ModelBoundary, ModelGroups, ModelSet, PropGroups } from './scene3d/kit'
-import { BRIDGE, baseLayout, CULVERT, densityOf, ICE_BOX, type Placement, playerSeatProps, ROD, sceneryModels, seatModels, STAKE_H, STAKE_Y, STAKES, type Theme } from './scene3d/layout'
+import { allSeatModels, BRIDGE, CULVERT, ICE_BOX, type Placement, playerSeatProps, ROD, sceneryModels, STAKE_H, STAKE_Y, STAKES, type Theme, umbrellasOf } from './scene3d/layout'
 import type { ModelId, PropId } from './scene3d/models'
-import { npcTarget } from './scene3d/people'
 import { NpcCharacter, PlayerAngler, VICTORY_MS } from './scene3d/people3d'
-import { type PropPlacement, SNACK_MODEL, stallLayout, stallSideOf } from './scene3d/stall'
+import { type PropPlacement, SNACK_MODEL, stallFor, stallLayout, stallPose } from './scene3d/stall'
 import { Stall3D } from './scene3d/stall3d'
-import { FAR_BANK_Y, type Land, LAND_BOTTOM, landOf, NEAR_BANK_Y, type SeatKind, type Surface, WATER_Y } from './scene3d/terrain'
+import { FAR_BANK_Y, type Land, LAND_BOTTOM, lakeLand, lakeSurfaceAt, NEAR_BANK_Y, type Pose, type SeatKind, seatKindsOf, seatPose, type Surface, visitorAnchor, WATER_Y } from './scene3d/terrain'
 import { fireflyAt, FLYER_SCALE, flyerPose, FROG_PAD, isFlyer, visitorPose } from './scene3d/visitors'
+import { npcTarget } from './scene3d/walkways'
 import { addRing, CHUM_BALLS, CHUM_FLIGHT_S, type ChumBall, chumBallAt, chumBalls, chumBubbleEvery, chumCloud, fightRing, RING_SLOTS, type RingSource, ringUniforms, SHORE_BOX, SHORE_MAX, shoreField, WATER_TIERS, windOf } from './scene3d/water'
 
 /**
@@ -80,12 +80,12 @@ function dropRing(x: number, z: number, at: number, strength: number) {
 const SHORE_W = 256
 const SHORE_H = 112
 const shoreCache = new Map<string, THREE.DataTexture>()
-/** Bảng khoảng cách tới bờ thành texture (tính một lần cho mỗi địa điểm, chỗ ngồi; giữ lại cho lần vào sau). */
-function shoreTexture(theme: Theme, seat: SeatKind) {
-  const key = `${theme}/${seat}`
+/** Bảng khoảng cách tới bờ (hệ hồ) thành texture (tính một lần cho mỗi địa điểm; giữ lại cho lần vào sau). */
+function shoreTexture(theme: Theme) {
+  const key = theme
   let t = shoreCache.get(key)
   if (!t) {
-    t = new THREE.DataTexture(shoreField(theme, seat, SHORE_W, SHORE_H), SHORE_W, SHORE_H, THREE.RedFormat, THREE.UnsignedByteType)
+    t = new THREE.DataTexture(shoreField(theme, SHORE_W, SHORE_H), SHORE_W, SHORE_H, THREE.RedFormat, THREE.UnsignedByteType)
     t.magFilter = t.minFilter = THREE.LinearFilter
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping
     t.needsUpdate = true
@@ -133,6 +133,8 @@ const waterFrag = /* glsl */ `
   uniform float uCalm;
   uniform float uDrift;
   uniform float uFlowX;
+  uniform vec2 uFlowDir;
+  uniform vec4 uViewToLake;
   uniform vec4 uRings[RINGS];
   uniform sampler2D uShore;
   uniform vec4 uShoreBox;
@@ -157,10 +159,11 @@ const waterFrag = /* glsl */ `
     vec3 toCam = cameraPosition - vWorld;
     float dist = length(toCam);
     vec3 v = toCam / dist;
-    vec2 flow = vec2(uFlowX * uTime, 0.0);
+    vec2 flow = uFlowDir * (uFlowX * uTime);
 
-    // bờ: khoảng cách tới mép nước (ngoài bảng thì coi như giữa hồ)
-    vec2 suv = (p - uShoreBox.xy) * uShoreBox.zw;
+    // bờ: khoảng cách tới mép nước (bảng ở hệ hồ; ngoài bảng thì coi như giữa hồ)
+    vec2 pl = vec2(uViewToLake.x * p.x + uViewToLake.y * p.y, -uViewToLake.y * p.x + uViewToLake.x * p.y) + uViewToLake.zw;
+    vec2 suv = (pl - uShoreBox.xy) * uShoreBox.zw;
     float ds = ${SHORE_MAX.toFixed(1)};
     if (suv.x > 0.0 && suv.x < 1.0 && suv.y > 0.0 && suv.y < 1.0) ds = texture2D(uShore, suv).r * ${SHORE_MAX.toFixed(1)};
 
@@ -279,11 +282,16 @@ const waterFrag = /* glsl */ `
 
 const MOON_LIGHT_DIR = new THREE.Vector3(-40, 60, -80).normalize()
 
+/**
+ * Mặt nước, dựng trong hệ hồ (nằm trong group của hồ, xem LakeWorld). Shader tính trong hệ nhìn (camera, phao, gợn);
+ * bảng bờ tra theo hệ hồ qua uViewToLake, dòng sông chảy theo hướng thật của sông dù ngồi bờ nào.
+ */
 function Water({ theme, hour, quality, palette, weather, seat }: { theme: Theme; hour: number; quality: Quality; palette: SkyPalette; weather: WeatherKind; seat: SeatKind }) {
   const t = THEME[theme]
   const tier = WATER_TIERS[quality]
   const night = isNight(hour)
-  const shore = useMemo(() => shoreTexture(theme, seat), [theme, seat])
+  const shore = useMemo(() => shoreTexture(theme), [theme])
+  const pose = seatPose(theme, seat)
   const uniforms = useMemo(() => {
     const wind = windOf(theme, weather)
     return {
@@ -305,12 +313,15 @@ function Water({ theme, hour, quality, palette, weather, seat }: { theme: Theme;
       uCalm: { value: wind.calm },
       uDrift: { value: wind.drift },
       uFlowX: { value: wind.flow },
+      // sông chảy về +x của hệ hồ: đổi sang hệ nhìn
+      uFlowDir: { value: new THREE.Vector2(Math.cos(pose.ry), Math.sin(pose.ry)) },
+      uViewToLake: { value: new THREE.Vector4(Math.cos(pose.ry), Math.sin(pose.ry), pose.x, pose.z) },
       uRings: { value: Array.from({ length: tier.rings }, () => new THREE.Vector4()) },
       uShore: { value: shore },
       uChum: { value: CHUM_PATCH },
       uShoreBox: { value: new THREE.Vector4(SHORE_BOX.x0, SHORE_BOX.z0, 1 / (SHORE_BOX.x1 - SHORE_BOX.x0), 1 / (SHORE_BOX.z1 - SHORE_BOX.z0)) },
     }
-  }, [t, theme, hour, night, palette, weather, tier, shore])
+  }, [t, theme, hour, night, palette, weather, tier, shore, pose])
   const defines = useMemo(() => ({ WAVES: tier.waves, RINGS: tier.rings, ...(tier.warp ? { WARP: 1 } : {}) }), [tier])
   const ringBuf = useMemo(() => new Float32Array(tier.rings * 4), [tier])
   useEffect(() => {
@@ -433,11 +444,11 @@ function LandBlock({ land, colour }: { land: Land; colour: string }) {
   )
 }
 
-/** Đất của cảnh: dựng đúng từ mô tả trong scene3d/terrain.ts (bài kiểm tra cảnh đọc cùng mô tả đó). */
-function Ground({ theme, seat }: { theme: Theme; seat: SeatKind }) {
+/** Đất của cảnh (hệ hồ): dựng đúng từ mô tả trong scene3d/terrain.ts (bài kiểm tra cảnh đọc cùng mô tả đó). */
+function Ground({ theme }: { theme: Theme }) {
   return (
     <>
-      {landOf(theme, seat).map((l) => (
+      {lakeLand(theme).map((l) => (
         <LandBlock key={l.id} land={l} colour={surfaceColour(theme, l.surface)} />
       ))}
     </>
@@ -455,17 +466,29 @@ function seatPropFallback(id: PropId): ReactNode {
   )
 }
 
-function Scenery({ theme, quality, night, seat }: { theme: Theme; quality: Quality; night: boolean; seat: SeatKind }) {
-  // ô dù vẫn dựng bằng khối; cây cỏ đá là model (scene3d/layout.ts); núi xa, phông xa ở scene3d/backdrop.ts
-  const items = useMemo(() => baseLayout(theme, densityOf(quality)), [theme, quality])
-  const models = useMemo(() => sceneryModels(theme, quality, seat), [theme, quality, seat])
+/** Đồ cạnh ghế người chơi (hệ nhìn): thùng xốp đựng đá và xô mồi (model Kenney); tải hỏng thì thùng về khối hộp cũ, xô thì bỏ. */
+function PlayerSeatProps({ theme }: { theme: Theme }) {
+  return <PropGroups items={SEAT_PROPS} theme={theme} fallback={seatPropFallback} />
+}
+
+/** Vật đặt theo hệ nhìn của một chỗ ngồi, vẽ trong hệ hồ (group đặt đúng chỗ ngồi đó). */
+function AtPose({ pose, children }: { pose: Pose; children: ReactNode }) {
+  return (
+    <group position={[pose.x, 0, pose.z]} rotation={[0, pose.ry, 0]}>
+      {children}
+    </group>
+  )
+}
+
+/** Cảnh vật quanh hồ (hệ hồ): đất, cây cỏ đá (scene3d/layout.ts), ô dù, đồ của mọi chỗ ngồi; núi xa, phông xa ở scene3d/backdrop.ts. */
+function Scenery({ theme, quality, night }: { theme: Theme; quality: Quality; night: boolean }) {
+  const umbrellas = useMemo(() => umbrellasOf(theme), [theme])
+  const models = useMemo(() => sceneryModels(theme, quality), [theme, quality])
   return (
     <>
-      <Ground theme={theme} seat={seat} />
-      {/* thùng xốp đựng đá và xô mồi cạnh ghế (model Kenney); tải hỏng thì thùng về khối hộp cũ, xô thì bỏ */}
-      <PropGroups items={SEAT_PROPS} theme={theme} fallback={seatPropFallback} />
+      <Ground theme={theme} />
       <ModelGroups items={models} theme={theme} fallback={primitiveFor} />
-      {items.umbrellas.map((p, i) => (
+      {umbrellas.map((p, i) => (
         <group key={`u${i}`} position={[p.x, FAR_BANK_Y, p.z]}>
           <mesh position={[0, 1, 0]}>
             <cylinderGeometry args={[0.03, 0.03, 2, 4]} />
@@ -482,14 +505,16 @@ function Scenery({ theme, quality, night, seat }: { theme: Theme; quality: Quali
         </group>
       ))}
       {theme === 'river' && (
-        <group position={[BRIDGE.x, BRIDGE.y, BRIDGE.z]}>
-          {Array.from({ length: BRIDGE.planks }, (_, i) => (
-            <mesh key={i} position={[0, 0, -i * BRIDGE.step]}>
-              <boxGeometry args={[BRIDGE.w, 0.12, BRIDGE.d]} />
-              <meshStandardMaterial color="#7a5b3a" flatShading />
-            </mesh>
-          ))}
-        </group>
+        <AtPose pose={seatPose(theme, 'open')}>
+          <group position={[BRIDGE.x, BRIDGE.y, BRIDGE.z]}>
+            {Array.from({ length: BRIDGE.planks }, (_, i) => (
+              <mesh key={i} position={[0, 0, -i * BRIDGE.step]}>
+                <boxGeometry args={[BRIDGE.w, 0.12, BRIDGE.d]} />
+                <meshStandardMaterial color="#7a5b3a" flatShading />
+              </mesh>
+            ))}
+          </group>
+        </AtPose>
       )}
     </>
   )
@@ -1074,8 +1099,11 @@ function Visitor({ creature, startedAt, untilMs }: { creature: Creature; started
       })
       return
     }
-    // thú có chân, vịt, ếch: đường đi ở scene3d/visitors.ts (bài kiểm tra cảnh lấy mẫu đúng đường này)
-    const pose = visitorPose(v, p)
+    // thú có chân, vịt, ếch: đường đi ở scene3d/visitors.ts (bài kiểm tra cảnh lấy mẫu đúng đường này); trâu, nai,
+    // khỉ neo vào mép bờ thật bên kia trước mặt chỗ đang ngồi (terrain.ts visitorAnchor)
+    const st = useGame.getState()
+    const seatKind = st.session ? seatOf(locationOf(st.session.locationId), st.player.seats[st.session.locationId]).kind : 'open'
+    const pose = visitorPose(v, p, visitorAnchor(cfg.location.theme, seatKind))
     if (isAnimal(v) && usingModel.current) {
       // model có chân: đầu model hướng +z, quay theo hướng đi
       grp.position.set(pose.x, pose.y, pose.z)
@@ -1206,16 +1234,25 @@ function Visitor({ creature, startedAt, untilMs }: { creature: Creature; started
 // ---------------------------------------------------------------- chỗ ngồi, hàng xóm, món ở quán
 
 /**
- * Nét riêng của chỗ đang ngồi, nhìn thấy từ góc ngồi câu: tán cây trên đầu, lau trước mặt, cống bên trái, cọc tre.
- * Cây và lau là model (theo địa điểm: cây sanh, bụi tre, thông); cống và cọc tre vẫn dựng bằng khối.
+ * Nét riêng của mọi chỗ ngồi quanh hồ (hệ hồ): tán cây che, bãi lau, cống, cọc tre; ngồi chỗ này vẫn thấy nét của
+ * chỗ khác bên kia hồ. Cây và lau là model (theo địa điểm: cây sanh, bụi tre, thông); cống và cọc tre dựng bằng khối,
+ * mỗi chỗ trong hệ nhìn của chính nó (AtPose).
  */
-function SeatProps({ kind, theme }: { kind: Seat['kind']; theme: Theme }) {
-  const items = useMemo(() => seatModels(kind, theme), [kind, theme])
-  const built = kind === 'shade' || kind === 'reeds'
+function SeatProps({ theme }: { theme: Theme }) {
+  const items = useMemo(() => allSeatModels(theme), [theme])
+  const kinds = seatKindsOf(theme)
+  const prims = (built: boolean) =>
+    kinds
+      .filter((k) => (k === 'shade' || k === 'reeds') === built)
+      .map((k) => (
+        <AtPose key={k} pose={seatPose(theme, k)}>
+          <SeatPropsPrimitive kind={k} />
+        </AtPose>
+      ))
   return (
     <>
-      {!built && <SeatPropsPrimitive kind={kind} />}
-      <ModelSet items={items} theme={theme} fallback={built ? <SeatPropsPrimitive kind={kind} /> : null} />
+      {prims(false)}
+      <ModelSet items={items} theme={theme} fallback={<>{prims(true)}</>} />
     </>
   )
 }
@@ -1295,9 +1332,9 @@ function SeatPropsPrimitive({ kind }: { kind: Seat['kind'] }) {
 }
 
 /** Hàng xóm dựng bằng khối (như trước khi có model người): chỉ còn dùng khi model không tải được, chỉ vẽ lúc đang ngồi. */
-function ProceduralNpc({ npc, at }: { npc: Npc; at: readonly [number, number] }) {
+function ProceduralNpc({ npc, at, ry, theme }: { npc: Npc; at: readonly [number, number] | readonly [number, number, number]; ry: number; theme: Theme }) {
   return (
-    <group position={[at[0], FAR_BANK_Y, at[1]]} scale={1.6}>
+    <group position={[at[0], lakeSurfaceAt(theme, at[0], at[1]), at[1]]} rotation={[0, ry, 0]} scale={1.6}>
       <mesh position={[0, 0.25, 0]}>
         <boxGeometry args={[0.4, 0.5, 0.4]} />
         <meshStandardMaterial color="#3b2f22" flatShading />
@@ -1341,18 +1378,19 @@ function Neighbours3D({ theme, quality }: { theme: Theme; quality: Quality }) {
     // lên cá trong khoảng đang vẽ (5 s tới) và vừa xong (còn đang mừng)
     const catches = npcCatchesBetween(base, t5 - VICTORY_MS, t5 + 6000, clock)
     // ra quán: ngồi ghế khách còn trống của quán trong cảnh (scene3d/stall.ts); quán hết ghế thì đi khuất về phía quán
-    const stallSeats = base.stall ? stallLayout(stallSideOf(base.stall.map.x)).seats : []
+    const theme = base.theme
+    const stallSeats = stallFor(theme)?.seats ?? []
     let atStall = 0
     return npcPlaces(base, t5, seatOf(base, mySeat).id, clock).map((p) => {
-      const where = p.where.kind === 'seat' ? { kind: 'seat' as const, slot: seats.findIndex((s) => s.id === (p.where as { seatId: string }).seatId) } : p.where
+      const where = p.where.kind === 'seat' ? { kind: 'seat' as const, seat: seats.find((s) => s.id === (p.where as { seatId: string }).seatId)?.kind ?? 'open' } : p.where
       const stallSeat = where.kind === 'stall' ? stallSeats[atStall++] : undefined
-      return { npc: p.npc, target: npcTarget(where, base.stall?.map.x, stallSeat), wins: catches.filter((c) => c.npcId === p.npc.id).map((c) => c.at) }
+      return { npc: p.npc, target: npcTarget(theme, where, stallSeat), wins: catches.filter((c) => c.npcId === p.npc.id).map((c) => c.at) }
     })
   }, [session, mySeat, cfg, t5])
   return (
     <group>
       {people.map(({ npc, target, wins }) => {
-        const fallback = target.seated && !target.atStall ? <ProceduralNpc npc={npc} at={target.at} /> : null
+        const fallback = target.seated && !target.atStall ? <ProceduralNpc npc={npc} at={target.at} ry={target.ry ?? 0} theme={theme} /> : null
         return (
           <ModelBoundary key={npc.id} fallback={fallback}>
             <Suspense fallback={null}>
@@ -1376,12 +1414,17 @@ function Snack3D({ theme }: { theme: Theme }) {
   return <PropGroups items={items} theme={theme} colours={colours} />
 }
 
-/** Quán nước của địa điểm (scene3d/stall.ts), ở bờ xa về phía quán trên bản đồ hồ. */
+const STALL_LOCAL = stallLayout()
+/** Quán nước của địa điểm (scene3d/stall.ts), sau lối đi quanh hồ ở chỗ của nó trong hình hồ (hệ hồ). */
 function Stall({ theme, night }: { theme: Theme; night: boolean }) {
-  const mapX = useGame((s) => s.cfg.location.stall?.map.x)
-  const stall = useMemo(() => (mapX === undefined ? null : stallLayout(stallSideOf(mapX))), [mapX])
-  if (!stall) return null
-  return <Stall3D stall={stall} theme={theme} night={night} />
+  const has = useGame((s) => !!s.cfg.location.stall)
+  const pose = stallPose(theme)
+  if (!has || !pose) return null
+  return (
+    <AtPose pose={pose}>
+      <Stall3D stall={STALL_LOCAL} theme={theme} night={night} />
+    </AtPose>
+  )
 }
 
 function Wildlife() {
@@ -1390,6 +1433,19 @@ function Wildlife() {
   const c = CREATURES.find((x) => x.id === visitor.creatureId)
   if (!c) return null
   return <Visitor key={`${visitor.creatureId}${visitor.at}`} creature={c} startedAt={visitor.at} untilMs={visitor.untilMs} />
+}
+
+/**
+ * Cả hồ (hệ hồ, scene3d/terrain.ts) xoay và dời sao cho chỗ đang ngồi rơi đúng vào hệ nhìn: người câu ở gần
+ * (0, 1,5), mặt nhìn ra nước về z âm. Cần, dây, phao, cá, camera vẫn ở hệ nhìn, ngoài group này.
+ */
+function LakeWorld({ theme, seat, children }: { theme: Theme; seat: SeatKind; children: ReactNode }) {
+  const p = seatPose(theme, seat)
+  return (
+    <group rotation={[0, -p.ry, 0]}>
+      <group position={[-p.x, 0, -p.z]}>{children}</group>
+    </group>
+  )
 }
 
 // ---------------------------------------------------------------- camera
@@ -1809,17 +1865,20 @@ export function Scene3D() {
           <Lantern />
         </>
       )}
-      <SkyAndBackdrop theme={theme} quality={quality} palette={palette} sunDir={sunDir} ground={THEME[theme].ground} bank="#6b5a40" />
+      <LakeWorld theme={theme} seat={seatKind}>
+        <SkyAndBackdrop theme={theme} quality={quality} palette={palette} sunDir={sunDir} ground={THEME[theme].ground} bank="#6b5a40" />
+        <Water theme={theme} hour={hour} quality={quality} palette={palette} weather={weather} seat={seatKind} />
+        <Scenery theme={theme} quality={quality} night={night} />
+        <SeatProps theme={theme} />
+        <Neighbours3D theme={theme} quality={quality} />
+        <Stall theme={theme} night={night} />
+      </LakeWorld>
       {/* đêm: ánh trăng xanh nhạt sáng hơn trước để còn đọc được bờ, người, cần; vẫn tối hẳn so với ngày */}
       <hemisphereLight args={[night ? '#5a6c96' : palette.horizon, night ? '#2c3a2c' : '#3f6b3a', night ? 0.75 : 0.8]} />
       <directionalLight position={night ? MOON_DIR : sunDir} intensity={night ? 0.5 : grey ? 1.15 : palette.phase === 'dusk' ? 1.3 : 1.6} color={night ? '#c6d4f2' : palette.sunColour} castShadow={quality === 'high'} />
       <ambientLight intensity={night ? 0.22 : grey ? 0.42 : 0.35} />
       <fog attach="fog" args={[palette.horizon, palette.fogNear, palette.fogFar]} />
-      <Water theme={theme} hour={hour} quality={quality} palette={palette} weather={weather} seat={seatKind} />
-      <Scenery theme={theme} quality={quality} night={night} seat={seatKind} />
-      <SeatProps kind={seatKind} theme={theme} />
-      <Neighbours3D theme={theme} quality={quality} />
-      <Stall theme={theme} night={night} />
+      <PlayerSeatProps theme={theme} />
       <Snack3D theme={theme} />
       <Float night={night} />
       <Chum3D quality={quality} night={night} />
@@ -1827,6 +1886,7 @@ export function Scene3D() {
       <FightFish3D night={night} />
       <LandedFish3D theme={theme} />
       <PlayerAngler rodRoot={rodRoot} theme={theme} quality={quality} />
+      {/* sinh vật ghé qua: hệ nhìn (quanh người câu, phao, bờ bên kia trước mặt) */}
       <Wildlife />
       <CameraRig />
       {DEBUG_SCENE && (

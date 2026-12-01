@@ -9,10 +9,13 @@ góc máy. Có ba lớp soát, chạy theo thứ tự.
 npx vitest run src/ui/scene3d
 ```
 
-- Đất và nước của từng địa điểm mô tả ở `src/ui/scene3d/terrain.ts` (hình chữ nhật, đa giác, độ cao mặt đất). Khối đất
-  trong `Scene3D.tsx` dựng từ đúng mô tả này, nên hình vẽ và bài kiểm tra không lệch nhau.
+- Hình hồ thật của từng địa điểm ở `src/ui/scene3d/terrain.ts`: mép nước là đường cong trơn qua các điểm điều khiển
+  (hệ hồ: x sang đông, z về nam, mét), mỗi chỗ ngồi khoét một bậc câu thấp vào bờ (có doi đất gốc cây, doi đất cống),
+  lối đi quanh hồ dịch ra sau các bậc câu, quán nước sau lối đi. Cảnh 3D xoay cả hồ cho chỗ đang ngồi rơi vào hệ nhìn
+  (người câu ở (0, 1,5), nhìn về z âm); sơ đồ hồ (`src/ui/scene3d/lakeMap.ts`) chiếu đúng hình này. Khối đất trong
+  `Scene3D.tsx`, bảng bờ của mặt nước, sơ đồ hồ và bài kiểm tra đọc cùng một mô tả, nên không lệch nhau.
 - `src/ui/scene3d/audit.ts` gom mọi vật trong cảnh (model cây cỏ đá, ô dù, cầu tre, cống, cọc, người chơi, ghế, thùng đá, xô mồi,
-  quán nước ở bờ xa: cột, quầy, xô đá, bàn, ghế, chỗ khách ngồi và lối từ lối đi vào ghế (`src/ui/scene3d/stall.ts`), hàng xóm, lối đi của hàng xóm, đường đi của trâu, nai, khỉ, vịt, ếch) và mỗi vật có chỗ được đặt:
+  quán nước ở bờ xa: cột, quầy, xô đá, bàn, ghế, chỗ khách ngồi và lối từ lối đi vào ghế (`src/ui/scene3d/stall.ts`), hàng xóm ở mọi chỗ ngồi khác, lối đi quanh hồ và các chặng rẽ vào chỗ (`src/ui/scene3d/walkways.ts`), đường đi của trâu, nai, khỉ, vịt, ếch), đổi hết về hệ nhìn của chỗ đang ngồi và mỗi vật có chỗ được đặt:
   `land` (trên đất cả bàn chân), `water` (sen, cọc, trâu lội), `edge` (lau, đá bờ, nai uống nước, cống: sát mép nước,
   bên nào cũng được), `any` (phông xa, không xét đất/nước kiểu thường).
 - Phông xa quanh hồ (`src/ui/scene3d/backdrop.ts`: rặng cây, nhà ống, tháp nước, cột điện, ruộng, làng, mái đình, đồi
@@ -20,9 +23,11 @@ npx vitest run src/ui/scene3d
   chơi (khung bao các mảnh đất, x ±80, z -48..9), không trên mặt hồ, không trên sông chảy tiếp của bến sông (luật
   `distant`). `backdrop.test.ts` kiểm thêm: tất định, máy yếu ít khối hơn và không mây, sau lưng người câu lùi quá
   z = 14 (camera xoay xa nhất tới z ≈ 13,6), mặt đất nối dài và vòm trời trùm hết phông.
-- `src/ui/scene3d/scene-audit.test.ts` chạy cả 3 địa điểm × 5 kiểu chỗ ngồi × 3 mức đồ hoạ, xét: đúng chỗ, đúng độ cao
+- `src/ui/scene3d/scene-audit.test.ts` chạy cả 3 địa điểm × mọi chỗ ngồi của địa điểm đó × 3 mức đồ hoạ, xét: đúng chỗ, đúng độ cao
   (không lơ lửng, không lún quá mức cho phép), không đứng vắt qua bậc đất, không lấn hành lang dây và phao (cả vật lẫn
   đất), vật cứng không đâm vào nhau, hàng xóm đi lối sau lưng không xuyên qua gốc cây, đá, bụi.
+- Trâu, nai, khỉ ghé qua neo vào mép bờ thật bên kia trước mặt chỗ ngồi (`visitorAnchor` trong terrain.ts);
+  `visitors.test.ts` chiếu từng con qua camera thật ở mọi chỗ ngồi.
 - Lỗi báo đủ tên vật, địa điểm, chỗ ngồi, mức đồ hoạ và toạ độ, ví dụ
   `fee_pond [open, inlet, shade, deep, reeds] [medium] — umbrella #2 at (-3.25, -27.50): needs land under its whole footprint (radius 0.12), but (-3.25, -27.50) is water`
   (lỗi thật của bố cục cũ: chân ô dù cắm trên mặt nước, cách mép bờ xa 0,5 m).

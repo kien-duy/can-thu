@@ -10,7 +10,7 @@ import type { Location, Seat } from '../content'
 
 /** Hồ không khai báo chỗ ngồi: một chỗ duy nhất, đúng số của hồ. */
 function soleSeat(loc: Location): Seat {
-  return { id: 'mac_dinh', nameVi: 'Bờ hồ', kind: 'open', note: loc.summary, bottomDepthCm: loc.bottomDepthCm, waitMul: 1, shadeC: 0, tilt: {}, map: { x: 50, y: 62 }, en: { name: 'Lakeside', note: loc.en.summary } }
+  return { id: 'mac_dinh', nameVi: 'Bờ hồ', kind: 'open', note: loc.summary, bottomDepthCm: loc.bottomDepthCm, waitMul: 1, shadeC: 0, tilt: {}, en: { name: 'Lakeside', note: loc.en.summary } }
 }
 
 export function seatsOf(loc: Location): readonly Seat[] {

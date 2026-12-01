@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { LOCATIONS } from '../../content'
 import { CHARACTER_MODELS } from './models'
-import { EYES, lightness, NPC_LANE_Z, NPC_SPOTS, npcLook, npcTarget, OFFSTAGE_X, playerLook, SKIN, walkAlong, walkPath, type Spot } from './people'
+import { EYES, lightness, npcLook, playerLook, SKIN, walkAlong, type Spot } from './people'
+import { stallFor } from './stall'
+import { lakeGroundAt, lakeOf, polylineDistance, seatKindsOf } from './terrain'
+import { npcSeatSpot, npcTarget, offstageOf, walkPath } from './walkways'
 
 const npcs = LOCATIONS.flatMap((l) => l.npcs ?? [])
 
@@ -45,22 +48,59 @@ describe('người trong cảnh 3D', () => {
     expect(l.nonLa).toEqual({ hat: '#E8B931', rim: '#A67C12' })
   })
 
-  it('đích: chỗ ngồi theo thứ tự chỗ; ra quán và về nhà thì đi khuất về hai phía ngược nhau', () => {
-    expect(npcTarget({ kind: 'seat', slot: 1 }, 80)).toEqual({ at: NPC_SPOTS[1], seated: true })
-    expect(npcTarget({ kind: 'stall' }, 80).at).toEqual([OFFSTAGE_X, NPC_LANE_Z])
-    expect(npcTarget({ kind: 'away' }, 80).at).toEqual([-OFFSTAGE_X, NPC_LANE_Z])
-    expect(npcTarget({ kind: 'stall' }, 12).at[0]).toBe(-OFFSTAGE_X)
+  it('đích: chỗ ngồi thật trên bờ (quay mặt ra nước), ghế quán, hay đi khuất (về nhà, ra sau quán khi quán hết ghế)', () => {
+    const s = npcSeatSpot('fee_pond', 'deep')
+    expect(npcTarget('fee_pond', { kind: 'seat', seat: 'deep' })).toEqual({ at: s.at, seated: true, ry: s.ry })
+    // nhìn ra nước: trước mặt 3 m là nước
+    expect(lakeGroundAt('fee_pond', s.at[0] + Math.sin(s.ry) * 3, s.at[1] + Math.cos(s.ry) * 3).kind).toBe('water')
+    const off = offstageOf('fee_pond')
+    expect(npcTarget('fee_pond', { kind: 'away' }).at).toEqual(off.exit)
+    expect(npcTarget('fee_pond', { kind: 'stall' }).at).toEqual(off.overflow)
+    expect(off.exit).not.toEqual(off.overflow)
     // quán trong cảnh còn ghế: ngồi ở ghế của quán, quay vào bàn, cất cần
-    expect(npcTarget({ kind: 'stall' }, 80, { heel: [22, -31.6], ry: 1.2 })).toEqual({ at: [22, -31.6], seated: true, ry: 1.2, atStall: true })
-    expect(npcTarget({ kind: 'away' }, 80, { heel: [22, -31.6], ry: 1.2 }).seated).toBe(false)
+    expect(npcTarget('fee_pond', { kind: 'stall' }, { heel: [22, -31.6], ry: 1.2 })).toEqual({ at: [22, -31.6], seated: true, ry: 1.2, atStall: true })
+    expect(npcTarget('fee_pond', { kind: 'away' }, { heel: [22, -31.6], ry: 1.2 }).seated).toBe(false)
   })
 
-  it('đổi chỗ thì đi theo lối sau lưng chỗ ngồi, không cắt ngang người đang ngồi', () => {
-    const p = walkPath(NPC_SPOTS[4]!, NPC_SPOTS[3]!)
-    expect(p).toEqual([[NPC_SPOTS[4]![0], NPC_LANE_Z], [NPC_SPOTS[3]![0], NPC_LANE_Z], NPC_SPOTS[3]])
-    for (const [, z] of p.slice(0, -1)) expect(z).toBeLessThan(Math.min(...NPC_SPOTS.map((s) => s[1])))
-    // từ ngoài khung hình vào: đã ở trên lối đi, bỏ chặng lùi ra
-    expect(walkPath([OFFSTAGE_X, NPC_LANE_Z], NPC_SPOTS[1]!)).toEqual([[NPC_SPOTS[1]![0], NPC_LANE_Z], NPC_SPOTS[1]])
+  it('đổi chỗ thì lùi ra lối đi sau lưng các bậc câu, đi vòng hồ, không cắt ngang chỗ người khác đang ngồi', () => {
+    for (const theme of ['fee_pond', 'mountain'] as const) {
+      const kinds = seatKindsOf(theme)
+      const lane = lakeOf(theme).lanes[0]!
+      for (const a of kinds)
+        for (const b of kinds) {
+          if (a === b) continue
+          const p = walkPath(theme, npcSeatSpot(theme, a).at, npcSeatSpot(theme, b).at)
+          expect(p.at(-1), `${a}→${b}`).toEqual(npcSeatSpot(theme, b).at)
+          // giữa đường (trừ chặng lùi ra, chặng rẽ vào) là trên lối đi
+          for (const q of p.slice(1, -2)) expect(polylineDistance(lane.pts, true, q[0], q[1]), `${theme} ${a}→${b} (${q[0].toFixed(1)}, ${q[1].toFixed(1)})`).toBeLessThan(0.05)
+          // không đi qua chỗ ngồi của chỗ thứ ba
+          for (const c of kinds) if (c !== a && c !== b) for (const q of p) expect(Math.hypot(q[0] - npcSeatSpot(theme, c).at[0], q[1] - npcSeatSpot(theme, c).at[1])).toBeGreaterThan(1.5)
+        }
+    }
+  })
+
+  it('bến sông: sang chỗ bờ bên kia thì qua đò ở một đầu khúc sông, không lội qua nước', () => {
+    const p = walkPath('river', npcSeatSpot('river', 'shade').at, npcSeatSpot('river', 'deep').at)
+    const ferry = p.filter((q) => q.length === 3)
+    expect(ferry).toHaveLength(1)
+    expect(Math.abs(ferry[0]![0])).toBeGreaterThan(70)
+    let at: Spot = npcSeatSpot('river', 'shade').at
+    for (const q of p) {
+      if (q.length !== 3) for (let k = 1; k <= 10; k++) expect(lakeGroundAt('river', at[0] + ((q[0] - at[0]) * k) / 10, at[1] + ((q[1] - at[1]) * k) / 10).kind).toBe('land')
+      at = q
+    }
+    // walkAlong qua đò thì sang ngay bờ bên kia
+    const path = [...p]
+    let pos: [number, number] = [npcSeatSpot('river', 'shade').at[0], npcSeatSpot('river', 'shade').at[1]]
+    for (let i = 0; i < 100_000 && path.length; i++) pos = walkAlong(pos, path, 0.5).pos
+    expect(pos).toEqual([...npcSeatSpot('river', 'deep').at])
+  })
+
+  it('ra quán: đi lối sau lưng, tới trước quán rồi bước thẳng vào ghế', () => {
+    const s = stallFor('fee_pond')!
+    const p = walkPath('fee_pond', npcSeatSpot('fee_pond', 'open').at, s.seats[0]!.heel)
+    expect(p.at(-1)).toEqual(s.seats[0]!.heel)
+    expect(Math.hypot(p.at(-2)![0] - s.seats[0]!.heel[0], p.at(-2)![1] - s.seats[0]!.heel[1])).toBeLessThan(3)
   })
 })
 
@@ -74,8 +114,9 @@ describe('đi dọc lối (walkAlong)', () => {
   })
 
   it('đi hết lối qua nhiều khung hình lẻ, dừng đúng đích, rẽ góc khi tới điểm giữa', () => {
-    const path: Spot[] = walkPath(NPC_SPOTS[0]!, [16.5, -31.6])
-    let pos: [number, number] = [NPC_SPOTS[0]![0], NPC_SPOTS[0]![1]]
+    const from = npcSeatSpot('fee_pond', 'inlet').at
+    const path: Spot[] = walkPath('fee_pond', from, [16.5, -31.6])
+    let pos: [number, number] = [from[0], from[1]]
     let frames = 0
     let seed = 7
     const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)

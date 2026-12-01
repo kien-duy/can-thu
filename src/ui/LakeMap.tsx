@@ -7,10 +7,12 @@ import { clockLabel, seatSummary } from '../game/labels'
 import { metres, nm, t as tr, tc, useT, xu } from '../i18n'
 import { seatOf, seatsOf } from '../sim/seat'
 import { localHour } from '../sim/world'
+import { mapArt, seatMapPoint, shoreClamp, stallMapPoint } from './scene3d/lakeMap'
 import { Sheet } from './Sheet'
 
 /**
- * Sơ đồ hồ (Thêm → Sơ đồ hồ): chỗ ngồi, hàng xóm, quán nước và người chơi. Bấm một điểm trên bờ là đi dạo tới đó;
+ * Sơ đồ hồ (Thêm → Sơ đồ hồ): chỗ ngồi, hàng xóm, quán nước và người chơi, vẽ từ đúng hình hồ của cảnh 3D
+ * (scene3d/lakeMap.ts, scene3d/terrain.ts): mép nước, bậc câu, lối đi, cây, chỗ ngồi đều ở chỗ thật của chúng. Bấm một điểm trên bờ là đi dạo tới đó;
  * bấm chỗ ngồi để xem và đổi chỗ; bấm quán nước để ghé quán. Đi dạo, đổi chỗ cần nhấc cần lên trước.
  * Đóng sơ đồ mà chưa ngồi chỗ mới thì quay về chỗ cũ.
  */
@@ -18,26 +20,7 @@ import { Sheet } from './Sheet'
 type Pt = { x: number; y: number }
 type Focus = { kind: 'seat'; id: string } | { kind: 'stall' } | { kind: 'walk' } | null
 
-/** Hình hồ trên sơ đồ (khung 100 × 70): hồ dịch vụ, hồ núi là hình bầu dục; sông là một dải ngang. */
-const LAKE = { cx: 50, cy: 37, rx: 34, ry: 21 }
-const RIVER = { top: 23, bottom: 47 }
-
-/** Điểm bấm rơi xuống nước thì đẩy ra mép bờ gần nhất (người không đi trên nước). */
-export function shoreClamp(theme: Location['theme'], p: Pt): Pt {
-  const x = Math.min(96, Math.max(4, p.x))
-  const y = Math.min(66, Math.max(4, p.y))
-  if (theme === 'river') {
-    if (y > RIVER.top - 5 && y < RIVER.bottom + 5) return { x, y: y < (RIVER.top + RIVER.bottom) / 2 ? RIVER.top - 6 : RIVER.bottom + 6 }
-    return { x, y }
-  }
-  const dx = (x - LAKE.cx) / LAKE.rx
-  const dy = (y - LAKE.cy) / LAKE.ry
-  const r = Math.hypot(dx, dy)
-  if (r >= 1.15) return { x, y }
-  const k = 1.15 / Math.max(0.01, r)
-  const out = r < 0.01 ? { x: LAKE.cx, y: LAKE.cy + LAKE.ry * 1.15 } : { x: LAKE.cx + dx * LAKE.rx * k, y: LAKE.cy + dy * LAKE.ry * k }
-  return { x: Math.min(96, Math.max(4, out.x)), y: Math.min(66, Math.max(4, out.y)) }
-}
+export { shoreClamp } from './scene3d/lakeMap'
 
 /** Tên gọi ngắn trên ghim (Chú Tư → Tư, Cô Hạnh → Hạnh). */
 const initials = (name: string) => name.split(' ').at(-1)!.slice(0, 5)
@@ -60,7 +43,8 @@ export function LakeMap() {
   const [note, setNote] = useState('')
   const [confirm, setConfirm] = useState(false)
   const out = P.lineOut(phase)
-  const me: Pt = walk ?? mySeat.map
+  const mapOf = (s: Seat) => seatMapPoint(base.theme, s.kind)
+  const me: Pt = walk ?? mapOf(mySeat)
   const moveTo = (p: Pt, f: Focus) => {
     setConfirm(false)
     setFocus(f)
@@ -81,7 +65,7 @@ export function LakeMap() {
     e.preventDefault()
     moveTo(shoreClamp(base.theme, { x: me.x + d[0]!, y: me.y + d[1]! }), { kind: 'walk' })
   }
-  const stallAt = base.stall?.map
+  const stallAt = base.stall ? stallMapPoint(base.theme) : null
   return (
     <Sheet title={t('map.title')} aside={nm(base)}>
       <p className="muted small map-help">{base.stall ? t('map.helpStall', { stall: nm(base.stall) }) : t('map.help')}</p>
@@ -95,7 +79,7 @@ export function LakeMap() {
         onClick={onMap}
         onKeyDown={onKey}
       >
-        <MapArt loc={base} seats={seats} />
+        <MapArt loc={base} />
         {stallAt &&
           places
           .filter((p) => p.where.kind === 'stall')
@@ -105,16 +89,17 @@ export function LakeMap() {
         {seats.map((s) => {
           const who = N.seatTakenBy(places, s.id)
           const mine = s.id === mySeat.id
+          const at = mapOf(s)
           return (
             <button
               key={s.id}
               type="button"
-              className={`map-pin map-pin--seat${s.map.y > 54 ? ' map-pin--up' : ''}${mine ? ' is-mine' : ''}${who ? ' is-taken' : ''}${focus?.kind === 'seat' && focus.id === s.id ? ' is-focus' : ''}`}
-              style={{ left: `${s.map.x}%`, top: `${(s.map.y / 70) * 100}%`, ...(who ? { ['--npc' as string]: who.npc.shirt } : {}) }}
+              className={`map-pin map-pin--seat${at.y > 54 ? ' map-pin--up' : ''}${mine ? ' is-mine' : ''}${who ? ' is-taken' : ''}${focus?.kind === 'seat' && focus.id === s.id ? ' is-focus' : ''}`}
+              style={{ left: `${at.x}%`, top: `${(at.y / 70) * 100}%`, ...(who ? { ['--npc' as string]: who.npc.shirt } : {}) }}
               data-testid={`seat-${s.id}`}
               data-taken={who ? who.npc.id : mine ? 'me' : 'free'}
               aria-label={`${nm(s)}: ${mine ? t('map.youSit') : who ? t('map.whoSits', { who: nm(who.npc) }) : t('map.free')}`}
-              onClick={() => moveTo({ x: s.map.x, y: s.map.y + 0.01 }, { kind: 'seat', id: s.id })}
+              onClick={() => moveTo({ x: at.x, y: at.y + 0.01 }, { kind: 'seat', id: s.id })}
             >
               {who ? initials(nm(who.npc)) : mine ? '' : <SeatIcon kind={s.kind} />}
               <span className="map-pin__label">{nm(s)}</span>
@@ -169,7 +154,7 @@ export function LakeMap() {
             {walk ? `${t('map.walking')} ` : ''}
             {t('map.yourSeat')} <strong>{nm(mySeat)}</strong> <span className="muted small">({seatSummary(mySeat)})</span>
           </p>
-          <SeatList seats={seats} places={places} mySeat={mySeat.id} onPick={(s) => moveTo({ x: s.map.x, y: s.map.y + 0.01 }, { kind: 'seat', id: s.id })} />
+          <SeatList seats={seats} places={places} mySeat={mySeat.id} onPick={(s) => moveTo({ x: mapOf(s).x, y: mapOf(s).y + 0.01 }, { kind: 'seat', id: s.id })} />
         </section>
       )}
       <Neighbours places={places} seats={seats} log={chatLog} />
@@ -425,17 +410,17 @@ function SeatIcon({ kind }: { kind: Seat['kind'] }) {
   )
 }
 
-/** Hình minh hoạ hồ: nền cỏ, mặt nước, và vài nét theo từng chỗ ngồi (cống, cây, vùng sâu, lau). */
-function MapArt({ loc, seats }: { loc: Location; seats: readonly Seat[] }) {
-  const river = loc.theme === 'river'
+const LAND_COLOUR: Record<string, string> = { grass: '#9bbd72', rock: '#8c9684', paved: '#c9c0a6' }
+const STEP_COLOUR: Record<string, string> = { grass: '#b5cf8a', rock: '#a3ab98', paved: '#d8d0b6' }
+const TREE_COLOUR = { pine: '#3f6b3a', bamboo: '#6e9a3e', palm: '#5d8a3a', round: '#4f7d43' } as const
+
+/**
+ * Hình hồ nhìn từ trên xuống (scene3d/lakeMap.ts): nền nước, các mảnh đất (bờ quanh hồ, bậc câu), mép nước, lối đi
+ * quanh hồ (nét đứt), chỗ nước sâu, dòng nước chảy vào, sen, lau, đá, cây đúng chỗ của chúng trong cảnh 3D.
+ */
+function MapArt({ loc }: { loc: Location }) {
+  const a = mapArt(loc.theme)
   const mountain = loc.theme === 'mountain'
-  const inward = (s: Seat, d: number) => {
-    if (river) return { x: s.map.x, y: s.map.y < 35 ? s.map.y + d * 1.2 : s.map.y - d * 1.2 }
-    const dx = LAKE.cx - s.map.x
-    const dy = LAKE.cy - s.map.y
-    const r = Math.hypot(dx, dy) || 1
-    return { x: s.map.x + (dx / r) * d, y: s.map.y + (dy / r) * d }
-  }
   return (
     <svg className="lake-map__art" viewBox="0 0 100 70" preserveAspectRatio="none" aria-hidden="true">
       <defs>
@@ -444,82 +429,36 @@ function MapArt({ loc, seats }: { loc: Location; seats: readonly Seat[] }) {
           <stop offset="1" stopColor={mountain ? '#1d4f66' : '#2f7380'} />
         </radialGradient>
       </defs>
-      <rect x="0" y="0" width="100" height="70" fill={mountain ? '#7f9e6a' : '#9bbd72'} />
-      {mountain && (
-        <g fill="#6b7f72">
-          <path d="M0 14 L12 2 L22 12 L34 0 L48 13 L60 3 L74 14 L86 1 L100 12 L100 0 L0 0 Z" />
-        </g>
-      )}
-      {/* lối đi quanh bờ */}
-      {river ? (
-        <g stroke="#d9c79a" strokeWidth="1.6" fill="none" strokeDasharray="2 1.5">
-          <path d={`M2 ${RIVER.top - 6} H98`} />
-          <path d={`M2 ${RIVER.bottom + 6} H98`} />
-        </g>
-      ) : (
-        <ellipse cx={LAKE.cx} cy={LAKE.cy} rx={LAKE.rx * 1.15} ry={LAKE.ry * 1.15} fill="none" stroke="#d9c79a" strokeWidth="1.6" strokeDasharray="2 1.5" />
-      )}
-      {river ? (
-        <g>
-          <path d={`M0 ${RIVER.top} C25 ${RIVER.top - 3} 60 ${RIVER.top + 3} 100 ${RIVER.top} V${RIVER.bottom} C70 ${RIVER.bottom + 3} 30 ${RIVER.bottom - 3} 0 ${RIVER.bottom} Z`} fill="url(#map-water)" />
-          <g stroke="#dfeee8" strokeWidth="0.5" opacity="0.7" fill="none">
-            <path d="M15 31 l6 0 l-2 -1.5 M15 31 l6 0 l-2 1.5" />
-            <path d="M55 38 l6 0 l-2 -1.5 M55 38 l6 0 l-2 1.5" />
-            <path d="M80 30 l6 0 l-2 -1.5 M80 30 l6 0 l-2 1.5" />
-          </g>
-        </g>
-      ) : (
-        <path
-          d={`M${LAKE.cx - LAKE.rx} ${LAKE.cy} C${LAKE.cx - LAKE.rx} ${LAKE.cy - LAKE.ry * 1.3} ${LAKE.cx + LAKE.rx * 0.6} ${LAKE.cy - LAKE.ry * 1.2} ${LAKE.cx + LAKE.rx} ${LAKE.cy - 2} C${LAKE.cx + LAKE.rx * 1.05} ${LAKE.cy + LAKE.ry} ${LAKE.cx - LAKE.rx * 0.5} ${LAKE.cy + LAKE.ry * 1.25} ${LAKE.cx - LAKE.rx} ${LAKE.cy} Z`}
-          fill="url(#map-water)"
-        />
-      )}
-      {loc.theme === 'fee_pond' && (
-        <g fill="#5f9a55">
-          <circle cx="40" cy="44" r="1.6" />
-          <circle cx="43" cy="46" r="1.2" />
-          <circle cx="58" cy="28" r="1.4" />
-        </g>
-      )}
-      {/* nét riêng của từng chỗ ngồi */}
-      {seats.map((s) => {
-        const a = inward(s, 6)
-        const b = inward(s, 11)
-        switch (s.kind) {
-          case 'inlet':
-            return (
-              <g key={s.id}>
-                <path d={river ? `M${s.map.x} 0 Q${s.map.x + 3} ${s.map.y / 2} ${a.x} ${a.y}` : `M0 ${s.map.y - 4} Q${s.map.x / 2} ${s.map.y - 6} ${a.x} ${a.y}`} stroke="#4f9aa0" strokeWidth="2.4" fill="none" />
-                <circle cx={a.x} cy={a.y} r="1.6" fill="#e6f2ee" opacity="0.7" />
-              </g>
-            )
-          case 'shade':
-            return (
-              <g key={s.id}>
-                <circle cx={s.map.x + 4} cy={s.map.y - 4} r="6" fill="#4a7a3a" opacity="0.85" />
-                <circle cx={s.map.x + 1} cy={s.map.y - 6} r="4" fill="#5a8a45" />
-              </g>
-            )
-          case 'deep':
-            return <ellipse key={s.id} cx={b.x} cy={b.y} rx="8" ry="5" fill="#14455a" opacity="0.55" />
-          case 'reeds':
-            return (
-              <g key={s.id} stroke="#c9b25a" strokeWidth="0.7">
-                {[-4, -2, 0, 2, 4].map((d) => (
-                  <path key={d} d={`M${a.x + d} ${a.y + 2} l${d * 0.2} -4`} />
-                ))}
-              </g>
-            )
-          default:
-            return <rect key={s.id} x={a.x - 3} y={a.y - 1} width="6" height="2" fill="#a07a4a" />
-        }
-      })}
-      {/* cây quanh bờ */}
-      <g fill={mountain ? '#3f6b3a' : '#5a8a45'}>
-        {(mountain ? [8, 30, 70, 94] : [6, 38, 62, 95]).map((x, i) => (
-          <circle key={i} cx={x} cy={i % 2 ? 66 : 6 + (mountain ? 10 : 0)} r="3" />
+      <rect x="0" y="0" width="100" height="70" fill={LAND_COLOUR.grass} />
+      <path d={a.water} fill="url(#map-water)" />
+      {a.deep && <ellipse cx={a.deep.x} cy={a.deep.y} rx={a.deep.rx} ry={a.deep.ry} transform={`rotate(${a.deep.rot} ${a.deep.x} ${a.deep.y})`} fill="#14455a" opacity="0.55" />}
+      {a.lilies.map((l, i) => (
+        <circle key={`l${i}`} cx={l.x} cy={l.y} r={l.r} fill="#5f9a55" />
+      ))}
+      {a.lands.map((l, i) => (
+        <path key={`g${i}`} d={l.d} fill={l.step ? STEP_COLOUR[l.surface] : LAND_COLOUR[l.surface]} />
+      ))}
+      {a.shore.map((d, i) => (
+        <path key={`s${i}`} d={d} fill="none" stroke="#dfeee8" strokeWidth="0.45" strokeLinejoin="round" opacity="0.8" />
+      ))}
+      {a.inflow && <path d={a.inflow} stroke="#4f9aa0" strokeWidth="1.6" fill="none" strokeLinecap="round" />}
+      {a.lanes.map((d, i) => (
+        <path key={`p${i}`} d={d} fill="none" stroke="#e3d3a4" strokeWidth="1.1" strokeDasharray="1.8 1.3" strokeLinejoin="round" />
+      ))}
+      {a.flow.map((f, i) => (
+        <path key={`f${i}`} d={`M${f.x - 3} ${f.y} l6 0 l-2 -1.5 M${f.x + 3} ${f.y} l-2 1.5`} stroke="#dfeee8" strokeWidth="0.5" opacity="0.7" fill="none" />
+      ))}
+      <g stroke="#c9b25a" strokeWidth="0.35">
+        {a.reeds.map((r, i) => (
+          <path key={`r${i}`} d={`M${r.x} ${r.y + 0.9} l${((i % 3) - 1) * 0.3} -1.8`} />
         ))}
       </g>
+      {a.rocks.map((r, i) => (
+        <circle key={`k${i}`} cx={r.x} cy={r.y} r={r.r} fill="#6f7568" />
+      ))}
+      {a.trees.map((t, i) => (
+        <circle key={`t${i}`} cx={t.x} cy={t.y} r={t.r} fill={TREE_COLOUR[t.kind]} opacity="0.92" />
+      ))}
     </svg>
   )
 }

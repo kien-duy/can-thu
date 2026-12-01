@@ -1,29 +1,15 @@
 /**
  * Quán nước ven hồ trong cảnh 3D: mái bạt bốn cột, tủ kính bánh mì làm quầy (trên quầy bánh mì, ngô luộc), xô đá,
- * chồng ghế nhựa, bàn thấp có ly trà đá, hai ghế nhựa cho khách. Quán đứng ở bờ xa, sau lối đi của hàng xóm, về phía
- * quán trên bản đồ hồ (`stall.map.x` trong locations.json): hàng xóm "ra quán" đi tới đây ngồi (people.ts, people3d.tsx).
+ * chồng ghế nhựa, bàn thấp có ly trà đá, hai ghế nhựa cho khách. Quán đứng sau lối đi quanh hồ, quay mặt ra hồ, ở chỗ
+ * của nó trong hình hồ (terrain.ts, cũng là chỗ trên sơ đồ hồ): hàng xóm "ra quán" đi tới đây ngồi (walkways.ts, people3d.tsx).
+ * Bố cục dựng trong hệ của quán (tâm quán ở gốc, mặt trước quay về +z); `stallFor` đặt nó vào hệ hồ.
  *
  * Hàm thuần (không đụng three): Scene3D.tsx dựng hình từ đây, bài kiểm tra cảnh (audit.ts) kiểm cùng các số này.
  * Quán đặt phóng to như hàng xóm ở bờ xa (NPC_SCALE), cho cân với người ngồi.
  */
-import { LOCATIONS } from '../../content'
-import type { Theme } from './layout'
 import type { PropId } from './models'
 import { NPC_SCALE, STOOL_Z, stoolSize } from './people'
-import { FAR_BANK_Y } from './terrain'
-
-/** Bên của quán so với người chơi: -1 bên trái, 1 bên phải (như bên đi ra quán, people.ts npcTarget). */
-export const stallSideOf = (mapX: number | undefined) => ((mapX ?? 100) < 50 ? -1 : 1)
-
-/** Địa điểm có theme này có quán không, quán bên nào. */
-export function stallSideForTheme(theme: Theme): -1 | 1 | null {
-  const loc = LOCATIONS.find((l) => l.theme === theme && l.stall)
-  return loc ? (stallSideOf(loc.stall!.map.x) as -1 | 1) : null
-}
-
-/** Tâm quán: cách giữa hồ STALL_X về phía quán, lùi sau lối đi. */
-export const STALL_X = 16.5
-export const STALL_Z = -32.0
+import { FAR_BANK_Y, IDENTITY, lakeOf, type Pose, type Theme, toLake, toView } from './terrain'
 /** Mái bạt: rộng (x) × sâu (z), cao mép trước, mép sau; cột ở bốn góc. */
 export const TARP = { w: 4.4, d: 3.2, front: 2.4, back: 2.8, pole: 0.045 } as const
 /** Vùng dọn trống cho quán (so với tâm): cây, bụi, gốc cây trong vùng này bị bỏ (layout.ts). Rộng hơn mái để tán cây không đâm qua bạt. */
@@ -54,7 +40,8 @@ export interface StallSeat {
 }
 
 export interface StallLayout {
-  side: -1 | 1
+  /** hệ của quán trong hệ chứa nó (IDENTITY: bố cục gốc của quán) */
+  pose: Pose
   cx: number
   cz: number
   y: number
@@ -67,10 +54,10 @@ export interface StallLayout {
   bulb: readonly [number, number, number]
 }
 
-/** Bố cục quán ở một bên hồ (thế giới). */
-export function stallLayout(side: -1 | 1): StallLayout {
-  const cx = side * STALL_X
-  const cz = STALL_Z
+/** Bố cục quán trong hệ của quán: tâm ở gốc, mặt trước (phía hồ) quay về +z. */
+export function stallLayout(): StallLayout {
+  const cx = 0
+  const cz = 0
   const y = FAR_BANK_Y
   const P = (m: PropId, x: number, dy: number, z: number, size: PropPlacement['size'], ry = 0, look?: string, tag?: string): PropPlacement => ({ m, x: cx + x, y: y + dy, z: cz + z, ry, size, ...(look ? { look } : {}), ...(tag ? { tag } : {}) })
   const counterTop = 0.95
@@ -98,18 +85,47 @@ export function stallLayout(side: -1 | 1): StallLayout {
     const back = -STOOL_Z * NPC_SCALE
     return { stool, heel: [stool[0] + Math.sin(s.ry) * back, stool[1] + Math.cos(s.ry) * back] as const, ry: s.ry }
   })
-  return { side, cx, cz, y, poles, seats, stack: { x: cx + 1.6, z: cz - 1.0, n: 3 }, props, bulb: [cx, y + TARP.front - 0.25, cz] }
+  return { pose: IDENTITY, cx, cz, y, poles, seats, stack: { x: cx + 1.6, z: cz - 1.0, n: 3 }, props, bulb: [cx, y + TARP.front - 0.25, cz] }
 }
 
-/** Bố cục quán của địa điểm có theme này (null: không có quán). */
+/** Đặt bố cục gốc của quán vào hệ hồ theo `pose`. */
+export function placeStall(local: StallLayout, pose: Pose): StallLayout {
+  const P = (x: number, z: number) => toLake(pose, x, z)
+  const [cx, cz] = P(local.cx, local.cz)
+  const [sx, sz] = P(local.stack.x, local.stack.z)
+  const [bx, bz] = P(local.bulb[0], local.bulb[2])
+  return {
+    pose,
+    cx,
+    cz,
+    y: local.y,
+    poles: local.poles.map(([x, z]) => P(x, z)),
+    seats: local.seats.map((s) => ({ stool: P(...s.stool), heel: P(...s.heel), ry: s.ry + pose.ry })),
+    stack: { x: sx, z: sz, n: local.stack.n },
+    props: local.props.map((p) => {
+      const [x, z] = P(p.x, p.z)
+      return { ...p, x, z, ry: p.ry + pose.ry }
+    }),
+    bulb: [bx, local.bulb[1], bz],
+  }
+}
+
+const PLACED = new Map<Theme, StallLayout | null>()
+/** Hệ của quán trong hệ hồ (null: địa điểm không có quán). */
+export const stallPose = (theme: Theme): Pose | null => lakeOf(theme).stall
+/** Bố cục quán của địa điểm có theme này, trong hệ hồ (null: không có quán). */
 export function stallFor(theme: Theme): StallLayout | null {
-  const side = stallSideForTheme(theme)
-  return side === null ? null : stallLayout(side)
+  if (!PLACED.has(theme)) {
+    const pose = stallPose(theme)
+    PLACED.set(theme, pose ? placeStall(stallLayout(), pose) : null)
+  }
+  return PLACED.get(theme)!
 }
 
-/** Điểm (x, z) nằm trong vùng dọn trống của quán. */
+/** Điểm (x, z) (cùng hệ với bố cục `s`) nằm trong vùng dọn trống của quán. */
 export function inStallClear(s: StallLayout, x: number, z: number, r = 0) {
-  return x + r > s.cx - STALL_CLEAR.x && x - r < s.cx + STALL_CLEAR.x && z + r > s.cz + STALL_CLEAR.zBack && z - r < s.cz + STALL_CLEAR.zFront
+  const [lx, lz] = toView(s.pose, x, z)
+  return lx + r > -STALL_CLEAR.x && lx - r < STALL_CLEAR.x && lz + r > STALL_CLEAR.zBack && lz - r < STALL_CLEAR.zFront
 }
 
 /** Màu mái bạt theo địa điểm: bạt xanh hồ dịch vụ, bạt cam bến sông, bạt xanh rêu hồ núi. */

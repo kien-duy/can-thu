@@ -2,17 +2,19 @@
  * Bố cục cảnh vật 3D theo địa điểm: chỗ đặt cây, cỏ, sen, đá... Hàm thuần (không đụng three, không đụng DOM) để
  * test được: không gì chắn phao và dây, máy yếu ít model hơn.
  *
- * Trục: người câu ở gần gốc (0, 0, 2), mặt hồ trải về phía z âm, phao ở x 0.2, z = -khoảng quăng. Đất và nước
- * (bờ gần, bờ xa, bờ hai bên, doi đất của từng chỗ ngồi) mô tả ở terrain.ts; vật trên bờ lấy độ cao từ đó.
+ * Hai hệ toạ độ (terrain.ts): cảnh vật quanh hồ (sceneryModels, ô dù) đặt trong hệ hồ, giống nhau ở mọi chỗ ngồi;
+ * đồ của từng chỗ ngồi (cây che, lau, cống, cọc tre, cầu tre) và đồ cạnh ghế người chơi đặt trong hệ nhìn của chỗ ngồi:
+ * người câu ở gần (0, 0, 1,5), mặt hồ trải về phía z âm, phao ở x 0,2, z = -khoảng quăng. `allSeatModels` đặt đồ của
+ * mọi chỗ ngồi vào hệ hồ (ngồi chỗ này vẫn thấy cây, lau, cống của chỗ khác bên kia hồ).
  */
 import type { Quality } from '../../game/prefs'
-import { createRng, type Rng } from '../../sim/rng'
+import { createRng } from '../../sim/rng'
 import type { ModelId } from './models'
-import { NPC_SPOTS } from './people'
 import { inStallClear, type PropPlacement, stallFor } from './stall'
-import { FAR_BANK_Y, groundAt, NEAR_BANK_Y, type SeatKind, surfaceAt, waterSpan } from './terrain'
+import { FAR_BANK_Y, lakeGroundAt, lakeOf, lakeShoreDistance, lakeSurfaceAt, NEAR_BANK_Y, type P2, PLAY_BOX, polylineDistance, type SeatKind, seatPose, surfaceAt, type Theme, toLake, toView } from './terrain'
+import { walkLines } from './walkways'
 
-export type Theme = 'fee_pond' | 'river' | 'mountain'
+export type { Theme } from './terrain'
 
 /**
  * Chỗ được đặt (bài kiểm tra cảnh, scene3d/audit.ts): `land` trên đất cả bàn chân, `water` dưới nước (sen, đá
@@ -48,36 +50,6 @@ export function playerSeatProps(): PropPlacement[] {
 }
 
 export const densityOf = (q: Quality) => (q === 'low' ? 0.5 : q === 'medium' ? 1 : 1.6)
-
-type Spot = { x: number; z: number; h: number }
-function scatter(rng: Rng, n: number, f: (rng: Rng, i: number) => Spot) {
-  return Array.from({ length: n }, (_, i) => f(rng, i))
-}
-
-/**
- * Bố cục gốc từ thời còn dựng bằng khối (giữ nguyên thứ tự gọi RNG để cây, núi, ô dù nằm đúng chỗ cũ).
- * far/side: cây bờ xa và hai bên; lotus: đám sen hồ dịch vụ; reeds: lau bờ sông; umbrellas: ô dù bờ xa.
- * (Núi xa của hồ núi giờ ở phông xa, scene3d/backdrop.ts; không còn rút số ngẫu nhiên cho núi, mà sau núi cũng
- * chỉ còn ô dù, hồ núi không có ô dù, nên các vật khác vẫn nằm đúng chỗ cũ.)
- */
-export function baseLayout(theme: Theme, density: number) {
-  const rng = createRng(theme.length * 977 + 3)
-  return {
-    far: scatter(rng, Math.round(26 * density), (r) => ({ x: (r() - 0.5) * 80, z: -31 - r() * 8, h: 3 + r() * 4 })),
-    // cây hai bên: trên bờ hai bên hồ (hồ dịch vụ, hồ núi); bến sông không có bờ hai bên nên cây đứng ở bờ bên này
-    side: scatter(rng, Math.round(10 * density), (r, i) => {
-      const s = i % 2 ? 1 : -1
-      const off = r()
-      if (theme === 'river') return { x: s * (14 + off * 10), z: 2.2 + r() * 5, h: 2.5 + r() * 3 }
-      const z = -6 - r() * 22
-      return { x: s * (Math.abs(waterSpan(theme, z)[s > 0 ? 1 : 0]) + 1.2 + off * 6), z, h: 2.5 + r() * 3 }
-    }),
-    lotus: scatter(rng, theme === 'fee_pond' ? 14 : 0, (r) => ({ x: -8 + r() * 5, z: -6 - r() * 8, h: 0.4 + r() * 0.4 })),
-    reeds: scatter(rng, theme === 'river' ? Math.round(30 * density) : 0, (r, i) => ({ x: (i % 2 ? 1 : -1) * (4 + r() * 8), z: -1.5 - r() * 3, h: 0.6 + r() * 0.7 })),
-    // ô dù cắm trên bờ xa, giữa các chỗ ngồi của hàng xóm (trước đây z -27,5: chân ô đứng trên mặt nước)
-    umbrellas: scatter(rng, theme === 'fee_pond' ? 6 : 0, (r, i) => ({ x: -20 + i * 8 + r(), z: -28.7, h: 2 })),
-  }
-}
 
 /**
  * Bán kính chân / chiều cao model (nhân thêm sx): cây là thân cây (tán được chìa ra trên nước), đá là chân đá,
@@ -115,33 +87,92 @@ export const footprint = (p: Placement) => Math.max(0.06, FOOT[p.m] * p.h * p.sx
 /** Bán kính phần cứng (thân cây, đá) để xét đâm nhau; 0 = mềm (cỏ, bụi, sen, lau) hoặc phông nền (vách đá). */
 export const solidRadius = (p: Placement) => (SOFT.has(p.m) || p.tag === 'cliff' ? 0 : isRock(p.m) ? footprint(p) * 0.8 : footprint(p))
 
-/**
- * Dàn vật cứng khỏi đâm nhau (rải ngẫu nhiên thì thỉnh thoảng hai gốc cây trùng chỗ): vật đặt sau bị đẩy dần ra
- * xa hồ theo trục x tới khi trống; vật có yOff thì đặt lại độ cao theo mặt đất chỗ mới. Tất định.
- */
-function settle(out: Placement[], theme: Theme, seat: SeatKind, yOff: Map<Placement, number>) {
-  const placed: Placement[] = []
-  // sen chỉ mọc dưới nước: doi đất của chỗ ngồi (terrain.ts) phủ lên thì bỏ
-  const wet = (p: Placement) => {
-    const r = footprint(p)
-    return Array.from({ length: 9 }, (_, k) => k).every((k) => groundAt(theme, p.x + (k ? Math.cos((k / 8) * Math.PI * 2) * r : 0), p.z + (k ? Math.sin((k / 8) * Math.PI * 2) * r : 0), seat).kind === 'water')
-  }
-  out = out.filter((p) => !p.m.startsWith('lily_') || wet(p))
-  for (const p of out) {
-    const r = solidRadius(p)
-    if (r > 0) {
-      const dir = p.x < 0 ? -1 : 1
-      for (let k = 0; k < 40 && placed.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < r + solidRadius(q)); k++) p.x += dir * 0.3
-      placed.push(p)
+// ---------------------------------------------------------------- cảnh vật quanh hồ (hệ hồ)
+
+/** Chỗ dọn trống quanh mỗi chỗ ngồi (m, quanh người câu): không cây cao, mỏm đá cao (camera xoay quanh người câu xa tới 12 m). */
+const SEAT_TALL_CLEAR = 11
+/** Vật thấp (bụi, đá, gốc cây) cũng chừa sau lưng và hai bên người câu chừng này (hệ nhìn của chỗ ngồi). */
+const SEAT_LOW_CLEAR = { x: 4.5, zFront: -0.5, zBack: 7 } as const
+/** Lối đi: người (bán kính 0,3) đi qua không chạm vật cứng, bụi cây. */
+const LANE_CLEAR = 0.45
+
+/** Một điểm trên đường cơ sở dọc bờ: chỗ, pháp tuyến quay ra phía đất. */
+type ShorePoint = { x: number; z: number; nx: number; nz: number }
+
+/** Lấy mẫu dọc mép nước trơn (terrain.ts): hàm trả về điểm theo quãng u ∈ [0, 1) của tổng chiều dài các bờ. */
+function shoreSampler(theme: Theme) {
+  const g = lakeOf(theme)
+  const segs: { a: P2; b: P2; n: P2; len: number }[] = []
+  const inWater = (x: number, z: number) => lakeGroundAt(theme, x, z).kind === 'water'
+  for (const line of g.smooth) {
+    const pts = line.pts
+    const n = pts.length
+    for (let i = 0; i < (line.closed ? n : n - 1); i++) {
+      const a = pts[i]!
+      const b = pts[(i + 1) % n]!
+      // sông: bỏ hai đầu khúc sông sát mép khung
+      if (!line.closed && (Math.abs(a[0]) > 74 || Math.abs(b[0]) > 74)) continue
+      const dx = b[0] - a[0]
+      const dz = b[1] - a[1]
+      const len = Math.hypot(dx, dz) || 1e-9
+      let nrm: P2 = [-dz / len, dx / len]
+      const mx = (a[0] + b[0]) / 2
+      const mz = (a[1] + b[1]) / 2
+      // pháp tuyến quay ra phía đất (đo trên mép trơn, chưa khoét bậc câu)
+      if (inWater(mx + nrm[0] * 5, mz + nrm[1] * 5) && !inWater(mx - nrm[0] * 5, mz - nrm[1] * 5)) nrm = [-nrm[0], -nrm[1]]
+      segs.push({ a, b, n: nrm, len })
     }
-    const off = yOff.get(p)
-    if (off !== undefined) p.y = surfaceAt(theme, p.x, p.z, seat) + off
   }
-  return out
+  const total = segs.reduce((s, x) => s + x.len, 0)
+  return (u: number): ShorePoint => {
+    let left = (((u % 1) + 1) % 1) * total
+    for (const s of segs) {
+      if (left <= s.len) {
+        const t = left / s.len
+        return { x: s.a[0] + (s.b[0] - s.a[0]) * t, z: s.a[1] + (s.b[1] - s.a[1]) * t, nx: s.n[0], nz: s.n[1] }
+      }
+      left -= s.len
+    }
+    const s = segs.at(-1)!
+    return { x: s.b[0], z: s.b[1], nx: s.n[0], nz: s.n[1] }
+  }
 }
 
-/** Xa chỗ ngồi của hàng xóm (đá, gốc cây không chắn chỗ ngồi và lối vào chỗ). */
-const clearOfNeighbours = (x: number, gap: number) => NPC_SPOTS.every(([sx]) => Math.abs(sx - x) >= gap)
+/**
+ * Chỗ này có được đặt vật không: không lấn hành lang dây và phao của chỗ ngồi nào, không lên bậc câu, không chắn quanh
+ * người câu (vật cao), không chắn lối đi và quán nước, trong khung khu chơi.
+ */
+function placeable(theme: Theme) {
+  const g = lakeOf(theme)
+  const lines = walkLines(theme)
+  const stall = stallFor(theme)
+  return (x: number, z: number, r: number, o: { tall?: boolean; solid?: boolean; low?: boolean }) => {
+    if (x < PLAY_BOX.x0 + 3 || x > PLAY_BOX.x1 - 3 || z < PLAY_BOX.z0 + 2 || z > PLAY_BOX.z1 - 1.5) return false
+    for (const s of g.seats) {
+      const [lx, lz] = toView(s.pose, x, z)
+      // hành lang dây và phao (chừa thêm 0,3 m)
+      if (lx + r > CORRIDOR.x - CORRIDOR.half - 0.3 && lx - r < CORRIDOR.x + CORRIDOR.half + 0.3 && lz - r < CORRIDOR.zNear + 0.3 && lz + r > CORRIDOR.zFar - 0.5) return false
+      if (o.tall && Math.hypot(lx - 0.04, lz - 1.5) < SEAT_TALL_CLEAR + r) return false
+      if ((o.solid || o.low) && Math.abs(lx) < SEAT_LOW_CLEAR.x + r && lz > SEAT_LOW_CLEAR.zFront - r && lz < SEAT_LOW_CLEAR.zBack + r) return false
+    }
+    if (lakeGroundAt(theme, x, z).kind === 'land' && (lakeGroundAt(theme, x, z) as { y: number }).y < FAR_BANK_Y && !o.low) return false
+    if (o.solid || o.low) for (const l of lines) if (polylineDistance(l.pts, l.closed, x, z) < r + LANE_CLEAR) return false
+    if (stall && inStallClear(stall, x, z, r)) return false
+    return true
+  }
+}
+
+/** Cả vòng chân (tâm và 8 điểm trên vòng bán kính r) đúng là đất cùng một mặt, hay đúng là nước. */
+function footOk(theme: Theme, x: number, z: number, r: number, want: 'land' | 'water') {
+  const g0 = lakeGroundAt(theme, x, z)
+  if (g0.kind !== want) return false
+  for (let k = 0; k < 16; k++) {
+    const g = lakeGroundAt(theme, x + Math.cos((k / 16) * Math.PI * 2) * r * 1.08, z + Math.sin((k / 16) * Math.PI * 2) * r * 1.08)
+    if (g.kind !== want) return false
+    if (g.kind === 'land' && g0.kind === 'land' && Math.abs(g.y - g0.y) > 0.01) return false
+  }
+  return true
+}
 
 const TREES: Record<Theme, { far: ModelId[]; side: ModelId[] }> = {
   // hồ dịch vụ: cây tán tròn trồng quanh bờ
@@ -155,134 +186,208 @@ const TREES: Record<Theme, { far: ModelId[]; side: ModelId[] }> = {
 const isBamboo = (m: ModelId) => m.startsWith('crops_bamboo')
 const isPalm = (m: ModelId) => m.startsWith('tree_palm')
 
+/** Đám sen súng (hệ hồ): tâm, bán kính, số lá, trên mặt nước. */
+const LILY_PATCHES: Record<Theme, { x: number; z: number; r: number; n: number }[]> = {
+  fee_pond: [
+    { x: -6, z: -12, r: 3.6, n: 14 },
+    { x: 8, z: -24, r: 2.6, n: 7 },
+    { x: 20.5, z: -12, r: 2.2, n: 6 },
+  ],
+  river: [
+    { x: -8, z: -4, r: 2.6, n: 8 },
+    { x: 12, z: -5.5, r: 1.8, n: 4 },
+    { x: -38, z: -24, r: 2.4, n: 5 },
+  ],
+  mountain: [{ x: -17, z: -1, r: 2, n: 5 }],
+}
+
 /**
- * Cảnh vật dựng bằng model cho một địa điểm. Máy yếu (low) ít cây, bỏ cỏ lặt vặt. Chỗ ngồi đổi một chút khúc bờ
- * trước mặt (doi đất, terrain.ts): lau trên doi đất đứng theo mặt đất, sen bị doi đất phủ thì bỏ.
+ * Cảnh vật dựng bằng model của một địa điểm (hệ hồ, cùng cho mọi chỗ ngồi): cây quanh hồ, cây sát mép nước, bụi
+ * sau lối đi, cỏ ven bờ, sen, lau, đá, gốc cây, khúc gỗ, vách đá. Rải dọc mép nước trơn theo khoảng cách ra phía đất,
+ * chừa hành lang dây và phao của mọi chỗ ngồi, quanh người câu, lối đi, quán nước. Máy yếu (low) ít cây, bỏ cỏ lặt vặt.
+ * Tất định: cùng địa điểm, cùng mức đồ hoạ thì cùng bố cục.
  */
-export function sceneryModels(theme: Theme, quality: Quality, seat: SeatKind = 'open'): Placement[] {
+export function sceneryModels(theme: Theme, quality: Quality): Placement[] {
   const density = densityOf(quality)
-  const base = baseLayout(theme, density)
   const rng = createRng(theme.length * 131 + 17)
+  const at = shoreSampler(theme)
+  const ok = placeable(theme)
   const out: Placement[] = []
-  /** vật đứng theo mặt đất: độ cao = mặt đất (hoặc mặt nước) chỗ đặt + yOff */
-  const yOff = new Map<Placement, number>()
-  const onGround = (off = 0) => yOff.set(out.at(-1)!, off)
-  /** nhóm đang đặt (báo lỗi trong audit.ts) và chỗ được đặt nếu khác mặc định của model */
-  let tag = ''
-  let cls: PlaceClass | undefined
-  const put = (m: ModelId, x: number, y: number, z: number, h: number, sx = 1) => out.push({ m, x, y, z, ry: rng() * Math.PI * 2, h, sx, tint: 0.88 + rng() * 0.2, tag, ...(cls ? { cls } : {}) })
-  const group = (t: string, c?: PlaceClass) => {
-    tag = t
-    cls = c
-  }
   const n = (k: number) => Math.round(k * density)
   const full = quality !== 'low'
   const t = TREES[theme]
-
-  // tre mọc thành bụi: thêm một khóm thấp hơn sát bên cho dày
-  const tree = (m: ModelId, x: number, y: number, z: number, h: number, palm: number) => {
-    put(m, x, y, z, isPalm(m) ? h * palm : h, isBamboo(m) ? 1.1 : 1)
-    onGround()
-    if (isBamboo(m)) {
-      put(m, x + 0.7, y, z + 0.4, h * 0.75, 1.1)
-      onGround()
-    }
+  let tag = ''
+  let cls: PlaceClass | undefined
+  const group = (tg: string, c?: PlaceClass) => {
+    tag = tg
+    cls = c
   }
-  group('far trees')
-  base.far.forEach((p, i) => tree(t.far[i % t.far.length]!, p.x, FAR_BANK_Y, p.z, p.h, 1.15))
-  // cây hai bên: trên bờ hai bên hồ, gần mép nước (bến sông: trên bờ bên này, hai bên chỗ ngồi)
-  group('side trees')
-  base.side.forEach((p, i) => tree(t.side[i % t.side.length]!, p.x, 0, p.z, p.h, 1.2))
+  /** vật cứng đã đặt: không cho đè nhau */
+  const solids: { x: number; z: number; r: number }[] = []
+  const free = (x: number, z: number, r: number) => solids.every((s) => Math.hypot(s.x - x, s.z - z) >= s.r + r + 0.05)
+  /**
+   * Thử đặt một model ở (x, z): đúng chỗ (đất, nước, mép nước), không lấn chỗ cấm, không đè vật cứng; độ cao theo mặt
+   * đất (hoặc mặt nước) chỗ đó cộng `off`. Rút đủ số ngẫu nhiên dù đặt được hay không, để bố cục tất định.
+   */
+  const put = (m: ModelId, x: number, z: number, h: number, sx = 1, off = 0, o: { tall?: boolean; low?: boolean } = {}) => {
+    const ry = rng() * Math.PI * 2
+    const tint = 0.88 + rng() * 0.2
+    const p: Placement = { m, x, y: 0, z, ry, h, sx, tint, tag, ...(cls ? { cls } : {}) }
+    const r = footprint(p)
+    const solid = solidRadius(p)
+    const where = cls ?? (m.startsWith('lily_') ? 'water' : m === 'plant_flatTall' || m === 'stone_largeB' ? 'edge' : 'land')
+    if (!ok(x, z, Math.max(r, solid), { tall: o.tall, solid: solid > 0 || m === 'plant_bush' || m === 'plant_bushLarge', low: o.low })) return false
+    if (where === 'land' && !footOk(theme, x, z, r, 'land')) return false
+    if (where === 'water' && !footOk(theme, x, z, r, 'water')) return false
+    if (where === 'edge' && lakeShoreDistance(theme, x, z, 3) > 2.5) return false
+    if (solid > 0 && !free(x, z, solid)) return false
+    p.y = (where === 'water' ? 0.04 : lakeSurfaceAt(theme, x, z)) + off
+    if (solid > 0) solids.push({ x, z, r: solid })
+    out.push(p)
+    return true
+  }
+  /** điểm cách mép nước trơn d m về phía đất (d âm: ra phía nước), ở quãng u */
+  const off = (u: number, d: number): [number, number] => {
+    const s = at(u)
+    return [s.x + s.nx * d, s.z + s.nz * d]
+  }
+  // tre mọc thành bụi: thêm một khóm thấp hơn sát bên cho dày
+  const tree = (m: ModelId, x: number, z: number, h: number, palm: number) => {
+    if (put(m, x, z, isPalm(m) ? h * palm : h, isBamboo(m) ? 1.1 : 1, 0, { tall: true }) && isBamboo(m)) put(m, x + 0.7, z + 0.4, h * 0.75, 1.1, 0, { tall: true })
+  }
 
-  // bụi cây sau lối đi của hàng xóm (không che họ, họ không đi xuyên bụi); cỏ lưa thưa trước chỗ ngồi
+  // cây quanh hồ: một vành sau lối đi (xa mép nước 6–16 m), rồi vài cây sát mép nước tán chìa ra mặt hồ
+  group('far trees')
+  for (let i = 0; i < n(34); i++) {
+    const u = (i + rng() * 0.8) / n(34)
+    const [x, z] = off(u, 6 + rng() * 10)
+    tree(t.far[i % t.far.length]!, x, z, 3 + rng() * 4, 1.15)
+  }
+  group('side trees')
+  for (let i = 0; i < n(14); i++) {
+    const [x, z] = off(rng(), 1.3 + rng() * 1.3)
+    tree(t.side[i % t.side.length]!, x, z, 2.5 + rng() * 3, 1.2)
+  }
+  // bụi cây sau lối đi (không che hàng xóm, họ không đi xuyên bụi); cỏ lưa thưa ven bờ
   group('far bushes')
-  for (let i = 0; i < n(theme === 'mountain' ? 6 : 12); i++) put(i % 2 ? 'plant_bush' : 'plant_bushLarge', -44 + rng() * 88, FAR_BANK_Y, -30.8 - rng() * 1.2, 0.7 + rng() * 0.6)
-  group('far grass')
-  if (full) for (let i = 0; i < n(16); i++) put(i % 3 ? 'grass' : 'grass_large', -40 + rng() * 80, FAR_BANK_Y, -28.3 - rng() * 1.4, 0.25 + rng() * 0.2)
+  for (let i = 0; i < n(theme === 'mountain' ? 8 : 14); i++) {
+    const [x, z] = off(rng(), 5 + rng() * 2.5)
+    put(i % 2 ? 'plant_bush' : 'plant_bushLarge', x, z, 0.7 + rng() * 0.6)
+  }
+  group('shore grass')
+  if (full)
+    for (let i = 0; i < n(20); i++) {
+      const [x, z] = off(rng(), 0.6 + rng() * 2.4)
+      put(i % 3 ? 'grass' : 'grass_large', x, z, 0.25 + rng() * 0.2, 1, 0, { low: true })
+    }
+  // sen súng
+  group('sen')
+  for (const lp of LILY_PATCHES[theme])
+    for (let i = 0; i < Math.max(2, Math.round(lp.n * Math.min(1, density))); i++) {
+      const a = rng() * Math.PI * 2
+      const rr = Math.sqrt(rng()) * lp.r
+      put(i % 3 ? 'lily_small' : 'lily_large', lp.x + Math.cos(a) * rr, lp.z + Math.sin(a) * rr, i % 3 ? 0.1 : 0.3)
+    }
 
   if (theme === 'fee_pond') {
-    // sen súng: đám cũ bên trái, thêm một đám sát bờ xa bên phải
-    group('sen')
-    base.lotus.forEach((p, i) => put(i % 3 ? 'lily_small' : 'lily_large', p.x, 0.04, p.z, i % 3 ? 0.1 : 0.32))
-    for (let i = 0; i < n(6); i++) put(i % 3 ? 'lily_small' : 'lily_large', 5 + rng() * 5, 0.04, -22 - rng() * 4, i % 3 ? 0.1 : 0.32)
     group('stump')
-    put('stump_old', 23, FAR_BANK_Y, -30.6, 0.5) // sau lối đi, không chắn đường hàng xóm
+    for (const u of [0.37, 0.62, 0.9]) {
+      const [x, z] = off(u, 6.4)
+      if (put('stump_old', x, z, 0.5)) break
+    }
   }
 
   if (theme === 'river') {
-    // lau sậy bờ sông (một khóm thay hai cọng cũ), chừa cầu tre bên phải
+    // lau sậy ven sông: khóm mọc sát mép nước, nửa trên bờ nửa dưới nước
     group('river reeds', 'edge')
-    base.reeds.forEach((p, i) => {
-      if (i % 2 || (p.x > 4.5 && p.x < 7.6)) return
-      put(i % 4 ? 'plant_flatTall' : 'grass_large', p.x, 0, p.z, p.h * 0.9, 0.45)
-      onGround()
-    })
-    group('sen')
-    for (let i = 0; i < n(8); i++) put(i % 3 ? 'lily_small' : 'lily_large', -5 - rng() * 4, 0.04, -3 - rng() * 5, i % 3 ? 0.1 : 0.3)
-    for (let i = 0; i < n(4); i++) put('lily_small', 8.5 + rng() * 3, 0.04, -6 - rng() * 3, 0.1)
+    for (let i = 0; i < n(30); i++) {
+      const [x, z] = off(rng(), -1.2 + rng() * 2)
+      put(i % 4 ? 'plant_flatTall' : 'grass_large', x, z, (0.6 + rng() * 0.7) * 0.9, 0.45)
+    }
     group('log, stump')
-    put('log', -12, FAR_BANK_Y, -30.8, 0.35) // sau lối đi
-    put('stump_old', 18, FAR_BANK_Y, -30.6, 0.45)
-    group('near grass')
-    if (full) for (let i = 0; i < 6; i++) put(i % 2 ? 'grass_large' : 'grass', (i % 2 ? 1 : -1) * (3 + rng() * 3.5), NEAR_BANK_Y, 1.3 + rng() * 3, 0.3 + rng() * 0.15)
+    for (const [m, u, h] of [['log', 0.18, 0.35], ['stump_old', 0.7, 0.45], ['log', 0.55, 0.35]] as const) {
+      const [x, z] = off(u, 6.6)
+      put(m, x, z, h)
+    }
     // vài bụi tre non lẫn giữa lũy
     group('young bamboo')
-    for (let i = 0; i < n(6); i++) put('crops_bambooStageA', -40 + rng() * 80, FAR_BANK_Y, -30.5 - rng() * 0.8, 1.4 + rng() * 0.8, 0.8)
+    for (let i = 0; i < n(8); i++) {
+      const [x, z] = off(rng(), 5.2 + rng() * 2)
+      put('crops_bambooStageA', x, z, 1.4 + rng() * 0.8, 0.8, 0, { tall: true })
+    }
   }
 
   if (theme === 'mountain') {
-    // vách đá sau rừng thông, đá lởm chởm ven bờ
-    // vách đá sau rừng thông: dãy mỏm đá cao chen nhau (model vách đá của bộ Kenney nhìn như khối hộp, nên không dùng)
+    // vách đá sau rừng thông bờ bắc: dãy mỏm đá cao chen nhau (model vách đá của bộ Kenney nhìn như khối hộp, nên không dùng)
     const crags = n(14)
     for (let i = 0; i < crags; i++) {
       const x = -54 + (i + 0.5) * (108 / crags) + (rng() - 0.5) * 5
-      out.push({ m: 'rock_tallA', x, y: FAR_BANK_Y - 0.4, z: -38.5 - rng() * 2, ry: rng() * Math.PI * 2, h: 4 + rng() * 5, sx: 1.5 + rng() * 0.8, tint: 0.78 + rng() * 0.2, tag: 'cliff' })
+      const z = -38.5 - rng() * 2
+      out.push({ m: 'rock_tallA', x, y: FAR_BANK_Y - 0.4, z, ry: rng() * Math.PI * 2, h: 4 + rng() * 5, sx: 1.5 + rng() * 0.8, tint: 0.78 + rng() * 0.2, tag: 'cliff' })
     }
-    // đá lởm chởm sát mép bờ xa, nửa trên bờ nửa dưới nước; chừa chỗ ngồi của hàng xóm và lối đi sau lưng họ
-    group('far shore rocks', 'edge')
-    for (let i = 0; i < n(10); i++) {
-      const x = -17 + rng() * 34 // chỉ khúc bờ xa giáp mặt hồ (ngoài ra là bờ hai bên)
-      const z = -28.1 - rng() * 0.5
-      const h = i % 3 ? 0.35 + rng() * 0.5 : 0.3 + rng() * 0.3
-      if (!clearOfNeighbours(x, 1.8)) {
-        rng() // giữ nguyên dãy số ngẫu nhiên cho các vật sau
-        rng()
-        continue
-      }
-      put(i % 3 ? 'rock_smallA' : 'rock_largeA', x, 0, z, h)
-      onGround(-0.1)
+    // đá lởm chởm sát mép nước, nửa trên bờ nửa dưới nước
+    group('shore rocks', 'edge')
+    for (let i = 0; i < n(16); i++) {
+      const [x, z] = off(rng(), -0.5 + rng() * 1.1)
+      put(i % 3 ? 'rock_smallA' : 'rock_largeA', x, z, i % 3 ? 0.35 + rng() * 0.5 : 0.3 + rng() * 0.3, 1, -0.1, { low: true })
     }
     group('shore stones', 'edge')
-    for (let i = 0; i < n(4); i++) {
-      const s = i % 2 ? 1 : -1
-      const off = rng()
-      const z = -4 - rng() * 9
-      put('stone_largeB', s * (Math.abs(waterSpan(theme, z)[s > 0 ? 1 : 0]) - 0.8 - off * 4), 0, z, 0.35 + rng() * 0.3)
-      onGround(-0.15)
+    for (let i = 0; i < n(6); i++) {
+      const [x, z] = off(rng(), -1 + rng() * 1.6)
+      put('stone_largeB', x, z, 0.35 + rng() * 0.3, 1, -0.15, { low: true })
     }
-    // mỏm đá ven bờ hai bên: chân dưới nước hoặc vùi trong bờ đá, tuỳ chỗ
+    // mỏm đá cao ven bờ: chân dưới nước hoặc vùi trong bờ đá
     group('shore crags', 'edge')
-    for (let i = 0; i < n(4); i++) {
-      const s = i % 2 ? 1 : -1
-      const off = rng()
-      const z = -14 - rng() * 10
-      put('rock_tallA', s * (Math.abs(waterSpan(theme, z)[s > 0 ? 1 : 0]) - 1 + off * 2.5), 0, z, 2 + rng() * 1.5)
-      onGround(-0.2)
+    for (let i = 0; i < n(6); i++) {
+      const [x, z] = off(rng(), -0.8 + rng() * 1.6)
+      put('rock_tallA', x, z, 2 + rng() * 1.5, 1, -0.2, { tall: true })
     }
-    group('sen')
-    for (let i = 0; i < n(5); i++) put('lily_small', -4.5 - rng() * 3, 0.04, -2.5 - rng() * 2.5, 0.1)
     group('log')
-    put('log', 14, FAR_BANK_Y, -30.8, 0.35) // sau lối đi
-    group('near rocks, grass')
-    if (full) for (let i = 0; i < 6; i++) put(i % 2 ? 'rock_smallA' : 'grass', (i % 2 ? 1 : -1) * (3 + rng() * 3.5), NEAR_BANK_Y, 1.3 + rng() * 3, 0.3)
+    for (const u of [0.3, 0.45, 0.8]) {
+      const [x, z] = off(u, 6.6)
+      if (put('log', x, z, 0.35)) break
+    }
+    group('rocks, grass')
+    if (full)
+      for (let i = 0; i < 10; i++) {
+        const [x, z] = off(rng(), 1.6 + rng() * 2)
+        put(i % 2 ? 'rock_smallA' : 'grass', x, z, 0.3, 1, 0, { low: true })
+      }
   }
-  // quán nước ở bờ xa (scene3d/stall.ts): dọn cây, bụi, gốc cây trong vùng của quán
-  const stall = stallFor(theme)
-  const settled = settle(out, theme, seat, yOff)
-  return stall ? settled.filter((p) => !inStallClear(stall, p.x, p.z, solidRadius(p))) : settled
+  return out
 }
 
-/** Model của chỗ đang ngồi: cây che trên đầu, bãi lau trước mặt, đá quanh cống. Cọc tre chỗ nước sâu vẫn dựng bằng khối. */
+/**
+ * Ô dù câu (dựng bằng khối) cắm trên bờ hồ dịch vụ, giữa các chỗ ngồi; chừa lối đi, quanh người câu, quán. Hệ hồ.
+ * Bán kính chân 0,12 m (cán dù), tán cao 2 m.
+ */
+export function umbrellasOf(theme: Theme): { x: number; z: number; h: number }[] {
+  if (theme !== 'fee_pond') return []
+  const at = shoreSampler(theme)
+  const ok = placeable(theme)
+  const out: { x: number; z: number; h: number }[] = []
+  for (let i = 0; i < 24 && out.length < 6; i++) {
+    const s = at(i / 24 + 0.013)
+    const x = s.x + s.nx * 2.2
+    const z = s.z + s.nz * 2.2
+    if (ok(x, z, 0.2, { tall: true, solid: true }) && footOk(theme, x, z, 0.12, 'land') && out.every((u) => Math.hypot(u.x - x, u.z - z) > 8)) out.push({ x, z, h: 2 })
+  }
+  return out
+}
+
+/** Đặt một vật của hệ nhìn chỗ ngồi `kind` vào hệ hồ. */
+export function seatToLake<T extends { x: number; z: number; ry: number }>(theme: Theme, kind: SeatKind, p: T): T {
+  const pose = seatPose(theme, kind)
+  const [x, z] = toLake(pose, p.x, p.z)
+  return { ...p, x, z, ry: p.ry + pose.ry }
+}
+
+/** Model của mọi chỗ ngồi ở địa điểm này, trong hệ hồ (Scene3D.tsx vẽ hết: ngồi chỗ này vẫn thấy cây, lau của chỗ khác). */
+export function allSeatModels(theme: Theme): Placement[] {
+  return lakeOf(theme).seats.flatMap((s) => seatModels(s.kind, theme).map((p) => ({ ...seatToLake(theme, s.kind, p), tag: `${p.tag ? `${p.tag} ` : ''}@${s.kind}` })))
+}
+
+/** Model của một chỗ ngồi, trong hệ nhìn của chỗ đó: cây che trên đầu, bãi lau trước mặt, đá quanh cống. Cọc tre chỗ nước sâu vẫn dựng bằng khối. */
 export function seatModels(kind: SeatKind, theme: Theme): Placement[] {
   const items = seatModelsOf(kind, theme)
   const [tag, cls] = kind === 'shade' ? ['shade tree'] : kind === 'reeds' ? ['reed bed', 'edge' as const] : kind === 'inlet' ? ['culvert rocks', 'edge' as const] : ['']
@@ -320,7 +425,7 @@ function seatModelsOf(kind: SeatKind, theme: Theme): Placement[] {
 
 // ---------------------------------------------------------------- đồ dựng bằng khối (vị trí ở đây để bài kiểm tra cảnh thấy)
 
-/** Cọc tre chỗ nước sâu: [x, z], cọc cao STAKE_H, tâm ở STAKE_Y (chân cắm dưới nước). */
+/** Cọc tre chỗ nước sâu (hệ nhìn của chỗ `deep`): [x, z], cọc cao STAKE_H, tâm ở STAKE_Y (chân cắm dưới nước). */
 export const STAKES: readonly (readonly [number, number])[] = [
   [-2.4, -4.5],
   [-2.1, -4.9],
@@ -328,7 +433,7 @@ export const STAKES: readonly (readonly [number, number])[] = [
 ]
 export const STAKE_H = 1.4
 export const STAKE_Y = 0.4
-/** Cống nước (chỗ "inlet"): ống nằm ngang dọc trục x, miệng ống quay ra nước (phía +x), bọt trắng trước miệng. */
+/** Cống nước (hệ nhìn của chỗ "inlet"): ống nằm ngang dọc trục x, miệng ống quay ra nước (phía +x), bọt trắng trước miệng. */
 export const CULVERT = { x: -3.2, y: 0.25, z: -1.6, r: 0.35, len: 1.4, foamX: 1.1, foamR: 0.7 } as const
-/** Cầu tre ở bến sông: các tấm ván nối nhau từ bờ ra (tấm đầu tiên ở z, tấm sau nối dần ra sông về -z). */
+/** Cầu tre ở bến sông (hệ nhìn của chỗ mặc định, cầu tre bến làng): các tấm ván nối nhau từ bờ ra (tấm đầu tiên ở z, tấm sau nối dần ra sông về -z). */
 export const BRIDGE = { x: 6, y: 0.22, z: 0.7, planks: 4, step: 0.9, w: 1.4, d: 0.8 } as const // tấm đầu gác lên mép bờ gần

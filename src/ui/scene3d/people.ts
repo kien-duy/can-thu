@@ -169,40 +169,12 @@ export const PLAYER_STOOL_LEGS: readonly (readonly [number, number])[] = [-1, 1]
 /** Ghế hàng xóm so với chỗ ngồi (mặt nhìn ra hồ, +z): [lệch z, bán kính] */
 export const NPC_STOOL = [STOOL_Z * NPC_SCALE, stoolR(NPC_SCALE)] as const
 
-// ---------------------------------------------------------------- chỗ đứng, lối đi ở bờ xa
+// ---------------------------------------------------------------- đi dọc lối (chỗ ngồi, lối đi quanh hồ: walkways.ts)
 
-/** Chỗ ngồi của hàng xóm ở bờ xa (theo thứ tự chỗ ngồi trong locations.json). Hai chỗ đầu thấy được cả khi cầm dọc. */
-export const NPC_SPOTS: readonly (readonly [number, number])[] = [
-  [-6, -28.6],
-  [7, -28.6],
-  [-14, -28.4],
-  [15, -28.4],
-  [-1.5, -28.8],
-]
-/** Lối đi sau lưng các chỗ ngồi: đổi chỗ, ra quán, về nhà thì đi theo lối này, không đi xuyên qua người đang ngồi. */
-export const NPC_LANE_Z = -29.7
-/** Ra quán hoặc về nhà: đi khuất khỏi khung hình (cả góc rộng) về phía quán hoặc phía ngược lại. */
-export const OFFSTAGE_X = 36
 export const NPC_WALK_SPEED = 1.3 // m/s
 
-export type Spot = readonly [number, number]
-
-/**
- * Đích của một hàng xóm: chỗ ngồi câu, ghế ở quán nước (`stallSeat`: ghế còn trống ở quán trong cảnh, scene3d/stall.ts),
- * hoặc ngoài khung hình (bên quán khi quán hết ghế, bên đường về). ry: hướng mặt khi ngồi (0 = nhìn ra hồ);
- * atStall: ngồi ở quán (cất cần, ngồi ghế của quán).
- */
-export function npcTarget(
-  where: { kind: 'seat'; slot: number } | { kind: 'stall' } | { kind: 'away' },
-  stallMapX: number | undefined,
-  stallSeat?: { heel: Spot; ry: number },
-): { at: Spot; seated: boolean; ry?: number; atStall?: boolean } {
-  if (where.kind === 'seat') return { at: NPC_SPOTS[where.slot] ?? NPC_SPOTS[0]!, seated: true }
-  if (where.kind === 'stall' && stallSeat) return { at: stallSeat.heel, seated: true, ry: stallSeat.ry, atStall: true }
-  const stallSide = (stallMapX ?? 100) < 50 ? -1 : 1
-  const side = where.kind === 'stall' ? stallSide : -stallSide
-  return { at: [side * OFFSTAGE_X, NPC_LANE_Z], seated: false }
-}
+/** Một điểm trên lối đi [x, z]; thêm số 1 ở cuối: tới điểm này bằng đò (hiện ngay ở đó, không đi qua nước). */
+export type Spot = readonly [number, number] | readonly [number, number, 1]
 
 /**
  * Đi tiếp `step` mét dọc lối `path` (bỏ dần các điểm đã tới, sửa thẳng vào mảng) từ `pos`. Trả về chỗ mới và hướng
@@ -216,6 +188,13 @@ export function walkAlong(pos: readonly [number, number], path: Spot[], step: nu
   let left = step
   while (path.length && left > 0) {
     const [px, pz] = path[0]!
+    if (path[0]!.length === 3) {
+      // qua đò: sang ngay bờ bên kia
+      x = px
+      z = pz
+      path.shift()
+      continue
+    }
     const dx = px - x
     const dz = pz - z
     const dist = Math.hypot(dx, dz)
@@ -233,12 +212,4 @@ export function walkAlong(pos: readonly [number, number], path: Spot[], step: nu
     }
   }
   return { pos: [x, z], heading }
-}
-
-/** Lối đi từ chỗ đang đứng tới đích: lùi ra lối đi, đi dọc lối, rồi bước vào chỗ (bỏ các chặng không cần). */
-export function walkPath(from: Spot, to: Spot): Spot[] {
-  const pts: Spot[] = []
-  const near = (a: Spot, b: Spot) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.05
-  for (const p of [[from[0], NPC_LANE_Z], [to[0], NPC_LANE_Z], to] as Spot[]) if (!near(p, pts.at(-1) ?? from)) pts.push(p)
-  return pts
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groundAt, shoreDistance } from './terrain'
+import { lakeGroundAt, lakeShoreDistance, PLAY_BOX } from './terrain'
 import { addRing, CHUM_BALLS, CHUM_FLIGHT_S, chumBallAt, chumBalls, chumBubbleEvery, chumCloud, fightRing, RING_LIFE, RING_SLOTS, ringAt, ringUniforms, SHORE_BOX, SHORE_MAX, shoreField, WATER_TIERS, windOf } from './water'
 
 describe('mặt nước 3D (water.ts)', () => {
@@ -65,32 +65,33 @@ describe('mặt nước 3D (water.ts)', () => {
   it('bảng khoảng cách tới bờ: trên bờ là 0, giữa hồ là xa nhất, sát bờ thì gần', () => {
     const w = 64
     const h = 28
-    const f = shoreField('fee_pond', 'open', w, h)
+    const f = shoreField('fee_pond', w, h)
     const at = (x: number, z: number) => {
       const i = Math.floor(((x - SHORE_BOX.x0) / (SHORE_BOX.x1 - SHORE_BOX.x0)) * w)
       const j = Math.floor(((z - SHORE_BOX.z0) / (SHORE_BOX.z1 - SHORE_BOX.z0)) * h)
       return (f[j * w + i]! / 255) * SHORE_MAX
     }
-    expect(groundAt('fee_pond', -40, -40).kind).toBe('land')
+    expect(lakeGroundAt('fee_pond', -40, -40).kind).toBe('land')
     expect(at(-40, -40)).toBe(0)
     expect(at(0, -14)).toBe(SHORE_MAX)
-    expect(at(0, -26.5)).toBeLessThan(3) // gần bờ xa (mép ở z = -28)
+    expect(at(0, -28.5)).toBeLessThan(3) // gần bờ bắc (mép ở z ≈ -30,3)
   })
 
-  it('bảng khoảng cách khớp shoreDistance của terrain.ts (sai không quá một ô) ở mọi địa điểm, chỗ ngồi', () => {
+  it('bảng khoảng cách khớp lakeShoreDistance của terrain.ts (sai không quá một ô) ở mọi địa điểm, trong khu chơi', () => {
     const w = 256
     const h = 112
     const cw = (SHORE_BOX.x1 - SHORE_BOX.x0) / w
     for (const theme of ['fee_pond', 'river', 'mountain'] as const) {
-      for (const seat of ['open', 'shade', 'inlet'] as const) {
-        const f = shoreField(theme, seat, w, h)
+      {
+        const f = shoreField(theme, w, h)
         for (let j = 3; j < h; j += 7) {
           for (let i = 5; i < w; i += 11) {
             const x = SHORE_BOX.x0 + (i + 0.5) * cw
             const z = SHORE_BOX.z0 + ((j + 0.5) / h) * (SHORE_BOX.z1 - SHORE_BOX.z0)
+            if (z < PLAY_BOX.z0 || z > PLAY_BOX.z1) continue // ngoài khu chơi: dưới đất nối dài của phông xa
             const got = (f[j * w + i]! / 255) * SHORE_MAX
-            const want = groundAt(theme, x, z, seat).kind === 'land' ? 0 : shoreDistance(theme, x, z, seat, SHORE_MAX)
-            expect(Math.abs(got - want), `${theme}/${seat} (${x.toFixed(1)}, ${z.toFixed(1)})`).toBeLessThan(cw)
+            const want = lakeGroundAt(theme, x, z).kind === 'land' ? 0 : lakeShoreDistance(theme, x, z, SHORE_MAX)
+            expect(Math.abs(got - want), `${theme} (${x.toFixed(1)}, ${z.toFixed(1)})`).toBeLessThan(cw)
           }
         }
       }
