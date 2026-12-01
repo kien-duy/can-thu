@@ -238,15 +238,30 @@ const waterFrag = /* glsl */ `
     // nước đục cũng làm mờ ánh phản chiếu (nhìn xa vẫn thấy vệt ổ)
     col = mix(col, vec3(0.24, 0.21, 0.11) * mix(1.0, 0.5, uNight), murk * 0.3);
 
-    // nắng lấp lánh trên gợn: lõi sắc, quầng rộng; ở xa (gợn đã tắt) quầng loè rộng hơn
-    vec3 h = normalize(uSunDir + v);
-    float nh = max(dot(n, h), 0.0);
+    // nắng (đêm: trăng) lấp lánh: mặt gợn như vô số mảnh gương nhỏ, mỗi ô chừng 9 cm một mảnh nghiêng ngẫu nhiên;
+    // mảnh nào đúng góc thì loé một chấm nhỏ, mờ vào rồi tắt dần (không nháy), nên dọc đường phản chiếu mặt trời
+    // là một dải chấm sáng chứ không phải một đốm tròn. Ở xa ô nhỏ hơn điểm ảnh: thay bằng quầng loè theo độ nhám.
+    // Sát chân người câu thì tắt (đốm to ngay sau nút bấm trông như lỗi vẽ); cường độ có trần, không trắng loá.
     float rough = clamp(lost * 4.0, 0.0, 1.0);
-    float spec = pow(nh, mix(2400.0, 140.0, rough)) * mix(6.0, 1.2, rough) + pow(nh, 60.0) * 0.05;
-    col += uSunCol * spec * uGlint * (1.0 - uNight);
+    vec2 gc = q * 11.0;
+    vec2 gi = floor(gc);
+    vec2 gf = fract(gc) - 0.5;
+    float gph = uTime * 1.3 + hash(gi + 5.7);
+    float seed = floor(gph);
+    vec2 jit = vec2(hash(gi + seed * 0.37), hash(gi.yx + 3.1 + seed * 0.37)) - 0.5;
+    vec3 nf = normalize(n + vec3(jit.x, 0.0, jit.y) * 0.3);
+    float glitMask = exp(-dot(gf, gf) * 36.0) * sin(3.14159 * fract(gph)) * (1.0 - smoothstep(9.0, 18.0, dist));
+    float near = smoothstep(1.5, 4.5, dist);
+    vec3 h = normalize(uSunDir + v);
+    float sun = pow(max(dot(nf, h), 0.0), 700.0) * glitMask * 2.5
+      + pow(max(dot(n, h), 0.0), mix(700.0, 140.0, rough)) * rough * 1.2
+      + pow(max(dot(n, h), 0.0), 60.0) * 0.04;
+    col += uSunCol * min(sun * near, 0.9) * uGlint * (1.0 - uNight);
     vec3 hm = normalize(uMoonDir + v);
-    float nm = max(dot(n, hm), 0.0);
-    col += vec3(0.75, 0.82, 1.0) * (pow(nm, mix(1800.0, 120.0, rough)) * 2.2 + pow(nm, 40.0) * 0.06) * uNight;
+    float moon = pow(max(dot(nf, hm), 0.0), 600.0) * glitMask * 1.6
+      + pow(max(dot(n, hm), 0.0), mix(600.0, 120.0, rough)) * rough * 1.0
+      + pow(max(dot(n, hm), 0.0), 40.0) * 0.03;
+    col += vec3(0.75, 0.82, 1.0) * min(moon * near, 0.6) * uNight;
 
     col += vec3(ringLight * 0.16);
 
