@@ -106,7 +106,7 @@ test('điện thoại: mọi cỡ màn đều vừa, nút đủ to, mặc địn
   await page.locator('.more summary').tap()
   await page.getByRole('button', { name: 'Cài đặt' }).tap()
   await expect(page.getByTestId('device-note')).toContainText('rê ngón tay')
-  await expectFits(page, ['.sheet__head .ghost', '.sheet .choice'])
+  await expectFits(page, ['.sheet__head .ghost', '.sheet .seg__opt', '.sheet .info__btn'])
   await ctx.close()
 })
 

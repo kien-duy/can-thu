@@ -22,7 +22,7 @@ test('mặt cắt 2D: chọn trong Cài đặt, không gắn 3D, quăng, giật,
   await enterShift(page)
   await page.getByTestId('more').click()
   await page.getByRole('button', { name: 'Cài đặt' }).click()
-  await page.getByRole('button', { name: /Mặt cắt 2D/ }).click()
+  await page.getByTestId('set-scene').getByRole('button', { name: '2D', exact: true }).click()
   await page.keyboard.press('Escape')
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('can-thu:prefs') ?? '{}').scene)).toBe('2d')
 

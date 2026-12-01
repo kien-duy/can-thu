@@ -9,7 +9,7 @@ test('kiểu kéo "rê": chọn trong Cài đặt, rê để dòng cần, một 
 
   await page.getByTestId('more').click() // nút Thêm (getByText còn khớp cả lời hàng xóm có chữ "thêm")
   await page.getByRole('button', { name: 'Cài đặt' }).click()
-  await page.getByRole('button', { name: /Rê chuột, ngón tay/ }).click()
+  await page.getByRole('button', { name: 'Rê tay', exact: true }).click()
   await expect(app(page)).toHaveAttribute('data-fight-style', 'drag')
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('controls-hint')).toContainText('rê ngang để dòng')
