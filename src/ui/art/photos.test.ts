@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { SPECIES } from '../../content'
-import { FISH_PHOTOS } from './photos'
+import { FISH_PHOTOS, FISH_SPAN, fishSpan } from './photos'
 
 const PUBLIC = resolve(import.meta.dirname, '../../../public')
 
@@ -31,5 +31,15 @@ describe('ảnh cá thật', () => {
   it('tổng dung lượng nhỏ (dưới 800 KB: service worker lưu sẵn cả bộ)', () => {
     const total = Object.values(FISH_PHOTOS).reduce((s, u) => s + statSync(join(PUBLIC, u)).size, 0)
     expect(total).toBeLessThan(800 * 1024)
+  })
+
+  it('mõm và đuôi (cho thước thẻ tiêu bản) nằm trong ảnh, chỉ khai báo cho loài có ảnh', () => {
+    for (const id of Object.keys(FISH_SPAN)) expect(FISH_PHOTOS[id], id).toBeDefined()
+    for (const s of SPECIES) {
+      const { x0, x1 } = fishSpan(s.id)
+      expect(x0, s.id).toBeGreaterThanOrEqual(0)
+      expect(x1, s.id).toBeLessThanOrEqual(1)
+      expect(x1 - x0, s.id).toBeGreaterThan(0.7)
+    }
   })
 })

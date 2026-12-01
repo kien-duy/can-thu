@@ -34,6 +34,12 @@ export const SpeciesSchema = z.object({
   scientific: z.string().min(1),
   weightG: range,
   typicalG: z.number().positive(),
+  /**
+   * Quan hệ dài–nặng W = a·L^b (W gam, L cm tổng chiều dài), chỉ để ước chiều dài trên thẻ tiêu bản
+   * (src/game/specimen.ts), không ảnh hưởng cân bằng game. Số "Bayesian length-weight" trên FishBase
+   * (Froese, Thorson & Reyes 2014), lấy 2026-12-01; nguồn từng loài: ghi chú đầu src/game/specimen.ts.
+   */
+  lengthWeight: z.object({ a: z.number().positive().max(0.1), b: z.number().min(2.5).max(3.5) }),
   summary: z.string().min(1),
   facts: z.array(z.string().min(1)).min(1),
   depth: z.string().min(1),

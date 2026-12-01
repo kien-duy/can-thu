@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react'
 import { speciesOf } from '../content'
 import { kg, useGame } from '../game/store'
-import { nm, useT } from '../i18n'
+import { estimateLengthCm, lengthLabelCm } from '../game/specimen'
+import { nm, num, useLang, useT } from '../i18n'
 import { FishArt } from './art/FishArt'
+import { ScaleDial, SpecimenRuler } from './art/Specimen'
 
 /** Thẻ hiện bao lâu (ms) rồi tự ẩn. */
 export const CATCH_CARD_MS = 6000
 
 /**
- * Thẻ "Câu được!" lúc vớt cá lên: hình con cá, tên loài, cân nặng, nhãn loài mới / kỷ lục / lên cấp, pháo giấy ngắn.
+ * Thẻ "Câu được!" lúc vớt cá lên, kiểu thẻ tiêu bản: nền giấy, ảnh con cá quẫy đuôi trên thước đo, tên Việt và tên
+ * khoa học, cân đồng hồ có kim lắc rồi dừng ở cân nặng, chiều dài ước tính (src/game/specimen.ts); nhãn loài mới /
+ * kỷ lục / lên cấp, pháo giấy ngắn.
  * Gộp các dòng thông báo cũ ("… vào rọng", "Trang mới trong sổ tay", "kỷ lục mới", "Lên cấp"). Tự ẩn sau vài giây,
  * bấm vào thẻ để đóng sớm; không lấy focus và không phủ nút chính, nên Space / nút chính vẫn quăng câu tiếp được.
  * Quăng câu lần sau thì thẻ ẩn luôn. Nằm trong vùng aria-live: trình đọc màn hình đọc cả thẻ một lần.
@@ -17,6 +21,7 @@ export function CatchCard() {
   const card = useGame((s) => s.catchCard)
   const [hidden, setHidden] = useState<number | undefined>()
   const t = useT()
+  const lang = useLang()
   useEffect(() => {
     if (!card) return
     const id = card.id
@@ -34,10 +39,11 @@ export function CatchCard() {
   )
   const show = card && hidden !== card.id
   const sp = card ? speciesOf(card.speciesId) : undefined
+  const lengthCm = card && sp ? estimateLengthCm(sp.lengthWeight, card.weightG) : 0
   return (
     <div className="art-catch-live" aria-live="polite" aria-atomic="true">
       {show && sp && (
-        <section key={card.id} className={`art-catch${card.isNew ? ' art-catch--new' : ''}`} aria-label={t('catch.aria')} data-testid="catch-card" data-species={card.speciesId} data-new={card.isNew ? 'yes' : 'no'} onClick={() => setHidden(card.id)}>
+        <section key={card.id} className={`art-catch spec${card.isNew ? ' art-catch--new' : ''}`} aria-label={t('catch.aria')} data-testid="catch-card" data-species={card.speciesId} data-new={card.isNew ? 'yes' : 'no'} onClick={() => setHidden(card.id)}>
           <span className="art-catch__burst" aria-hidden="true">
             {Array.from({ length: 14 }, (_, i) => (
               <i key={i} style={{ ['--a' as string]: `${(i * 360) / 14}deg`, ['--d' as string]: `${(i % 3) * 0.06}s` }} />
@@ -47,9 +53,19 @@ export function CatchCard() {
             ×
           </button>
           <p className="art-catch__title">{t('catch.title')}</p>
-          <FishArt speciesId={card.speciesId} className="art-catch__fish" label={t('book.fishArt', { name: nm(sp) })} />
+          <div className="spec__plate">
+            <FishArt speciesId={card.speciesId} className="art-catch__fish" label={t('book.fishArt', { name: nm(sp) })} />
+            <SpecimenRuler speciesId={card.speciesId} lengthCm={lengthCm} />
+          </div>
           <h2 className="art-catch__name">{nm(sp)}</h2>
-          <p className="art-catch__weight">{t('catch.keepnet', { kg: kg(card.weightG) })}</p>
+          <p className="spec__sci">{lang === 'vi' ? sp.scientific : (sp.en.scientific ?? sp.scientific)}</p>
+          <div className="spec__measure">
+            <ScaleDial weightG={card.weightG} />
+            <p className="art-catch__weight">
+              <span>{t('catch.keepnet', { kg: kg(card.weightG) })}</span>
+              <span data-testid="catch-length">{t('catch.length', { n: num(lengthLabelCm(lengthCm)) })}</span>
+            </p>
+          </div>
           {(card.isNew || card.isRecord || card.levelUp) && (
             <p className="art-catch__tags">
               {card.isNew && (
