@@ -8,6 +8,7 @@ import {
   anglerPose,
   BITE_SHADOW,
   biteShadow,
+  castReach,
   floatRipples,
   flee,
   GENERIC_SIZE,
@@ -147,11 +148,12 @@ describe('trận kéo trên mặt cắt', () => {
   it('cá kéo lại gần thì bóng sát bờ hơn; cá dính câu giữ cỡ của lượt câu, không theo cân nặng', () => {
     const far = initFight(sp, 800, 12, 1)
     const near = { ...far, distanceM: 3 }
-    const a = hookedShadow(far, 12, 1, 0, l)
-    const b = hookedShadow(near, 12, 1, 0, l)
+    const reach = castReach(l, 5, 12)
+    const a = hookedShadow(far, 12, 1, 0, l, reach)
+    const b = hookedShadow(near, 12, 1, 0, l, reach)
     expect(b.x).toBeLessThan(a.x)
     const heavy = { ...far, weightG: 9_000, speciesId: 'x' }
-    expect(hookedShadow(heavy, 12, 1, 0, l)).toEqual(a)
+    expect(hookedShadow(heavy, 12, 1, 0, l, reach)).toEqual(a)
   })
 
   it('người câu gồng ngả ra sau, cần cong khi giữ nút; thả thì ngồi thẳng lại', () => {

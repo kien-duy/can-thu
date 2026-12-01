@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import { app, castLine, enterShift, fightUntilLandable, strikeOnWindow } from './helpers'
 
 /**
@@ -72,3 +72,80 @@ test('mặt cắt 2D: chọn trong Cài đặt, không gắn 3D, quăng, giật,
   expect(scene3d).toEqual([])
   expect(models).toEqual([]) // model 3D (.glb) chỉ tải khi cảnh 3D gắn
 })
+
+/** Giữ nút chính ms mili giây rồi thả (quăng); trả về chỗ phao rơi (px) theo mặt cắt và tầm quăng sim tính (m). */
+async function castFor(page: Page, ms: number) {
+  const btn = page.getByTestId('primary')
+  await btn.hover()
+  await page.mouse.down()
+  await page.waitForTimeout(ms)
+  await page.mouse.up()
+  await expect(app(page)).toHaveAttribute('data-phase', /sinking|waiting/)
+  const float = page.getByTestId('float-2d')
+  await expect(float).toHaveAttribute('data-flying', 'no')
+  return { x: Number(await float.getAttribute('data-x')), m: Number(await float.getAttribute('data-cast-m')) }
+}
+
+/** Số điểm trên viền các bóng cá đang nằm trong phần đất (bờ, đáy), lấy mẫu dọc theo hình bóng. */
+async function fishInEarth(page: Page) {
+  return page.evaluate(() => {
+    const ground = document.querySelector<SVGPathElement>('[data-testid=ground-2d]')!
+    const toGround = ground.getCTM()!.inverse()
+    let bad = 0
+    for (const path of Array.from(document.querySelectorAll<SVGPathElement>('[data-testid=water-fish] path'))) {
+      const m = toGround.multiply(path.getCTM()!)
+      const len = path.getTotalLength()
+      for (let i = 0; i < 24; i++) {
+        const q = path.getPointAtLength((len * i) / 24)
+        const p = new DOMPoint(q.x, q.y).matrixTransform(m)
+        if (ground.isPointInFill(new DOMPoint(p.x, p.y))) bad++
+      }
+    }
+    return bad
+  })
+}
+
+for (const [w, h] of [
+  [375, 812],
+  [1280, 800],
+] as const) {
+  test(`mặt cắt 2D ${w}×${h}: quăng nhẹ rơi gần bờ, quăng mạnh rơi xa; xả mồi có nắm mồi bay và ổ ở đáy; bóng cá không chui vào đất`, async ({ page }, info) => {
+    test.setTimeout(90_000)
+    await page.setViewportSize({ width: w, height: h })
+    await page.addInitScript(() => localStorage.setItem('can-thu:prefs', JSON.stringify({ scene: '2d' })))
+    await enterShift(page, '/?fast=1&seed=3&store=local', '3d')
+    await expect(page.getByTestId('cross-section')).toBeVisible()
+    const shot = async (name: string) => {
+      if (shots) await page.screenshot({ path: `${shots}/${info.project.name}-${w}-${name}.png` })
+    }
+
+    // xả mồi trước khi quăng: nắm mồi bay ra, chìm, vỡ vụn, rồi đám đục ở đáy
+    await page.getByRole('button', { name: /Xả mồi/ }).click()
+    await expect(page.getByTestId('chum-air').or(page.getByTestId('chum-sinking'))).toBeVisible()
+    await shot('chum-1-throw')
+    await expect(page.getByTestId('chum-cloud')).toBeVisible()
+    await expect(page.getByTestId('chum-sinking')).toBeVisible()
+    await page.waitForTimeout(1_200)
+    await shot('chum-2-crumbs')
+
+    const soft = await castFor(page, 230)
+    await shot('cast-soft')
+    expect(await fishInEarth(page)).toBe(0)
+    // giật sớm cho hết lượt, rồi quăng hết sức
+    await page.keyboard.press('Space')
+    await expect(app(page)).toHaveAttribute('data-phase', 'result')
+    await page.getByTestId('primary').click()
+    await expect(app(page)).toHaveAttribute('data-phase', 'ready')
+    const full = await castFor(page, 1_400)
+    await shot('cast-full')
+    expect(full.m).toBeGreaterThan(soft.m)
+    expect(full.x - soft.x).toBeGreaterThan(w < h ? 45 : 200)
+
+    // bóng cá lượn qua lại một lúc: không lúc nào chui vào bờ hay đáy
+    for (let i = 0; i < 8; i++) {
+      expect(await fishInEarth(page)).toBe(0)
+      await page.waitForTimeout(400)
+    }
+    await shot('fish')
+  })
+}
