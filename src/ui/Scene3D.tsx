@@ -30,7 +30,7 @@ import type { WeatherKind } from '../data/types'
 import { riverReaches, skyPalette, type SkyPalette } from './scene3d/backdrop'
 import { SkyAndBackdrop } from './scene3d/backdrop3d'
 import { reachGeometry } from './scene3d/backdropMesh'
-import { CAST_FLIGHT_MS, castFlight, FIGHT_FISH_M, fightFish, fightHeading, FLOAT_X, seatLook } from './scene3d/cast'
+import { CAST_FLIGHT_MS, castFlight, FIGHT_FISH_M, fightFish, fightHeading, FLOAT_X, SEAT_EYE, SEAT_ZOOM, seatLook } from './scene3d/cast'
 import { LandedFish3D, LIFT } from './scene3d/fish3d'
 import { liftedFish } from './scene3d/fish'
 import { AnimalModel, type AnimalAction, isAnimal, ModelBoundary, ModelGroups, ModelSet, PropGroups } from './scene3d/kit'
@@ -41,7 +41,7 @@ import { NpcCharacter, PlayerAngler, VICTORY_MS } from './scene3d/people3d'
 import { type PropPlacement, SNACK_MODEL, stallLayout, stallSideOf } from './scene3d/stall'
 import { Stall3D } from './scene3d/stall3d'
 import { FAR_BANK_Y, type Land, LAND_BOTTOM, landOf, NEAR_BANK_Y, type SeatKind, type Surface, WATER_Y } from './scene3d/terrain'
-import { visitorPose } from './scene3d/visitors'
+import { fireflyAt, FLYER_SCALE, flyerPose, FROG_PAD, isFlyer, visitorPose } from './scene3d/visitors'
 import { addRing, CHUM_BALLS, CHUM_FLIGHT_S, type ChumBall, chumBallAt, chumBalls, chumBubbleEvery, chumCloud, fightRing, RING_SLOTS, type RingSource, ringUniforms, SHORE_BOX, SHORE_MAX, shoreField, WATER_TIERS, windOf } from './scene3d/water'
 
 /**
@@ -997,119 +997,210 @@ const LOOKS: Record<Exclude<Creature['visual'], 'firefly'>, Look> = {
   duck: { size: [0.25, 0.2, 0.45], colour: '#6b5a3a' },
   buffalo: { size: [1.0, 0.9, 2.0], colour: '#3a3a3a' },
   deer: { size: [0.5, 0.7, 1.2], colour: '#8a5a32' },
-  monkey: { size: [0.35, 0.45, 0.35], colour: '#7a5a3a' },
-  frog: { size: [0.12, 0.08, 0.15], colour: '#4f8a3a' },
+  monkey: { size: [0.45, 0.6, 0.45], colour: '#7a5a3a' }, // to hơn khỉ thật một chút: ở bờ xa, cách ~30 m
+  frog: { size: [0.12, 0.08, 0.15], colour: '#74b043' },
 }
 
-/** Mỗi kiểu sinh vật một quỹ đạo theo tiến độ lượt ghé (0..1). */
+/** Cánh bướm (bên trái, gốc cánh ở thân): cánh trước nhọn chĩa về phía đầu, cánh sau tròn; mặt phẳng x–y, quay nằm ngang khi vẽ. */
+const WING_PTS: [number, number][] = [
+  [0, -0.01],
+  [0.06, -0.07],
+  [0.12, -0.06],
+  [0.11, 0],
+  [0.06, 0.02],
+  [0.09, 0.06],
+  [0.05, 0.08],
+  [0, 0.04],
+]
+const BUTTERFLY_WING = {
+  [1]: new THREE.Shape(WING_PTS.map(([x, y]) => new THREE.Vector2(x, y))),
+  [-1]: new THREE.Shape(WING_PTS.map(([x, y]) => new THREE.Vector2(-x, y))),
+}
+
+/** Tốc độ vỗ cánh (rad/giây) của từng con bay: chuồn chuồn rung nhanh nhất, cò vỗ chậm. */
+const FLAP_SPEED: Partial<Record<Creature['visual'], number>> = { butterfly: 16, dragonfly: 40, kingfisher: 24, bird: 5 }
+
+/**
+ * Mỗi kiểu sinh vật một quỹ đạo theo tiến độ lượt ghé (0..1), ở scene3d/visitors.ts: con bay lượn quanh cần, phao,
+ * chỗ nước nông trước mặt; thú ra mép bờ xa trước mặt; ếch ra lá sen. Lúc đứng lại đều nằm trong khung hình góc ngồi
+ * câu (visitors.test.ts). Con nhỏ vẽ to hơn thật một chút (FLYER_SCALE) để nhìn thấy được.
+ */
 function Visitor({ creature, startedAt, untilMs }: { creature: Creature; startedAt: number; untilMs: number }) {
   const g = useRef<THREE.Group>(null)
   /** trâu, nai bằng model: đang đi hay đứng ăn (AnimalModel đọc để đổi hoạt hình) */
   const action = useRef<AnimalAction>('Walk')
   const usingModel = useRef(false)
-  const wingL = useRef<THREE.Mesh>(null)
-  const wingR = useRef<THREE.Mesh>(null)
+  const wingL = useRef<THREE.Group>(null)
+  const wingR = useRef<THREE.Group>(null)
+  const neck = useRef<THREE.Group>(null)
+  const legs = useRef<THREE.Group>(null)
+  /** vòng gợn quanh chân cò đang lội */
+  const ring = useRef<THREE.Mesh>(null)
+  const v = creature.visual
   useFrame(({ clock }) => {
     const p = Math.min(1, (Date.now() - startedAt) / untilMs)
     const el = clock.elapsedTime
     const grp = g.current
     if (!grp) return
-    const flap = creature.visual === 'duck' ? 0 : Math.sin(el * 18) * 0.9
-    if (wingL.current) wingL.current.rotation.z = flap
-    if (wingR.current) wingR.current.rotation.z = -flap
-    const d = useGame.getState().game.cast?.distanceM ?? 7
-    switch (creature.visual) {
-      case 'butterfly':
-      case 'dragonfly':
-        grp.position.set(Math.sin(p * 6) * 2.5 + 0.5, 0.6 + Math.sin(el * 3) * 0.2 + p * 0.4, -2 - p * (d - 2))
-        break
-      case 'bird':
-      case 'kingfisher':
-        if (creature.visual === 'kingfisher' && p > 0.45 && p < 0.65) {
-          const k = (p - 0.45) / 0.2
-          grp.position.set(1.5, 3 * (1 - Math.sin(k * Math.PI)) - 0.2, -d + 1) // lao xuống bắt cá
-        } else grp.position.set(-30 + p * 60, 6 + Math.sin(p * Math.PI) * 3, -14)
-        grp.rotation.y = -Math.PI / 2
-        break
-      case 'duck':
-      case 'frog':
-      case 'buffalo':
-      case 'deer':
-      case 'monkey': {
-        // đường đi ở scene3d/visitors.ts (bài kiểm tra cảnh lấy mẫu đúng đường này)
-        const pose = visitorPose(creature.visual, p, el)
-        if (isAnimal(creature.visual) && usingModel.current) {
-          // model có chân: đầu model hướng +z, quay theo hướng đi
-          grp.position.set(pose.x, pose.y, pose.z)
-          grp.rotation.set(0, pose.ry, 0)
-          action.current = pose.action
-        } else {
-          // hình khối: tâm khối ở nửa chiều cao trên chỗ chân chạm
-          grp.position.set(pose.x, pose.y + (creature.visual === 'duck' || creature.visual === 'frog' ? 0 : LOOKS[creature.visual].size[1] / 2), pose.z)
-          if (creature.visual !== 'duck' && creature.visual !== 'frog') grp.rotation.x = pose.action === 'Eating' ? 0.25 : 0 // cúi xuống uống nước
-        }
-        break
+    const { game, cfg } = useGame.getState()
+    const floatZ = game.cast ? -game.cast.distanceM : seatLook(cfg.location.castDistanceM)[2]
+    if (isFlyer(v)) {
+      const pose = flyerPose(v, p, el, floatZ)
+      grp.position.set(pose.x, pose.y, pose.z)
+      grp.rotation.set(pose.pitch, pose.ry, 0, 'YXZ')
+      const flap = pose.flap * Math.sin(el * (FLAP_SPEED[v] ?? 18)) * 0.9
+      for (const [w, sign] of [
+        [wingL.current, 1],
+        [wingR.current, -1],
+      ] as const) {
+        if (!w) continue
+        w.rotation.z = sign * flap
+        w.scale.x = pose.flap > 0 ? 1 : 0.35 // đứng thì cánh xếp sát thân
       }
-      case 'firefly':
-        grp.children.forEach((c, i) => {
-          c.position.set(Math.sin(el * 0.7 + i) * 6, 0.8 + Math.sin(el * 1.3 + i * 2) * 0.5, -3 - (i % 7) * 2)
-          ;((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.4 + 0.6 * Math.abs(Math.sin(el * 2 + i))
-        })
-        break
+      if (neck.current) neck.current.rotation.x = pose.dip * 1.2 // cò cúi mổ
+      if (legs.current) legs.current.rotation.x = pose.flap > 0 ? 1.3 : 0 // bay thì chân duỗi ra sau
+      if (ring.current) {
+        ring.current.visible = pose.flap === 0
+        ring.current.position.set(pose.x, WATER_Y + 0.01, pose.z)
+        ring.current.scale.setScalar(1 + (el % 2) * 0.4)
+      }
+      return
+    }
+    if (v === 'firefly') {
+      grp.children.forEach((c, i) => {
+        const f = fireflyAt(i, el)
+        c.position.set(f.x, f.y, f.z)
+        ;((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = f.glow
+      })
+      return
+    }
+    // thú có chân, vịt, ếch: đường đi ở scene3d/visitors.ts (bài kiểm tra cảnh lấy mẫu đúng đường này)
+    const pose = visitorPose(v, p)
+    if (isAnimal(v) && usingModel.current) {
+      // model có chân: đầu model hướng +z, quay theo hướng đi
+      grp.position.set(pose.x, pose.y, pose.z)
+      grp.rotation.set(0, pose.ry, 0)
+      action.current = pose.action
+    } else {
+      // hình khối: tâm khối ở nửa chiều cao trên chỗ chân chạm (vịt nổi sẵn trên mặt nước)
+      const lift = v === 'duck' ? 0 : (LOOKS[v].size[1] / 2) * (v === 'frog' ? FLYER_SCALE.frog : 1)
+      grp.position.set(pose.x, pose.y + lift, pose.z)
+      grp.rotation.set(v !== 'duck' && v !== 'frog' && pose.action === 'Eating' ? 0.25 : 0, v === 'frog' ? pose.ry : 0, 0) // cúi xuống uống nước
     }
   })
-  if (creature.visual === 'firefly') {
+  if (v === 'firefly') {
     return (
       <group ref={g}>
         {Array.from({ length: 24 }, (_, i) => (
           <mesh key={i}>
-            <sphereGeometry args={[0.04, 6, 4]} />
+            <sphereGeometry args={[0.05, 6, 4]} />
             <meshBasicMaterial color="#e8ff7a" transparent opacity={0.8} />
           </mesh>
         ))}
       </group>
     )
   }
-  const b = LOOKS[creature.visual]
+  const b = LOOKS[v]
+  const scale = isFlyer(v) || v === 'frog' ? FLYER_SCALE[v] : 1
+  const wing = (ref: typeof wingL, side: 1 | -1) =>
+    b.wings && (
+      // cánh nằm ngang hai bên thân, xoay quanh trục thân (z) để vỗ
+      <group ref={ref}>
+        <mesh position={v === 'butterfly' ? [0, 0, 0] : [(side * b.wings[0]) / 2, 0, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          {v === 'butterfly' ? <shapeGeometry args={[BUTTERFLY_WING[side]]} /> : <planeGeometry args={b.wings} />}
+          <meshStandardMaterial color={b.wingColour} side={THREE.DoubleSide} transparent opacity={v === 'dragonfly' ? 0.6 : 0.9} />
+        </mesh>
+      </group>
+    )
   const body = (
-    <>
+    <group scale={scale}>
       <mesh>
         <boxGeometry args={b.size} />
         <meshStandardMaterial color={b.colour} flatShading />
       </mesh>
-      {(creature.visual === 'buffalo' || creature.visual === 'deer') && (
+      {(v === 'buffalo' || v === 'deer') && (
         <mesh position={[0, b.size[1] * 0.3, -b.size[2] * 0.6]}>
           <boxGeometry args={[b.size[0] * 0.6, b.size[1] * 0.6, b.size[2] * 0.35]} />
           <meshStandardMaterial color={b.colour} flatShading />
         </mesh>
       )}
-      {b.wings && (
+      {v === 'bird' && (
         <>
-          <mesh ref={wingL} position={[b.wings[0] / 2, 0, 0]}>
-            <planeGeometry args={b.wings} />
-            <meshStandardMaterial color={b.wingColour} side={THREE.DoubleSide} transparent opacity={0.9} />
+          {/* cò: cổ dài, mỏ vàng (đầu hướng +z), chân đen dài lội nước */}
+          <group ref={neck} position={[0, 0.05, 0.2]}>
+            <mesh position={[0, 0.14, 0.03]} rotation={[0.25, 0, 0]}>
+              <boxGeometry args={[0.05, 0.3, 0.05]} />
+              <meshStandardMaterial color="#f4f4f4" flatShading />
+            </mesh>
+            <mesh position={[0, 0.29, 0.08]}>
+              <boxGeometry args={[0.07, 0.07, 0.11]} />
+              <meshStandardMaterial color="#f4f4f4" flatShading />
+            </mesh>
+            <mesh position={[0, 0.28, 0.2]}>
+              <boxGeometry args={[0.025, 0.025, 0.15]} />
+              <meshStandardMaterial color="#d9a42b" flatShading />
+            </mesh>
+          </group>
+          <group ref={legs} position={[0, -0.07, -0.02]}>
+            {[-0.04, 0.04].map((x) => (
+              <mesh key={x} position={[x, -0.27, 0]}>
+                <boxGeometry args={[0.018, 0.55, 0.018]} />
+                <meshStandardMaterial color="#2c2a24" />
+              </mesh>
+            ))}
+          </group>
+        </>
+      )}
+      {v === 'kingfisher' && (
+        <>
+          <mesh position={[0, 0.03, 0.12]}>
+            <boxGeometry args={[0.07, 0.07, 0.07]} />
+            <meshStandardMaterial color="#1f7fb5" flatShading />
           </mesh>
-          <mesh ref={wingR} position={[-b.wings[0] / 2, 0, 0]}>
-            <planeGeometry args={b.wings} />
-            <meshStandardMaterial color={b.wingColour} side={THREE.DoubleSide} transparent opacity={0.9} />
+          <mesh position={[0, 0.02, 0.2]}>
+            <boxGeometry args={[0.02, 0.02, 0.09]} />
+            <meshStandardMaterial color="#1a1a1a" />
+          </mesh>
+          <mesh position={[0, -0.03, 0.02]}>
+            <boxGeometry args={[0.07, 0.03, 0.14]} />
+            <meshStandardMaterial color="#e8823a" flatShading />
           </mesh>
         </>
       )}
-    </>
+      {wing(wingL, 1)}
+      {wing(wingR, -1)}
+    </group>
   )
-  if (isAnimal(creature.visual)) {
+  if (isAnimal(v)) {
     // model trâu/nai; tải hỏng thì về khối hộp cũ
     return (
       <group ref={g}>
         <ModelBoundary fallback={body}>
           <Suspense fallback={null}>
-            <AnimalModel kind={creature.visual} action={action} usingModelRef={usingModel} fallback={body} />
+            <AnimalModel kind={v} action={action} usingModelRef={usingModel} fallback={body} />
           </Suspense>
         </ModelBoundary>
       </group>
     )
   }
-  return <group ref={g}>{body}</group>
+  return (
+    <>
+      <group ref={g}>{body}</group>
+      {v === 'bird' && (
+        <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} visible={false} renderOrder={2}>
+          <ringGeometry args={[0.1, 0.13, 20]} />
+          <meshBasicMaterial color="#eef3e6" transparent opacity={0.5} depthWrite={false} />
+        </mesh>
+      )}
+      {v === 'frog' && (
+        // lá sen ếch ra ngồi (khuyết một góc như lá sen súng)
+        <mesh position={FROG_PAD} rotation={[-Math.PI / 2, 0, 0.6]}>
+          <circleGeometry args={[0.32, 16, 0.35, Math.PI * 2 - 0.5]} />
+          <meshStandardMaterial color="#2f6a33" side={THREE.DoubleSide} />
+        </mesh>
+      )}
+    </>
+  )
 }
 
 // ---------------------------------------------------------------- chỗ ngồi, hàng xóm, món ở quán
@@ -1303,13 +1394,8 @@ function Wildlife() {
 
 // ---------------------------------------------------------------- camera
 
-/**
- * Góc ngồi câu: sau vai phải người câu, đủ cao để nhìn xuống mặt hồ (phao gần nằm thấp, phao xa nằm cao trên màn
- * hình), vẫn gần đầu người câu hơn FIRST_PERSON_M (game/camera.ts) nên không vẽ thân.
- */
-const SEAT = new THREE.Vector3(0.9, 1.9, 2.05)
-/** Góc ngồi câu thu hẹp góc nhìn chừng này (ống kính dài hơn): tầm quăng chiếm nhiều màn hình hơn, gần/xa rõ hơn. */
-const SEAT_ZOOM = 0.8
+/** Góc ngồi câu (scene3d/cast.ts): sau vai phải người câu. */
+const SEAT = new THREE.Vector3(...SEAT_EYE)
 const WIDE = new THREE.Vector3(0, 7, 9)
 
 /**

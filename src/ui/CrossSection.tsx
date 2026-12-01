@@ -34,7 +34,9 @@ import {
   surfaceY,
   xAtMetres,
 } from '../game/crossSection'
-import { locationOf, rodOf, type Seat } from '../content'
+import { CREATURES, locationOf, rodOf, type Seat } from '../content'
+import { FAR_SLOTS, fireflies2d, lilyPad2d, visitor2d, type Visitor2D } from '../game/crossSectionVisitors'
+import { whereOf } from '../game/visitorWhere'
 import { npcPlaces } from '../game/neighbours'
 import { chumLevel, setupFor, snackNow } from '../game/player'
 import { floatPose } from '../game/pose'
@@ -42,6 +44,7 @@ import { SNACK_MS, useGame, worldClock } from '../game/store'
 import { lookOf } from '../game/cosmetics'
 import { anglerFigure } from '../game/anglerFigure'
 import { AnglerBody } from './AnglerBody'
+import { DiveSplash, Fireflies2D, LilyPad2D, VisitorShape } from './Visitor2D'
 import { anglerColours } from './anglerColours'
 import type { GameState, Result } from '../sim/game'
 import { isSurging } from '../sim/fight'
@@ -146,9 +149,6 @@ function useNeighbours() {
   }, [session, mySeat, cfg, t5])
 }
 
-/** Vị trí (phần bề ngang mặt nước, tính từ mép bờ) của hàng xóm ở bờ xa theo chỗ ngồi. */
-const FAR_SLOTS = [0.12, 0.3, 0.48, 0.66, 0.8]
-
 function Shadow({ p, k, t, calm, testId }: { p: ShadowPose; k: number; t: number; calm: boolean; testId?: string }) {
   const s = p.size * k
   const wag = calm ? 0 : Math.sin(t / (90 + 140 * (1 - p.beat))) * 4 * p.beat
@@ -181,6 +181,7 @@ export function CrossSection() {
   const seed = useGame((s) => s.cfg.seed)
   const loc = useGame((s) => s.cfg.location)
   const player = useGame((s) => s.player)
+  const visitorState = useGame((s) => s.visitor)
   const hour = useGame((s) => localHour(Math.floor(s.now / 600_000) * 600_000)) // đổi trời mỗi 10 phút, như cảnh 3D
   const weather = useGame((s) => s.session?.weather.kind ?? 'sunny')
   const mood = useMemo(() => moodFor(hour, weather), [hour, weather])
@@ -356,6 +357,18 @@ export function CrossSection() {
   })()
   const tSpeck = calm ? 0 : t
 
+  // ------------------------------------------------ sinh vật ghé qua (chỉ để ngắm; đếm, ghi sổ ở store.tickWildlife)
+  const creature = visitorState ? CREATURES.find((c) => c.id === visitorState.creatureId) : undefined
+  const visitP = visitorState ? Math.min(1, Math.max(0, (t - visitorState.at) / Math.max(1, visitorState.untilMs))) : 0
+  const floating = (phase === 'sinking' || phase === 'waiting') && fp.visible && !inFlight
+  const vis: Visitor2D | null = creature
+    ? visitor2d(creature.visual, l, visitP, t, { tip: lineFrom, floatX: castX, floatTopY: floatTop.y, floating, surfaceAt: sy }, calm)
+    : null
+  const visitorAttrs = creature && vis ? { 'data-testid': 'visitor-2d', 'data-creature': creature.id, 'data-stage': vis.stage, 'data-where': whereOf(creature.visual) } : {}
+  const farVisitor = creature && vis && (creature.visual === 'buffalo' || creature.visual === 'deer' || creature.visual === 'monkey')
+  const nearVisitor = creature && vis && !farVisitor && creature.visual !== 'firefly'
+  const pad = creature?.visual === 'frog' ? lilyPad2d(l) : null
+
   return (
     <div
       ref={ref}
@@ -450,6 +463,13 @@ export function CrossSection() {
             )
           })}
         </g>
+
+        {/* thú ghé bờ xa: vẽ trước lớp nước, nên trâu đầm mình chỉ lộ phần trên mặt nước */}
+        {farVisitor && creature.visual !== 'firefly' && (
+          <g {...visitorAttrs}>
+            <VisitorShape visual={creature.visual} v={vis} />
+          </g>
+        )}
 
         {/* nước, đáy */}
         <rect x="0" y={waterY} width={w} height={h - waterY} fill="url(#cs-water)" />
@@ -668,7 +688,23 @@ export function CrossSection() {
           />
         </g>
 
+        {/* sinh vật ghé gần: bướm quanh ngọn cần, chuồn chuồn, bói cá quanh phao, cò lội nước nông, ếch trên lá sen, vịt */}
+        {pad && <LilyPad2D x={pad.x} y={sy(pad.x) + 1 * k} rx={pad.rx} k={k} alpha={Math.min(1, visitP / 0.06, (1 - visitP) / 0.06)} />}
+        {nearVisitor && creature.visual !== 'firefly' && (
+          <g {...visitorAttrs}>
+            <VisitorShape visual={creature.visual} v={vis} />
+            {vis.splash > 0 && <DiveSplash x={vis.x} y={sy(vis.x)} k={k} u={vis.splash} />}
+          </g>
+        )}
+
         {mood.dim > 0 && <rect x="0" y="0" width={w} height={h} fill="#0b1620" opacity={mood.dim} />}
+
+        {/* đom đóm: vẽ trên lớp tối của đêm cho sáng rõ */}
+        {creature?.visual === 'firefly' && (
+          <g {...visitorAttrs}>
+            <Fireflies2D dots={fireflies2d(l, visitP, t, calm ? 8 : 16, calm)} k={k} />
+          </g>
+        )}
 
         {/* dây câu */}
         <path d={linePath} stroke={look.line2d} strokeWidth={Math.max(1, 1.1 * k)} fill="none" strokeLinecap="round" opacity={lineState === 'slack' ? 0.75 : 0.95} />
