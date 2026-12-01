@@ -26,6 +26,7 @@ import * as P from './player'
 import { errorText, isLang, kgNum, nm, setLang, t as tr, tc } from '../i18n'
 import { deviceDefaults, parsePrefs, type Prefs, readDevice } from './prefs'
 import { noteFightStart, noteShiftStart } from './tips'
+import { type VisitorWhere, whereOf } from './visitorWhere'
 
 const params = new URLSearchParams(location.search)
 /** `?fast=1`: thu nhỏ thời gian (để test, để thử nhanh): 1 "giờ" vé = 60 giây. `?seed=n`: lượt câu tái hiện được. */
@@ -569,16 +570,29 @@ function tickWildlife(t: number) {
         ? [...s.sightings, { creatureId: creature.id, firstLocation: cfg.location.id, firstSeenAt: t, lastSeenAt: t, timesSeen: 1 }]
         : s.sightings.map((x) => (x.creatureId === creature.id ? { ...x, lastSeenAt: t, timesSeen: x.timesSeen + 1 } : x)),
     }))
+    // nói luôn chỗ nhìn ("quanh cần câu", "ở bờ xa"): con nhỏ dễ bị bỏ qua nếu không biết nhìn vào đâu
+    const where = tr(WHERE_KEY[whereOf(creature.visual)])
+    const name = nm(creature)
     if (isNew) {
-      st.toast(tr('store.firstSighting', { name: nm(creature) }), 'ok', { short: tr('toast.newSighting', { name: nm(creature) }), icon: 'creature' })
+      st.toast(tr('store.firstSighting', { name, where }), 'ok', { short: tr('toast.newSighting', { name, where }), icon: 'creature' })
       checkAchievements()
-    }
+    } else st.toast(tr('store.visit', { name, where }), 'ok', { short: tr('toast.visit', { name, where }), icon: 'creature' })
     questEvent({ type: 'sighting' })
     void st.repo.recordSighting(creature.id, cfg.location.id, t).catch(() => undefined)
   }
 }
 
 let wildlifeRetryAt = 0
+
+const WHERE_KEY = {
+  rod: 'visitor.where.rod',
+  float: 'visitor.where.float',
+  water: 'visitor.where.water',
+  swim: 'visitor.where.swim',
+  shallows: 'visitor.where.shallows',
+  far: 'visitor.where.far',
+  pad: 'visitor.where.pad',
+} as const satisfies Record<VisitorWhere, string>
 
 function hashStr(s: string): number {
   let h = 2166136261

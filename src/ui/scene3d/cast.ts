@@ -17,6 +17,14 @@ export const CAST_FLIGHT_MS = 650
 
 const ease = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u))
 
+/**
+ * Góc ngồi câu: sau vai phải người câu, đủ cao để nhìn xuống mặt hồ (phao gần nằm thấp, phao xa nằm cao trên màn
+ * hình), vẫn gần đầu người câu hơn FIRST_PERSON_M (game/camera.ts) nên không vẽ thân.
+ */
+export const SEAT_EYE: V3 = [0.9, 1.9, 2.05]
+/** Góc ngồi câu thu hẹp góc nhìn chừng này (ống kính dài hơn): tầm quăng chiếm nhiều màn hình hơn, gần/xa rõ hơn. */
+export const SEAT_ZOOM = 0.8
+
 /** Điểm góc ngồi câu nhìn vào: trên mặt nước, giữa tầm quăng [gần, xa] của địa điểm (m tính từ bờ). */
 export function seatLook(castDistanceM: readonly [number, number]): [number, number, number] {
   return [FLOAT_X, 0.1, -(castDistanceM[0] + castDistanceM[1]) / 2]
