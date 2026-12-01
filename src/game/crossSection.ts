@@ -123,42 +123,84 @@ export const FISH_OUTLINE: readonly (readonly [number, number])[] = [
 export const AMBIENT_SCALE = 0.9
 
 /** Các điểm viền của bóng cá tại pose (px), với `scale` là px trên đơn vị gốc của hình (k, hay k × AMBIENT_SCALE). */
-export function fishOutline(p: Pick<ShadowPose, 'x' | 'y' | 'heading' | 'size'>, scale: number): { x: number; y: number }[] {
+export function fishOutline(p: Pick<ShadowPose, 'x' | 'y' | 'heading' | 'facing' | 'size'>, scale: number): { x: number; y: number }[] {
   const s = p.size * scale
-  return FISH_OUTLINE.map(([u, v]) => ({ x: p.x + u * s * p.heading, y: p.y + v * s }))
+  const f = facingOf(p)
+  return FISH_OUTLINE.map(([u, v]) => ({ x: p.x + u * s * f, y: p.y + v * s }))
 }
+
+/** Hướng mặt đang vẽ (−1..1): lúc quay đầu đi qua 0 (nhìn ngang thấy cá mỏng lại) thay vì lật ngay. */
+export function facingOf(p: Pick<ShadowPose, 'heading' | 'facing'>): number {
+  return p.facing ?? p.heading
+}
+
+/** Hướng mặt (−1..1) theo vận tốc ngang v (đã chia cho tốc độ lớn nhất): quay đầu êm trong khoảng |v| < 1/TURN_SHARPNESS. */
+export const TURN_SHARPNESS = 6
+const facingFrom = (v: number, sharp = TURN_SHARPNESS) => clamp(v * sharp, -1, 1)
+const headingOf = (f: number): -1 | 1 => (f >= 0 ? 1 : -1)
+
+/** Phải dịch bóng cá nhiều thì cá quay chéo dần về phía người xem (bóng ngắn lại), ngắn nhất tới chừng này. */
+export const FORESHORTEN_MIN = 0.15
 
 /**
  * Giữ cả thân bóng cá trong nước: không lấn vào vách bờ, không lấn xuống đáy, không nhô khỏi mặt.
- * Chỉ dịch ít nhất có thể (đẩy ra phía hồ, rồi nâng lên hay hạ xuống); đường bơi đã tránh bờ sẵn nên thường không phải dịch.
- * Đuôi quay vào vách dốc mà phải dịch nhiều thì cho cá quay mặt vào bờ (mõm giữ nguyên chỗ), như cá lùi ra khỏi bờ.
+ * Đường bơi đã tránh bờ sẵn nên thường không phải làm gì. Không vừa thì dịch ít nhất có thể (đẩy ra phía hồ, nâng lên
+ * hay hạ xuống); phải dịch nhiều (đuôi quay vào vách bờ dốc) thì cá quay chéo về phía người xem (|facing| nhỏ lại) để đỡ
+ * phải dịch. Mọi bước đều liền mạch theo p và không bao giờ lật hướng cá: đầu vào trôi đều thì bóng trôi đều.
+ * (Trước đây khi phải dịch nhiều thì lật cá quay mặt vào bờ; quyết định lật/không lật đổi qua lại từng khung nên bóng nháy.)
  * floorSlack (đơn vị): cho bụng cá chạm sát đáy chừng ấy (cá rỉa mồi nằm đáy), lớp nước cắt theo đáy che phần đó.
  */
 export function keepInWater(l: SceneLayout, p: ShadowPose, scale: number, floorSlack = 0): ShadowPose {
-  const fit = fitHeading(l, p, scale, floorSlack)
-  const cost = Math.abs(fit.x - p.x) + Math.abs(fit.y - p.y)
-  if (cost <= 3 * l.k) return fit
-  // sát vách bờ dốc mà đuôi quay vào bờ: cá quay mặt vào bờ (lùi ra) thay vì bị đẩy hẳn đi chỗ khác
-  const turned = fitHeading(l, { ...p, heading: p.heading === 1 ? -1 : 1 }, scale, floorSlack)
-  return Math.abs(turned.x - p.x) + Math.abs(turned.y - p.y) < cost ? turned : fit
+  const f = facingOf(p)
+  const full = fitFacing(l, p, f, scale, floorSlack)
+  const moved = (Math.abs(full.x - p.x) + Math.abs(full.y - p.y)) / l.k
+  if (moved <= 3) return full
+  // dịch 3 đơn vị trở xuống: giữ nguyên dáng; hơn nữa thì quay chéo dần, dịch 83 đơn vị thì chéo hết cỡ
+  const m0 = Math.abs(f)
+  const m = Math.max(Math.min(m0, FORESHORTEN_MIN), m0 * clamp(1 - (moved - 3) / 80, 0, 1))
+  const g = (f > 0 || (f === 0 && p.heading === 1) ? 1 : -1) * m
+  return fitFacing(l, { ...p, facing: g }, g, scale, floorSlack)
 }
 
-function fitHeading(l: SceneLayout, p: ShadowPose, scale: number, floorSlack: number): ShadowPose {
-  const s = p.size * scale
-  const back = Math.min(...FISH_OUTLINE.map(([u]) => u * s * p.heading))
-  let x = Math.max(p.x, l.bankX + 4 * l.k - back)
+/** Khoảng y mõm cá được nằm khi mõm ở x với hướng mặt f (lo > hi: không có chỗ). */
+function bandAt(l: SceneLayout, x: number, f: number, s: number, floorSlack: number) {
   const top = l.waterY + 5 * l.k
-  for (let i = 0; i < 120; i++) {
-    let lo = -Infinity
-    let hi = Infinity
-    for (const [u, v] of FISH_OUTLINE) {
-      lo = Math.max(lo, top - v * s)
-      hi = Math.min(hi, bottomAt(l, x + u * s * p.heading) + (floorSlack - 2) * l.k - v * s)
-    }
-    if (lo <= hi) return x === p.x && p.y >= lo && p.y <= hi ? p : { ...p, x, y: Math.min(hi, Math.max(lo, p.y)) }
-    x += 4 * l.k
+  let lo = -Infinity
+  let hi = Infinity
+  for (const [u, v] of FISH_OUTLINE) {
+    lo = Math.max(lo, top - v * s)
+    hi = Math.min(hi, bottomAt(l, x + u * s * f) + (floorSlack - 2) * l.k - v * s)
   }
-  return { ...p, x }
+  return { lo, hi }
+}
+
+const backOf = (f: number, s: number) => Math.min(...FISH_OUTLINE.map(([u]) => u * s * f))
+
+function fitFacing(l: SceneLayout, p: ShadowPose, f: number, scale: number, floorSlack: number): ShadowPose {
+  const s = p.size * scale
+  const band = (x: number) => bandAt(l, x, f, s, floorSlack)
+  const place = (x: number, b: { lo: number; hi: number }) => (x === p.x && p.y >= b.lo && p.y <= b.hi ? p : { ...p, x, y: Math.min(b.hi, Math.max(b.lo, p.y)) })
+  const x0 = Math.max(p.x, l.bankX + 4 * l.k - backOf(f, s))
+  const b0 = band(x0)
+  if (b0.lo <= b0.hi) return place(x0, b0)
+  // dò ra xa từng bước, rồi chia đôi tìm x gần nhất có chỗ: kết quả đổi liền mạch theo p.x, không nhảy từng bước 4k
+  let bad = x0
+  for (let i = 1; i <= 120; i++) {
+    const x = x0 + 4 * l.k * i
+    const b = band(x)
+    if (b.lo > b.hi) {
+      bad = x
+      continue
+    }
+    let good = x
+    for (let j = 0; j < 14; j++) {
+      const mid = (bad + good) / 2
+      if (band(mid).lo <= band(mid).hi) good = mid
+      else bad = mid
+    }
+    return place(good, band(good))
+  }
+  return { ...p, x: x0 + 480 * l.k }
 }
 
 // ---------------------------------------------------------------- tầm quăng: mét → px
@@ -224,6 +266,9 @@ export function shadowSize(plan: Pick<SpeciesBitePlan, 'castAt'>): number {
 
 export type BiteShadowState = 'approach' | 'nibble' | 'take' | 'circle' | 'leave'
 
+/** Bóng cá cắn câu quay đầu trong ngần này (ms) khi đổi hướng giữa các pha. */
+export const TURN_MS = 450
+
 export const BITE_SHADOW = {
   /** bơi từ chỗ đục ra tới mồi trong ngần này (ms), ngắn lại nếu khoảng nghỉ giữa hai đợt ngắn */
   approachMs: 6_000,
@@ -247,6 +292,11 @@ export interface ShadowPose {
   y: number
   /** 1 = quay mặt sang phải (ra hồ), -1 = quay vào bờ */
   heading: -1 | 1
+  /**
+   * Hướng mặt liền mạch (−1..1, cùng dấu với heading) lúc đang quay đầu: bóng hẹp dần qua 0 rồi nở ra phía kia,
+   * thay vì lật ngay một khung hình (thân cá nhảy cả một thân sang bên kia mõm). Không có thì bằng heading.
+   */
+  facing?: number
   /** 0..1 */
   alpha: number
   /** bội số cỡ gốc, luôn trong GENERIC_SIZE (cá dính câu đổi chút theo hướng chạy) */
@@ -277,7 +327,9 @@ function circlePoint(t: number, start: number, k: number) {
   const { circleRx: rx, circleRy: ry, circleMs } = BITE_SHADOW
   // bắt đầu ở điểm gần mồi nhất (góc π), đi vòng ra xa rồi về
   const a = Math.PI + ((t - start) / circleMs) * 2 * Math.PI
-  return { dx: (rx + 24 + rx * Math.cos(a)) * k, dy: (-34 + ry * Math.sin(a)) * k, heading: (Math.sin(a) < 0 ? 1 : -1) as -1 | 1 }
+  // vòng lượn ngắn (circleMs) nên quay đầu chậm hơn bóng lượn ngoài, chừng gần một giây
+  const facing = facingFrom(-Math.sin(a), 2.5)
+  return { dx: (rx + 24 + rx * Math.cos(a)) * k, dy: (-34 + ry * Math.sin(a)) * k, heading: headingOf(facing), facing }
 }
 
 /**
@@ -291,10 +343,12 @@ export function biteShadow(plan: SpeciesBitePlan | undefined, t: number, bait: {
   const size = shadowSize(plan)
   const bob = calm ? 0.4 : 1
   const hover = (time: number) => ({ dx: B.hoverDx * k + Math.sin(time / 900) * 4 * k * bob, dy: (-6 + Math.sin(time / 650) * 3 * bob) * k })
-  const pose = (dx: number, dy: number, heading: -1 | 1, alpha: number, beat: number, state: BiteShadowState, round: number, peck = 0): BiteShadow => ({
+  // facing: số −1..1 khi đang quay đầu (dấu cho heading), hoặc chỉ ±1
+  const pose = (dx: number, dy: number, facing: number, alpha: number, beat: number, state: BiteShadowState, round: number, peck = 0): BiteShadow => ({
     x: bait.x + dx,
     y: bait.y + dy,
-    heading,
+    heading: headingOf(facing),
+    ...(facing === 1 || facing === -1 ? {} : { facing }),
     alpha,
     size,
     beat,
@@ -311,23 +365,29 @@ export function biteShadow(plan: SpeciesBitePlan | undefined, t: number, bait: {
     const apprStart = r.nibbleStart - appr
     if (t < apprStart) {
       if (i === 0) return null
-      // giữa hai đợt: lùi ra rồi lượn vòng chờ đợt sau
+      // giữa hai đợt: lùi ra rồi lượn vòng chờ đợt sau (đang ngậm mồi quay mặt vào bờ, quay dần ra theo vòng lượn)
       const take = { dx: 0, dy: 0 }
       const c = circlePoint(t, prevEnd + B.backOffMs, k)
       const u = ease((t - prevEnd) / B.backOffMs)
-      return pose(lerp(take.dx, c.dx, u), lerp(take.dy, c.dy, u), u < 1 ? 1 : c.heading, 1, 0.5, 'circle', i - 1)
+      const turn = clamp((t - prevEnd) / TURN_MS, 0, 1)
+      return pose(lerp(take.dx, c.dx, u), lerp(take.dy, c.dy, u), lerp(-1, u < 1 ? lerp(1, c.facing, u) : c.facing, turn), 1, 0.5, 'circle', i - 1)
     }
     if (t < r.nibbleStart) {
       const h = hover(r.nibbleStart)
       const from =
         i === 0
-          ? { dx: B.farDx * k, dy: -60 * k }
+          ? { dx: B.farDx * k, dy: -60 * k, facing: -1 }
           : (() => {
               const c = circlePoint(apprStart, prevEnd + B.backOffMs, k)
-              return { dx: c.dx, dy: c.dy }
+              return { dx: c.dx, dy: c.dy, facing: c.facing }
             })()
       const u = appr <= 0 ? 1 : ease((t - apprStart) / appr)
-      return pose(lerp(from.dx, h.dx, u), lerp(from.dy, h.dy, u), from.dx >= h.dx ? -1 : 1, i === 0 ? ease(u * 2) : 1, 0.6, 'approach', i)
+      // quay đầu theo hướng bơi lúc đầu, rồi quay mặt vào mồi (như lúc rỉa) trước khi tới nơi
+      const want = from.dx >= h.dx ? -1 : 1
+      const turnMs = Math.max(1, Math.min(TURN_MS, appr / 2))
+      const swim = lerp(from.facing, want, clamp((t - apprStart) / turnMs, 0, 1))
+      const facing = lerp(swim, -1, clamp((t - (r.nibbleStart - turnMs)) / turnMs, 0, 1))
+      return pose(lerp(from.dx, h.dx, u), lerp(from.dy, h.dy, u), facing, i === 0 ? ease(u * 2) : 1, 0.6, 'approach', i)
     }
     if (t < r.strikeOpen) {
       const h = hover(t)
@@ -347,7 +407,8 @@ export function biteShadow(plan: SpeciesBitePlan | undefined, t: number, bait: {
       const u = (t - holdEnd) / B.leaveMs
       if (u >= 1) return null
       const e = ease(u)
-      return pose(lerp(0, (B.farDx + 120) * k, e), lerp(0, -90 * k, e), 1, 1 - ease((u - 0.4) / 0.6), 1, 'leave', i)
+      const turn = clamp((t - holdEnd) / TURN_MS, 0, 1)
+      return pose(lerp(0, (B.farDx + 120) * k, e), lerp(0, -90 * k, e), lerp(-1, 1, turn), 1 - ease((u - 0.4) / 0.6), 1, 'leave', i)
     }
   }
   return null
@@ -358,7 +419,9 @@ export function flee(from: ShadowPose, sinceMs: number, k: number): ShadowPose |
   const u = sinceMs / 1_800
   if (u >= 1) return null
   const e = ease(u)
-  return { ...from, x: from.x + 380 * k * e, y: from.y + 50 * k * e, heading: 1, alpha: from.alpha * (1 - ease(u)), beat: 1 }
+  // vụt quay đầu ra hồ, nhanh hơn quay đầu thường nhưng vẫn qua vài khung hình
+  const facing = lerp(facingOf(from), 1, clamp(sinceMs / (TURN_MS / 2), 0, 1))
+  return { ...from, x: from.x + 380 * k * e, y: from.y + 50 * k * e, heading: headingOf(facing), facing, alpha: from.alpha * (1 - ease(u)), beat: 1 }
 }
 
 // ---------------------------------------------------------------- bóng cá lượn ngoài (trang trí)
@@ -407,13 +470,17 @@ export function ambientPose(a: AmbientSpec, t: number, l: SceneLayout, calm = fa
   const x0 = shoreX(l, 50) + (60 * a.size * AMBIENT_SCALE + 6) * l.k
   const free = lerp(x0, l.w + 40 * l.k, lerp(a.from, a.to, u))
   const pull = lure ? clamp(lure.level, 0, 1) * (a.depth > 0.5 ? 0.8 : 0.3) : 0
-  const x = pull > 0 ? lerp(free, lure!.x + (free - lure!.x) * 0.3, pull) : free
+  // ổ gần bờ cũng không kéo cá vào sát hơn x0: không thì keepInWater phải lật cá quay vào bờ, lật qua lật lại từng khung
+  const x = pull > 0 ? Math.max(x0, lerp(free, lure!.x + (free - lure!.x) * 0.3, pull)) : free
   const depth = lerp(a.depth, 0.85, pull * 0.6)
-  const heading = Math.sin(ph) >= 0 ? 1 : -1
-  // đáy dưới cả thân cá (thân nằm phía sau mõm), không chỉ dưới mõm
-  const floor = Math.min(bottomAt(l, x), bottomAt(l, x - heading * 60 * a.size * AMBIENT_SCALE * l.k))
+  // quay đầu êm ở hai đầu đường lượn (vận tốc ngang ∝ sin ph); hướng lật ngay thì đáy dưới đuôi đổi bên, mõm nhảy cả chục px
+  const facing = facingFrom(Math.sin(ph))
+  const heading = headingOf(facing)
+  // đáy dưới cả thân cá, tính cả hai phía mõm (không theo hướng): quay đầu thì độ sâu không đổi, mõm không nhảy lên xuống
+  const body = 60 * a.size * AMBIENT_SCALE * l.k
+  const floor = Math.min(bottomAt(l, x), bottomAt(l, x - body), bottomAt(l, x + body))
   const y = lerp(l.waterY + 30 * l.k, floor - 18 * l.k, depth) + Math.sin(ph * 3) * 6 * l.k
-  const pose: ShadowPose = { x, y: Math.max(l.waterY + 16 * l.k, Math.min(y, floor - 14 * l.k)), heading, alpha: a.alpha, size: a.size, beat: 0.3 }
+  const pose: ShadowPose = { x, y: Math.max(l.waterY + 16 * l.k, Math.min(y, floor - 14 * l.k)), heading, facing, alpha: a.alpha, size: a.size, beat: 0.3 }
   return keepInWater(l, pose, l.k * AMBIENT_SCALE)
 }
 

@@ -11,6 +11,7 @@ import {
   castReach,
   chumCloud,
   chumThrow,
+  facingOf,
   FISH_PATH,
   flee,
   floatRipples,
@@ -148,8 +149,11 @@ const FAR_SLOTS = [0.12, 0.3, 0.48, 0.66, 0.8]
 function Shadow({ p, k, t, calm, testId }: { p: ShadowPose; k: number; t: number; calm: boolean; testId?: string }) {
   const s = p.size * k
   const wag = calm ? 0 : Math.sin(t / (90 + 140 * (1 - p.beat))) * 4 * p.beat
+  // đang quay đầu thì bóng hẹp lại qua 0 rồi nở ra phía kia (không để scale đúng 0: ma trận suy biến)
+  const f = facingOf(p)
+  const sx = (f < 0 ? -1 : 1) * Math.max(0.02, Math.abs(f)) * s
   return (
-    <g data-testid={testId} transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${(p.heading * s).toFixed(3)} ${s.toFixed(3)}) rotate(${wag.toFixed(2)})`} opacity={p.alpha.toFixed(2)}>
+    <g data-testid={testId} transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${sx.toFixed(3)} ${s.toFixed(3)}) rotate(${wag.toFixed(2)})`} opacity={p.alpha.toFixed(2)}>
       <path d={FISH_PATH} fill="#0b120e" filter="url(#cs-soft)" />
     </g>
   )

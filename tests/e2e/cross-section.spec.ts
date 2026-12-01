@@ -149,3 +149,78 @@ for (const [w, h] of [
     await shot('fish')
   })
 }
+
+/**
+ * Bóng cá lượn không vẽ lại giật cục: đo vị trí mõm và chóp đuôi của từng bóng mỗi khung hình (requestAnimationFrame).
+ * Trước khi sửa, mỗi lần quay đầu bóng lật ngay quanh mõm (đuôi nhảy 75–147 px trong một khung) và mõm nhảy 20–77 px
+ * vì đáy dưới thân đổi bên. Đường lượn tính theo đồng hồ thật, nên cố định giờ bắt đầu để chắc có vài lần quay đầu trong lúc đo
+ * (seed 3: quay đầu ở giây thứ ~4,5, ~7,7, ~8,2 kể từ giờ cài).
+ */
+for (const [w, h] of [
+  [375, 812],
+  [1280, 800],
+] as const) {
+  test(`mặt cắt 2D ${w}×${h}: bóng cá lượn trôi đều từng khung hình, quay đầu êm, không gắn lại`, async ({ page }) => {
+    test.setTimeout(60_000)
+    await page.setViewportSize({ width: w, height: h })
+    await page.clock.install({ time: new Date('2026-06-01T10:00:09').getTime() })
+    await page.addInitScript(() => localStorage.setItem('can-thu:prefs', JSON.stringify({ scene: '2d' })))
+    await enterShift(page, '/?fast=1&seed=3&store=local', '3d')
+    await expect(page.getByTestId('cross-section')).toBeVisible()
+    const r = await page.evaluate(
+      (ms) =>
+        new Promise<{ snout: number; tail: number; turns: number; remounts: number; nodes: number; frames: number }>((resolve) => {
+          const root = document.querySelector('[data-testid=ambient-shadows]')!
+          let remounts = 0
+          const mo = new MutationObserver((list) => {
+            for (const m of list) remounts += m.addedNodes.length + m.removedNodes.length
+          })
+          mo.observe(root, { subtree: true, childList: true })
+          const read = (g: Element) => {
+            const m = /translate\(([-\d.]+) ([-\d.]+)\) scale\(([-\d.]+) ([-\d.]+)\)/.exec(g.getAttribute('transform') ?? '')!
+            const [x, y, sx] = [+m[1]!, +m[2]!, +m[3]!]
+            return { x, y, sx, tail: x - 60 * sx }
+          }
+          const seen = new Set<Element>()
+          const prev = new Map<Element, ReturnType<typeof read>>()
+          let snout = 0
+          let tail = 0
+          let turns = 0
+          let frames = 0
+          let start = 0
+          let last = 0
+          const step = (now: number) => {
+            if (!start) start = last = now
+            // khung hình dài (máy tải nặng) thì quy về bước 16,7 ms
+            const per = Math.max(1, (now - last) / 16.7)
+            last = now
+            frames++
+            for (const g of Array.from(root.children)) {
+              seen.add(g)
+              const p = read(g)
+              const q = prev.get(g)
+              if (q) {
+                snout = Math.max(snout, Math.hypot(p.x - q.x, p.y - q.y) / per)
+                tail = Math.max(tail, Math.hypot(p.tail - q.tail, p.y - q.y) / per)
+                if (Math.sign(p.sx) !== Math.sign(q.sx)) turns++
+              }
+              prev.set(g, p)
+            }
+            if (now - start < ms) requestAnimationFrame(step)
+            else {
+              mo.disconnect()
+              resolve({ snout, tail, turns, remounts, nodes: seen.size, frames })
+            }
+          }
+          requestAnimationFrame(step)
+        }),
+      8_000,
+    )
+    expect(r.frames).toBeGreaterThan(30)
+    expect(r.turns).toBeGreaterThan(0) // đo được ít nhất một lần quay đầu, không thì phép đo vô nghĩa
+    expect(r.remounts).toBe(0)
+    expect(r.nodes).toBe(6) // sáu bóng, giữ nguyên phần tử suốt lúc đo
+    expect(r.snout).toBeLessThan(12)
+    expect(r.tail).toBeLessThan(12)
+  })
+}
