@@ -68,7 +68,8 @@ Bỏ Supabase, chuyển sang mô hình caro-clone: server Hono trong `server/`, 
 
 ## 5. Việc chỉ bạn làm được
 
-- [ ] 🙋 Khi muốn đưa lên mạng: tạo DB Neon và một host chạy Node (Render như caro-clone), theo mục "Deploy" trong README
+- [x] Chuẩn bị deploy Cloud Run như caro-clone (xong 2026-12-01): `Dockerfile`, `.dockerignore`, `scripts/cloudrun-setup.sh` (mọi thứ tên `can-thu-*`), job `deploy` trong CI chỉ chạy khi bấm Run workflow trên main, đường `/health` (Cloud Run chặn `/healthz`), hướng dẫn `DEPLOY.md`. Đã build image và chạy thử với Postgres thật trên máy: migration, trang, ảnh cá, model, tạo khách đều chạy
+- [ ] 🙋 Đưa lên mạng theo `DEPLOY.md`: tạo DB Neon (Singapore), project Google Cloud có thanh toán và budget alert 1 USD, chạy `scripts/cloudrun-setup.sh` trong Cloud Shell, đặt 4 biến `GCP_*` trên GitHub, rồi Actions → CI → Run workflow
 - [ ] 🙋 Nếu muốn nút Google: tạo OAuth client trong Google Cloud, đặt `GOOGLE_CLIENT_ID` và `GOOGLE_CLIENT_SECRET`
 - [ ] 🙋 Đo báo động 10 phút trên Chrome và Safari thật: `npm run dev`, mở `/spike.html`, "Đo đầy đủ", bật thông báo, rời tab 10 phút, rồi chép JSON vào `replica/m0-spike-results.md`
 - [ ] 🙋 Thử trên điện thoại thật (iPhone Safari, Android Chrome): cài lên màn hình chính, kéo cá bằng ngón tay, thông báo cá cắn qua service worker, tai thỏ và thanh công cụ Safari. Mọi thứ mới thử bằng giả lập của Playwright

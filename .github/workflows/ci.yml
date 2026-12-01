@@ -4,9 +4,13 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Chạy tay (Actions → CI → Run workflow) trên main: chạy đủ kiểm thử rồi deploy lên Cloud Run (DEPLOY.md).
+  # Push thường không deploy, để mỗi lần push không tốn thêm phút Actions build image.
+  workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # lần chạy tay (deploy) không bị một lần push sau huỷ giữa chừng
+  group: ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -50,3 +54,41 @@ jobs:
           path: test-results/
           retention-days: 7
 
+  deploy:
+    # Chỉ khi chạy tay trên main, đã đặt biến GCP_PROJECT (DEPLOY.md bước 4), và cả hai job kiểm thử đã qua.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.GCP_PROJECT != ''
+    needs: [web, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: { contents: read, id-token: write }
+    concurrency: { group: deploy, cancel-in-progress: false }
+    env:
+      REGION: asia-southeast1
+      IMAGE: asia-southeast1-docker.pkg.dev/${{ vars.GCP_PROJECT }}/can-thu/app:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - run: gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+      - run: docker build -t "$IMAGE" . && docker push "$IMAGE"
+      # Không có ai thì tắt hẳn (0 instance), tối đa 1 instance để chặn chi phí: bảng xếp hạng giữ cache 30 s
+      # trong bộ nhớ và game không có WebSocket, nên một instance đủ cho vài chục người chơi cùng lúc.
+      # Biến tuỳ chọn PUBLIC_URL (địa chỉ https của site) cho nút Liên kết Google sau này.
+      - name: Deploy
+        run: >-
+          gcloud run deploy can-thu --quiet
+          --image "$IMAGE" --region "$REGION"
+          --service-account "${{ vars.GCP_RUNTIME }}"
+          --allow-unauthenticated
+          --min-instances 0 --max-instances 1
+          --cpu 1 --memory 512Mi --cpu-boost
+          --set-env-vars "REQUIRE_DATABASE_URL=1,PUBLIC_URL=${{ vars.PUBLIC_URL }}"
+          --set-secrets "DATABASE_URL=can-thu-database-url:latest"
+      - name: Kiểm tra /health
+        run: |
+          url="$(gcloud run services describe can-thu --region "$REGION" --format 'value(status.url)')"
+          echo "Site: $url"
+          curl -fsS --retry 5 --retry-delay 3 "$url/health"

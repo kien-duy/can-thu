@@ -1,0 +1,16 @@
+# Không đưa vào image: đồ build sinh lại, dữ liệu trên máy, bí mật, tài liệu và ảnh tham khảo, test.
+node_modules
+dist
+.data
+.env
+.env.*
+!.env.example
+.git
+.github
+.claude
+replica
+tests
+test-results
+playwright-report
+*.tsbuildinfo
+.DS_Store

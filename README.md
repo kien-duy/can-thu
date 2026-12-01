@@ -97,7 +97,7 @@ Kiến trúc: [`replica/architecture.md`](replica/architecture.md).
 
 ## Deploy
 
-Cần một host chạy Node (vì có server), ví dụ Render như caro-clone: build `npm ci && npm run build`, start `npm start`, health check `/healthz`, đặt `DATABASE_URL` (Neon) và `REQUIRE_DATABASE_URL=1`. Chưa deploy lần nào.
+Google Cloud Run + Neon, như caro-clone: xem [`DEPLOY.md`](DEPLOY.md). `Dockerfile` đóng gói cả game; job `deploy` trong CI chỉ chạy khi bấm **Actions → CI → Run workflow** trên `main`. Health check `/health` (Cloud Run chặn đường dẫn tận cùng bằng `z`; `/healthz` vẫn còn cho host khác và Playwright). Host khác chạy được container hay Node cũng dùng được: build `npm ci && npm run build`, start `npm start`, đặt `DATABASE_URL` và `REQUIRE_DATABASE_URL=1`. Chưa deploy lần nào.
 
 Sau này chuyển sang Cloudflare: app Hono chạy được trên Workers, DB nối Neon qua Hyperdrive. Phần cần sửa: `server/index.ts` (thay bằng entry của Worker, phục vụ `dist` bằng Workers Assets) và kiểm tra `node:crypto` (scrypt) với cờ `nodejs_compat`.
 

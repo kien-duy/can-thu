@@ -12,6 +12,9 @@ const hostname = process.env.HOST ?? '0.0.0.0'
 process.env.PORT = String(port) // tên cookie phiên đọc PORT
 
 const root = new Hono()
+// /health cho Cloud Run: Cloud Run giữ riêng mọi đường dẫn tận cùng bằng "z", nên /healthz không tới được từ ngoài.
+// Giữ /healthz cho Playwright (playwright.config.ts) và host khác.
+root.get('/health', (c) => c.json({ ok: true }))
 root.get('/healthz', (c) => c.json({ ok: true }))
 root.route('/', createApp(optionsFromEnv(getDb)))
 // sw.js, trang và manifest: luôn hỏi lại server (bản mới phải tới được ngay); file trong /assets có hash nên lưu mãi
