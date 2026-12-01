@@ -5,6 +5,7 @@
  *   thời gian chờ = cơ bản ÷ độ hấp dẫn tổng (có trần, có sàn)
  *   độ to của phao = cân phao × loại phao × độ sâu có đúng không
  */
+import { type ChumLevels, chumLevelsOf, chumSpeciesFactor } from './chum'
 import { AXES, type Axes, BAIT, type FloatGear, type Hook, type Line, type Location, type Rig, type Species } from '../content'
 
 /** Tình trạng câu lúc quăng, gom từ túi đồ của người chơi. */
@@ -25,20 +26,12 @@ export interface Setup {
   /** cần đang lắp, để biết cần nào gãy */
   rodId?: string
   castBonusM: number
-  /** độ đậm của ổ mồi xả ở chỗ đang câu, 0..1 (đã tính phân rã theo thời gian) */
+  /** độ đậm của ổ mồi xả ở chỗ đang câu, 0..1 (đã tính phân rã). Bản cũ: chỉ một số, coi là ổ đáy (xem chum.ts) */
   chum?: number
+  /** độ đậm từng kiểu xả (ổ đáy, cột lửng), 0..1, đã tính phân rã; có thì dùng thay `chum` */
+  chumLevels?: ChumLevels
   /** lưỡi câu đang buộc; không có thì coi như lưỡi vừa mọi cỡ cá */
   hook?: Hook
-}
-
-/** Ổ mồi xả nhạt dần: sau ngần này thời gian còn một nửa. */
-export const CHUM_HALF_LIFE_MS = 10 * 60_000
-/** Mỗi nắm mồi xả làm ổ đậm thêm ngần này (tối đa 1). */
-export const CHUM_PER_THROW = 0.35
-export const CHUM_USES = 3
-
-export function chumNow(level: number, at: number, t: number, halfLifeMs = CHUM_HALF_LIFE_MS): number {
-  return level * 0.5 ** (Math.max(0, t - at) / halfLifeMs)
 }
 
 /** Mồi trên lưỡi rã sau bao lâu trong nước (ms, chưa nhân timeScale): mồi càng tơi rã càng nhanh. */
@@ -129,8 +122,9 @@ export function hookFactor(s: Species, hook?: Hook): number {
 }
 
 export function speciesWeight(s: Species, base: number, hourF: number, loc: Location, setup: Setup): number {
+  const offsetCm = baitOffsetCm(loc, setup)
   const bait = setup.bait ? 0.3 + 1.7 * baitMatch(s, setup.bait, setup.waterTempC) ** 2 : 0.15
-  return base * hourF * bait * tempFactor(s, setup.waterTempC) * layerFactor(s, baitOffsetCm(loc, setup)) * shyFactor(s, setup.line) * hookFactor(s, setup.hook)
+  return base * hourF * bait * tempFactor(s, setup.waterTempC) * layerFactor(s, offsetCm) * shyFactor(s, setup.line) * hookFactor(s, setup.hook) * chumSpeciesFactor(s, chumLevelsOf(setup), offsetCm)
 }
 
 /**

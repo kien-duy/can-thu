@@ -120,8 +120,8 @@ for (const [w, h] of [
     }
 
     // xả mồi trước khi quăng: nắm mồi bay ra, chìm, vỡ vụn, rồi đám đục ở đáy
-    await page.getByRole('button', { name: /Xả mồi/ }).click()
-    await expect(page.getByTestId('chum-air').or(page.getByTestId('chum-sinking'))).toBeVisible()
+    await page.getByRole('button', { name: 'Xả đáy' }).click()
+    await expect(page.getByTestId('chum-air').or(page.getByTestId('chum-sinking')).first()).toBeVisible()
     await shot('chum-1-throw')
     await expect(page.getByTestId('chum-cloud')).toBeVisible()
     await expect(page.getByTestId('chum-sinking')).toBeVisible()

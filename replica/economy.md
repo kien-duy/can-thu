@@ -234,3 +234,16 @@ Hàng xóm (NPC) chỉ để ngắm và nói chuyện: không bán cá, không �
 | Bánh mì pa tê | 20 |
 
 Món đắt nhất bằng khoảng 3 phút người chơi chăm (~430 xu/giờ) hoặc 6 phút nửa idle. Uống một cốc mỗi ca 2 giờ tốn chưa tới 2 % lãi, nên không tính vào các bảng thu nhập.
+
+## Hai kiểu xả mồi (2026-12-01)
+
+Thay một kiểu xả bằng hai (`src/sim/chum.ts`): ổ đáy (+0,30 mỗi lần, nửa đời 15 phút, 3 lần móc) hợp mồi nằm đáy; cột lửng (+0,50, nửa đời 5 phút, 2 lần móc) hợp mồi treo lửng, và có cột thì cá tầng giữa đôi khi đớp ngay lúc mồi vừa rơi tới. Xả sai tầng làm cá tới chậm hơn cả không xả. Đo bằng `src/sim/chumShift.ts` (mô hình gọn hơn script ở trên: người chơi chăm, móc trúng đợt đầu, kéo cá 15 s + 20 s/kg; nên số cá/giờ thấp hơn bảng trên một chút), 60 ca 2 giờ mỗi cấu hình:
+
+| Cấu hình | không xả | trước (một kiểu) | xả đúng kiểu | xả sai kiểu | đúng/sai |
+|---|---:|---:|---:|---:|---:|
+| Hồ Đồng Xanh, mồi nằm đáy | 30,7 | 35,7 | 36,7 (đáy) | 27,4 (cột) | 1,34 |
+| Hồ Đồng Xanh, lửng 10 cm | 25,7 | 30,5 | 31,3 (cột) | 23,4 (đáy) | 1,34 |
+| Bến sông làng, nằm đáy, cám thơm | 27,7 | 33,7 | 33,8 (đáy) | 23,2 (cột) | 1,46 |
+| Hồ núi Mây, lửng 10 cm, mè trắng | 13,8 | 19,7 | 21,9 (cột) | 10,7 (đáy) | 2,05 |
+
+Người chơi xả đúng kiểu câu được ngang trước (Hồ núi Mây hơn 11 %), tốn ít lần móc cho xả hơn (~18–20 so với ~22 mỗi giờ), nên lãi/giờ ở các bảng trên gần như không đổi.

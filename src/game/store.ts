@@ -11,6 +11,7 @@ import {
   type SessionRecord,
   type Sighting,
 } from '../data'
+import type { ChumMode } from '../sim/chum'
 import { roundAt, roundsOf } from '../sim/bite'
 import { type GameConfig, type GameEvent, type GameState, initialState, reduce, waitStatus } from '../sim/game'
 import { createRng } from '../sim/rng'
@@ -132,7 +133,8 @@ interface Store {
   apply(op: (p: P.PlayerState) => P.Op | P.PlayerState): boolean
   /** free: chủ hồ cho ghi sổ (khi hết xu), để người chơi không bị kẹt */
   startShift(locationId: string, hours: number | null, free?: boolean): Promise<void>
-  throwChum(): void
+  /** xả mồi: 'bottom' = ổ đáy (mặc định), 'column' = cột lửng */
+  throwChum(mode?: ChumMode): void
   setPrefs(p: Partial<Prefs>): void
   claimQuest(q: Quest): void
   questsNow(): Quest[]
@@ -351,10 +353,10 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     }
   },
 
-  throwChum() {
+  throwChum(mode = 'bottom') {
     const { cfg, game } = get()
     if (game.phase !== 'ready' && game.phase !== 'result') return void get().toast(tr('store.chumLift'), 'error')
-    if (get().apply((p) => P.throwChum(p, cfg.location.id, Date.now()))) get().toast(tr('store.chummed'))
+    if (get().apply((p) => P.throwChum(p, cfg.location.id, Date.now(), mode))) get().toast(tr(mode === 'column' ? 'store.chummedColumn' : 'store.chummed'))
   },
 
   setPrefs(p) {
