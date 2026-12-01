@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { BAIT, locationOf } from '../content'
-import { mixAxes } from '../sim/setup'
+import { baitMatch, mixAxes } from '../sim/setup'
 import {
+  bowlFit,
+  COUNTED,
   FRESH,
   likelySpecies,
   mainSpecies,
@@ -31,13 +33,10 @@ describe('máy trạng thái hướng dẫn', () => {
     expect(t.step).toBe('sound')
     t = run(t, snap({ ...inShift, panel: 'tray', sounded: true }))
     expect(t.step).toBe('mix')
-    t = run(t, { type: 'mixed' }, snap({ ...inShift, panel: 'tray', sounded: true }))
-    expect(t.step).toBe('gear')
+    // giữ chậu đang có (người mới có sẵn chậu mồi)
     t = run(t, { type: 'next' }, snap({ ...inShift, panel: 'tray', sounded: true }))
     expect(t.step).toBe('closePrep')
     t = run(t, snap({ ...inShift, sounded: true }))
-    expect(t.step).toBe('chum')
-    t = run(t, { type: 'chummed' }, snap({ ...inShift, sounded: true }))
     expect(t.step).toBe('cast')
     t = run(t, snap({ ...inShift, sounded: true, phase: 'charging' }))
     expect(t.step).toBe('cast')
@@ -69,23 +68,24 @@ describe('máy trạng thái hướng dẫn', () => {
     expect(t.step).toBe('mix')
   })
 
-  it('trộn mồi hay xả mồi trước khi tới bước đó thì tới nơi là bỏ qua', () => {
-    let t = run(FRESH, snap(inShift), { type: 'mixed' }, { type: 'chummed' })
+  it('trộn mồi trước khi tới bước mồi thì tới nơi là bỏ qua', () => {
+    let t = run(FRESH, snap(inShift), { type: 'mixed' })
     expect(t.step).toBe('openPrep')
     t = run(t, snap({ ...inShift, panel: 'tray', sounded: true }))
-    expect(t.step).toBe('gear')
+    expect(t.step).toBe('closePrep')
     t = run(t, snap({ ...inShift, sounded: true }))
     expect(t.step).toBe('cast')
   })
 
-  it('đóng Chuẩn bị ở bước đồ nghề thì bỏ qua bước đóng bảng', () => {
-    const t = run({ ...FRESH, step: 'gear' }, snap({ ...inShift, sounded: true }))
-    expect(t.step).toBe('chum')
+  it('không còn bước đồ nghề, xả mồi: 12 bước đếm, đóng Chuẩn bị là tới bước quăng', () => {
+    expect(STEPS).not.toContain('gear')
+    expect(STEPS).not.toContain('chum')
+    expect(COUNTED).toBe(12)
+    expect(run({ ...FRESH, step: 'closePrep' }, snap({ ...inShift, sounded: true })).step).toBe('cast')
   })
 
-  it('bước xả mồi và bước trộn mồi bấm "Tiếp" được; bước phải làm thì không', () => {
-    expect(run({ ...FRESH, step: 'chum' }, { type: 'next' }).step).toBe('cast')
-    expect(run({ ...FRESH, step: 'mix' }, { type: 'next' }).step).toBe('gear')
+  it('bước mồi bấm "Giữ chậu" được; bước phải làm thì không', () => {
+    expect(run({ ...FRESH, step: 'mix' }, { type: 'next' }).step).toBe('closePrep')
     expect(run({ ...FRESH, step: 'sound' }, { type: 'next' }).step).toBe('sound')
     expect(run({ ...FRESH, step: 'strike' }, { type: 'next' }).step).toBe('strike')
   })
@@ -101,7 +101,7 @@ describe('máy trạng thái hướng dẫn', () => {
   })
 
   it('lỡ cá thì về bước quăng kèm lý do; quăng hỏng thì ghi lý do ngay ở bước quăng', () => {
-    const casting: Tutorial = { ...FRESH, step: 'cast', did: { mixed: true, chummed: true } }
+    const casting: Tutorial = { ...FRESH, step: 'cast', did: { mixed: true } }
     const s = { ...inShift, sounded: true }
     let t = run(casting, snap({ ...s, phase: 'result', result: 'short_cast' }))
     expect(t).toMatchObject({ step: 'cast', note: 'short_cast' })
@@ -152,16 +152,24 @@ describe('lưu và tự mở', () => {
   it('đọc bản lưu, bỏ giá trị sai', () => {
     expect(parseTutorial(undefined)).toBeUndefined()
     expect(parseTutorial({ status: 'x' })).toBeUndefined()
-    expect(parseTutorial({ status: 'on', step: 'nope', did: { mixed: 'yes', chummed: true } })).toEqual({ status: 'on', step: 'ticket', did: { chummed: true } })
+    expect(parseTutorial({ status: 'on', step: 'nope', did: { mixed: 'yes', chummed: true } })).toEqual({ status: 'on', step: 'ticket', did: {} })
+    // bản lưu cũ đang ở bước đã bỏ: đi tiếp ở bước ngay sau
+    expect(parseTutorial({ status: 'on', step: 'gear', did: { mixed: true } })).toEqual({ status: 'on', step: 'closePrep', did: { mixed: true } })
+    expect(parseTutorial({ status: 'on', step: 'chum', did: {}, back: 'gear' })).toEqual({ status: 'on', step: 'cast', did: {}, back: 'closePrep' })
     expect(parseTutorial({ status: 'off', step: 'cast', did: {}, back: 'sound' })).toEqual({ status: 'off', step: 'cast', did: {}, back: 'sound' })
     for (const step of STEPS) expect(parseTutorial(JSON.parse(JSON.stringify({ ...FRESH, step })))?.step).toBe(step)
   })
 
-  it('tự mở cho người mới: chưa có bản lưu, chưa câu được vài con', () => {
-    expect(shouldAutoStart(undefined, 0)).toBe(true)
-    expect(shouldAutoStart(undefined, 2)).toBe(true)
-    expect(shouldAutoStart(undefined, 3)).toBe(false)
-    expect(shouldAutoStart(OFF, 0)).toBe(false)
+  it('chỉ tự mở cho người mới hẳn: chưa có bản lưu, chưa có ca nào', () => {
+    const fresh = { caught: 0, shifts: 0, inShift: false, xp: 0, minutes: 0 }
+    expect(shouldAutoStart(undefined, fresh)).toBe(true)
+    expect(shouldAutoStart(OFF, fresh)).toBe(false)
+    // đã chơi (dù chưa câu được con nào): không tự mở
+    expect(shouldAutoStart(undefined, { ...fresh, caught: 1 })).toBe(false)
+    expect(shouldAutoStart(undefined, { ...fresh, shifts: 1 })).toBe(false)
+    expect(shouldAutoStart(undefined, { ...fresh, inShift: true })).toBe(false)
+    expect(shouldAutoStart(undefined, { ...fresh, xp: 5 })).toBe(false)
+    expect(shouldAutoStart(undefined, { ...fresh, minutes: 3 })).toBe(false)
   })
 })
 
@@ -188,6 +196,15 @@ describe('gợi ý mồi và loài', () => {
     const river = locationOf('ben_song_lang')
     const tip = suggestRecipe(river, 24, all)!
     expect(river.species.map((s) => s.id)).toContain(tip.fish.id)
+  })
+
+  it('chậu khởi đầu (rô phi) ở hồ dịch vụ: hợp rô phi đen, độ hợp tính theo nước hôm nay', () => {
+    const ro = BAIT.recipes.find((r) => r.id === 'ro_phi')!
+    const axes = mixAxes(ro.scoops)
+    const fit = bowlFit(pond, axes, 28)
+    expect(fit.fish.id).toBe('ro_phi_den')
+    expect(fit.match).toBeCloseTo(baitMatch(fit.fish, axes, 28))
+    expect(fit.match).toBeGreaterThan(0.5)
   })
 
   it('loài hay cắn theo chậu mồi: mồi rô phi ở hồ dịch vụ thì rô phi đen đứng đầu', () => {

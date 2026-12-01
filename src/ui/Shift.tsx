@@ -90,7 +90,7 @@ export function ShiftPicker() {
             <div className="ticket-row">
               {loc.tickets.map((x) => (
                 <button key={x.hours} type="button" className="ticket" data-testid={`ticket-${x.hours}`} disabled={player.coins < x.priceXu} onClick={() => void start(loc.id, x.hours)}>
-                  <strong>{t('pick.hours', { n: x.hours })}</strong>
+                  <strong>{t('pick.ticketHours', { n: x.hours })}</strong>
                   <span>{xu(x.priceXu)}</span>
                 </button>
               ))}

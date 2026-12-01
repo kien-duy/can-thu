@@ -76,7 +76,7 @@ function useOnline(): boolean {
 }
 
 /**
- * Thẻ trạng thái: một hàng icon + số (giờ, ca còn, rọng, xu, trời và nhiệt độ, cấp). Rê chuột hoặc bấm (chạm) vào
+ * Thẻ trạng thái: một hàng tên hồ (chỉ trên máy tính) + icon + số (giờ, ca còn, rọng, xu, trời và nhiệt độ, cấp). Rê chuột hoặc bấm (chạm) vào
  * thẻ thì mở phần chi tiết: nơi câu, buổi, thời tiết đủ chữ (cả nhiệt độ nước), rọng có kg, cấp và danh hiệu, nơi lưu.
  * Dòng nơi lưu chỉ hiện ngoài phần chi tiết khi đang lỗi lưu hoặc mất mạng.
  */
@@ -116,6 +116,10 @@ export function StatusCard() {
         onClick={() => setOpen(!open)}
       />
       <div className="status__row">
+        {/* tên hồ: chỉ hiện ở hàng chính trên máy tính (≥ 641 px); điện thoại để trong phần chi tiết cho gọn */}
+        <span className="stat stat--loc" data-testid="hud-loc">
+          <strong>{nm(loc)}</strong>
+        </span>
         <span className="stat stat--time">
           <IconClock size={16} />
           <strong>{clockLabel(at)}</strong>

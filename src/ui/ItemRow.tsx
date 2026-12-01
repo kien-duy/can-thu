@@ -93,13 +93,13 @@ export function Stat({ label, value, max, text }: { label: string; value: number
 }
 
 /** Nút ⓘ đứng riêng (bảng tự trộn mồi): bấm thì hiện lời giải thích ngay bên dưới. */
-export function InfoNote({ note }: { note: string }) {
+export function InfoNote({ note, label, testId }: { note: string; label?: string; testId?: string }) {
   const t = useT()
   const [open, setOpen] = useState(false)
   const id = useId()
   return (
     <>
-      <button type="button" className="ico-info" aria-label={t('item.info')} aria-expanded={open} aria-controls={id} title={t('item.info')} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="ico-info" aria-label={label ?? t('item.info')} aria-expanded={open} aria-controls={id} title={label ?? t('item.info')} data-testid={testId} onClick={() => setOpen((o) => !o)}>
         <IconInfo size={18} />
       </button>
       <p id={id} className="ico-row__note muted small" hidden={!open}>

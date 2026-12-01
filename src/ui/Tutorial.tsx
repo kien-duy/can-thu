@@ -3,7 +3,9 @@ import { createPortal } from 'react-dom'
 import { ingredientOf, LOCATIONS, locationOf } from '../content'
 import { readDevice } from '../game/prefs'
 import { useGame } from '../game/store'
-import { COUNTED, likelySpecies, mainSpecies, type Snapshot, type StepId, rememberOff, sendTutorial, shouldAutoStart, stepNo, suggestRecipe, useTutorial } from '../game/tutorial'
+import { useTips } from '../game/tips'
+import { bowlFit, COUNTED, likelySpecies, mainSpecies, type Snapshot, type StepId, rememberOff, sendTutorial, shouldAutoStart, stepNo, suggestRecipe, useTutorial } from '../game/tutorial'
+import { bowlLabel } from '../game/labels'
 import { type Key, nm, num, t as tr, tc, useT, xu } from '../i18n'
 import { waitStatus } from '../sim/game'
 import { seatOf, seatWaterTempC } from '../sim/seat'
@@ -31,7 +33,7 @@ interface View {
   lines: string[]
   targets: Target[]
   /** nút trên thẻ */
-  actions: ('next' | 'skip' | 'keep' | 'finish' | 'help')[]
+  actions: ('next' | 'keep' | 'finish' | 'help')[]
   /** bước lúc dây dưới nước: tránh che khung phao và nút chính */
   line?: boolean
   /** chỗ nên để hở nếu được (chữ người chơi cần đọc cùng lúc) */
@@ -40,8 +42,6 @@ interface View {
 
 const goTray = (): Target => ({ ids: ['open-tray'], how: tr('tut.goTray') })
 const tab = (id: 'rig' | 'bait' | 'gear', name: Extract<Key, `tray.tab${string}`>): Target => ({ ids: [`tab-${id}`], how: tr('tut.goTab', { tab: tr(name) }) })
-/** nút xả mồi: tên có thể đổi (xả đáy / xả cột), lấy nút nào đang có */
-const CHUM_IDS = ['chum', 'chum-bottom', 'chum-column', 'chum-menu', 'chum-open']
 
 function useCtx() {
   const tut = useTutorial((s) => s.t)
@@ -86,6 +86,21 @@ function viewFor(step: StepId, c: ReturnType<typeof useCtx>): View {
         actions: [],
       }
     case 'mix': {
+      // người mới có sẵn chậu mồi: bước này chỉ là xem chậu đang có, giữ chậu là đi tiếp; hết mồi mới phải trộn
+      const bowl = player.bowl && player.bowl.uses > 0 ? player.bowl : null
+      if (bowl) {
+        const fit = bowlFit(loc, bowl.axes, water)
+        return {
+          title: tr('tut.bowl.title'),
+          lines: withNote([
+            tr('tut.bowl.body', { name: bowlLabel(bowl.label), n: bowl.uses }),
+            tr('tut.bowl.why', { fish: nm(fit.fish), pct: Math.round(fit.match * 100), c: num(water, { max: 1 }) }),
+            tr('tut.bowl.new'),
+          ]),
+          targets: [{ ids: ['bowl'] }, tab('bait', 'tray.tabBait'), goTray()],
+          actions: ['keep'],
+        }
+      }
       const tip = suggestRecipe(loc, water, player.stock)
       if (!tip) return { title: tr('tut.mix.title'), lines: withNote([tr('tut.mix.none')]), targets: [tab('bait', 'tray.tabBait'), goTray()], actions: player.bowl ? ['keep'] : [] }
       const list = Object.entries(tip.recipe.scoops)
@@ -95,15 +110,11 @@ function viewFor(step: StepId, c: ReturnType<typeof useCtx>): View {
         title: tr('tut.mix.title'),
         lines: withNote([tr('tut.mix.body', { c: num(water, { max: 1 }), recipe: nm(tip.recipe), list }), tr('tut.mix.why', { fish: nm(tip.fish), pct: Math.round(tip.match * 100) }), tr('tut.mix.custom')]),
         targets: [{ ids: [`recipe-${tip.recipe.id}`] }, tab('bait', 'tray.tabBait'), goTray()],
-        actions: player.bowl && player.bowl.uses > 0 ? ['keep'] : [],
+        actions: [],
       }
     }
-    case 'gear':
-      return { title: tr('tut.gear.title'), lines: [tr('tut.gear.body'), tr('tut.gear.why')], targets: [{ ids: ['tab-gear'] }, goTray()], actions: ['next'] }
     case 'closePrep':
       return { title: tr('tut.closePrep.title'), lines: [tr('tut.closePrep.body')], targets: [{ ids: ['sheet-close'] }], actions: [] }
-    case 'chum':
-      return { title: tr('tut.chum.title'), lines: [tr('tut.chum.body'), tr('tut.chum.why')], targets: [{ ids: CHUM_IDS }], actions: ['skip'] }
     case 'cast': {
       const again = c.phase === 'result'
       return {
@@ -244,17 +255,24 @@ export function Tutorial() {
   const { tut } = c
   const on = tut.status === 'on' && booted && !shiftOver
 
-  // người mới (chưa có bản lưu, chưa câu được vài con): tự mở sau khi tải xong
+  // người mới hẳn (chưa có bản lưu hướng dẫn, chưa có ca nào): tự mở sau khi tải xong; người đã chơi thì không
   useEffect(() => {
     if (!booted) return
     const st = useTutorial.getState()
     if (st.stored) return
-    const caught = useGame.getState().handbook.reduce((a, h) => a + h.totalCaught, 0)
-    if (shouldAutoStart(undefined, caught)) sendTutorial({ type: 'start' })
+    const g = useGame.getState()
+    const history = {
+      caught: g.handbook.reduce((a, h) => a + h.totalCaught, 0),
+      shifts: useTips.getState().shifts,
+      inShift: !!g.session,
+      xp: g.player.xp,
+      minutes: g.player.ach.stats.minutes,
+    }
+    if (shouldAutoStart(undefined, history)) sendTutorial({ type: 'start' })
     else rememberOff()
   }, [booted])
 
-  // tiến độ đọc từ store: mỗi lần store đổi thì chụp trạng thái; vừa trộn chậu, vừa xả mồi thì báo riêng
+  // tiến độ đọc từ store: mỗi lần store đổi thì chụp trạng thái; vừa trộn chậu thì báo riêng
   useEffect(() => {
     const send = () => {
       const s = useGame.getState()
@@ -263,11 +281,8 @@ export function Tutorial() {
     send()
     const unsub = useGame.subscribe((s, p) => {
       if (useTutorial.getState().t.status !== 'on') return
-      // lúc tải (bản lưu thay cho người chơi mới) không tính là trộn mồi, xả mồi
-      if (s.player !== p.player && s.booted && p.booted) {
-        if (s.player.bowl && s.player.bowl !== p.player.bowl && s.player.stock !== p.player.stock) sendTutorial({ type: 'mixed' })
-        if (s.player.chum !== p.player.chum) sendTutorial({ type: 'chummed' })
-      }
+      // lúc tải (bản lưu thay cho người chơi mới) không tính là trộn mồi
+      if (s.player !== p.player && s.booted && p.booted && s.player.bowl && s.player.bowl !== p.player.bowl && s.player.stock !== p.player.stock) sendTutorial({ type: 'mixed' })
       sendTutorial({ type: 'snap', s: snapOf(s) })
     })
     // mở lại từ menu: chụp ngay, khỏi đợi store đổi
@@ -443,13 +458,8 @@ function Coach({ step, view, panelOpen, t }: { step: StepId; view: View; panelOp
                 {t('tut.openHelp')}
               </button>
             )}
-            {view.actions.includes('skip') && (
-              <button type="button" className="ghost" data-testid="coach-next" onClick={() => sendTutorial({ type: 'next' })}>
-                {t('tut.skipStep')}
-              </button>
-            )}
             {view.actions.includes('keep') && (
-              <button type="button" className="ghost" data-testid="coach-keep" onClick={() => sendTutorial({ type: 'next' })}>
+              <button type="button" className="primary" data-testid="coach-keep" onClick={() => sendTutorial({ type: 'next' })}>
                 {t('tut.keepBowl')}
               </button>
             )}

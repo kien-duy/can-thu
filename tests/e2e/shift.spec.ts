@@ -13,6 +13,8 @@ test('một ca trọn vẹn: vé, dò đáy, trộn mồi, câu, hết ca, bán 
   await expect(page.getByTestId('depth')).toHaveText('180 cm')
   await page.getByRole('tab', { name: 'Mồi' }).click()
   await page.getByTestId('recipe-ro_phi').click()
+  // chậu khởi đầu còn 40 lần móc: hỏi lại trước khi trộn chậu mới
+  await page.getByTestId('mix-confirm-yes').click()
   await expect(page.getByTestId('bowl')).toContainText('còn 40 lần móc')
   await page.getByRole('button', { name: 'Đóng chuẩn bị' }).click()
 

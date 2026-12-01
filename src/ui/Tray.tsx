@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AXES, BAIT, floatOf, GEAR, hookOf, ingredientOf, lineOf, locationOf, rodOf, speciesOf } from '../content'
 import { bowlLabel, CUSTOM_BOWL_VI } from '../game/labels'
 import * as P from '../game/player'
+import { recipeFit, shouldConfirmMix, type TrayRecipe } from '../game/recipes'
 import { useGame } from '../game/store'
 import { nm, num, tc, useT } from '../i18n'
 import { seatOf, seatWaterTempC } from '../sim/seat'
@@ -14,9 +15,19 @@ import { Sheet, Tabs } from './Sheet'
 
 type Tab = 'rig' | 'bait' | 'gear'
 
-/** Khay chuẩn bị: cân phao, trộn mồi, đổi đồ. Một chỗ cho mọi việc trước khi quăng. */
+/**
+ * Khay chuẩn bị: cân phao, trộn mồi, đổi đồ. Một chỗ cho mọi việc trước khi quăng. Mở bằng
+ * `openTrayWithRecipe(...)` (store) thì vào thẳng tab Mồi, bài đó được chọn sẵn.
+ */
 export function Tray() {
-  const [tab, setTab] = useState<Tab>('rig')
+  const req = useGame((s) => s.trayRecipe)
+  const [tab, setTab] = useState<Tab>(req ? 'bait' : 'rig')
+  // bảng đang mở mà có yêu cầu chọn bài mới: sang tab Mồi (đổi state theo store ngay lúc vẽ, không đợi effect)
+  const [seen, setSeen] = useState(req?.id)
+  if (req && req.id !== seen) {
+    setSeen(req.id)
+    setTab('bait')
+  }
   const t = useT()
   return (
     <Sheet title={t('app.prep')}>
@@ -30,7 +41,7 @@ export function Tray() {
         ]}
       />
       {tab === 'rig' && <RigTab />}
-      {tab === 'bait' && <BaitTab />}
+      {tab === 'bait' && <BaitTab key={req?.id ?? 0} pick={req?.pick ?? null} />}
       {tab === 'gear' && <GearTab />}
     </Sheet>
   )
@@ -63,7 +74,10 @@ function RigTab() {
           <strong data-testid="depth">{depth === undefined ? t('rig.notSounded') : t('rig.cm', { cm: depth })}</strong>
         </div>
         <div>
-          <div className="muted small">{t('rig.signal')}</div>
+          <div className="muted small ico-cell rig-label">
+            <span className="rig-label__text">{t('rig.signal')}</span>
+            <InfoNote note={t('rig.signalNote')} label={t('rig.signalInfo')} testId="info-signal" />
+          </div>
           <strong>{Math.round(scale * 100)}%</strong>
         </div>
       </div>
@@ -79,7 +93,10 @@ function RigTab() {
           {t('rig.down')}
         </button>
       </div>
-      <h3>{t('rig.rigs')}</h3>
+      <div className="ico-cell rig-head">
+        <h3>{t('rig.rigs')}</h3>
+        <InfoNote note={t('rig.marksNote')} label={t('rig.marksInfo')} testId="info-marks" />
+      </div>
       <ul className="choice-list ico-list">
         {GEAR.rigs.map((r) => {
           const on = player.equipped.rig === r.id
@@ -120,12 +137,23 @@ function Axes({ axes }: { axes: Record<(typeof AXES)[number], number> }) {
   )
 }
 
-function BaitTab() {
+function BaitTab({ pick }: { pick: TrayRecipe | null }) {
   const player = useGame((s) => s.player)
   const apply = useGame((s) => s.apply)
   const toast = useGame((s) => s.toast)
   const t = useT()
-  const [scoops, setScoops] = useState<Record<string, number>>({})
+  const [scoops, setScoops] = useState<Record<string, number>>(() => (pick?.kind === 'custom' ? pick.scoops : {}))
+  /** đang hỏi lại trước khi trộn (chậu đang dùng còn nhiều): bài nào ('custom' = tự trộn) */
+  const [ask, setAsk] = useState<{ key: string; scoops: Record<string, number>; label: string } | null>(null)
+  const picked = pick?.kind === 'recipe' ? pick.recipe.id : pick?.kind === 'custom' ? 'custom' : undefined
+  // mở từ chỗ khác với một bài chọn sẵn: cuộn tới dòng bài đó (hoặc phần tự trộn) và đưa focus vào
+  const listRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!picked) return
+    const el = listRef.current?.querySelector<HTMLElement>(picked === 'custom' ? '[data-testid=mix-custom]' : `[data-testid=recipe-${picked}]`)
+    el?.scrollIntoView({ block: 'center' })
+    el?.focus({ preventScroll: true })
+  }, [picked])
   const total = Object.values(scoops).reduce((a, b) => a + b, 0)
   const preview = total > 0 ? mixAxes(scoops) : null
   const loc = useGame((s) => s.cfg.location)
@@ -140,13 +168,21 @@ function BaitTab() {
         .slice(0, 3)
     : []
   const mix = (sc: Record<string, number>, label: string) => {
+    setAsk(null)
     if (apply((p) => P.mixBowl(p, sc, label))) {
       toast(t('bait.mixed', { name: bowlLabel(label) }))
       setScoops({})
     }
   }
+  // chậu đang dùng còn nhiều lần móc: hỏi lại trước khi bỏ chậu đó (bấm nhầm một bài là mất chậu)
+  const mixOrAsk = (key: string, sc: Record<string, number>, label: string) => {
+    if (shouldConfirmMix(player.bowl)) setAsk({ key, scoops: sc, label })
+    else mix(sc, label)
+  }
+  const confirm = (key: string) =>
+    ask?.key === key && player.bowl ? <MixConfirm name={bowlLabel(player.bowl.label)} uses={player.bowl.uses} onMix={() => mix(ask.scoops, ask.label)} onKeep={() => setAsk(null)} /> : null
   return (
-    <div className="stack">
+    <div className="stack" ref={listRef}>
       <section className="card-row">
         <div>
           <div className="muted small">{t('bait.current')}</div>
@@ -155,9 +191,11 @@ function BaitTab() {
       </section>
       {player.bowl && <Axes axes={player.bowl.axes} />}
       <h3>{t('bait.recipes')}</h3>
+      <p className="muted small">{t('bait.recipesNote', { c: num(water, { max: 1 }) })}</p>
       <ul className="choice-list ico-list">
         {BAIT.recipes.map((r) => {
           const missing = Object.entries(r.scoops).filter(([id, n]) => (player.stock[id] ?? 0) < n)
+          const fit = recipeFit(r, water)
           return (
             <ItemRow
               key={r.id}
@@ -165,16 +203,28 @@ function BaitTab() {
               title={nm(r)}
               meta={
                 <>
-                  {Object.entries(r.scoops).map(([id, n]) => (
-                    <span key={id} className="ico-chip ico-chip--glyph" title={nm(ingredientOf(id))}>
-                      <IngredientGlyph id={id} />
-                      <span className="sr-only">{nm(ingredientOf(id))}</span> {n}
-                    </span>
-                  ))}
+                  <span className="recipe-for" data-testid={`recipe-for-${r.id}`}>
+                    {t('bait.for', { list: fit.map((f) => t('bait.forOne', { fish: nm(f.species), pct: Math.round(f.match * 100) })).join(', ') })}
+                  </span>
+                  <span className="recipe-scoops">
+                    {Object.entries(r.scoops).map(([id, n]) => (
+                      <span key={id} className="ico-chip ico-chip--glyph">
+                        <IngredientGlyph id={id} />
+                        {t('bait.scoop', { n, name: nm(ingredientOf(id)) })}
+                      </span>
+                    ))}
+                  </span>
                 </>
               }
-              extra={missing.length > 0 && <span className="warn small ico-row__extra">{t('bait.missing', { list: missing.map(([id]) => nm(ingredientOf(id))).join(', ') })}</span>}
-              pick={{ onClick: () => mix(r.scoops, r.nameVi), testId: `recipe-${r.id}` }}
+              extra={
+                <>
+                  {missing.length > 0 && <span className="warn small ico-row__extra">{t('bait.missing', { list: missing.map(([id]) => nm(ingredientOf(id))).join(', ') })}</span>}
+                  {confirm(r.id)}
+                </>
+              }
+              pick={{ onClick: () => mixOrAsk(r.id, r.scoops, r.nameVi), testId: `recipe-${r.id}` }}
+              testId={`recipe-row-${r.id}`}
+              data={picked === r.id ? { 'data-picked': 'true' } : undefined}
             />
           )
         })}
@@ -220,9 +270,32 @@ function BaitTab() {
           <p className="muted">{t('bait.best', { c: num(water, { max: 1 }), list: best.map((b) => `${nm(b.s)} (${Math.round(b.m * 100)}%)`).join(', ') })}</p>
         </>
       )}
-      <button type="button" className="primary" disabled={total < 3} onClick={() => mix(scoops, CUSTOM_BOWL_VI)}>
+      <button type="button" className="primary" data-testid="mix-custom" disabled={total < 3} onClick={() => mixOrAsk('custom', scoops, CUSTOM_BOWL_VI)}>
         {t('bait.mix', { n: total })}
       </button>
+      {confirm('custom')}
+    </div>
+  )
+}
+
+/** Hộp hỏi lại nhỏ ngay dưới chỗ vừa bấm: trộn chậu mới thì bỏ chậu đang dùng (còn `uses` lần móc). */
+function MixConfirm({ name, uses, onMix, onKeep }: { name: string; uses: number; onMix: () => void; onKeep: () => void }) {
+  const t = useT()
+  const yes = useRef<HTMLButtonElement>(null)
+  useEffect(() => yes.current?.focus(), [])
+  return (
+    <div className="mix-confirm" role="alertdialog" aria-labelledby="mix-confirm-q" data-testid="mix-confirm">
+      <p id="mix-confirm-q" className="small">
+        {t('bait.confirm', { name, n: uses })}
+      </p>
+      <div className="row">
+        <button ref={yes} type="button" className="primary" data-testid="mix-confirm-yes" onClick={onMix}>
+          {t('bait.confirmMix')}
+        </button>
+        <button type="button" className="ghost" data-testid="mix-confirm-keep" onClick={onKeep}>
+          {t('bait.confirmKeep')}
+        </button>
+      </div>
     </div>
   )
 }

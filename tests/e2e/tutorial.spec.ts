@@ -13,20 +13,40 @@ test.use({ storageState: { cookies: [], origins: [] } })
 const coach = (page: Page) => page.getByTestId('coach')
 
 /** Làm theo thẻ cho tới bước `until`. Trả về danh sách bước đã đi qua. */
+const shots = process.env.NEWBIE_SHOTS
+
 async function follow(page: Page, until: string): Promise<string[]> {
   const seen: string[] = []
+  const shot = new Set<string>()
   for (let guard = 0; guard < 60; guard++) {
     await expect(coach(page)).toBeVisible({ timeout: 30_000 })
     const step = (await coach(page).getAttribute('data-step'))!
+    const target0 = await coach(page).getAttribute('data-target')
+    // NEWBIE_SHOTS=thư-mục: chụp mỗi bước (mỗi chỗ được chỉ) một lần để duyệt lời và chỗ đặt thẻ
+    if (shots && !shot.has(`${step}-${target0}`)) {
+      shot.add(`${step}-${target0}`)
+      await page.waitForTimeout(300)
+      await page.screenshot({ path: `${shots}/${test.info().project.name}-${page.viewportSize()!.width}-tut-${String(seen.length).padStart(2, '0')}-${step}-${target0}.png` })
+    }
     if (seen.at(-1) !== step) seen.push(step)
     if (step === until) return seen
     const target = await coach(page).getAttribute('data-target')
     // mỗi bước có lời cho trình đọc màn hình
     await expect(page.getByTestId('coach-say')).toContainText(/\S/)
     switch (step) {
-      case 'gear':
       case 'catch':
         await page.getByTestId('coach-next').click()
+        break
+      case 'mix':
+        // bước mồi: thẻ chỉ tới chậu đang có (mở tab Mồi trước nếu cần), rồi bấm "Giữ chậu này"
+        if (target === 'bowl') {
+          await expect(page.getByTestId('bowl')).toContainText('còn 40 lần móc')
+          await page.getByTestId('coach-keep').click()
+          await expect(coach(page)).not.toHaveAttribute('data-step', 'mix')
+        } else {
+          await page.getByTestId(target!).first().click()
+          await expect(coach(page)).not.toHaveAttribute('data-target', target!)
+        }
         break
       case 'cast':
         if ((await app(page).getAttribute('data-phase')) === 'result') {
@@ -85,16 +105,19 @@ for (const size of [
     await expect(coach(page)).toHaveAttribute('data-step', 'ticket')
     await expect(coach(page)).toHaveAttribute('data-target', 'ticket-1')
     const steps = await follow(page, 'done')
-    expect(steps.slice(0, 8)).toEqual(['ticket', 'openPrep', 'sound', 'mix', 'gear', 'closePrep', 'chum', 'cast'])
+    expect(steps.slice(0, 6)).toEqual(['ticket', 'openPrep', 'sound', 'mix', 'closePrep', 'cast'])
     expect(steps).toContain('fight')
+    expect(steps).not.toContain('gear')
+    expect(steps).not.toContain('chum')
     await expect(page.getByTestId('hud-keepnet')).toHaveText('1')
-    // bước trộn mồi đã thật sự trộn bài gợi ý (chậu mới đầy), bước dò đáy đã dò
+    // bước mồi giữ chậu rô phi có sẵn (không tốn nguyên liệu), bước dò đáy đã dò
     const st = await page.evaluate(() => {
       const s = (globalThis as unknown as { __canThu: { getState(): { player: { bowl: { label: string } | null; depthCm: Record<string, number> } } } }).__canThu.getState()
-      return { bowl: s.player.bowl?.label, sounded: Object.keys(s.player.depthCm).length }
+      return { bowl: s.player.bowl?.label, sounded: Object.keys(s.player.depthCm).length, stock: (s.player as unknown as { stock: Record<string, number> }).stock.bot_tom }
     })
     expect(st.sounded).toBe(1)
     expect(st.bowl).toContain('Rô phi')
+    expect(st.stock).toBe(6)
     await page.getByTestId('coach-next').click()
     await expect(coach(page)).toHaveCount(0)
     // đi hết rồi: tải lại không hiện nữa
@@ -115,6 +138,7 @@ test('tải lại giữa chừng thì tiếp tục; Esc tắt; mở lại từ t
   await page.goto('/?fast=1&seed=3&store=local')
   await follow(page, 'mix')
   await expect(coach(page)).toContainText('Rô phi (tanh, hơi chua)')
+  await expect(coach(page)).toContainText('còn 40 lần móc')
   await page.reload()
   await expect(app(page)).toHaveAttribute('data-shift', 'on')
   // về bước còn dở (bảng Chuẩn bị đã đóng: thẻ chỉ nút Chuẩn bị trước)
@@ -135,4 +159,19 @@ test('tải lại giữa chừng thì tiếp tục; Esc tắt; mở lại từ t
   await expect(coach(page)).toHaveAttribute('data-step', 'openPrep')
   await page.getByTestId('open-tray').click()
   await expect(coach(page)).toHaveAttribute('data-step', 'mix')
+})
+
+test('người đã chơi (đã có ca) mà chưa có bản lưu hướng dẫn: không tự mở', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('e2e-set')) return
+    sessionStorage.setItem('e2e-set', '1')
+    localStorage.setItem('can-thu:view', 'office')
+    localStorage.setItem('can-thu:tips', JSON.stringify({ shifts: 2 }))
+  })
+  await page.goto('/?fast=1&seed=3&store=local')
+  await expect(page.getByTestId('ticket-1')).toBeVisible()
+  await page.waitForTimeout(500)
+  await expect(coach(page)).toHaveCount(0)
+  // đã ghi lại là không tự mở: tải lại vẫn không hiện
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('can-thu:tutorial') ?? 'null')?.status)).toBe('off')
 })

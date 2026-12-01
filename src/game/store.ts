@@ -24,6 +24,7 @@ import { countResult, emptyStats, parseStats, type ShiftStats } from './shiftSta
 import * as A from './achievements'
 import { cosmeticOf } from './cosmetics'
 import * as N from './neighbours'
+import { type TrayRecipe, type TrayRecipeInput, trayRecipeOf } from './recipes'
 import { advanceQuests, dailyQuests, type Quest, type QuestEvent } from './quests'
 import * as P from './player'
 import { errorText, isLang, kgNum, nm, setLang, t as tr, tc } from '../i18n'
@@ -105,6 +106,11 @@ interface Store {
   handbook: HandbookEntry[]
   journal: CatchRecord[]
   panel: Panel
+  /**
+   * Bài mồi chọn sẵn khi mở Chuẩn bị bằng openTrayWithRecipe (bảng Chuẩn bị đọc rồi xoá); `id` đổi mỗi lần gọi để
+   * gọi lại cùng bài vẫn chọn lại. null = mở tab Mồi mà không chọn bài nào (id bài lạ).
+   */
+  trayRecipe?: { id: number; pick: TrayRecipe | null }
   /** Thẻ mở sẵn khi vào bảng Tài khoản (màn chọn vé mở thẳng thẻ Đăng nhập). */
   accountTab: 'register' | 'login'
   account?: Account
@@ -131,6 +137,12 @@ interface Store {
   tick(t: number, paused?: boolean): void
   setView(v: ViewMode): void
   openPanel(p: Panel): void
+  /**
+   * Mở Chuẩn bị ở tab Mồi với một bài được chọn sẵn (dòng bài đó được đánh dấu, cuộn tới; chậu tự trộn thì điền sẵn
+   * số muỗng vào phần Tự trộn). Chưa trộn gì: người chơi tự bấm bài đó để trộn (hỏi lại nếu chậu đang dùng còn nhiều).
+   * Nhận id bài trong content/bait.json (vd. 'chep_thom'), đối tượng bài ({ id }), hoặc { scoops }.
+   */
+  openTrayWithRecipe(recipe: TrayRecipeInput): void
   toast(text: string, tone?: Toast['tone'], more?: Pick<Toast, 'short' | 'icon'>): void
   /** áp một thao tác lên tiến độ; lỗi thì báo bằng toast. Trả về true nếu thành công. */
   apply(op: (p: P.PlayerState) => P.Op | P.PlayerState): boolean
@@ -158,6 +170,7 @@ interface Store {
 
 const location0 = LOCATIONS[0]!
 let toastId = 0
+let trayRecipeId = 0
 let saveTimer: ReturnType<typeof setTimeout> | undefined
 
 export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) => ({
@@ -257,9 +270,13 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
   },
 
   openPanel(p) {
-    set({ panel: p })
+    set(p === 'tray' ? { panel: p } : { panel: p, trayRecipe: undefined })
     if (p === 'account' || p === 'leaderboard') void get().refreshAccount()
     if (p === 'handbook') void get().refreshJournal()
+  },
+
+  openTrayWithRecipe(recipe) {
+    set({ panel: 'tray', trayRecipe: { id: ++trayRecipeId, pick: trayRecipeOf(recipe) } })
   },
 
   toast(text, tone = 'ok', more) {
@@ -574,13 +591,15 @@ function tickWildlife(t: number) {
         ? [...s.sightings, { creatureId: creature.id, firstLocation: cfg.location.id, firstSeenAt: t, lastSeenAt: t, timesSeen: 1 }]
         : s.sightings.map((x) => (x.creatureId === creature.id ? { ...x, lastSeenAt: t, timesSeen: x.timesSeen + 1 } : x)),
     }))
-    // nói luôn chỗ nhìn ("quanh cần câu", "ở bờ xa"): con nhỏ dễ bị bỏ qua nếu không biết nhìn vào đâu
-    const where = tr(WHERE_KEY[whereOf(creature.visual)])
-    const name = nm(creature)
+    // chỉ báo lần đầu gặp một loài; lượt ghé sau của loài đã gặp thì không báo (mỗi vài phút một thông báo thì
+    // phiền), vẫn đếm lượt ghé và ghi sổ như trên. Nói luôn chỗ nhìn ("quanh cần câu", "ở bờ xa"): con nhỏ dễ bị bỏ
+    // qua nếu không biết nhìn vào đâu
     if (isNew) {
+      const where = tr(WHERE_KEY[whereOf(creature.visual)])
+      const name = nm(creature)
       st.toast(tr('store.firstSighting', { name, where }), 'ok', { short: tr('toast.newSighting', { name, where }), icon: 'creature' })
       checkAchievements()
-    } else st.toast(tr('store.visit', { name, where }), 'ok', { short: tr('toast.visit', { name, where }), icon: 'creature' })
+    }
     questEvent({ type: 'sighting' })
     void st.repo.recordSighting(creature.id, cfg.location.id, t).catch(() => undefined)
   }
