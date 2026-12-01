@@ -15,3 +15,6 @@ replica/screens/
 
 # Dữ liệu PGlite khi chạy trên máy
 .data/
+
+# Ảnh cá Gemini đã tách nền, bản đủ cỡ (22 MB): chỉ giữ trên máy; game dùng bản nén ở public/fish (scripts/fish-webp.py)
+replica/fish-gemini/

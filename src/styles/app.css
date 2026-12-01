@@ -2506,6 +2506,23 @@ button:focus-visible {
   color: var(--text);
   opacity: 0.42;
 }
+/* ảnh cá thật (public/fish): khung 2:1 như hình SVG cũ */
+.art-fish--photo {
+  aspect-ratio: 2 / 1;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+/* bóng mờ loài chưa câu: cắt từ chính ảnh bằng mask, tô màu chữ */
+.art-fish--shadow.art-fish--photo {
+  background: currentColor;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+}
 @media (max-width: 480px) {
   .art-species {
     grid-template-columns: 88px minmax(0, 1fr);

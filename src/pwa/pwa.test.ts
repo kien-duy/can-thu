@@ -30,6 +30,7 @@ describe('service worker: request nào đi đường nào', () => {
     expect(strategyFor(at('/icons/icon-192.png'), O, 'no-cors')).toBe('asset')
     expect(strategyFor(at('/manifest.webmanifest'), O, 'cors')).toBe('asset')
     expect(strategyFor(at('/models/kenney/tree_oak.glb'), O, 'cors')).toBe('asset') // model 3D: chạy được khi mất mạng
+    expect(strategyFor(at('/fish/chep.webp'), O, 'no-cors')).toBe('asset') // ảnh cá thật: thẻ câu được, sổ tay khi mất mạng
     expect(strategyFor(new URL('https://fonts.example/a.css'), O, 'cors')).toBe('skip')
     expect(strategyFor(at('/assets/main-abc.js'), O, 'cors', 'HEAD')).toBe('skip')
   })

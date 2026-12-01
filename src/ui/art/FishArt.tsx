@@ -1,15 +1,45 @@
-import { useId, useMemo } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { drawFish } from './fish'
+import { FISH_PHOTOS } from './photos'
 
 /**
- * Hình một loài cá (SVG phẳng, low-poly). `silhouette`: chỉ bóng mờ đúng dáng loài (sổ tay, loài chưa câu),
- * màu theo `currentColor`. `label` rỗng thì hình chỉ để trang trí (aria-hidden).
+ * Hình một loài cá: ảnh thật đã tách nền (src/ui/art/photos.ts). `silhouette`: chỉ bóng mờ đúng dáng loài
+ * (sổ tay, loài chưa câu), cắt từ chính ảnh bằng mask, màu theo `currentColor`. `label` rỗng thì hình chỉ để
+ * trang trí (aria-hidden). Loài chưa có ảnh, hoặc ảnh tải lỗi, thì vẽ hình SVG phẳng như trước.
  */
+type A11y = { role: string; 'aria-label': string } | { 'aria-hidden': true }
+
 export function FishArt({ speciesId, silhouette = false, label, className }: { speciesId: string; silhouette?: boolean; label?: string; className?: string }) {
+  const photo = FISH_PHOTOS[speciesId]
+  const [failed, setFailed] = useState<string | null>(null)
+  const a11y: A11y = label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true }
+  const cls = `art-fish${silhouette ? ' art-fish--shadow' : ''}${className ? ` ${className}` : ''}`
+  if (photo && failed !== photo) {
+    if (silhouette) {
+      const mask = `url("${photo}")`
+      return <span className={`${cls} art-fish--photo`} data-species={speciesId} style={{ maskImage: mask, WebkitMaskImage: mask }} {...a11y} />
+    }
+    return (
+      <img
+        src={photo}
+        className={`${cls} art-fish--photo`}
+        data-species={speciesId}
+        alt={label ?? ''}
+        aria-hidden={label ? undefined : true}
+        width={640}
+        height={320}
+        decoding="async"
+        draggable={false}
+        onError={() => setFailed(photo)}
+      />
+    )
+  }
+  return <FishSvg speciesId={speciesId} silhouette={silhouette} cls={cls} a11y={a11y} />
+}
+
+function FishSvg({ speciesId, silhouette, cls, a11y }: { speciesId: string; silhouette: boolean; cls: string; a11y: A11y }) {
   const d = useMemo(() => drawFish(speciesId), [speciesId])
   const clip = `art-fish-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
-  const a11y = label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true as const }
-  const cls = `art-fish${silhouette ? ' art-fish--shadow' : ''}${className ? ` ${className}` : ''}`
   if (silhouette)
     return (
       <svg viewBox="0 0 200 100" className={cls} data-species={speciesId} {...a11y}>
