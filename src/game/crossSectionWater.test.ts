@@ -18,6 +18,7 @@ import {
   CHUM_SHOW_MS,
   chumCloud,
   chumThrow,
+  facingOf,
   fishOutline,
   hookedShadow,
   keepInWater,
@@ -277,5 +278,110 @@ describe('mặt cắt 2D: xả mồi mở ổ (chỉ để nhìn)', () => {
       expect(mean(near)).toBeLessThan(mean(free))
     }
     expect(bad.slice(0, 5)).toEqual([])
+  })
+})
+
+/**
+ * Bóng cá không vẽ lại giật cục: mỗi khung hình (16 ms) mõm, đuôi và hướng mặt chỉ đổi một chút.
+ * Trước đây quay đầu là lật ngay (cả thân nhảy sang bên kia mõm), đáy dưới thân đổi bên nên mõm nhảy hàng chục px,
+ * và keepInWater lật cá qua lại từng khung khi sát bờ.
+ */
+describe('mặt cắt 2D: bóng cá trôi đều từng khung hình', () => {
+  const FRAME = 16
+  const tailOf = (p: ShadowPose, scale: number) => ({ x: p.x - 60 * p.size * scale * facingOf(p), y: p.y })
+  const step = (a: ShadowPose, b: ShadowPose, scale: number, k: number) => {
+    const ta = tailOf(a, scale)
+    const tb = tailOf(b, scale)
+    return {
+      snout: Math.hypot(b.x - a.x, b.y - a.y) / k,
+      tail: Math.hypot(tb.x - ta.x, tb.y - ta.y) / k,
+      facing: Math.abs(facingOf(b) - facingOf(a)),
+      flipped: b.heading !== a.heading && Math.abs(facingOf(b)) > 0.5,
+    }
+  }
+
+  it('bóng lượn (có ổ hay không, giảm chuyển động hay không): quay đầu êm, không nhảy, không lật', () => {
+    let snout = 0
+    let tail = 0
+    let facing = 0
+    let turns = 0
+    for (const l of layouts) {
+      const scale = l.k * AMBIENT_SCALE
+      for (const seed of [3, 42]) {
+        for (const lure of [undefined, { x: l.castNearX, level: 1 }]) {
+          for (const calm of [false, true]) {
+            for (const a of ambientShadows(seed, 6)) {
+              let prev = ambientPose(a, 0, l, calm, lure)
+              // mỗi bóng quay đầu ít nhất hai lần (chu kỳ tới 60 s, giảm chuyển động chậm gấp đôi)
+              for (let t = FRAME; t < (calm ? 75_000 : 40_000); t += FRAME) {
+                const p = ambientPose(a, t, l, calm, lure)
+                const d = step(prev, p, scale, l.k)
+                snout = Math.max(snout, d.snout)
+                tail = Math.max(tail, d.tail)
+                facing = Math.max(facing, d.facing)
+                if (d.flipped) turns++
+                prev = p
+              }
+            }
+          }
+        }
+      }
+    }
+    // trước khi sửa: mõm nhảy tới 262 đơn vị, đuôi 282, hướng mặt lật ±1 trong một khung
+    expect(snout).toBeLessThan(2.5)
+    expect(tail).toBeLessThan(2.5)
+    expect(facing).toBeLessThan(0.05)
+    expect(turns).toBe(0)
+  }, 30_000)
+
+  it('bóng cá rỉa mồi, quăng gần bờ hay xa: không lật qua lại, đuôi không nhảy sang bên kia mõm', () => {
+    const pond = LOCATIONS[0]!
+    let snout = 0
+    let tail = 0
+    let facing = 0
+    let flips = 0
+    for (const l of layouts) {
+      for (const bx of [l.castNearX, l.castFarX]) {
+        const bait = { x: bx, y: bottomAt(l, bx) - 5 * l.k }
+        for (let seed = 1; seed < 8; seed++) {
+          const p = planSpeciesBite(createRng(seed), pond, SPECIES, { castAt: 1_000_000, settledAt: 1_003_000, hour: 10 })
+          let prev: ShadowPose | null = null
+          for (let t = p.castAt; t < p.castAt + 200_000; t += FRAME) {
+            const b = biteShadow(p, t, bait, l.k)
+            const f = b && keepInWater(l, b, l.k, 10)
+            if (f && prev) {
+              const d = step(prev, f, l.k, l.k)
+              snout = Math.max(snout, d.snout)
+              tail = Math.max(tail, d.tail)
+              facing = Math.max(facing, d.facing)
+              if (d.flipped) flips++
+            }
+            prev = f
+          }
+        }
+      }
+    }
+    // trước khi sửa: đuôi nhảy 118 đơn vị, hướng mặt lật ±1 cả nghìn lần (keepInWater lật cá sát bờ qua lại)
+    expect(flips).toBe(0)
+    expect(facing).toBeLessThan(0.3)
+    expect(tail).toBeLessThan(15)
+    expect(snout).toBeLessThan(10) // mõm đớp mồi theo nhịp phao giật: nhanh nhưng liền
+  }, 30_000)
+
+  it('keepInWater liền mạch: mõm trượt đều sát vách bờ thì bóng được giữ trong nước cũng trượt đều, không nhảy từng bậc', () => {
+    for (const l of layouts.filter((_, i) => i % 3 === 1)) {
+      for (const heading of [-1, 1] as const) {
+        const deep = bottomAt(l, l.castNearX) - 4 * l.k
+        let prev: ShadowPose | null = null
+        let worst = 0
+        for (let x = l.bankX - 20 * l.k; x < l.castNearX + 60 * l.k; x += 0.25 * l.k) {
+          const p = keepInWater(l, { x, y: deep, heading, alpha: 1, size: 1.15, beat: 0.5 }, l.k)
+          expect(p.heading).toBe(heading)
+          if (prev) worst = Math.max(worst, Math.hypot(p.x - prev.x, p.y - prev.y) / l.k + Math.abs(facingOf(p) - facingOf(prev)) * 60)
+          prev = p
+        }
+        expect(worst).toBeLessThan(6)
+      }
+    }
   })
 })
