@@ -3,7 +3,7 @@ import type { Npc } from '../content'
 import type { WeatherLook } from '../game/crossSection'
 import { clouds, crossSectionScenery, farSlotX, moonAt, rainStreaks, type SceneryFrame, stars, sunAt } from '../game/crossSectionScenery'
 import type { SkylineTheme } from '../game/crossSection'
-import { sceneryPalette } from './sceneryPalette'
+import { sceneryPalette, skyStops } from './sceneryPalette'
 
 /**
  * Cảnh vật của mặt cắt 2D: trời theo giờ và thời tiết, phông xa, bờ xa, hàng xóm. Nằm dưới mọi thứ khác (nước,
@@ -27,6 +27,8 @@ interface Props {
   weather: WeatherLook
   calm: boolean
   stallSide: -1 | 1 | null
+  /** tên quán nước (biển tên ở bờ xa); không có quán thì bỏ trống */
+  stallName?: string
   neighbours: readonly FarNeighbour[]
 }
 
@@ -43,7 +45,7 @@ const CSS = `
 /** Lớp SVG riêng, nằm dưới SVG chính của mặt cắt: trình duyệt vẽ một lần rồi giữ, không vẽ lại theo từng khung. */
 const LAYER = { position: 'absolute', inset: 0, display: 'block', width: '100%', height: '100%', willChange: 'transform' } as const
 
-function SceneryImpl({ theme, frame, hour, weather, calm, stallSide, neighbours }: Props) {
+function SceneryImpl({ theme, frame, hour, weather, calm, stallSide, stallName, neighbours }: Props) {
   const { w, h, waterY, k } = frame
   const scene = useMemo(() => crossSectionScenery(theme, frame, stallSide), [theme, frame, stallSide])
   const pal = useMemo(() => sceneryPalette(theme, hour, weather), [theme, hour, weather])
@@ -60,8 +62,9 @@ function SceneryImpl({ theme, frame, hour, weather, calm, stallSide, neighbours 
       <svg viewBox={box} width={w} height={h} style={LAYER} aria-hidden="true" data-testid="scenery-2d" data-theme={theme} data-phase={sky.phase}>
         <defs>
           <linearGradient id="css-sky" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={mixSky(sky.zenith, sky.horizon)} />
-            <stop offset="1" stopColor={sky.horizon} />
+            {skyStops(sky.zenith, sky.horizon).map((s) => (
+              <stop key={s.offset} offset={s.offset} stopColor={s.colour} />
+            ))}
           </linearGradient>
           {moon && (
             <radialGradient id="css-halo-moon">
@@ -104,6 +107,26 @@ function SceneryImpl({ theme, frame, hour, weather, calm, stallSide, neighbours 
             ),
           )}
         </g>
+
+        {/* biển tên quán (tên theo địa điểm, theo ngôn ngữ): bảng gỗ trên mái bạt, cùng sương với quán */}
+        {scene.sign && stallName && (
+          <g data-testid="stall-sign-2d">
+            <rect x={scene.sign.x - scene.sign.w / 2} y={scene.sign.y} width={scene.sign.w} height={scene.sign.h} rx={1.2 * k} fill={pal.paint('counter', scene.sign.depth)} />
+            <text
+              x={scene.sign.x}
+              y={scene.sign.y + scene.sign.h * 0.72}
+              textAnchor="middle"
+              fontSize={scene.sign.font}
+              fontWeight={700}
+              fontFamily="system-ui, sans-serif"
+              fill={pal.paint('houseD', scene.sign.depth)}
+              textLength={stallName.length * scene.sign.font * 0.52 > scene.sign.w * 0.92 ? scene.sign.w * 0.92 : undefined}
+              lengthAdjust="spacingAndGlyphs"
+            >
+              {stallName}
+            </text>
+          </g>
+        )}
 
         {/* hàng xóm câu ở bờ xa: dáng ngồi nhỏ, áo theo màu từng người (hồ dịch vụ thì ngồi dưới ô dù) */}
         <g data-testid="neighbours-2d">
@@ -153,12 +176,6 @@ function SceneryImpl({ theme, frame, hour, weather, calm, stallSide, neighbours 
       )}
     </>
   )
-}
-
-/** Đỉnh khung trời của mặt cắt: chỉ thấy phần trời thấp (gần chân trời) nên lấy màu giữa thiên đỉnh và chân trời. */
-function mixSky(zenith: string, horizon: string) {
-  const c = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16)
-  return `#${[0, 1, 2].map((i) => Math.round(c(zenith, i) * 0.5 + c(horizon, i) * 0.5).toString(16).padStart(2, '0')).join('')}`
 }
 
 export const CrossSectionScenery = memo(SceneryImpl)

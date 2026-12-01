@@ -2,6 +2,7 @@ import { roundsOf, signalDir, type SpeciesBitePlan } from '../sim/bite'
 import { type FightState, isSurging } from '../sim/fight'
 import type { Phase, Result } from '../sim/game'
 import { createRng } from '../sim/rng'
+import { GEAR } from '../content'
 
 /**
  * Mặt cắt 2D: phần toán vị trí, thuần theo thời gian. Không đọc đồng hồ, không đụng DOM; `CrossSection.tsx` chỉ vẽ.
@@ -207,10 +208,14 @@ function fitFacing(l: SceneLayout, p: ShadowPose, f: number, scale: number, floo
 
 /**
  * Tầm quăng trên mặt cắt. Sim cho khoảng cách phao rơi (cast.distanceM = dMin + (dMax − dMin + thưởng cần) × lực);
- * mặt cắt đặt dMin ở castNearX, dMax + thưởng cần của lượt quăng ở castFarX, nên quăng nhẹ rơi gần bờ, quăng hết sức
- * rơi xa. Dưới dMin (cá bị kéo vào gần) thì từ castNearX lùi dần về mép bờ (0 m); quá tầm (cá lấy dây) thì ra xa tiếp
- * cùng tỉ lệ, tới sát mép phải.
+ * mặt cắt đặt dMin ở castNearX và dMax + thưởng tầm quăng lớn nhất trong các cần (CAST_SCALE_BONUS_M) ở castFarX:
+ * thang mét chung cho mọi cần, nên quăng nhẹ rơi gần bờ, quăng hết sức rơi xa, và cần carbon, cần cứng quăng hết sức
+ * rơi xa hơn cần tre (chỉ cần quăng xa nhất mới tới castFarX). Dưới dMin (cá bị kéo vào gần) thì từ castNearX lùi dần
+ * về mép bờ (0 m); quá tầm (cá lấy dây) thì ra xa tiếp cùng tỉ lệ, tới sát mép phải.
  */
+export const CAST_SCALE_BONUS_M = Math.max(0, ...GEAR.rods.map((r) => r.castBonusM))
+
+
 export interface CastReach {
   minM: number
   maxM: number
@@ -220,6 +225,11 @@ export interface CastReach {
   farX: number
   /** px xa nhất cá có thể ra */
   limitX: number
+}
+
+/** Thang mét của mặt cắt cho một địa điểm (castDistanceM = [dMin, dMax]): dMin ở castNearX, dMax + CAST_SCALE_BONUS_M ở castFarX. */
+export function castReachAt(l: SceneLayout, castDistanceM: readonly [number, number]): CastReach {
+  return castReach(l, castDistanceM[0], castDistanceM[1] + CAST_SCALE_BONUS_M)
 }
 
 export function castReach(l: SceneLayout, minM: number, maxM: number): CastReach {
@@ -652,6 +662,54 @@ export function anglerPose(phase: Phase, reeling: boolean, tension: number, resu
       return { ...still, rodAngle: 50 }
     }
   }
+}
+
+/** Cần đang lắp là cành tre (id `canh_...`, như hình nhỏ trong ui/icons/ItemArt.tsx): mặt cắt vẽ kiểu riêng. */
+export const isTwigRod = (rodId: string | undefined) => !!rodId?.startsWith('canh_')
+
+/** Cành tre dài chừng này đơn vị (cần thường 230): ngắn, chưa tới nửa cần tre 3m6. */
+export const TWIG_LEN = 112
+
+export interface TwigRod {
+  /** đường cong cành: từ tay (grip) qua ctrl tới ngọn; không có cán lòi ra sau tay */
+  ctrl: { x: number; y: number }
+  tip: { x: number; y: number }
+  /** mắt tre: điểm trên cành và hướng vạch (độ, so với phương ngang) */
+  nodes: { x: number; y: number; deg: number }[]
+  /** lá tre: gốc lá trên cành, hướng lá (độ, so với phương ngang, dương = chĩa lên), dài (px) */
+  leaves: { x: number; y: number; deg: number; len: number }[]
+  /** gãy: chỗ gãy (giữa cành) và đầu khúc ngọn rủ xuống */
+  joint: { x: number; y: number }
+  brokenTip: { x: number; y: number }
+}
+
+/**
+ * Cành tre trong mặt cắt (người câu cầm một tay): que ngắn, tự cong rủ về phía ngọn (cong thêm khi cá kéo: bend),
+ * vài mắt tre, mấy chiếc lá chìa ra ở nửa ngọn. grip: chỗ tay nắm (px); rodDeg: góc cần (anglerPose.rodAngle).
+ */
+export function twigRod(grip: { x: number; y: number }, rodDeg: number, bend: number, k: number): TwigRod {
+  const L = TWIG_LEN * k
+  const a = (rodDeg * Math.PI) / 180
+  const tipA = a - ((14 + bend * 40) * Math.PI) / 180
+  const ctrl = { x: grip.x + Math.cos(a) * L * 0.55, y: grip.y - Math.sin(a) * L * 0.55 }
+  const tip = { x: grip.x + Math.cos(tipA) * L, y: grip.y - Math.sin(tipA) * L }
+  const at = (u: number) => ({ x: (1 - u) * (1 - u) * grip.x + 2 * u * (1 - u) * ctrl.x + u * u * tip.x, y: (1 - u) * (1 - u) * grip.y + 2 * u * (1 - u) * ctrl.y + u * u * tip.y })
+  // hướng cành tại u (độ, dương = chếch lên)
+  const dirAt = (u: number) => {
+    const dx = 2 * (1 - u) * (ctrl.x - grip.x) + 2 * u * (tip.x - ctrl.x)
+    const dy = 2 * (1 - u) * (ctrl.y - grip.y) + 2 * u * (tip.y - ctrl.y)
+    return (Math.atan2(-dy, dx) * 180) / Math.PI
+  }
+  const nodes = [0.22, 0.46, 0.7].map((u) => ({ ...at(u), deg: dirAt(u) + 90 }))
+  // lá: so le hai bên cành, lá gần ngọn ngắn hơn; lá bên dưới rủ xuống
+  const leaves = [
+    { u: 0.58, side: 1, len: 17 },
+    { u: 0.72, side: -1, len: 15 },
+    { u: 0.86, side: 1, len: 12 },
+    { u: 0.97, side: -1, len: 9 },
+  ].map(({ u, side, len }) => ({ ...at(u), deg: dirAt(u) + side * 38 - 12, len: len * k }))
+  const joint = at(0.5)
+  return { ctrl, tip, nodes, leaves, joint, brokenTip: { x: joint.x + 12 * k, y: joint.y + L * 0.42 } }
 }
 
 // ---------------------------------------------------------------- hạt lơ lửng

@@ -86,6 +86,29 @@ describe('người câu 2D', () => {
     expect(back.neck.x).toBeLessThan(still.neck.x)
   })
 
+  it('cầm cành tre một tay: tay bên này nắm ở chỗ cần bắt đầu, tay bên kia đặt trên đùi gần gối; đúng độ dài tay', () => {
+    for (const [name, phase, reeling, tension, result, since] of poses) {
+      const p = anglerPose(phase, reeling, tension, result, since)
+      const two = anglerFigure(hip, p.lean, p.rodAngle, p.straining, k)
+      const f = anglerFigure(hip, p.lean, p.rodAngle, p.straining, k, true)
+      expect(f.front, name).toEqual(f.grip)
+      expect(f.grip, name).toEqual(two.grip)
+      expect(two.rear, name).toEqual(two.grip)
+      // tay kia: buông xuống trước bụng, về phía gối bên kia (ngồi yên thì đặt hẳn trên đùi, giữa hông và gối)
+      expect(f.rear.x).toBeGreaterThan(f.far.hip.x)
+      expect(f.rear.x).toBeLessThan(f.far.knee.x + 1e-6)
+      expect(f.rear.y).toBeGreaterThan(f.shoulder.y + 8 * k)
+      if (!p.straining) expect(f.rear.y).toBeGreaterThan(f.far.knee.y - 8 * k)
+      for (const [elbow, hand] of [
+        [f.elbowRear, f.rear],
+        [f.elbowFront, f.front],
+      ] as const) {
+        expect(Math.hypot(f.shoulder.x - elbow.x, f.shoulder.y - elbow.y)).toBeCloseTo(FIGURE.upperArm * k, 4)
+        expect(Math.hypot(elbow.x - hand.x, elbow.y - hand.y), name).toBeCloseTo(FIGURE.forearm * k, 4)
+      }
+    }
+  })
+
   it('dựng cần quăng thì hai tay nâng lên, đưa cần qua vai', () => {
     const ready = anglerPose('ready', false, 0, undefined, 0)
     const charging = anglerPose('charging', false, 0, undefined, 0)

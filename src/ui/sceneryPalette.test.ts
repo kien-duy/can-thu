@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { skyPalette } from './scene3d/backdrop'
 import { stallFor, TARP_COLOUR } from './scene3d/stall'
 import { seatKindsOf, seatPose, toView } from './scene3d/terrain'
-import { sceneryPalette, stallSideFor } from './sceneryPalette'
+import { sceneryPalette, SKY_TOP_UP, skyStops, stallSideFor } from './sceneryPalette'
 
 const lum = (h: string) => [0, 1, 2].reduce((s, i) => s + parseInt(h.slice(1 + i * 2, 3 + i * 2), 16), 0) / 3
 const dist = (a: string, b: string) => [0, 1, 2].reduce((s, i) => s + Math.abs(parseInt(a.slice(1 + i * 2, 3 + i * 2), 16) - parseInt(b.slice(1 + i * 2, 3 + i * 2), 16)), 0)
@@ -53,5 +53,27 @@ describe('màu cảnh vật mặt cắt 2D (sceneryPalette)', () => {
   it('màu bạt quán theo từng địa điểm như quán 3D', () => {
     const near = (theme: 'fee_pond' | 'river' | 'mountain') => dist(sceneryPalette(theme, 12, 'sunny').paint('tarp', 30), TARP_COLOUR[theme])
     for (const t of ['fee_pond', 'river', 'mountain'] as const) expect(near(t), t).toBeLessThan(90)
+  })
+
+  it('trời 2D nhạt như 3D: cùng công thức vòm trời, đỉnh khung ứng với mép trên khung 3D mặc định (sát chân trời)', () => {
+    // mép trên khung 3D góc "Xem người câu" trên màn ngang chỉ ngẩng vài độ
+    expect(SKY_TOP_UP).toBeGreaterThan(0.03)
+    expect(SKY_TOP_UP).toBeLessThan(0.2)
+    for (const theme of ['fee_pond', 'river', 'mountain'] as const)
+      for (const hour of [8, 12, 18, 22])
+        for (const weather of ['sunny', 'cloudy', 'rain'] as const) {
+          const { zenith, horizon } = skyPalette(theme, hour, weather)
+          const stops = skyStops(zenith, horizon)
+          expect(stops[0]!.offset).toBe(0)
+          expect(stops.at(-1)!).toEqual({ offset: 1, colour: horizon })
+          // đỉnh khung gần chân trời hơn thiên đỉnh, nhạt hơn cách cũ (nửa thiên đỉnh, nửa chân trời)
+          const top = stops[0]!.colour
+          if (dist(zenith, horizon) > 30) {
+            expect(dist(top, horizon), `${theme} ${hour} ${weather}`).toBeLessThan(0.45 * dist(zenith, horizon))
+            expect(dist(top, horizon)).toBeGreaterThan(0.1 * dist(zenith, horizon))
+          }
+          // càng xuống càng gần chân trời
+          for (let i = 1; i < stops.length; i++) expect(dist(stops[i]!.colour, horizon)).toBeLessThanOrEqual(dist(stops[i - 1]!.colour, horizon))
+        }
   })
 })

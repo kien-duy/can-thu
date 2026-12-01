@@ -8,7 +8,7 @@ import {
   bottomAt,
   castFlight,
   castFlightMs,
-  castReach,
+  castReachAt,
   chumCloud,
   chumThrow,
   facingOf,
@@ -17,6 +17,7 @@ import {
   floatRipples,
   glints,
   hookedShadow,
+  isTwigRod,
   keepInWater,
   liftPose,
   moodFor,
@@ -31,9 +32,11 @@ import {
   type ShadowPose,
   splash,
   surfaceY,
+  twigRod,
+  type TwigRod,
   xAtMetres,
 } from '../game/crossSection'
-import { CREATURES, locationOf, rodOf, type Seat } from '../content'
+import { CREATURES, locationOf, type Seat } from '../content'
 import { fireflies2d, lilyPad2d, visitor2d, type Visitor2D } from '../game/crossSectionVisitors'
 import { whereOf } from '../game/visitorWhere'
 import { npcPlaces } from '../game/neighbours'
@@ -47,6 +50,7 @@ import { CrossSectionScenery } from './CrossSectionScenery'
 import { stallSideFor } from './sceneryPalette'
 import { DiveSplash, Fireflies2D, LilyPad2D, VisitorShape } from './Visitor2D'
 import { anglerColours } from './anglerColours'
+import { nm, useLang } from '../i18n'
 import type { GameState, Result } from '../sim/game'
 import { isSurging } from '../sim/fight'
 import { seatOf } from '../sim/seat'
@@ -164,6 +168,42 @@ function Shadow({ p, k, t, calm, testId }: { p: ShadowPose; k: number; t: number
 }
 
 const pt = (x: number, y: number) => `${x.toFixed(1)} ${y.toFixed(1)}`
+
+/** Cành tre (game/crossSection.ts twigRod): que xanh vàng có mắt, lá thon ở nửa ngọn; gãy thì khúc ngọn rủ xuống. */
+function TwigShape({ tw, grip, snapped, k }: { tw: TwigRod; grip: { x: number; y: number }; snapped: boolean; k: number }) {
+  const sw = 2.2 * k
+  if (snapped)
+    return (
+      <g data-testid="rod-snapped">
+        <path d={`M${pt(grip.x, grip.y)} L${pt(tw.joint.x, tw.joint.y)}`} stroke="#7a8a3a" strokeWidth={sw} strokeLinecap="round" />
+        <path d={`M${pt(tw.joint.x, tw.joint.y)} L${pt(tw.brokenTip.x, tw.brokenTip.y)}`} stroke="#8a9a48" strokeWidth={sw * 0.75} strokeLinecap="round" />
+        <path d={`M${pt(tw.joint.x, tw.joint.y)} l${pt(4 * k, -5 * k)} M${pt(tw.joint.x, tw.joint.y)} l${pt(6 * k, -1 * k)}`} stroke="#e8e2b0" strokeWidth={1.2 * k} />
+      </g>
+    )
+  return (
+    <g data-testid="rod-2d" data-kind="twig">
+      <path d={`M${pt(grip.x, grip.y)} Q${pt(tw.ctrl.x, tw.ctrl.y)} ${pt(tw.tip.x, tw.tip.y)}`} stroke="#7a8a3a" strokeWidth={sw} strokeLinecap="round" fill="none" />
+      <g stroke="#4f6428" strokeWidth={1.1 * k} strokeLinecap="round">
+        {tw.nodes.map((n, i) => {
+          const r = rad(n.deg)
+          const dx = Math.cos(r) * 1.9 * k
+          const dy = -Math.sin(r) * 1.9 * k
+          return <line key={i} x1={n.x - dx} y1={n.y - dy} x2={n.x + dx} y2={n.y + dy} />
+        })}
+      </g>
+      {tw.leaves.map((f, i) => (
+        <path
+          key={i}
+          d={`M0 0 Q${pt(f.len * 0.45, -f.len * 0.24)} ${pt(f.len, 0)} Q${pt(f.len * 0.45, f.len * 0.18)} 0 0 Z`}
+          transform={`translate(${pt(f.x, f.y)}) rotate(${(-f.deg).toFixed(1)})`}
+          fill={i % 2 ? '#5f8a3a' : '#7fa04a'}
+          data-testid="twig-leaf"
+        />
+      ))}
+    </g>
+  )
+}
+
 const rad = (deg: number) => (deg * Math.PI) / 180
 
 export function CrossSection() {
@@ -199,6 +239,10 @@ export function CrossSection() {
   const { k, waterY } = l
   // quán nước ở bờ xa: cùng bên với quán trong cảnh 3D
   const stallSide = useMemo(() => stallSideFor(loc.theme, seat?.kind ?? 'open'), [loc.theme, seat?.kind])
+  // biển tên quán ở bờ xa: tên quán của địa điểm (content/locations.json); useLang để vẽ lại khi đổi ngôn ngữ
+  useLang()
+  const stallInfo = locationOf(loc.id).stall
+  const stallName = stallInfo ? nm(stallInfo) : undefined
 
   const sinceResult = result && resultSeen.result === result ? Math.max(0, t - resultSeen.at) : 1e9
   const resultAt = t - sinceResult
@@ -207,24 +251,26 @@ export function CrossSection() {
   // ------------------------------------------------ người câu, cần
   const hip = { x: l.seatX, y: l.seatY }
   const lean = pose.lean + (pose.straining && !calm && (fight?.tension ?? 0) > 0.7 ? Math.sin(t / 45) * 1.2 : 0)
-  const fig = anglerFigure(hip, lean, pose.rodAngle, pose.straining, k)
+  // cành tre: kiểu riêng (ngắn, cong, không cán, có lá), cầm một tay; các cần khác một kiểu như cũ
+  const twig = isTwigRod(cast?.rodId ?? setup.rodId)
+  const fig = anglerFigure(hip, lean, pose.rodAngle, pose.straining, k, twig)
   const grip = fig.grip
   const R = 230 * k
   const a = rad(pose.rodAngle)
   const tipA = a - rad(pose.bend * 30)
-  const tip = { x: grip.x + Math.cos(tipA) * R, y: grip.y - Math.sin(tipA) * R }
-  const ctrl = { x: grip.x + Math.cos(a) * R * 0.55, y: grip.y - Math.sin(a) * R * 0.55 }
-  const joint = { x: grip.x + Math.cos(a) * R * 0.55, y: grip.y - Math.sin(a) * R * 0.55 }
-  const brokenTip = { x: joint.x + 22 * k, y: joint.y + R * 0.4 }
+  const tw = twig ? twigRod(grip, pose.rodAngle, pose.bend, k) : null
+  const tip = tw ? tw.tip : { x: grip.x + Math.cos(tipA) * R, y: grip.y - Math.sin(tipA) * R }
+  const ctrl = tw ? tw.ctrl : { x: grip.x + Math.cos(a) * R * 0.55, y: grip.y - Math.sin(a) * R * 0.55 }
+  const joint = tw ? tw.joint : { x: grip.x + Math.cos(a) * R * 0.55, y: grip.y - Math.sin(a) * R * 0.55 }
+  const brokenTip = tw ? tw.brokenTip : { x: joint.x + 22 * k, y: joint.y + R * 0.4 }
   // cán cần lòi ra sau tay nắm một đoạn (về phía bụng)
   const butt = { x: grip.x - Math.cos(a) * 9 * k, y: grip.y + Math.sin(a) * 9 * k }
   const lineFrom = pose.snapped ? brokenTip : tip
 
   // ------------------------------------------------ phao, mồi
-  // chỗ phao rơi theo khoảng cách sim tính từ lực quăng: dMin ở castNearX, dMax + thưởng cần ở castFarX
+  // chỗ phao rơi theo khoảng cách sim tính từ lực quăng: dMin ở castNearX, dMax + thưởng của cần quăng xa nhất ở castFarX
   const [dMin, dMax] = loc.castDistanceM
-  const bonusM = cast ? rodOf(cast.rodId ?? setup.rodId ?? '').castBonusM : setup.castBonusM
-  const reach = useMemo(() => castReach(l, dMin, dMax + bonusM), [l, dMin, dMax, bonusM])
+  const reach = useMemo(() => castReachAt(l, [dMin, dMax]), [l, dMin, dMax])
   const castX = cast ? xAtMetres(reach, cast.distanceM) : l.floatX
   // ổ mồi xả: chỗ phao rơi lúc ném, đám đục ở đáy nhạt dần theo mức ổ của sim
   const chumAt = player.chum[loc.id]?.at ?? 0
@@ -378,7 +424,7 @@ export function CrossSection() {
       data-neighbours={neighbours.length}
     >
       {/* trời, phông xa, bờ xa, hàng xóm: vẽ theo cảnh 3D của từng địa điểm, ở SVG riêng bên dưới (CrossSectionScenery.tsx) */}
-      <CrossSectionScenery theme={loc.theme} frame={l} hour={hour} weather={weather} calm={calm} stallSide={stallSide} neighbours={neighbours} />
+      <CrossSectionScenery theme={loc.theme} frame={l} hour={hour} weather={weather} calm={calm} stallSide={stallSide} stallName={stallName} neighbours={neighbours} />
       <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} aria-hidden="true" style={{ position: 'relative' }}>
         <defs>
           <linearGradient id="cs-water" x1="0" y1="0" x2="0" y2="1">
@@ -585,6 +631,7 @@ export function CrossSection() {
           data-testid="angler"
           data-straining={pose.straining ? 'yes' : 'no'}
           data-rod={pose.snapped ? 'snapped' : 'ok'}
+          data-rod-kind={twig ? 'twig' : 'rod'}
           data-lean={Math.round(pose.lean)}
           data-outfit={look.outfitId}
           data-seat={look.seat?.id ?? 'none'}
@@ -636,7 +683,9 @@ export function CrossSection() {
             c={colours}
             cushion={look.seat}
             rod={
-              pose.snapped ? (
+              tw ? (
+                <TwigShape tw={tw} grip={grip} snapped={pose.snapped} k={k} />
+              ) : pose.snapped ? (
                 <g data-testid="rod-snapped">
                   <line x1={butt.x} y1={butt.y} x2={joint.x} y2={joint.y} stroke="#7a5a2e" strokeWidth={3.2 * k} strokeLinecap="round" />
                   <line x1={joint.x} y1={joint.y} x2={brokenTip.x} y2={brokenTip.y} stroke="#8a6a3a" strokeWidth={2 * k} strokeLinecap="round" />

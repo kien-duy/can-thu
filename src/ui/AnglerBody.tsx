@@ -54,9 +54,9 @@ export function AnglerBody({ f, k, c, rod, cushion }: { f: AnglerFigure; k: numb
         <rect x={-16} y={5} width={26} height={3.6} rx={1.1} fill={c.stool} />
         <path d="M-15.4 5.4 L9.4 5.4" stroke={c.stoolLight} strokeWidth={0.9} />
       </g>
-      {/* bên kia người: chân, tay nắm cần (tay sau) */}
+      {/* bên kia người: chân, tay nắm cần (tay sau; cầm cành tre một tay thì tay này đặt trên gối) */}
       <LegShape leg={f.far} k={k} pants={c.pantsShade} shoe={c.shoe} />
-      <Arm shoulder={f.shoulder} elbow={f.elbowRear} hand={f.grip} k={k} skin={c.skinShade} sleeve={c.shirtShade} />
+      <Arm shoulder={f.shoulder} elbow={f.elbowRear} hand={f.rear} k={k} skin={c.skinShade} sleeve={c.shirtShade} />
       {/* mông, hông ngồi trên ghế (không xoay theo lưng) */}
       <rect x={f.hip.x - 10 * k} y={f.hip.y - 4 * k} width={19 * k} height={9 * k} rx={4 * k} fill={c.pants} />
       {/* đệm ghế (đồ trang trí): kẹp giữa mông và mặt ghế, thấy mép đệm dưới đùi */}
