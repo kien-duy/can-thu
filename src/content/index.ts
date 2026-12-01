@@ -193,12 +193,14 @@ export const RigSchema = z.object({
 })
 const GearSchema = z.object({
   rigs: z.array(RigSchema),
-  rods: z.array(z.object({ ...priced, strength: z.number().positive(), castBonusM: z.number().nonnegative() })),
+  /** durability = độ bền tối đa (điểm; một trận kéo cá vừa sức mòn chừng 1 điểm, xem src/sim/wear.ts) */
+  rods: z.array(z.object({ ...priced, strength: z.number().positive(), castBonusM: z.number().nonnegative(), durability: z.number().positive() })),
   lines: z.array(z.object({ ...priced, strength: z.number().positive(), shyFactor: z.number().positive().max(1) })),
   floats: z.array(z.object({ ...priced, sensitivity: z.number().positive() })),
   /** lưỡi câu: bestForG = khoảng cân nặng cá (g) mà cỡ lưỡi này hợp */
   hooks: z.array(z.object({ ...priced, sizeNo: z.number().int().positive(), bestForG: range })).min(1),
-  starter: z.object({ rod: id, line: id, float: id, rig: id, hook: id }),
+  /** rod = cần tặng người mới; freeRod = cần miễn phí luôn có trong túi (cành tre), hết cần thì dùng cái này */
+  starter: z.object({ rod: id, line: id, float: id, rig: id, hook: id, freeRod: id }),
 })
 
 export const CreatureSchema = z.object({
@@ -383,7 +385,7 @@ export function ingredientOf(ingredientId: string): Ingredient {
   return i
 }
 
-export const rodOf = (x: string) => GEAR.rods.find((r) => r.id === x) ?? GEAR.rods[0]!
+export const rodOf = (x: string) => GEAR.rods.find((r) => r.id === x) ?? GEAR.rods.find((r) => r.id === GEAR.starter.rod)!
 export const lineOf = (x: string) => GEAR.lines.find((r) => r.id === x) ?? GEAR.lines[0]!
 export const floatOf = (x: string) => GEAR.floats.find((r) => r.id === x) ?? GEAR.floats[0]!
 export const rigOf = (x: string) => GEAR.rigs.find((r) => r.id === x) ?? GEAR.rigs[0]!

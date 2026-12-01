@@ -2189,6 +2189,24 @@ button:focus-visible {
   --ico-fill: #6fb3c9;
 }
 
+/* Độ bền cần: thanh + phần trăm; còn ít thì đỏ */
+.ico-dur {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.ico-dur__pct {
+  font-variant-numeric: tabular-nums;
+}
+.ico-dur--low {
+  color: var(--alert);
+  font-weight: 700;
+}
+.ico-dur--low .ico-stat .ico-stat__fill {
+  background: var(--alert);
+}
+
 /* Nhãn viên nhỏ */
 .ico-chip {
   display: inline-flex;

@@ -234,3 +234,16 @@ Hàng xóm (NPC) chỉ để ngắm và nói chuyện: không bán cá, không �
 | Bánh mì pa tê | 20 |
 
 Món đắt nhất bằng khoảng 3 phút người chơi chăm (~430 xu/giờ) hoặc 6 phút nửa idle. Uống một cốc mỗi ca 2 giờ tốn chưa tới 2 % lãi, nên không tính vào các bảng thu nhập.
+
+## Độ bền cần (2026-12-01)
+
+Cần mòn sau mỗi trận kéo (`src/sim/wear.ts`), sửa tốn xu, mòn hết thì gãy và phải mua lại. Mới thêm "Cành tre + dây thẻo" miễn phí, luôn có trong túi; cần tre 3m6 nay giá 200 xu nhưng người mới vẫn được tặng, nên 500 xu khởi đầu và mục tiêu 2 ở trên không đổi.
+
+| Cần | Giá (xu) | Sức | Độ bền (điểm) | Sửa (xu/điểm) |
+|---|---:|---:|---:|---:|
+| Cành tre + dây thẻo | 0 | 0,7 | 8 | không sửa, gãy thì bẻ cành khác |
+| Cần tre 3m6 | 200 (tặng người mới) | 1,0 | 150 | 0,53 |
+| Cần carbon 4m5 | 800 | 1,3 | 400 | 0,8 |
+| Cần cứng 5m4 | 2200 | 1,7 | 1000 | 0,88 |
+
+Một trận kéo cá ~0,6 kg bằng cần tre, kéo đúng bài, mòn ~1 điểm; cá to so với cần, dây căng nặng, quá tải, suýt gãy thì mòn thêm. Đo tất định (`src/game/durability.test.ts`, người chơi chăm ở Hồ Đồng Xanh, kéo như `fightUntilLandable`): một ca 2 giờ còn ~37 % cần tre; không sửa thì gãy sau ~143 trận (~3,5 giờ chăm); sửa cuối mỗi ca tốn ~4,5 % tiền bán cá (~22 xu/giờ), nên lãi theo giờ ở các bảng trên giảm chừng 5 %. Cành tre gãy sau 2–8 trận, vẫn vớt được gần hết cá. Chưa đo bằng script 100 ca, chưa đo ở sông và núi.
