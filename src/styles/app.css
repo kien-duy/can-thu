@@ -1298,6 +1298,19 @@ button:focus-visible {
   .float-frame--inset.float-frame--l {
     height: 240px;
   }
+  /* cá đang quanh mồi (rỉa, cửa sổ giật): khung phao to hơn cho người mới đọc được phao, xong lượt thì thu lại */
+  .float-frame--inset.float-frame--s[data-zoom='on'] {
+    height: 220px;
+  }
+  .float-frame--inset.float-frame--m[data-zoom='on'] {
+    height: 290px;
+  }
+  .float-frame--inset.float-frame--l[data-zoom='on'] {
+    height: 340px;
+  }
+  .float-frame--inset {
+    transition: height 0.25s ease-out;
+  }
   .float-view__status {
     padding: 6px;
   }
@@ -3024,6 +3037,9 @@ button:focus-visible {
 .stat--time strong {
   font-size: 18px;
 }
+.stat--loc strong {
+  font-weight: 700;
+}
 .status__toggle {
   position: absolute;
   inset: 0;
@@ -3091,6 +3107,10 @@ button:focus-visible {
   .stat .ico {
     width: 14px;
     height: 14px;
+  }
+  /* tên hồ chỉ trong phần chi tiết (máy tính có ở hàng chính) */
+  .stat--loc {
+    display: none;
   }
   /* giờ tự nói là giờ: bỏ icon đồng hồ */
   .stat--time .ico {
@@ -3359,4 +3379,62 @@ button:focus-visible {
   right: -96px;
   transform: none;
   max-width: min(280px, calc(100vw - 32px));
+}
+
+/* Bảng Mồi: bài gợi ý ghi loài nhắm tới, nguyên liệu có tên; bài được chọn sẵn (mở từ Nhiệm vụ) có viền; hộp hỏi lại */
+.recipe-for {
+  flex-basis: 100%;
+  color: var(--text);
+}
+.recipe-scoops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.recipe-scoops .ico-chip {
+  white-space: normal;
+}
+.ico-row[data-picked='true'] {
+  border-color: var(--primary);
+  border-style: dashed;
+}
+.mix-confirm {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--primary) 10%, var(--bg));
+  border: 1px solid color-mix(in srgb, var(--primary) 40%, transparent);
+}
+.mix-confirm p {
+  margin: 0;
+}
+.ico-row .mix-confirm {
+  margin-left: 56px;
+}
+@media (max-width: 640px) {
+  .ico-row .mix-confirm {
+    margin-left: 0;
+  }
+}
+/* nhãn ô "Độ báo của phao" + nút ⓘ: chữ tự xuống dòng để nút ⓘ đứng cạnh, không rơi xuống hàng dưới ở 375 px */
+.rig-label {
+  flex-wrap: wrap;
+  column-gap: 4px;
+}
+.rig-label__text {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.rig-label .ico-info {
+  margin: -6px -6px -6px 0;
+}
+.rig-head h3 {
+  margin: 16px 0 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .float-frame--inset {
+    transition: none;
+  }
 }
