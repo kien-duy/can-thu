@@ -58,9 +58,22 @@ export interface Light {
   r: number
 }
 
+/** Biển tên quán (px): tấm bảng trên mái bạt; chữ (tên quán, theo ngôn ngữ) do CrossSectionScenery.tsx viết. */
+export interface StallSign {
+  x: number
+  y: number
+  w: number
+  h: number
+  /** cỡ chữ (px) */
+  font: number
+  /** khoảng cách (m) để pha sương như quán */
+  depth: number
+}
+
 export interface Scenery {
   batches: Batch[]
   lights: Light[]
+  sign: StallSign | null
   /** mặt đất bờ xa (px): gốc cây, chân người hàng xóm */
   groundY: number
 }
@@ -74,14 +87,21 @@ export const farSlotX = (f: SceneryFrame, slot: number) => f.bankX + (f.w - f.ba
 /** Độ cao mặt đất bờ xa so với mặt nước (đơn vị k). */
 export const FAR_GROUND = 5
 
+/** Ô dù (hồ dịch vụ) cắm lệch sang phải chỗ ngồi của hàng xóm chừng này đơn vị k: x = farSlotX + UMBRELLA_DX·k. */
+export const UMBRELLA_DX = 9
+
 /**
- * Quán nước ở bờ xa: tâm x (px). side: -1 trái, 1 phải. Bên phải thì lùi khỏi khung phao cận cảnh sát mép phải;
- * bên trái thì đứng giữa hai chỗ ngồi đầu, chừa khúc bờ sát mép cho thú ghé (crossSectionVisitors.ts farBankX).
+ * Quán nước ở bờ xa: tâm x (px). side: -1 trái, 1 phải. Quán đứng lùi sau hàng cây, ngay giữa hai ô dù liền nhau
+ * (khung rộng thì lọt hẳn vào khoảng trống giữa hai ô; điện thoại dọc chật thì ô dù đứng trước quán). Bên phải thì
+ * lấy khoảng giữa hai ô xa nhất mà chưa chui dưới khung phao cận cảnh sát mép phải; bên trái thì giữa hai ô đầu,
+ * chừa khúc bờ sát mép cho thú ghé (crossSectionVisitors.ts farBankX).
  */
 export function stallX(f: SceneryFrame, side: -1 | 1): number {
-  const waterW = f.w - f.bankX
-  if (side < 0) return f.bankX + waterW * ((FAR_SLOTS[0] + FAR_SLOTS[1]) / 2)
-  return Math.min(f.bankX + waterW * 0.93, f.w - (f.w < f.h ? 105 : 160) - 30 * f.k)
+  const u = FAR_SLOTS.map((_, i) => farSlotX(f, i) + UMBRELLA_DX * f.k)
+  const mids = u.slice(1).map((x, i) => (x + u[i]!) / 2)
+  if (side < 0) return mids[0]!
+  const limit = f.w - (f.w < f.h ? 105 : 160) - 30 * f.k
+  return mids.filter((x) => x <= limit).at(-1) ?? mids[0]!
 }
 
 // ---------------------------------------------------------------- tiện ích vẽ
@@ -402,24 +422,37 @@ function umbrella(c: Ctx, x: number, y: number, i: number) {
   c.lights.push({ x: lx, y: ly, r: 1.8 * k })
 }
 
-/** Quán nước: mái bạt bốn cột (diềm rủ), tủ kính bánh mì làm quầy, bàn thấp, ghế nhựa đỏ xanh, bóng đèn dưới mái. */
-function stall(c: Ctx, x: number, y: number) {
-  const { k } = c.f
+/** Quán lùi ra sau hàng cây bờ xa (lớp 'back', sương dày hơn hàng cây trước, mỏng hơn rặng cây sau): nhỏ hơn đồ trên bờ chừng này. */
+export const STALL_SCALE = 0.8
+const STALL_DEPTH = 38
+
+/**
+ * Quán nước: mái bạt bốn cột (diềm rủ), tủ kính bánh mì làm quầy, bàn thấp, ghế nhựa đỏ xanh, bóng đèn dưới mái,
+ * biển tên trên mái. Đứng sau hàng cây bờ xa (hàng cây trước chừa khoảng trống cho thấy quán), giữa hai ô dù cắm ở
+ * mép bờ (stallX), nên không lẫn với ô dù.
+ */
+function stall(c: Ctx, x: number, y: number): StallSign {
+  const k = c.f.k * STALL_SCALE
   const W = 30 * k
   const front = y - 36 * k
   const back = y - 43 * k
   const sw = Math.max(0.8, 1 * k)
-  c.p.add('props', 'stallPole', 30, line([[x - W * 0.94, y], [x - W * 0.94, front]]) + line([[x + W * 0.94, y], [x + W * 0.94, front]]) + line([[x - W * 0.7, y - 2 * k], [x - W * 0.7, back]]) + line([[x + W * 0.7, y - 2 * k], [x + W * 0.7, back]]), { stroke: sw })
-  c.p.add('props', 'tarp', 30, poly([[x - W, front], [x - W * 0.78, back], [x + W * 0.78, back], [x + W, front]]))
-  c.p.add('props', 'tarpEdge', 30, poly([[x - W, front], [x + W, front], [x + W, front + 3.5 * k], [x - W, front + 3.5 * k]]))
-  c.p.add('props', 'counter', 30, poly([[x - W * 0.8, y], [x - W * 0.8, y - 8 * k], [x - W * 0.2, y - 8 * k], [x - W * 0.2, y]]))
-  c.p.add('props', 'glass', 30, poly([[x - W * 0.78, y - 8 * k], [x - W * 0.78, y - 14 * k], [x - W * 0.22, y - 14 * k], [x - W * 0.22, y - 8 * k]]))
-  c.p.add('props', 'table', 30, poly([[x + W * 0.05, y - 7 * k], [x + W * 0.05, y - 8.4 * k], [x + W * 0.6, y - 8.4 * k], [x + W * 0.6, y - 7 * k]]) + line([[x + W * 0.12, y], [x + W * 0.12, y - 7 * k]]) + line([[x + W * 0.53, y], [x + W * 0.53, y - 7 * k]]))
+  c.p.add('back', 'stallPole', STALL_DEPTH, line([[x - W * 0.94, y], [x - W * 0.94, front]]) + line([[x + W * 0.94, y], [x + W * 0.94, front]]) + line([[x - W * 0.7, y - 2 * k], [x - W * 0.7, back]]) + line([[x + W * 0.7, y - 2 * k], [x + W * 0.7, back]]), { stroke: sw })
+  c.p.add('back', 'tarp', STALL_DEPTH, poly([[x - W, front], [x - W * 0.78, back], [x + W * 0.78, back], [x + W, front]]))
+  c.p.add('back', 'tarpEdge', STALL_DEPTH, poly([[x - W, front], [x + W, front], [x + W, front + 3.5 * k], [x - W, front + 3.5 * k]]))
+  c.p.add('back', 'counter', STALL_DEPTH, poly([[x - W * 0.8, y], [x - W * 0.8, y - 8 * k], [x - W * 0.2, y - 8 * k], [x - W * 0.2, y]]))
+  c.p.add('back', 'glass', STALL_DEPTH, poly([[x - W * 0.78, y - 8 * k], [x - W * 0.78, y - 14 * k], [x - W * 0.22, y - 14 * k], [x - W * 0.22, y - 8 * k]]))
+  c.p.add('back', 'table', STALL_DEPTH, poly([[x + W * 0.05, y - 7 * k], [x + W * 0.05, y - 8.4 * k], [x + W * 0.6, y - 8.4 * k], [x + W * 0.6, y - 7 * k]]) + line([[x + W * 0.12, y], [x + W * 0.12, y - 7 * k]]) + line([[x + W * 0.53, y], [x + W * 0.53, y - 7 * k]]))
   const stool = (sx: number) => poly([[sx - 2.6 * k, y], [sx - 1.8 * k, y - 5 * k], [sx + 1.8 * k, y - 5 * k], [sx + 2.6 * k, y]])
-  c.p.add('props', 'stoolRed', 30, stool(x - W * 0.05) + stool(x + W * 0.86) + poly([[x + W * 0.86 - 2.6 * k, y - 5.5 * k], [x + W * 0.86 - 1.8 * k, y - 10 * k], [x + W * 0.86 + 1.8 * k, y - 10 * k], [x + W * 0.86 + 2.6 * k, y - 5.5 * k]]))
-  c.p.add('props', 'stoolBlue', 30, stool(x + W * 0.72))
-  c.p.add('props', 'lantern', 30, poly([[x - 1.4 * k, front + 5 * k], [x, front + 3.6 * k], [x + 1.4 * k, front + 5 * k], [x, front + 6.4 * k]]))
+  c.p.add('back', 'stoolRed', STALL_DEPTH, stool(x - W * 0.05) + stool(x + W * 0.86) + poly([[x + W * 0.86 - 2.6 * k, y - 5.5 * k], [x + W * 0.86 - 1.8 * k, y - 10 * k], [x + W * 0.86 + 1.8 * k, y - 10 * k], [x + W * 0.86 + 2.6 * k, y - 5.5 * k]]))
+  c.p.add('back', 'stoolBlue', STALL_DEPTH, stool(x + W * 0.72))
+  c.p.add('back', 'lantern', STALL_DEPTH, poly([[x - 1.4 * k, front + 5 * k], [x, front + 3.6 * k], [x + 1.4 * k, front + 5 * k], [x, front + 6.4 * k]]))
   c.lights.push({ x, y: front + 5 * k, r: 1.6 * k })
+  // biển tên: tấm bảng dựng trên mái bạt, hai chân cắm vào mái
+  const sh = 11 * k
+  const sy = back - 5 * k - sh
+  c.p.add('back', 'stallPole', STALL_DEPTH, line([[x - W * 0.55, back + 1 * k], [x - W * 0.55, sy + sh]]) + line([[x + W * 0.55, back + 1 * k], [x + W * 0.55, sy + sh]]), { stroke: sw })
+  return { x, y: sy, w: W * 2.1, h: sh, font: sh * 0.68, depth: STALL_DEPTH }
 }
 
 /** Sen súng trên mặt nước: lá dẹt nằm sát mặt (sóng che bớt, nên lá nhấp nhô), vài bông hồng nhọn. */
@@ -584,16 +617,13 @@ export function crossSectionScenery(theme: SkylineTheme, f: SceneryFrame, stallS
   along(c, theme === 'mountain' ? 90 : 60, 20, (x) => bush(c, x, gy + 0.5 * k, 5 + rng() * 4))
   along(c, 34, 12, (x) => tuft(c, x, gy + 0.5 * k, 4 + rng() * 3))
   if (theme === 'fee_pond') {
-    // ô dù trên chỗ ngồi của hàng xóm; chỗ nào trùng quán thì hàng xóm ngồi ở quán, không cắm ô
-    FAR_SLOTS.forEach((_, i) => {
-      const x = farSlotX(f, i) + 9 * k
-      if (free(c, x, 19 * k)) umbrella(c, x, gy + 0.5 * k, i)
-    })
+    // ô dù trên mọi chỗ ngồi của hàng xóm (quán đứng lùi sau hàng cây, không tranh chỗ ô)
+    FAR_SLOTS.forEach((_, i) => umbrella(c, farSlotX(f, i) + UMBRELLA_DX * k, gy + 0.5 * k, i))
     // sen súng ở xa bên phải (sát mép bờ bên này là chỗ lá sen của ếch, crossSectionVisitors.ts)
     lilies(c, f.bankX + (f.w - f.bankX) * 0.84, f.w, 5, true)
   }
-  if (sx !== null) stall(c, sx, gy + 0.5 * k)
-  return { batches: c.p.batches(), lights: c.lights, groundY: gy }
+  const sign = sx !== null ? stall(c, sx, gy - 1 * k) : null
+  return { batches: c.p.batches(), lights: c.lights, sign, groundY: gy }
 }
 
 // ---------------------------------------------------------------- trời: mặt trời, trăng, sao, mây, mưa

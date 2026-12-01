@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LOCATIONS, SPECIES } from '../content'
+import { GEAR, LOCATIONS, SPECIES } from '../content'
 import { planSpeciesBite, type SpeciesBitePlan } from '../sim/bite'
 import { initFight } from '../sim/fight'
 import { createRng } from '../sim/rng'
@@ -9,6 +9,9 @@ import {
   BITE_SHADOW,
   biteShadow,
   castReach,
+  isTwigRod,
+  twigRod,
+  TWIG_LEN,
   floatRipples,
   flee,
   GENERIC_SIZE,
@@ -240,3 +243,45 @@ describe('mặt cắt 2D trên điện thoại cầm dọc', () => {
   })
 })
 
+
+describe('cành tre trên mặt cắt (người câu cầm một tay)', () => {
+  const k = 1.3
+  const grip = { x: 200, y: 300 }
+
+  it('chỉ cành tre vẽ kiểu riêng; các cần khác giữ kiểu cũ', () => {
+    expect(GEAR.rods.filter((r) => isTwigRod(r.id)).map((r) => r.id)).toEqual(['canh_tre'])
+    expect(isTwigRod(undefined)).toBe(false)
+  })
+
+  it('ngắn (chưa tới nửa cần thường), không có cán sau tay, cong rủ về ngọn, cá kéo thì cong thêm', () => {
+    for (const [phase, reeling, tension] of [
+      ['ready', false, 0],
+      ['charging', false, 0],
+      ['waiting', false, 0],
+      ['fighting', true, 1],
+      ['fighting', false, 0.3],
+    ] as const) {
+      const p = anglerPose(phase, reeling, tension, undefined, 0)
+      const tw = twigRod(grip, p.rodAngle, p.bend, k)
+      const len = Math.hypot(tw.tip.x - grip.x, tw.tip.y - grip.y)
+      expect(len).toBeCloseTo(TWIG_LEN * k, 4)
+      expect(TWIG_LEN).toBeLessThan(230 / 2)
+      // ngọn rủ thấp hơn hướng cầm (góc cần): cành cong
+      const tipDeg = (Math.atan2(grip.y - tw.tip.y, tw.tip.x - grip.x) * 180) / Math.PI
+      expect(tipDeg).toBeLessThan(p.rodAngle - 10)
+      // mắt tre và lá đều nằm trên cành, lá ở nửa ngọn
+      for (const n of tw.nodes) expect(Math.hypot(n.x - grip.x, n.y - grip.y)).toBeLessThan(len)
+      expect(tw.leaves.length).toBeGreaterThanOrEqual(3)
+      for (const f of tw.leaves) expect(Math.hypot(f.x - grip.x, f.y - grip.y)).toBeGreaterThan(len * 0.45)
+    }
+    const calm = twigRod(grip, 38, 0.15, k)
+    const pulled = twigRod(grip, 38, 1, k)
+    expect(pulled.tip.y).toBeGreaterThan(calm.tip.y)
+  })
+
+  it('gãy: khúc ngọn rủ xuống từ giữa cành', () => {
+    const tw = twigRod(grip, 40, 0, k)
+    expect(tw.brokenTip.y).toBeGreaterThan(tw.joint.y + 30 * k)
+    expect(Math.hypot(tw.joint.x - grip.x, tw.joint.y - grip.y)).toBeLessThan(TWIG_LEN * k * 0.6)
+  })
+})

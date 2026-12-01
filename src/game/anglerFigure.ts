@@ -78,9 +78,11 @@ export interface AnglerFigure {
   /** tâm đầu */
   head: Pt
   shoulder: Pt
-  /** bàn tay sau: cần bắt đầu ở đây */
+  /** chỗ tay cầm cần: cần bắt đầu ở đây */
   grip: Pt
-  /** bàn tay trước, nằm trên cần */
+  /** bàn tay sau (bên kia người): nắm cần ở `grip`; cầm một tay (cành tre) thì đặt trên gối */
+  rear: Pt
+  /** bàn tay trước (bên này người), nằm trên cần; cầm một tay thì nắm ngay ở `grip` */
   front: Pt
   elbowRear: Pt
   elbowFront: Pt
@@ -94,9 +96,10 @@ export interface AnglerFigure {
 /**
  * Dáng người câu: hông ở `hip` (px), lưng ngả ra sau `leanDeg` (anglerPose.lean, có cả lắc khi gồng), cần nghiêng
  * `rodDeg` so với mặt nước, `straining`: đang ghì (tay đưa ra trước, gần duỗi). Lúc dựng cần lên quăng (rodDeg lớn) thì
- * hai tay nâng lên ngang vai. Chân đứng yên dưới đất, không theo lưng.
+ * hai tay nâng lên ngang vai. Chân đứng yên dưới đất, không theo lưng. `oneHand` (cành tre, nhẹ và ngắn): tay bên này
+ * nắm cành ở `grip`, tay bên kia đặt trên gối.
  */
-export function anglerFigure(hip: Pt, leanDeg: number, rodDeg: number, straining: boolean, k: number): AnglerFigure {
+export function anglerFigure(hip: Pt, leanDeg: number, rodDeg: number, straining: boolean, k: number, oneHand = false): AnglerFigure {
   const F = FIGURE
   const th = ((F.backLean - leanDeg) * Math.PI) / 180
   const ph = th * F.headFollow
@@ -109,7 +112,7 @@ export function anglerFigure(hip: Pt, leanDeg: number, rodDeg: number, straining
   const strain = straining ? 1 : 0
   const grip = { x: shoulder.x + (F.grip.x + 4 * strain) * k, y: shoulder.y + (F.grip.y - 2 * strain - lift) * k }
   const a = (rodDeg * Math.PI) / 180
-  const front = { x: grip.x + Math.cos(a) * F.hands * k, y: grip.y - Math.sin(a) * F.hands * k }
+  const front = oneHand ? grip : { x: grip.x + Math.cos(a) * F.hands * k, y: grip.y - Math.sin(a) * F.hands * k }
   const l1 = F.upperArm * k
   const l2 = F.forearm * k
   const leg = (dx: number, ax: number): Leg => {
@@ -117,6 +120,14 @@ export function anglerFigure(hip: Pt, leanDeg: number, rodDeg: number, straining
     const ankle = { x: hip.x + ax * k, y: hip.y + F.ankle.y * k }
     return { hip: h, knee: joint(h, ankle, F.thigh * k, F.shin * k, true), ankle }
   }
+  const near = leg(0, F.ankle.x)
+  const far = leg(-1.5, F.ankle.x - 4)
+  // tay không cầm cần: bàn tay úp trên đùi bên kia, gần gối
+  // (ngả hẳn ra sau thì tay với không tới gối: đặt chỗ xa nhất với tới được trên đường vai → gối)
+  const rest = { x: far.hip.x + (far.knee.x - far.hip.x) * 0.75, y: far.hip.y + (far.knee.y - far.hip.y) * 0.75 - 3 * k }
+  const restD = Math.hypot(rest.x - shoulder.x, rest.y - shoulder.y)
+  const restU = Math.min(1, ((l1 + l2) * 0.95) / Math.max(1e-6, restD))
+  const rear = oneHand ? { x: shoulder.x + (rest.x - shoulder.x) * restU, y: shoulder.y + (rest.y - shoulder.y) * restU } : grip
   return {
     torsoDeg: deg(th),
     headDeg: deg(ph),
@@ -125,11 +136,12 @@ export function anglerFigure(hip: Pt, leanDeg: number, rodDeg: number, straining
     head,
     shoulder,
     grip,
+    rear,
     front,
-    elbowRear: joint(shoulder, grip, l1, l2, false),
+    elbowRear: joint(shoulder, rear, l1, l2, false),
     elbowFront: joint(shoulder, front, l1, l2, false),
-    near: leg(0, F.ankle.x),
-    far: leg(-1.5, F.ankle.x - 4),
+    near,
+    far,
     groundY: hip.y + (F.ankle.y + 3) * k,
   }
 }

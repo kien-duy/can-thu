@@ -13,7 +13,9 @@ import {
   bottomAt,
   castFlight,
   castFlightMs,
+  CAST_SCALE_BONUS_M,
   castReach,
+  castReachAt,
   CHUM_LOOK,
   CHUM_SHOW_MS,
   chumCloud,
@@ -61,34 +63,57 @@ function castWith(loc: (typeof LOCATIONS)[number], holdMs: number, setup?: Retur
 }
 
 describe('mặt cắt 2D: phao rơi theo lực quăng', () => {
-  it('quăng nhẹ rơi gần bờ, quăng hết sức rơi xa, ở mọi khung và mọi địa điểm', () => {
+  it('thang mét chung cho mọi cần: dMax + thưởng tầm quăng lớn nhất (2,5 m của cần cứng 5m4)', () => {
+    expect(CAST_SCALE_BONUS_M).toBe(Math.max(...GEAR.rods.map((r) => r.castBonusM)))
+    expect(CAST_SCALE_BONUS_M).toBe(2.5)
+    const l = sceneLayout(1280, 800)
+    expect(castReachAt(l, [5, 9])).toEqual(castReach(l, 5, 11.5))
+  })
+
+  it('quăng nhẹ rơi gần bờ, quăng hết sức rơi xa, ở mọi khung, mọi địa điểm, kể cả cần tre (không thưởng tầm quăng)', () => {
     const softMs = Math.ceil(MIN_POWER * CHARGE_FULL_MS) + 1
     expect(chargePower(0, softMs)).toBeGreaterThanOrEqual(MIN_POWER)
     for (const l of layouts) {
       for (const loc of LOCATIONS) {
-        const [dMin, dMax] = loc.castDistanceM
-        const r = castReach(l, dMin, dMax)
+        const r = castReachAt(l, loc.castDistanceM)
         const soft = xAtMetres(r, castWith(loc, softMs).distanceM)
         const mid = xAtMetres(r, castWith(loc, CHARGE_FULL_MS / 2).distanceM)
         const full = xAtMetres(r, castWith(loc, CHARGE_FULL_MS).distanceM)
         expect(soft).toBeLessThan(mid)
         expect(mid).toBeLessThan(full)
-        expect(full).toBeCloseTo(l.castFarX, 5)
-        // khác nhau rõ: ít nhất 70% quãng gần–xa, và ít nhất 55 px
-        expect(full - soft).toBeGreaterThan(Math.max(55, 0.7 * (l.castFarX - l.castNearX)))
+        // cần tre hết sức chưa tới castFarX (chỗ của cần quăng xa nhất), nhưng vẫn quá nửa quãng gần–xa
+        expect(full).toBeLessThan(l.castFarX - 10)
+        // khác nhau rõ: ít nhất một nửa quãng gần–xa, và ít nhất 40 px (điện thoại dọc ~375 px: quãng gần–xa ~97 px)
+        expect(full - soft, `${l.w}×${l.h} ${loc.id}`).toBeGreaterThan(Math.max(40, 0.5 * (l.castFarX - l.castNearX)))
       }
     }
   })
 
-  it('cần quăng xa hơn (thưởng cần) cũng chỉ tới castFarX khi quăng hết sức', () => {
-    const loc = LOCATIONS[0]!
-    const l = sceneLayout(375, 812)
-    for (const rod of GEAR.rods) {
-      const p = newPlayer()
-      const setup = setupFor({ ...p, equipped: { ...p.equipped, rod: rod.id } }, loc, 27)
-      const r = castReach(l, loc.castDistanceM[0], loc.castDistanceM[1] + rod.castBonusM)
-      expect(xAtMetres(r, castWith(loc, CHARGE_FULL_MS, setup).distanceM)).toBeCloseTo(l.castFarX, 5)
-      expect(xAtMetres(r, castWith(loc, 200, setup).distanceM)).toBeLessThan(l.castNearX + 0.2 * (l.castFarX - l.castNearX))
+  it('cần quăng xa hơn (thưởng cần) quăng hết sức rơi xa hơn rõ; cần cứng 5m4 tới đúng castFarX', () => {
+    for (const [w, h] of [
+      [375, 812],
+      [1280, 800],
+    ] as const) {
+      const l = sceneLayout(w, h)
+      for (const loc of LOCATIONS) {
+        const r = castReachAt(l, loc.castDistanceM)
+        const full = (id: string) => {
+          const p = newPlayer()
+          return xAtMetres(r, castWith(loc, CHARGE_FULL_MS, setupFor({ ...p, equipped: { ...p.equipped, rod: id } }, loc, 27)).distanceM)
+        }
+        const soft = (id: string) => {
+          const p = newPlayer()
+          return xAtMetres(r, castWith(loc, 200, setupFor({ ...p, equipped: { ...p.equipped, rod: id } }, loc, 27)).distanceM)
+        }
+        const bamboo = full('can_tre_36')
+        const carbon = full('can_carbon_45')
+        const stiff = full('can_cung_54')
+        expect(full('canh_tre')).toBeCloseTo(bamboo, 5)
+        expect(carbon - bamboo, `${w}×${h} ${loc.id}`).toBeGreaterThan(0.15 * (l.castFarX - l.castNearX))
+        expect(stiff).toBeGreaterThan(carbon)
+        expect(stiff).toBeCloseTo(l.castFarX, 5)
+        for (const rod of GEAR.rods) expect(soft(rod.id)).toBeLessThan(l.castNearX + 0.2 * (l.castFarX - l.castNearX))
+      }
     }
   })
 

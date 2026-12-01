@@ -1,3 +1,4 @@
+import { anglerPreset, fovFor, orbitLook, orbitPosition } from '../game/camera'
 import type { WeatherLook } from '../game/crossSection'
 import type { Paint } from '../game/crossSectionScenery'
 import { skyPalette, type SkyPalette } from './scene3d/backdrop'
@@ -171,4 +172,32 @@ export function stallSideFor(theme: Theme, seat: SeatKind = 'open'): -1 | 1 | nu
   if (!s) return null
   const [x, z] = toView(seatPose(theme, seat), s.cx, s.cz)
   return z < 10 ? (x < 0 ? -1 : 1) : null
+}
+
+/**
+ * Đỉnh khung trời của mặt cắt ứng với góc ngẩng nào (sin của góc, như `dir.y` trong shader vòm trời 3D): lấy đúng mép
+ * trên khung hình 3D ở góc mặc định trên màn ngang (camera "Xem người câu", game/camera.ts), để trời 2D nhạt như 3D:
+ * mặt cắt nhìn ngang, chỉ thấy phần trời thấp sát chân trời.
+ */
+export const SKY_TOP_UP = (() => {
+  const aspect = 16 / 10
+  const o = anglerPreset(aspect)
+  const cam = orbitPosition(o)
+  const look = orbitLook(o)
+  const down = Math.atan2(cam[1] - look[1], Math.hypot(look[0] - cam[0], look[2] - cam[2]))
+  return Math.sin(Math.max(0.02, (fovFor(aspect) / 2) * (Math.PI / 180) - down))
+})()
+
+/**
+ * Các nấc màu của khung trời 2D, từ đỉnh khung (offset 0) xuống chân trời (offset 1, ngang mặt nước): cùng công thức
+ * với vòm trời 3D (scene3d/backdropMesh.ts domeFrag: mix(chân trời, thiên đỉnh, sqrt(smoothstep(0, 0.55, up)))),
+ * góc ngẩng giảm đều từ SKY_TOP_UP ở đỉnh khung về 0 ở chân trời.
+ */
+export function skyStops(zenith: string, horizon: string, topUp = SKY_TOP_UP, n = 6): { offset: number; colour: string }[] {
+  return Array.from({ length: n }, (_, i) => {
+    const offset = i / (n - 1)
+    const up = topUp * (1 - offset)
+    const x = Math.min(1, Math.max(0, up / 0.55))
+    return { offset, colour: mixHex(horizon, zenith, Math.sqrt(x * x * (3 - 2 * x))) }
+  })
 }
