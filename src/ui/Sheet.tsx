@@ -12,7 +12,7 @@ export function Sheet({ title, aside, children, onClose }: { title: string; asid
         <header className="sheet__head">
           <h2>{title}</h2>
           {aside && <span className="muted">{aside}</span>}
-          <button type="button" className="ghost" onClick={close} aria-label={t('sheet.closeX', { title: title.toLowerCase() })}>
+          <button type="button" className="ghost" data-testid="sheet-close" onClick={close} aria-label={t('sheet.closeX', { title: title.toLowerCase() })}>
             {t('sheet.close')}
           </button>
         </header>
@@ -26,7 +26,7 @@ export function Tabs<T extends string>({ value, options, onChange }: { value: T;
   return (
     <div className="tabs" role="tablist">
       {options.map((o) => (
-        <button key={o.id} type="button" role="tab" aria-selected={value === o.id} className={value === o.id ? 'is-active' : ''} onClick={() => onChange(o.id)}>
+        <button key={o.id} type="button" role="tab" data-testid={`tab-${o.id}`} aria-selected={value === o.id} className={value === o.id ? 'is-active' : ''} onClick={() => onChange(o.id)}>
           {o.label}
         </button>
       ))}

@@ -1,0 +1,466 @@
+import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { ingredientOf, LOCATIONS, locationOf } from '../content'
+import { readDevice } from '../game/prefs'
+import { useGame } from '../game/store'
+import { COUNTED, likelySpecies, mainSpecies, type Snapshot, type StepId, rememberOff, sendTutorial, shouldAutoStart, stepNo, suggestRecipe, useTutorial } from '../game/tutorial'
+import { type Key, nm, num, t as tr, tc, useT, xu } from '../i18n'
+import { waitStatus } from '../sim/game'
+import { seatOf, seatWaterTempC } from '../sim/seat'
+import { localHour, weatherFor } from '../sim/world'
+import '../styles/tutorial.css'
+
+/**
+ * Hướng dẫn từng bước (máy trạng thái ở src/game/tutorial.ts): vòng sáng quanh đúng nút cần bấm (tìm theo
+ * data-testid) và một thẻ ngắn nói làm gì, vì sao. Thẻ không chặn game: chỉ các nút trên thẻ nhận chuột/chạm, phần
+ * còn lại để xuyên qua (rê kéo cá, bấm nút chính vẫn được dù thẻ nằm đè). Trình đọc màn hình nghe mỗi bước qua một
+ * vùng aria-live (đặt trong bảng đang mở nếu có, vì bảng là hộp thoại aria-modal). Esc khi không có bảng nào mở:
+ * tắt hướng dẫn.
+ */
+
+const TOUCH = readDevice().coarse
+
+/** Một chỗ để chỉ: nút đầu tiên đang hiện trong danh sách testid; `how` = lời dặn thêm khi phải chỉ nút dự phòng. */
+interface Target {
+  ids: string[]
+  how?: string
+}
+
+interface View {
+  title: string
+  lines: string[]
+  targets: Target[]
+  /** nút trên thẻ */
+  actions: ('next' | 'skip' | 'keep' | 'finish' | 'help')[]
+  /** bước lúc dây dưới nước: tránh che khung phao và nút chính */
+  line?: boolean
+  /** chỗ nên để hở nếu được (chữ người chơi cần đọc cùng lúc) */
+  avoid?: string[]
+}
+
+const goTray = (): Target => ({ ids: ['open-tray'], how: tr('tut.goTray') })
+const tab = (id: 'rig' | 'bait' | 'gear', name: Extract<Key, `tray.tab${string}`>): Target => ({ ids: [`tab-${id}`], how: tr('tut.goTab', { tab: tr(name) }) })
+/** nút xả mồi: tên có thể đổi (xả đáy / xả cột), lấy nút nào đang có */
+const CHUM_IDS = ['chum', 'chum-bottom', 'chum-column', 'chum-menu', 'chum-open']
+
+function useCtx() {
+  const tut = useTutorial((s) => s.t)
+  const session = useGame((s) => s.session)
+  const loc = useGame((s) => s.cfg.location)
+  const player = useGame((s) => s.player)
+  const fightStyle = useGame((s) => s.prefs.fightStyle)
+  const minute = useGame((s) => Math.floor(s.now / 60_000))
+  const phase = useGame((s) => s.game.phase)
+  // nước ở chỗ đang ngồi lúc này (giống khay Chuẩn bị); chưa vào ca thì nước hôm nay ở hồ đầu tiên
+  const t = minute * 60_000
+  const water = session
+    ? seatWaterTempC(seatOf(locationOf(session.locationId), player.seats[session.locationId]), session.weather.waterTempC, localHour(t), session.weather.kind)
+    : weatherFor(t, LOCATIONS[0]!).waterTempC
+  return { tut, session, loc: session ? loc : LOCATIONS[0]!, player, fightStyle, water, phase }
+}
+
+function viewFor(step: StepId, c: ReturnType<typeof useCtx>): View {
+  const { loc, player, water, tut } = c
+  const fish = mainSpecies(loc)
+  const note = tut.note ? tr(`tut.note.${tut.note}`) : null
+  const withNote = (lines: string[]) => (note ? [note, ...lines] : lines)
+  switch (step) {
+    case 'ticket': {
+      const first = LOCATIONS[0]!
+      const tk = first.tickets[0]
+      return {
+        title: tr('tut.ticket.title'),
+        lines: [tr('tut.ticket.why'), tk ? tr('tut.ticket.body', { loc: nm(first), n: tk.hours, price: xu(tk.priceXu) }) : tr('tut.ticket.free', { loc: nm(first) })],
+        targets: [{ ids: tk ? [`ticket-${tk.hours}`] : ['go-free'] }, { ids: [`loc-${first.id}`], how: tr('tut.ticket.pickLoc', { loc: nm(first) }) }],
+        actions: [],
+        avoid: [`loc-${first.id}`, 'loc-blurb'],
+      }
+    }
+    case 'openPrep':
+      return { title: tr('tut.openPrep.title'), lines: [tr('tut.openPrep.body')], targets: [{ ids: ['open-tray'] }], actions: [] }
+    case 'sound':
+      return {
+        title: tr('tut.sound.title'),
+        lines: [tr('tut.sound.body'), tr(fish.layer === 'bottom' ? 'tut.sound.whyBottom' : 'tut.sound.whyMid', { fish: nm(fish) })],
+        targets: [{ ids: ['sound-bottom'] }, tab('rig', 'tray.tabRig'), goTray()],
+        actions: [],
+      }
+    case 'mix': {
+      const tip = suggestRecipe(loc, water, player.stock)
+      if (!tip) return { title: tr('tut.mix.title'), lines: withNote([tr('tut.mix.none')]), targets: [tab('bait', 'tray.tabBait'), goTray()], actions: player.bowl ? ['keep'] : [] }
+      const list = Object.entries(tip.recipe.scoops)
+        .map(([id, n]) => `${num(n)} ${nm(ingredientOf(id))}`)
+        .join(' + ')
+      return {
+        title: tr('tut.mix.title'),
+        lines: withNote([tr('tut.mix.body', { c: num(water, { max: 1 }), recipe: nm(tip.recipe), list }), tr('tut.mix.why', { fish: nm(tip.fish), pct: Math.round(tip.match * 100) }), tr('tut.mix.custom')]),
+        targets: [{ ids: [`recipe-${tip.recipe.id}`] }, tab('bait', 'tray.tabBait'), goTray()],
+        actions: player.bowl && player.bowl.uses > 0 ? ['keep'] : [],
+      }
+    }
+    case 'gear':
+      return { title: tr('tut.gear.title'), lines: [tr('tut.gear.body'), tr('tut.gear.why')], targets: [{ ids: ['tab-gear'] }, goTray()], actions: ['next'] }
+    case 'closePrep':
+      return { title: tr('tut.closePrep.title'), lines: [tr('tut.closePrep.body')], targets: [{ ids: ['sheet-close'] }], actions: [] }
+    case 'chum':
+      return { title: tr('tut.chum.title'), lines: [tr('tut.chum.body'), tr('tut.chum.why')], targets: [{ ids: CHUM_IDS }], actions: ['skip'] }
+    case 'cast': {
+      const again = c.phase === 'result'
+      return {
+        title: tr('tut.cast.title'),
+        lines: withNote([again ? tr('tut.cast.again') : tr(TOUCH ? 'tut.cast.bodyTouch' : 'tut.cast.body'), tr('tut.cast.why')]),
+        targets: [{ ids: ['primary'] }],
+        actions: [],
+        line: true,
+      }
+    }
+    case 'wait':
+      return { title: tr('tut.wait.title'), lines: [tr('tut.wait.body'), tr('tut.wait.why')], targets: [{ ids: ['float-view', 'float-slot'] }], actions: [], line: true }
+    case 'strike': {
+      const bait = player.bowl?.axes ?? null
+      const sp = likelySpecies(loc, bait, water, 1)[0]!
+      return {
+        title: tr('tut.strike.title'),
+        lines: [tr(TOUCH ? 'tut.strike.bodyTouch' : 'tut.strike.body'), tr('tut.strike.tell', { fish: nm(sp), tell: tc(sp, 'floatTell') })],
+        targets: [{ ids: ['float-view', 'float-slot'] }],
+        actions: [],
+        line: true,
+      }
+    }
+    case 'fight': {
+      const how = c.fightStyle === 'drag' ? 'tut.fight.drag' : TOUCH ? 'tut.fight.touch' : 'tut.fight.keys'
+      return { title: tr('tut.fight.title'), lines: [tr(how), tr('tut.fight.why')], targets: [{ ids: ['fight'] }, { ids: ['primary'] }], actions: [], line: true }
+    }
+    case 'land':
+      return { title: tr('tut.land.title'), lines: [tr('tut.land.body')], targets: [{ ids: ['primary'] }], actions: [], line: true }
+    case 'catch':
+      return { title: tr('tut.catch.title'), lines: [tr('tut.catch.body'), tr('tut.catch.why')], targets: [{ ids: ['catch-card'] }, { ids: ['hud-keepnet'] }], actions: ['next'] }
+    case 'handbook':
+      return { title: tr('tut.handbook.title'), lines: [tr('tut.handbook.body')], targets: [{ ids: ['open-handbook'] }], actions: [] }
+    case 'done':
+      return { title: tr('tut.done.title'), lines: [tr('tut.done.body')], targets: [], actions: ['finish', 'help'] }
+  }
+}
+
+/** Phần tử đang hiện của một testid (bỏ qua phần tử ẩn, vd. nằm trong menu đang đóng). */
+function visibleEl(id: string): HTMLElement | null {
+  for (const el of document.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`)) {
+    const r = el.getBoundingClientRect()
+    if (r.width > 0 && r.height > 0 && el.getClientRects().length > 0) return el
+  }
+  return null
+}
+
+function resolve(targets: Target[]): { el: HTMLElement; id: string; how?: string } | null {
+  for (const tg of targets) {
+    for (const id of tg.ids) {
+      const el = visibleEl(id)
+      if (el) return { el, id, how: tg.how }
+    }
+  }
+  return null
+}
+
+interface Box {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+const boxOf = (r: DOMRect): Box => ({ x: r.left, y: r.top, w: r.width, h: r.height })
+const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y))
+
+/**
+ * Chỗ đặt thẻ: thử dưới, trên, trái, phải chỗ được chỉ, rồi sát dưới thanh trên, sát trên thanh hành động; chọn chỗ
+ * che ít nhất những thứ cần nhìn (chỗ được chỉ, nút chính, khung phao lúc đang câu).
+ */
+type Arrow = { side: 'top' | 'bottom' | 'left' | 'right'; at: number }
+interface Pos {
+  x: number
+  y: number
+  w: number
+  arrow?: Arrow
+}
+
+/** Mũi nhọn trên mép thẻ chỉ về phía chỗ được chỉ (thẻ nằm hẳn một phía của chỗ đó thì mới có). */
+function arrowFor(card: Box, target: Box | null): Arrow | undefined {
+  if (!target) return undefined
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
+  const cx = clamp(target.x + target.w / 2 - card.x, 22, card.w - 22)
+  const cy = clamp(target.y + target.h / 2 - card.y, 22, card.h - 22)
+  if (card.y >= target.y + target.h - 2) return { side: 'top', at: cx }
+  if (card.y + card.h <= target.y + 2) return { side: 'bottom', at: cx }
+  if (card.x >= target.x + target.w - 2) return { side: 'left', at: cy }
+  if (card.x + card.w <= target.x + 2) return { side: 'right', at: cy }
+  return undefined
+}
+
+function place(target: Box | null, card: { w: number; h: number }, keep: Box[], vw: number, vh: number): Pos {
+  const m = vw < 600 ? 12 : 16
+  const gap = 12
+  const full = Math.min(360, vw - 2 * m)
+  const clampX = (x: number, w: number) => Math.max(m, Math.min(vw - m - w, x))
+  const clampY = (y: number, h: number) => Math.max(m, Math.min(vh - m - h, y))
+  const hudBottom = Number.parseFloat(getComputedStyle(document.querySelector('[data-testid=app]') ?? document.body).getPropertyValue('--hud-bottom')) || 96
+  const actionTop = document.querySelector('.action')?.getBoundingClientRect().top ?? vh
+  const cands: { x: number; y: number; w: number }[] = []
+  if (target) {
+    const cx = target.x + target.w / 2
+    cands.push({ x: clampX(cx - full / 2, full), y: target.y + target.h + gap, w: full })
+    cands.push({ x: clampX(cx - full / 2, full), y: target.y - gap - card.h, w: full })
+    const leftW = Math.min(360, target.x - gap - m)
+    if (leftW >= 220) cands.push({ x: target.x - gap - leftW, y: clampY(target.y, card.h), w: leftW })
+    const rightW = Math.min(360, vw - m - (target.x + target.w + gap))
+    if (rightW >= 220) cands.push({ x: target.x + target.w + gap, y: clampY(target.y, card.h), w: rightW })
+  }
+  cands.push({ x: clampX(vw / 2 - full / 2, full), y: hudBottom + 8, w: full })
+  cands.push({ x: clampX(vw / 2 - full / 2, full), y: actionTop - gap - card.h, w: full })
+  let best: Pos = cands[0]!
+  let bestScore = Infinity
+  for (const c of cands) {
+    // thẻ hẹp hơn thì cao hơn: ước theo tỉ lệ bề rộng
+    const h = card.h * (card.w / c.w)
+    const out = c.y < m || c.y + h > vh - m ? 1e7 : 0
+    const box = { x: c.x, y: clampY(c.y, h), w: c.w, h }
+    const score = out + keep.reduce((a, k) => a + overlap(box, k), 0)
+    if (score < bestScore) {
+      best = { ...c, y: box.y, arrow: arrowFor(box, target) }
+      bestScore = score
+    }
+  }
+  return best
+}
+
+function reducedMotion() {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+export function Tutorial() {
+  const t = useT()
+  const booted = useGame((s) => s.booted)
+  const shiftOver = useGame((s) => s.shiftOver)
+  const panel = useGame((s) => s.panel)
+  const c = useCtx()
+  const { tut } = c
+  const on = tut.status === 'on' && booted && !shiftOver
+
+  // người mới (chưa có bản lưu, chưa câu được vài con): tự mở sau khi tải xong
+  useEffect(() => {
+    if (!booted) return
+    const st = useTutorial.getState()
+    if (st.stored) return
+    const caught = useGame.getState().handbook.reduce((a, h) => a + h.totalCaught, 0)
+    if (shouldAutoStart(undefined, caught)) sendTutorial({ type: 'start' })
+    else rememberOff()
+  }, [booted])
+
+  // tiến độ đọc từ store: mỗi lần store đổi thì chụp trạng thái; vừa trộn chậu, vừa xả mồi thì báo riêng
+  useEffect(() => {
+    const send = () => {
+      const s = useGame.getState()
+      sendTutorial({ type: 'snap', s: snapOf(s) })
+    }
+    send()
+    const unsub = useGame.subscribe((s, p) => {
+      if (useTutorial.getState().t.status !== 'on') return
+      // lúc tải (bản lưu thay cho người chơi mới) không tính là trộn mồi, xả mồi
+      if (s.player !== p.player && s.booted && p.booted) {
+        if (s.player.bowl && s.player.bowl !== p.player.bowl && s.player.stock !== p.player.stock) sendTutorial({ type: 'mixed' })
+        if (s.player.chum !== p.player.chum) sendTutorial({ type: 'chummed' })
+      }
+      sendTutorial({ type: 'snap', s: snapOf(s) })
+    })
+    // mở lại từ menu: chụp ngay, khỏi đợi store đổi
+    const unsubT = useTutorial.subscribe((s, p) => {
+      if (s.t.status === 'on' && p.t.status !== 'on') send()
+    })
+    return () => {
+      unsub()
+      unsubT()
+    }
+  }, [])
+
+  // Esc khi không có bảng nào mở (Esc trong bảng chỉ đóng bảng như cũ): tắt hướng dẫn
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || useTutorial.getState().t.status !== 'on' || useGame.getState().panel !== null) return
+      if (document.querySelector('details.more[open]')) return
+      quit()
+    }
+    addEventListener('keydown', down, true)
+    return () => removeEventListener('keydown', down, true)
+  }, [])
+
+  if (!on) return null
+  return <Coach key={tut.step} step={tut.step} view={viewFor(tut.step, c)} panelOpen={panel !== null} t={t} />
+}
+
+function quit() {
+  sendTutorial({ type: 'quit' })
+  useGame.getState().toast(tr('tut.quitToast'))
+}
+
+function snapOf(s: ReturnType<typeof useGame.getState>): Snapshot {
+  return {
+    booted: s.booted,
+    inShift: !!s.session,
+    shiftOver: s.shiftOver,
+    panel: s.panel,
+    sounded: s.player.depthCm[s.cfg.location.id] !== undefined,
+    hasBait: !!s.player.bowl && s.player.bowl.uses > 0,
+    phase: s.game.phase,
+    wait: waitStatus(s.game, s.now),
+    result: s.game.result?.kind,
+  }
+}
+
+/** lần đầu hiện thẻ trong lần mở trang này (để chỉ lấy focus khi vừa bắt đầu, không lấy giữa lúc đang câu) */
+let shownOnce = false
+
+function Coach({ step, view, panelOpen, t }: { step: StepId; view: View; panelOpen: boolean; t: ReturnType<typeof useT> }) {
+  const cardRef = useRef<HTMLDivElement>(null)
+  const [collapsed, setCollapsed] = useState(false)
+  const [ring, setRing] = useState<Box | null>(null)
+  const [how, setHow] = useState<string | undefined>()
+  const [targetId, setTargetId] = useState<string | undefined>()
+  const [pos, setPos] = useState<Pos | null>(null)
+  const [sheet, setSheet] = useState<Element | null>(null)
+  const lastEl = useRef<HTMLElement | null>(null)
+  // thẻ vẽ lại theo store (phút, pha, túi đồ); việc đo chỉ chạy lại khi đổi chỗ được chỉ
+  const viewRef = useRef(view)
+  useLayoutEffect(() => {
+    viewRef.current = view
+  })
+  const targetKey = view.targets.map((x) => x.ids.join('|')).join(',')
+
+  // theo dõi chỗ được chỉ (bảng cuộn, khung đổi cỡ, nút hiện ra / mất đi) và đặt lại thẻ
+  useLayoutEffect(() => {
+    const measure = () => {
+      const view = viewRef.current
+      const r = resolve(view.targets)
+      const vw = innerWidth
+      const vh = innerHeight
+      if (r && r.el !== lastEl.current) {
+        lastEl.current = r.el
+        const b = r.el.getBoundingClientRect()
+        if (b.top < 0 || b.bottom > vh) r.el.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' })
+      }
+      const tb = r ? boxOf(r.el.getBoundingClientRect()) : null
+      setRing((old) => (tb && old && Math.abs(old.x - tb.x) + Math.abs(old.y - tb.y) + Math.abs(old.w - tb.w) + Math.abs(old.h - tb.h) < 1 ? old : tb))
+      setHow(r?.how)
+      setTargetId(r?.id)
+      setSheet(document.querySelector('.sheet'))
+      const card = cardRef.current
+      if (!card) return
+      const keep: Box[] = []
+      if (tb) keep.push(tb)
+      for (const id of view.avoid ?? []) {
+        const el = visibleEl(id)
+        if (el) keep.push(boxOf(el.getBoundingClientRect()))
+      }
+      if (!panelOpen) {
+        const primary = visibleEl('primary')
+        if (primary) keep.push(boxOf(primary.getBoundingClientRect()))
+        if (view.line) {
+          const fl = visibleEl('float-view') ?? visibleEl('float-slot')
+          if (fl) keep.push(boxOf(fl.getBoundingClientRect()))
+        }
+      }
+      const next = place(tb, { w: card.offsetWidth, h: card.offsetHeight }, keep, vw, vh)
+      setPos((old) => (old && Math.abs(old.x - next.x) + Math.abs(old.y - next.y) + Math.abs(old.w - next.w) < 2 && old.arrow?.side === next.arrow?.side && Math.abs((old.arrow?.at ?? 0) - (next.arrow?.at ?? 0)) < 2 ? old : next))
+    }
+    measure()
+    const timer = setInterval(measure, 250)
+    addEventListener('resize', measure)
+    addEventListener('scroll', measure, true)
+    return () => {
+      clearInterval(timer)
+      removeEventListener('resize', measure)
+      removeEventListener('scroll', measure, true)
+    }
+  }, [targetKey, panelOpen, collapsed])
+
+  // vừa bắt đầu (tự mở lúc vào game, hoặc mở lại từ menu) và bước cuối: đưa focus vào thẻ
+  useEffect(() => {
+    if (!shownOnce || step === 'done') cardRef.current?.focus({ preventScroll: true })
+    shownOnce = true
+  }, [step])
+
+  const n = stepNo(step)
+  const counted = step !== 'done'
+  const say = `${counted ? `${t('tut.stepOf', { n, total: COUNTED })}. ` : ''}${view.title}. ${[how, ...view.lines].filter(Boolean).join(' ')}`
+  const live = (
+    <p className="sr-only" aria-live="polite" data-testid="coach-say">
+      {say}
+    </p>
+  )
+  const style: CSSProperties = pos ? { left: pos.x, top: pos.y, width: pos.w } : { visibility: 'hidden', left: 0, top: 0 }
+  return (
+    <>
+      {sheet ? createPortal(live, sheet) : live}
+      {ring && !collapsed && <div className="coach-ring" data-testid="coach-ring" aria-hidden="true" style={{ left: ring.x - 5, top: ring.y - 5, width: ring.w + 10, height: ring.h + 10 }} />}
+      {collapsed ? (
+        <button type="button" className="coach-pill" data-testid="coach-expand" onClick={() => setCollapsed(false)}>
+          {t('tut.expand', { n })}
+        </button>
+      ) : (
+        <div ref={cardRef} className={`coach card${view.line ? ' coach--line' : ''}`} role="region" aria-label={t('tut.aria')} tabIndex={-1} data-testid="coach" data-step={step} data-target={targetId ?? ''} style={style}>
+          {pos?.arrow && <span className={`coach__arrow coach__arrow--${pos.arrow.side}`} aria-hidden="true" style={{ [pos.arrow.side === 'top' || pos.arrow.side === 'bottom' ? 'left' : 'top']: pos.arrow.at }} />}
+          <div className="coach__head">
+            {counted && <span className="coach__count small">{t('tut.stepOf', { n, total: COUNTED })}</span>}
+            <button type="button" className="ghost coach__x" aria-label={t('tut.collapse')} title={t('tut.collapse')} onClick={() => setCollapsed(true)}>
+              <span aria-hidden="true">–</span>
+            </button>
+          </div>
+          <strong className="coach__title">{view.title}</strong>
+          {how && <p className="coach__how">{how}</p>}
+          {view.lines.map((l, i) => (
+            <p key={i} className={i === 0 && !how ? 'coach__lead' : 'coach__more'}>
+              {l}
+            </p>
+          ))}
+          <div className="coach__actions">
+            {view.actions.includes('next') && (
+              <button type="button" className="primary" data-testid="coach-next" onClick={() => sendTutorial({ type: 'next' })}>
+                {t('tut.next')}
+              </button>
+            )}
+            {view.actions.includes('finish') && (
+              <button type="button" className="primary" data-testid="coach-next" onClick={() => sendTutorial({ type: 'next' })}>
+                {t('tut.finish')}
+              </button>
+            )}
+            {view.actions.includes('help') && (
+              <button
+                type="button"
+                className="ghost"
+                data-testid="coach-help"
+                onClick={() => {
+                  sendTutorial({ type: 'next' })
+                  useGame.getState().openPanel('help')
+                }}
+              >
+                {t('tut.openHelp')}
+              </button>
+            )}
+            {view.actions.includes('skip') && (
+              <button type="button" className="ghost" data-testid="coach-next" onClick={() => sendTutorial({ type: 'next' })}>
+                {t('tut.skipStep')}
+              </button>
+            )}
+            {view.actions.includes('keep') && (
+              <button type="button" className="ghost" data-testid="coach-keep" onClick={() => sendTutorial({ type: 'next' })}>
+                {t('tut.keepBowl')}
+              </button>
+            )}
+            {step !== 'done' && (
+              <button type="button" className="link coach__quit" data-testid="coach-quit" onClick={quit}>
+                {t('tut.quit')}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  )
+}

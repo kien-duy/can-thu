@@ -14,8 +14,9 @@ import { CrossSection } from './ui/CrossSection'
 import { useGameLoop, useKeyboard } from './ui/controls'
 import { FightPad } from './ui/FightPad'
 import { FloatView } from './ui/FloatView'
-import { IconBook, IconCube, IconExit, IconMap, IconMore, IconOffice, IconOrbit, IconPodium, IconPrep, IconQuest, IconSeat, IconSection, IconShop, IconSliders, IconTrophy, IconUser, IconWide } from './ui/icons'
+import { IconBook, IconCube, IconExit, IconInfo, IconMap, IconMore, IconOffice, IconOrbit, IconPodium, IconPrep, IconQuest, IconSeat, IconSection, IconShop, IconSliders, IconTrophy, IconUser, IconWide } from './ui/icons'
 import { Handbook } from './ui/Handbook'
+import { HowToPlay } from './ui/HowToPlay'
 import { ActionBar, NotifyPrompt, StatusCard, Toasts, UpdateToast, useSoundTip } from './ui/Hud'
 import { LakeMap } from './ui/LakeMap'
 import { LeaderboardPanel } from './ui/Leaderboard'
@@ -25,6 +26,7 @@ import { SettingsPanel } from './ui/SettingsPanel'
 import { ShiftPicker, ShiftSummary } from './ui/Shift'
 import { Shop } from './ui/Shop'
 import { Tray } from './ui/Tray'
+import { Tutorial } from './ui/Tutorial'
 
 const Scene3D = lazy(() => import('./ui/Scene3D').then((m) => ({ default: m.Scene3D })))
 
@@ -220,6 +222,10 @@ export function App() {
                 <span>{t('app.leaderboard')}</span>
               </button>
               <hr className="ico-sep" />
+              <button type="button" className="ghost" data-testid="open-help" onClick={() => open('help')}>
+                <IconInfo />
+                <span>{t('help.open')}</span>
+              </button>
               <button type="button" className="ghost" data-testid="open-settings" onClick={() => open('settings')}>
                 <IconSliders />
                 <span>{t('app.settings')}</span>
@@ -239,7 +245,7 @@ export function App() {
           </details>
         </nav>
       </header>
-      <div className={`float-slot float-slot--${view}`}>
+      <div className={`float-slot float-slot--${view}`} data-testid="float-slot">
         <FloatView size={view === 'office' ? 'full' : 'inset'} />
       </div>
       {scene3d && camMode === 'orbit' && (
@@ -263,6 +269,8 @@ export function App() {
       {panel === 'settings' && <SettingsPanel />}
       {panel === 'map' && inShift && <LakeMap />}
       {panel === 'leaderboard' && <LeaderboardPanel />}
+      {panel === 'help' && <HowToPlay />}
+      <Tutorial />
     </div>
   )
 }
