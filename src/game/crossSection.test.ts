@@ -60,6 +60,15 @@ describe('bóng cá cắn câu theo kế hoạch cắn', () => {
     expect(take.x).toBeCloseTo(bait.x, 5)
   })
 
+  it('ngậm mồi kéo bóng cá theo hướng phao báo: chìm thì xuống, nổi (cả nổi chậm của mè) thì lên', () => {
+    const p = planWithRounds(1)
+    const at = p.rounds[0]!.strikeOpen + 300
+    const dy = (kind: SpeciesBitePlan['signal']['kind']) => biteShadow({ ...p, signal: { ...p.signal, kind } }, at, bait, l.k)!.y - bait.y
+    expect(dy('sink')).toBeGreaterThan(0)
+    expect(dy('rise')).toBeLessThan(0)
+    expect(dy('slow_rise')).toBeLessThan(0)
+  })
+
   it('mỗi nhịp phao giật là một lần đớp: giữa nhịp mõm chạm mồi, ngoài nhịp thì lùi ra', () => {
     const p = planWithRounds(1)
     const r0 = p.rounds[0]!
