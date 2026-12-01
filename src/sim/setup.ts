@@ -1,7 +1,7 @@
 /**
  * Đồ nghề, mồi, cân phao và điều kiện nước ảnh hưởng tới việc cá cắn. Toàn hàm thuần.
  *
- *   trọng số loài = trọng số ở hồ × giờ ăn × hợp mồi × hợp nhiệt độ × hợp tầng nước × ngại dây × cỡ lưỡi
+ *   trọng số loài = trọng số ở hồ × giờ ăn × hợp mồi (khẩu vị đổi theo nhiệt độ nước) × hợp nhiệt độ × hợp tầng nước × ngại dây × cỡ lưỡi
  *   thời gian chờ = cơ bản ÷ độ hấp dẫn tổng (có trần, có sàn)
  *   độ to của phao = cân phao × loại phao × độ sâu có đúng không
  */
@@ -70,10 +70,27 @@ export function mixAxes(scoops: Record<string, number>): Axes {
   }
 }
 
-/** Mồi hợp khẩu vị loài tới đâu: 0 (lạc đề) .. 1 (đúng ý). */
-export function baitMatch(s: Species, bait: Axes): number {
+/** Nước lệch khỏi mức trung tính tới đâu: −1 (mát hết cỡ) .. 0 .. 1 (ấm hết cỡ). */
+export function warmth(waterTempC: number, rule = BAIT.tempShift): number {
+  return Math.max(-1, Math.min(1, (waterTempC - rule.neutralC) / rule.fullAtC))
+}
+
+/**
+ * Khẩu vị loài ở nhiệt độ nước này: `prefs` gốc (ở mức trung tính) lệch theo luật chung `tempShift`
+ * nhân độ nhạy của loài. Nước ấm: tanh, chua, tơi hơn; nước mát: ngọt, mịn hơn.
+ */
+export function effectivePrefs(s: Species, waterTempC: number, rule = BAIT.tempShift): Axes {
+  const k = warmth(waterTempC, rule) * s.tempSensitivity
+  const out = { ...s.prefs }
+  for (const a of AXES) out[a] = Math.max(0, Math.min(1, s.prefs[a] + k * rule.warm[a]))
+  return out
+}
+
+/** Mồi hợp khẩu vị loài tới đâu ở nhiệt độ nước này: 0 (lạc đề) .. 1 (đúng ý). */
+export function baitMatch(s: Species, bait: Axes, waterTempC: number): number {
+  const prefs = effectivePrefs(s, waterTempC)
   let d = 0
-  for (const a of AXES) d += Math.abs(s.prefs[a] - bait[a])
+  for (const a of AXES) d += Math.abs(prefs[a] - bait[a])
   return Math.max(0, 1 - d / AXES.length / 0.6)
 }
 
@@ -112,7 +129,7 @@ export function hookFactor(s: Species, hook?: Hook): number {
 }
 
 export function speciesWeight(s: Species, base: number, hourF: number, loc: Location, setup: Setup): number {
-  const bait = setup.bait ? 0.3 + 1.7 * baitMatch(s, setup.bait) ** 2 : 0.15
+  const bait = setup.bait ? 0.3 + 1.7 * baitMatch(s, setup.bait, setup.waterTempC) ** 2 : 0.15
   return base * hourF * bait * tempFactor(s, setup.waterTempC) * layerFactor(s, baitOffsetCm(loc, setup)) * shyFactor(s, setup.line) * hookFactor(s, setup.hook)
 }
 

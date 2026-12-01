@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { BAIT, floatOf, GEAR, LOCATIONS, lineOf, rigOf, rodOf, SPECIES, speciesOf } from '../content'
+import { AXES, type Axes, BAIT, floatOf, GEAR, LOCATIONS, lineOf, locationOf, rigOf, rodOf, SPECIES, type Species, speciesOf } from '../content'
 import { planSpeciesBite } from './bite'
 import { advanceFight, initFight, outcomeOf } from './fight'
 import { createRng } from './rng'
-import { baitMatch, mixAxes, type Setup, signalScale, tempFactor } from './setup'
+import { baitMatch, effectivePrefs, mixAxes, type Setup, signalScale, tempFactor, warmth } from './setup'
 
 const loc = LOCATIONS[0]!
+const NEUTRAL = BAIT.tempShift.neutralC
 const recipe = (id: string) => mixAxes(BAIT.recipes.find((r) => r.id === id)!.scoops)
 
 function setup(over: Partial<Setup> = {}): Setup {
@@ -41,8 +42,8 @@ describe('mồi', () => {
     for (const r of BAIT.recipes) {
       const axes = mixAxes(r.scoops)
       for (const target of r.for) {
-        const mine = baitMatch(speciesOf(target), axes)
-        const others = SPECIES.filter((s) => !r.for.includes(s.id)).map((s) => baitMatch(s, axes))
+        const mine = baitMatch(speciesOf(target), axes, NEUTRAL)
+        const others = SPECIES.filter((s) => !r.for.includes(s.id)).map((s) => baitMatch(s, axes, NEUTRAL))
         expect(mine, `${r.id} → ${target}`).toBeGreaterThan(Math.min(...others))
         expect(mine, `${r.id} → ${target}`).toBeGreaterThan(0.6)
       }
@@ -98,5 +99,110 @@ describe('nước, dây, cần', () => {
   })
   it('đồ khởi đầu có trong danh sách', () => {
     expect(GEAR.rods[0]!.priceXu).toBe(0)
+  })
+})
+
+describe('khẩu vị đổi theo nhiệt độ nước', () => {
+  const ro = speciesOf('ro_phi_den')
+  const { neutralC, fullAtC, warm } = BAIT.tempShift
+
+  it('ở mức trung tính khẩu vị đúng như prefs gốc', () => {
+    expect(effectivePrefs(ro, neutralC)).toEqual(ro.prefs)
+    expect(warmth(neutralC)).toBe(0)
+  })
+  it('nước ấm: tanh, chua, tơi hơn, bớt ngọt; nước mát ngược lại; lệch quá fullAtC thì không lệch thêm', () => {
+    const hot = effectivePrefs(ro, neutralC + fullAtC)
+    const cool = effectivePrefs(ro, neutralC - fullAtC)
+    for (const a of AXES) {
+      expect(hot[a], a).toBeCloseTo(Math.min(1, Math.max(0, ro.prefs[a] + warm[a])))
+      expect(cool[a], a).toBeCloseTo(Math.min(1, Math.max(0, ro.prefs[a] - warm[a])))
+    }
+    expect(hot.fishy).toBeGreaterThan(ro.prefs.fishy)
+    expect(hot.sour).toBeGreaterThan(ro.prefs.sour)
+    expect(cool.sweet).toBeGreaterThan(ro.prefs.sweet)
+    expect(cool.loose).toBeLessThan(ro.prefs.loose)
+    expect(effectivePrefs(ro, neutralC + 3 * fullAtC)).toEqual(hot)
+    // nửa đường thì lệch nửa
+    expect(effectivePrefs(ro, neutralC + fullAtC / 2).fishy).toBeCloseTo(ro.prefs.fishy + warm.fishy / 2)
+  })
+  it('kẹp trong 0..1 và nhân theo độ nhạy của loài', () => {
+    for (const s of SPECIES)
+      for (const T of [10, 20, 26, 32, 40]) {
+        const p = effectivePrefs(s, T)
+        for (const a of AXES) {
+          expect(p[a]).toBeGreaterThanOrEqual(0)
+          expect(p[a]).toBeLessThanOrEqual(1)
+        }
+      }
+    expect(effectivePrefs({ ...ro, tempSensitivity: 0 }, 33)).toEqual(ro.prefs)
+    const half = effectivePrefs({ ...ro, tempSensitivity: 0.5 }, neutralC + fullAtC)
+    expect(half.sweet).toBeCloseTo(ro.prefs.sweet + warm.sweet / 2)
+    // mè (ăn lọc) và cá dữ ít đổi khẩu vị hơn rô phi
+    expect(speciesOf('lang').tempSensitivity).toBeLessThan(ro.tempSensitivity)
+  })
+  it('baitMatch dùng khẩu vị đã đổi theo nhiệt độ', () => {
+    const exact = effectivePrefs(ro, 31)
+    expect(baitMatch(ro, exact, 31)).toBeCloseTo(1)
+    expect(baitMatch(ro, exact, 21)).toBeLessThan(0.75)
+  })
+})
+
+/**
+ * Số cá mỗi giờ (ước tính, tất định): thời gian chờ trung bình từ planSpeciesBite + 40 s mỗi con cho rỉa, kéo, móc mồi.
+ * Ổ mồi đậm 0,5, đồ nghề khởi đầu, đã dò đáy, giờ 6–16 h.
+ */
+const HANDLE_S = 40
+function perHour(locId: string, bait: Axes, waterTempC: number, species: readonly Species[] = SPECIES, n = 300) {
+  const l = locationOf(locId)
+  const rng = createRng(7)
+  const s = setup({ bait, depthCm: l.bottomDepthCm, waterTempC, chum: 0.5 })
+  const hours = [6, 8, 10, 12, 14, 16]
+  let waitS = 0
+  const count: Record<string, number> = {}
+  for (const hour of hours)
+    for (let i = 0; i < n; i++) {
+      const p = planSpeciesBite(rng, l, species, { castAt: 0, settledAt: 0, hour, setup: s })
+      waitS += p.nibbleStart / 1000
+      count[p.speciesId] = (count[p.speciesId] ?? 0) + 1
+    }
+  const casts = n * hours.length
+  const all = 3600 / (waitS / casts + HANDLE_S)
+  return { all, of: (id: string) => (all * (count[id] ?? 0)) / casts }
+}
+
+describe('cân bằng khẩu vị theo nhiệt độ', () => {
+  // bài cho rô phi ngày nóng (tanh, chua) và ngày mát (thêm sữa ngô, kéo sợi cho mịn)
+  const warmMix = mixAxes({ bot_tom: 3, tinh_chua: 1, bot_keo: 1, bot_ra: 1, ngo_u_chua: 1 })
+  const coolMix = mixAxes({ bot_tom: 3, bot_sua_ngo: 1, bot_keo: 3, bot_ra: 1, ngo_u_chua: 2 })
+
+  it('Hồ Đồng Xanh: trộn đúng bài theo nhiệt độ câu được rô phi gấp ít nhất 1,5 lần bài sai', () => {
+    const hot = 31
+    const cool = 21
+    const rHot = perHour('ho_dong_xanh', warmMix, hot).of('ro_phi_den') / perHour('ho_dong_xanh', coolMix, hot).of('ro_phi_den')
+    const rCool = perHour('ho_dong_xanh', coolMix, cool).of('ro_phi_den') / perHour('ho_dong_xanh', warmMix, cool).of('ro_phi_den')
+    expect(rHot).toBeGreaterThan(1.5)
+    expect(rCool).toBeGreaterThan(1.5)
+    // trước khi có luật này hai bài gần như ngang nhau
+    const flat = SPECIES.map((s) => ({ ...s, tempSensitivity: 0 }))
+    const flatHot = perHour('ho_dong_xanh', warmMix, hot, flat).of('ro_phi_den') / perHour('ho_dong_xanh', coolMix, hot, flat).of('ro_phi_den')
+    expect(flatHot).toBeLessThan(1.25)
+  })
+
+  it('bài gợi ý cho loài chính: trung bình số cá mỗi giờ qua 20–32 °C lệch không quá 10 % so với khi khẩu vị cố định', () => {
+    const flat = SPECIES.map((s) => ({ ...s, tempSensitivity: 0 }))
+    const temps = [20, 22, 24, 26, 28, 30, 32]
+    const cases = [
+      ['ho_dong_xanh', 'ro_phi'],
+      ['ho_dong_xanh', 'chep_thom'],
+      ['ben_song_lang', 'cam_thom'],
+      ['ho_nui_may', 'tram_chua'],
+      ['ho_nui_may', 'me_trang_toi'],
+    ] as const
+    for (const [l, r] of cases) {
+      const avg = (sp: readonly Species[]) => temps.reduce((a, T) => a + perHour(l, recipe(r), T, sp).all, 0) / temps.length
+      const ratio = avg(SPECIES) / avg(flat)
+      expect(ratio, `${l} / ${r}`).toBeGreaterThan(0.9)
+      expect(ratio, `${l} / ${r}`).toBeLessThan(1.1)
+    }
   })
 })

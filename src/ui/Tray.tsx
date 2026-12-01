@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { AXES, BAIT, floatOf, GEAR, hookOf, ingredientOf, lineOf, rodOf, speciesOf } from '../content'
+import { AXES, BAIT, floatOf, GEAR, hookOf, ingredientOf, lineOf, locationOf, rodOf, speciesOf } from '../content'
 import { bowlLabel, CUSTOM_BOWL_VI } from '../game/labels'
 import * as P from '../game/player'
 import { useGame } from '../game/store'
 import { nm, num, tc, useT } from '../i18n'
+import { seatOf, seatWaterTempC } from '../sim/seat'
 import { baitMatch, baitOffsetCm, mixAxes, signalScale, UNSOUNDED_SHORT_CM } from '../sim/setup'
+import { localHour } from '../sim/world'
 import { GearArt, GearStats, RigArt, RigStats } from './gearView'
 import { BowlArt, IngredientArt, IngredientGlyph } from './icons'
 import { Chip, InfoNote, ItemRow } from './ItemRow'
@@ -127,9 +129,13 @@ function BaitTab() {
   const total = Object.values(scoops).reduce((a, b) => a + b, 0)
   const preview = total > 0 ? mixAxes(scoops) : null
   const loc = useGame((s) => s.cfg.location)
+  // nước ở chỗ đang ngồi lúc này, giống lúc quăng: khẩu vị cá đổi theo nhiệt độ nước
+  const water = useGame((s) =>
+    s.session ? seatWaterTempC(seatOf(locationOf(s.session.locationId), s.player.seats[s.session.locationId]), s.session.weather.waterTempC, localHour(s.now), s.session.weather.kind) : 27,
+  )
   const best = preview
     ? loc.species
-        .map((x) => ({ s: speciesOf(x.id), m: baitMatch(speciesOf(x.id), preview) }))
+        .map((x) => ({ s: speciesOf(x.id), m: baitMatch(speciesOf(x.id), preview, water) }))
         .sort((a, b) => b.m - a.m)
         .slice(0, 3)
     : []
@@ -211,7 +217,7 @@ function BaitTab() {
       {preview && (
         <>
           <Axes axes={preview} />
-          <p className="muted">{t('bait.best', { list: best.map((b) => `${nm(b.s)} (${Math.round(b.m * 100)}%)`).join(', ') })}</p>
+          <p className="muted">{t('bait.best', { c: num(water, { max: 1 }), list: best.map((b) => `${nm(b.s)} (${Math.round(b.m * 100)}%)`).join(', ') })}</p>
         </>
       )}
       <button type="button" className="primary" disabled={total < 3} onClick={() => mix(scoops, CUSTOM_BOWL_VI)}>
