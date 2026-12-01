@@ -49,7 +49,7 @@ test('xả đáy tốn 3 lần móc; nhiệm vụ đếm cá', async ({ page }) 
   await page.keyboard.press('KeyE')
   await page.getByTestId('open-quests').click()
   await expect(page.getByRole('dialog', { name: 'Nhiệm vụ' })).toBeVisible()
-  await expect(page.getByRole('dialog', { name: 'Nhiệm vụ' }).locator('li')).toHaveCount(3)
+  await expect(page.getByRole('dialog', { name: 'Nhiệm vụ' }).locator('li')).toHaveCount(4)
 })
 
 test('kho nhịp phao: giật đúng lúc phao báo ăn thật thì "Dính"', async ({ page }) => {

@@ -199,6 +199,8 @@ test('điện thoại 375×812: thông báo không che thẻ trạng thái; bả
 
   // Nhiệm vụ cũng dẫn sang Thành tích
   await page.getByTestId('open-quests').tap()
+  // thẻ bài mồi cao hơn thẻ thường: chân bảng có thể nằm dưới, bảng trượt tự cuộn
+  await page.getByTestId('quests-to-achievements').scrollIntoViewIfNeeded()
   await expectFits(page, ['[data-testid=quests-to-achievements]'])
   await page.getByTestId('quests-to-achievements').tap()
   await expect(page.getByRole('dialog', { name: 'Thành tích' })).toBeVisible()

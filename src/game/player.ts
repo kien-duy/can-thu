@@ -12,7 +12,7 @@ import { mixAxes, type Setup } from '../sim/setup'
 import { addChum, chumLevelsAt, ChumSpotSchema, chumSpotLevel, chumUses } from './chum'
 import { LOW_DURABILITY, repairCost as repairCostOf, wearDown } from '../sim/wear'
 import { kgShort, nm, t as tr } from '../i18n'
-import { type Quest, type QuestState, rollover } from './quests'
+import { matchRecipe, type Quest, type QuestState, rollover } from './quests'
 
 /**
  * Phiên bản cấu trúc bản lưu (trường `schema` trong blob). 1 = trước thành tích (không có trường này);
@@ -72,7 +72,8 @@ export const PlayerStateSchema = z.object({
   /** độ sâu phao đã đặt theo từng địa điểm (cm); chưa có = chưa dò đáy */
   depthCm: z.record(z.string(), z.number()),
   stock: z.record(z.string(), z.number().int().nonnegative()),
-  bowl: z.object({ axes: AxesZ, uses: z.number().int().nonnegative(), label: z.string() }).nullable(),
+  /** recipe: id bài (bait.json) khi chậu trộn đúng bài, xem matchRecipe trong game/quests.ts; bản lưu cũ chưa có */
+  bowl: z.object({ axes: AxesZ, uses: z.number().int().nonnegative(), label: z.string(), recipe: z.string().optional() }).nullable(),
   notifyAsked: z.boolean(),
   /** đã gợi ý mua lưỡi to sau lần tuột lưỡi đầu tiên (bản lưu cũ chưa có thì coi như chưa) */
   hookTipShown: z.boolean().default(false),
@@ -110,7 +111,7 @@ export function newPlayer(): PlayerState {
     depthCm: {},
     stock: { ...BAIT.starterStock },
     // chậu mồi rô phi trộn sẵn: người mới vào là câu được ngay
-    bowl: { axes: mixAxes(first.scoops), uses: BAIT.usesPerBowl, label: first.nameVi },
+    bowl: { axes: mixAxes(first.scoops), uses: BAIT.usesPerBowl, label: first.nameVi, recipe: first.id },
     notifyAsked: false,
     hookTipShown: false,
     chum: {},
@@ -325,7 +326,8 @@ export function mixBowl(p: PlayerState, scoops: Record<string, number>, label: s
   }
   const stock = { ...p.stock }
   for (const [id, n] of Object.entries(scoops)) if (n > 0) stock[id] = (stock[id] ?? 0) - n
-  return ok({ ...p, stock, bowl: { axes: mixAxes(scoops), uses: BAIT.usesPerBowl, label } })
+  const recipe = matchRecipe(scoops)?.id
+  return ok({ ...p, stock, bowl: { axes: mixAxes(scoops), uses: BAIT.usesPerBowl, label, ...(recipe ? { recipe } : {}) } })
 }
 
 /** Mỗi lần quăng móc một viên mồi. Hết chậu thì lưỡi không mồi. */
