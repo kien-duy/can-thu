@@ -122,13 +122,16 @@ describe('không sửa: cần mòn hết thì gãy, rơi về cành tre, không 
     expect(n![0]).toBeLessThanOrEqual(170)
     expect(lazy.log.lowWarnings).toBeGreaterThanOrEqual(1)
   })
-  it('sau đó dùng cành tre: gãy sau vài con (3–10 trận), được bẻ cành mới miễn phí', () => {
+  it('sau đó dùng cành tre: gãy sau vài con (trung bình 4–8 trận, con to thì 2), được bẻ cành mới miễn phí', () => {
     const twig = lazy.log.wornAfter[FREE] ?? []
     expect(twig.length).toBeGreaterThanOrEqual(2)
     for (const n of twig) {
-      expect(n).toBeGreaterThanOrEqual(3)
+      expect(n).toBeGreaterThanOrEqual(2)
       expect(n).toBeLessThanOrEqual(10)
     }
+    const avg = twig.reduce((a, b) => a + b, 0) / twig.length
+    expect(avg).toBeGreaterThanOrEqual(4)
+    expect(avg).toBeLessThanOrEqual(8)
     expect(lazy.p.owned.rods).toEqual([FREE])
     expect(lazy.p.equipped.rod).toBe(FREE)
   })

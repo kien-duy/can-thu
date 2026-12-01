@@ -43,7 +43,7 @@ test('dây khoẻ hơn cần: Đồ nghề cảnh báo; ghì quá tải thì gã
     const { player } = store.getState()
     return { owned: player.owned.rods, equipped: player.equipped.rod }
   })
-  expect(rods).toEqual({ owned: ['can_tre_36'], equipped: 'can_tre_36' })
+  expect(rods).toEqual({ owned: ['can_tre_36', 'canh_tre'], equipped: 'can_tre_36' })
 })
 
 test('cửa hàng: người mới cần tre, dây 1.5 có cảnh báo cần gãy trước thẻo; dây đang có thì không', async ({ page }) => {
