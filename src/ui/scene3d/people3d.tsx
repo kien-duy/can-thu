@@ -20,7 +20,7 @@ import { type Quality, useGame } from '../../game/store'
 import { useModel } from './kit'
 import { NEAR_BANK_Y, type Theme } from './layout'
 import { CHARACTER_MODELS } from './models'
-import { type CharacterLook, npcLook, NPC_SCALE, NPC_WALK_SPEED, PLAYER_SCALE, PLAYER_SPOT, PLAYER_YAW, playerLook, type Spot, walkAlong } from './people'
+import { type CharacterLook, npcLook, NPC_SCALE, npcScaleAt, NPC_WALK_SPEED, PLAYER_SCALE, PLAYER_SPOT, PLAYER_YAW, playerLook, type Spot, walkAlong } from './people'
 import { lakeSurfaceAt } from './terrain'
 import { walkPath } from './walkways'
 import { CharacterRig, geometries, LINE_MATERIAL, material, type Mode, VICTORY_MS } from './rig'
@@ -109,7 +109,7 @@ function NpcRig({ gltf, look, target, wins, theme, quality }: { gltf: GLTF; look
       parts.rod.dispose()
     }
   }, [parts])
-  const walk = useRef<{ pos: [number, number]; y: number; goal: Spot | null; path: Spot[] }>({ pos: [0, 0], y: 0, goal: null, path: [] })
+  const walk = useRef<{ pos: [number, number]; y: number; goal: Spot | null; path: Spot[]; scale: number }>({ pos: [0, 0], y: 0, goal: null, path: [], scale: 0 })
   useFrame((_, delta) => {
     const { rig, rod } = parts
     const root = rig.root
@@ -141,6 +141,14 @@ function NpcRig({ gltf, look, target, wins, theme, quality }: { gltf: GLTF; look
     const arrived = !w.path.length
     root.visible = !arrived || target.seated
     if (!root.visible) return
+    // cỡ theo khoảng cách tới người chơi (npcScaleAt): gần thì cỡ thật, xa thì to hơn cho dễ thấy. Ngồi ghế quán thì
+    // cỡ của quán (NPC_SCALE). Trượt dần về cỡ đích (lần đầu đặt thẳng) nên đổi chỗ, tới quán không giật hình.
+    root.parent?.updateWorldMatrix(true, false)
+    const at = tmpV.copy(root.position)
+    if (root.parent) at.applyMatrix4(root.parent.matrixWorld)
+    const goal = arrived && target.atStall ? NPC_SCALE : npcScaleAt(Math.hypot(at.x - PLAYER_AT.x, at.z - PLAYER_AT.z))
+    w.scale = w.scale ? w.scale + (goal - w.scale) * Math.min(1, delta * 3) : goal
+    root.scale.setScalar(w.scale / NPC_SCALE)
     // ngồi câu nhìn ra mặt hồ (về phía người chơi); ở quán thì quay vào bàn
     if (arrived) root.rotation.y = target.ry ?? 0
     const stall = arrived && !!target.atStall
@@ -231,7 +239,9 @@ function PlayerRig({ gltf, rodRoot, theme, quality }: { gltf: GLTF; rodRoot: Ref
     // điểm trên trục cần cách vai đúng một sải tay (lấy điểm xa gốc hơn); với không tới thì lấy điểm gần vai nhất
     const half = aim.d.dot(aim.t.copy(aim.b).sub(aim.s))
     const disc = half * half - (aim.t.lengthSq() - len * len)
-    const t = THREE.MathUtils.clamp(disc >= 0 ? -half + Math.sqrt(disc) : -half, 0.3, 1.6)
+    // quãng nắm được trên cần (Scene3D RodAndLine ghi vào userData.grip): cần dài thì nắm trên thân, cành tre thì nắm gốc
+    const [gripMin, gripMax] = (rod.userData.grip as readonly [number, number] | undefined) ?? [0.3, 1.6]
+    const t = THREE.MathUtils.clamp(disc >= 0 ? -half + Math.sqrt(disc) : -half, gripMin, gripMax)
     aim.t.copy(aim.b).addScaledVector(aim.d, t)
     const from = aim.f.sub(aim.s).normalize()
     const to = aim.t.sub(aim.s).normalize()

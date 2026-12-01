@@ -102,10 +102,26 @@ export const sceneColour = (hex: string, theme: Theme) => mixHex(hex, SCENE_TONE
 
 // ---------------------------------------------------------------- cỡ người, ghế, chỗ người chơi
 
-/** Model cao ~3,1 đơn vị (đầu to kiểu chibi). Hàng xóm ở bờ xa ~30 m nên phóng lên cỡ người cao 2 m cho dễ thấy, như hình khối cũ. */
+/**
+ * Model cao ~3,1 đơn vị (đầu to kiểu chibi). Hàng xóm ở bờ xa ~30 m phóng lên cỡ người cao 2 m cho dễ thấy, như hình
+ * khối cũ; ở gần thì về cỡ thật như người chơi (npcScaleAt). Ghế, quán nước dựng theo cỡ lớn nhất này.
+ */
 export const NPC_SCALE = 0.645
 /** Người chơi ở gần (góc rộng): cỡ thật hơn, thấp để tay với tới cần đang cắm ở bờ. */
 export const PLAYER_SCALE = 0.45
+/** Hàng xóm cách người chơi từ chừng này trở vào thì cỡ thật (PLAYER_SCALE), từ NPC_FAR_M trở ra thì NPC_SCALE (m). */
+export const NPC_NEAR_M = 12
+export const NPC_FAR_M = 30
+
+/**
+ * Cỡ hàng xóm theo khoảng cách tới người chơi (m): ở gần (≤ NPC_NEAR_M, vd. ngồi cạnh dọc bờ, hay camera xoay đi
+ * ngang qua) cỡ thật như người chơi, xa dần thì to dần cho dễ thấy, từ NPC_FAR_M trở ra là NPC_SCALE. Đổi mượt
+ * (smoothstep) nên người đi dọc bờ không đổi cỡ đột ngột.
+ */
+export function npcScaleAt(distM: number): number {
+  const u = Math.min(1, Math.max(0, (distM - NPC_NEAR_M) / (NPC_FAR_M - NPC_NEAR_M)))
+  return PLAYER_SCALE + (NPC_SCALE - PLAYER_SCALE) * u * u * (3 - 2 * u)
+}
 /** Trong tư thế ngồi (khung cuối SitDown), hông ở cao 0,569 và lùi 0,42 đơn vị so với gót chân: ghế đặt dưới hông. */
 export const SIT_HIP = { y: 0.569, z: -0.42 } as const
 

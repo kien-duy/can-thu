@@ -16,6 +16,7 @@ import {
   orbitPosition,
   seesAngler,
   settled,
+  wideView,
   wrapAngle,
   zoomOrbit,
 } from './camera'
@@ -124,5 +125,11 @@ describe('camera xoay quanh người câu', () => {
   it('chỉ xoay được ngoài lúc quăng và trận kéo', () => {
     for (const p of ['ready', 'sinking', 'waiting', 'result']) expect(orbitAllowed(p)).toBe(true)
     for (const p of ['charging', 'fighting', 'landable']) expect(orbitAllowed(p)).toBe(false)
+  })
+
+  it('góc rộng: trận kéo về góc ngồi câu, hết trận quay lại góc rộng', () => {
+    for (const p of ['ready', 'charging', 'sinking', 'waiting', 'result']) expect(wideView(true, p)).toBe(true)
+    for (const p of ['fighting', 'landable']) expect(wideView(true, p)).toBe(false)
+    for (const p of ['ready', 'waiting', 'fighting', 'result']) expect(wideView(false, p)).toBe(false)
   })
 })
