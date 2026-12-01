@@ -111,8 +111,6 @@ interface Store {
    * gọi lại cùng bài vẫn chọn lại. null = mở tab Mồi mà không chọn bài nào (id bài lạ).
    */
   trayRecipe?: { id: number; pick: TrayRecipe | null }
-  /** Thẻ mở sẵn khi vào bảng Tài khoản (màn chọn vé mở thẳng thẻ Đăng nhập). */
-  accountTab: 'register' | 'login'
   /**
    * Bài mồi vừa được yêu cầu trộn (nút "Trộn bài này" ở bảng Nhiệm vụ), cho khay Chuẩn bị đọc: mở tab Mồi và
    * làm nổi bài này. `at` đổi mỗi lần bấm để bấm lại cùng bài vẫn nhận ra. Khay đọc xong thì gọi clearRecipeRequest.
@@ -200,7 +198,6 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
   handbook: [],
   journal: [],
   panel: null,
-  accountTab: 'register',
   notifyPrompt: false,
   toasts: [],
   alerts: new Alerts(() => nm(useGame.getState().cfg.location)),

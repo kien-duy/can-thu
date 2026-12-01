@@ -10,6 +10,12 @@ import { app, fightUntilLandable, strikeOnWindow } from './helpers'
 // người mới thật: không có bản lưu hướng dẫn (config tắt hướng dẫn cho mọi test khác)
 test.use({ storageState: { cookies: [], origins: [] } })
 
+// Bài gợi ý đổi theo nhiệt độ nước, mà nước đổi theo giờ thật: chạy sau nửa đêm thì gợi ý "Mồi tạp" thay vì "Rô phi".
+// Ghim giờ trang về 10:00 để lời hướng dẫn (bài mồi, loài hợp) không phụ thuộc lúc chạy test.
+test.beforeEach(async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 11, 1, 10, 0) })
+})
+
 const coach = (page: Page) => page.getByTestId('coach')
 
 /** Làm theo thẻ cho tới bước `until`. Trả về danh sách bước đã đi qua. */
