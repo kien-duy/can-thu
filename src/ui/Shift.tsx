@@ -27,6 +27,9 @@ export function ShiftPicker() {
       <section className="dialog dialog--wide" aria-label={t('pick.aria')}>
         <div className="dialog__head">
           <h2>{t('pick.title')}</h2>
+          <button type="button" className="link" data-testid="picker-help" onClick={() => useGame.getState().openPanel('help')}>
+            {t('help.open')}
+          </button>
           <LangSwitch compact />
         </div>
         <p className="muted">

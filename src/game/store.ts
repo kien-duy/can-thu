@@ -47,7 +47,7 @@ function initialPrefs(): Prefs {
 }
 
 export type ViewMode = '3d' | 'office'
-export type Panel = 'handbook' | 'tray' | 'shop' | 'account' | 'quests' | 'achievements' | 'settings' | 'map' | 'leaderboard' | null
+export type Panel = 'handbook' | 'tray' | 'shop' | 'account' | 'quests' | 'achievements' | 'settings' | 'map' | 'leaderboard' | 'help' | null
 export type { FightStyle, Prefs, Quality, SceneKind } from './prefs'
 
 /** Một lời của hàng xóm (hoặc chủ quán) trong bong bóng thoại. Không đọc qua vùng aria-live. */

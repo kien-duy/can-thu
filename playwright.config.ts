@@ -16,6 +16,12 @@ export default defineConfig({
     trace: 'retain-on-failure',
     locale: 'vi-VN',
     timezoneId: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    // tắt hướng dẫn từng bước (người mới mở game là tự hiện), để các test cũ không vướng thẻ hướng dẫn. Áp cho cả
+    // browser.newContext() trong test. tests/e2e/tutorial.spec.ts tự xoá để chạy hướng dẫn như người mới.
+    storageState: {
+      cookies: [],
+      origins: [{ origin: `http://localhost:${PORT}`, localStorage: [{ name: 'can-thu:tutorial', value: '{"status":"off","step":"ticket","did":{}}' }] }],
+    },
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },

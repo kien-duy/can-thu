@@ -118,7 +118,7 @@ export function FloatView({ size = 'inset' }: { size?: 'inset' | 'full' }) {
   const fishOn = game.phase === 'fighting' || game.phase === 'landable'
   const xray: XRay | undefined = prefs.xray ? { baitOffsetCm: baitOffsetCm(loc, setupFor(player, loc, 27)), fishNear: w === 'nibbling' || w === 'window' } : undefined
   return (
-    <div className={`float-frame float-frame--${size} float-frame--${prefs.floatSize}${collapsed && size === 'inset' ? ' is-collapsed' : ''}`} data-alert={w === 'nibbling' || w === 'window' ? 'on' : 'off'}>
+    <div data-testid="float-view" className={`float-frame float-frame--${size} float-frame--${prefs.floatSize}${collapsed && size === 'inset' ? ' is-collapsed' : ''}`} data-alert={w === 'nibbling' || w === 'window' ? 'on' : 'off'}>
       {/* điện thoại: thu khung phao thành một nút tròn nhỏ (nút nhấp nháy khi cá động phao); máy tính không có nút này */}
       {size === 'inset' && (
         <button

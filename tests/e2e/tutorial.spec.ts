@@ -1,0 +1,138 @@
+import { expect, type Page, test } from '@playwright/test'
+import { app, fightUntilLandable, strikeOnWindow } from './helpers'
+
+/**
+ * Hướng dẫn từng bước cho người mới: chỉ làm theo thẻ hướng dẫn (bấm đúng nút đang được chỉ, data-target trên thẻ)
+ * từ màn chọn vé tới con cá đầu tiên. Giật thì canh cửa sổ qua móc test (như first-catch.spec.ts), vì máy test vẽ
+ * chậm; kéo cá như người chơi (helpers.fightUntilLandable).
+ */
+
+// người mới thật: không có bản lưu hướng dẫn (config tắt hướng dẫn cho mọi test khác)
+test.use({ storageState: { cookies: [], origins: [] } })
+
+const coach = (page: Page) => page.getByTestId('coach')
+
+/** Làm theo thẻ cho tới bước `until`. Trả về danh sách bước đã đi qua. */
+async function follow(page: Page, until: string): Promise<string[]> {
+  const seen: string[] = []
+  for (let guard = 0; guard < 60; guard++) {
+    await expect(coach(page)).toBeVisible({ timeout: 30_000 })
+    const step = (await coach(page).getAttribute('data-step'))!
+    if (seen.at(-1) !== step) seen.push(step)
+    if (step === until) return seen
+    const target = await coach(page).getAttribute('data-target')
+    // mỗi bước có lời cho trình đọc màn hình
+    await expect(page.getByTestId('coach-say')).toContainText(/\S/)
+    switch (step) {
+      case 'gear':
+      case 'catch':
+        await page.getByTestId('coach-next').click()
+        break
+      case 'cast':
+        if ((await app(page).getAttribute('data-phase')) === 'result') {
+          await page.getByTestId('primary').click()
+          break
+        }
+        expect(target).toBe('primary')
+        await page.getByTestId('primary').hover()
+        await page.mouse.down()
+        await page.waitForTimeout(900)
+        await page.mouse.up()
+        await expect(coach(page)).not.toHaveAttribute('data-step', 'cast')
+        break
+      case 'wait':
+        expect(target).toMatch(/^float-/)
+        await expect(coach(page)).not.toHaveAttribute('data-step', 'wait', { timeout: 30_000 })
+        break
+      case 'strike':
+        await strikeOnWindow(page)
+        break
+      case 'fight':
+        await fightUntilLandable(page)
+        break
+      case 'land':
+        // thẻ nói: bấm "Vớt" (phím E). Nút Vớt đang nhấp nháy nên Playwright không bấm chuột được (đợi nút đứng yên)
+        expect(target).toBe('primary')
+        await expect(coach(page)).toContainText('phím E')
+        await page.keyboard.press('KeyE')
+        await expect(coach(page)).not.toHaveAttribute('data-step', 'land')
+        break
+      default: {
+        expect(target, `bước ${step} không chỉ vào nút nào`).toBeTruthy()
+        await page.getByTestId(target!).first().click()
+        await expect(coach(page)).not.toHaveAttribute('data-target', target!)
+      }
+    }
+  }
+  throw new Error(`không tới được bước ${until}: ${seen.join(' → ')}`)
+}
+
+for (const size of [
+  { name: 'điện thoại 375', viewport: { width: 375, height: 812 }, scene: '2d' },
+  { name: 'máy tính 1280', viewport: { width: 1280, height: 800 }, scene: 'office' },
+]) {
+  test(`người mới làm theo hướng dẫn tới con cá đầu tiên (${size.name})`, async ({ page }) => {
+    test.setTimeout(150_000)
+    await page.setViewportSize(size.viewport)
+    await page.addInitScript((scene) => {
+      if (sessionStorage.getItem('e2e-set')) return
+      sessionStorage.setItem('e2e-set', '1')
+      if (scene === 'office') localStorage.setItem('can-thu:view', 'office')
+      else localStorage.setItem('can-thu:prefs', JSON.stringify({ scene }))
+    }, size.scene)
+    await page.goto('/?fast=1&seed=3&store=local')
+    // tự hiện cho người mới, ở bước mua vé
+    await expect(coach(page)).toHaveAttribute('data-step', 'ticket')
+    await expect(coach(page)).toHaveAttribute('data-target', 'ticket-1')
+    const steps = await follow(page, 'done')
+    expect(steps.slice(0, 8)).toEqual(['ticket', 'openPrep', 'sound', 'mix', 'gear', 'closePrep', 'chum', 'cast'])
+    expect(steps).toContain('fight')
+    await expect(page.getByTestId('hud-keepnet')).toHaveText('1')
+    // bước trộn mồi đã thật sự trộn bài gợi ý (chậu mới đầy), bước dò đáy đã dò
+    const st = await page.evaluate(() => {
+      const s = (globalThis as unknown as { __canThu: { getState(): { player: { bowl: { label: string } | null; depthCm: Record<string, number> } } } }).__canThu.getState()
+      return { bowl: s.player.bowl?.label, sounded: Object.keys(s.player.depthCm).length }
+    })
+    expect(st.sounded).toBe(1)
+    expect(st.bowl).toContain('Rô phi')
+    await page.getByTestId('coach-next').click()
+    await expect(coach(page)).toHaveCount(0)
+    // đi hết rồi: tải lại không hiện nữa
+    await page.reload()
+    await expect(app(page)).toHaveAttribute('data-shift', 'on')
+    await page.waitForTimeout(500)
+    await expect(coach(page)).toHaveCount(0)
+  })
+}
+
+test('tải lại giữa chừng thì tiếp tục; Esc tắt; mở lại từ trang Cách chơi', async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('e2e-set')) return
+    sessionStorage.setItem('e2e-set', '1')
+    localStorage.setItem('can-thu:view', 'office')
+  })
+  await page.goto('/?fast=1&seed=3&store=local')
+  await follow(page, 'mix')
+  await expect(coach(page)).toContainText('Rô phi (tanh, hơi chua)')
+  await page.reload()
+  await expect(app(page)).toHaveAttribute('data-shift', 'on')
+  // về bước còn dở (bảng Chuẩn bị đã đóng: thẻ chỉ nút Chuẩn bị trước)
+  await expect(coach(page)).toHaveAttribute('data-step', 'mix')
+  await expect(coach(page)).toHaveAttribute('data-target', 'open-tray')
+  // Esc trong bảng chỉ đóng bảng; Esc ngoài bảng tắt hướng dẫn
+  await page.getByTestId('open-tray').click()
+  await page.keyboard.press('Escape')
+  await expect(coach(page)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(coach(page)).toHaveCount(0)
+  await expect(page.getByText('Đã tắt hướng dẫn')).toBeVisible()
+  // mở lại: nút ⋯ → Cách chơi → Hướng dẫn từng bước; bước đã xong (đã có ca, đã dò đáy) tự bỏ qua
+  await page.getByTestId('more').click()
+  await page.getByTestId('open-help').click()
+  await expect(page.getByTestId('howto-tells')).toContainText('Rô phi đen')
+  await page.getByTestId('start-tutorial').click()
+  await expect(coach(page)).toHaveAttribute('data-step', 'openPrep')
+  await page.getByTestId('open-tray').click()
+  await expect(coach(page)).toHaveAttribute('data-step', 'mix')
+})
