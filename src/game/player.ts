@@ -7,7 +7,9 @@ import { z } from 'zod'
 import { BAIT, floatOf, GEAR, hookOf, ingredientOf, type Location, lineOf, rigOf, rodOf, speciesOf, STALL, type StallItem } from '../content'
 import type { Phase } from '../sim/game'
 import { seatOf, seatsOf } from '../sim/seat'
-import { CHUM_PER_THROW, CHUM_USES, chumNow, mixAxes, type Setup } from '../sim/setup'
+import type { ChumLevels, ChumMode } from '../sim/chum'
+import { mixAxes, type Setup } from '../sim/setup'
+import { addChum, chumLevelsAt, ChumSpotSchema, chumSpotLevel, chumUses } from './chum'
 import { LOW_DURABILITY, repairCost as repairCostOf, wearDown } from '../sim/wear'
 import { kgShort, nm, t as tr } from '../i18n'
 import { type Quest, type QuestState, rollover } from './quests'
@@ -74,8 +76,8 @@ export const PlayerStateSchema = z.object({
   notifyAsked: z.boolean(),
   /** đã gợi ý mua lưỡi to sau lần tuột lưỡi đầu tiên (bản lưu cũ chưa có thì coi như chưa) */
   hookTipShown: z.boolean().default(false),
-  /** ổ mồi xả theo địa điểm: độ đậm lúc xả gần nhất và thời điểm đó (ms) */
-  chum: z.record(z.string(), z.object({ level: z.number(), at: z.number() })),
+  /** ổ mồi xả theo địa điểm: từng kiểu (ổ đáy, cột lửng) và lần xả gần nhất (ms); xem game/chum.ts */
+  chum: z.record(z.string(), ChumSpotSchema),
   quests: z.object({ date: z.string(), progress: z.record(z.string(), z.number()), claimed: z.array(z.string()) }),
   schema: z.number().int().catch(STATE_SCHEMA_VERSION),
   // ba phần dưới có .catch: phần nào hỏng thì riêng phần đó về mặc định, không xoá xu, đồ nghề của người chơi
@@ -355,17 +357,22 @@ export function setRig(p: PlayerState, loc: Location, rigId: string): PlayerStat
 
 // ---------------------------------------------------------------- mồi xả, ổ
 
+/** Độ đậm gộp hai kiểu xả (0..1): đủ cho chỗ chỉ cần biết có ổ hay không (gợi ý, hình vẽ). */
 export function chumLevel(p: PlayerState, locId: string, t: number): number {
-  const c = p.chum[locId]
-  return c ? chumNow(c.level, c.at, t) : 0
+  return chumSpotLevel(p.chum[locId], t)
 }
 
-/** Ném một nắm mồi xả mở ổ: tốn vài viên trong chậu, ổ đậm thêm (tối đa 1). */
-export function throwChum(p: PlayerState, locId: string, t: number): Op {
-  if (!p.bowl || p.bowl.uses < CHUM_USES) return fail(tr('err.chumBowl'))
-  const level = Math.min(1, chumLevel(p, locId, t) + CHUM_PER_THROW)
-  const uses = p.bowl.uses - CHUM_USES
-  return ok({ ...p, bowl: uses > 0 ? { ...p.bowl, uses } : null, chum: { ...p.chum, [locId]: { level, at: t } } })
+/** Độ đậm từng kiểu xả (ổ đáy, cột lửng) ở một địa điểm tại t. */
+export function chumLevels(p: PlayerState, locId: string, t: number): ChumLevels {
+  return chumLevelsAt(p.chum[locId], t)
+}
+
+/** Xả mồi một lần kiểu `mode` (mặc định ổ đáy): tốn vài lần móc trong chậu, ổ kiểu đó đậm thêm (tối đa 1). */
+export function throwChum(p: PlayerState, locId: string, t: number, mode: ChumMode = 'bottom'): Op {
+  const need = chumUses(mode)
+  if (!p.bowl || p.bowl.uses < need) return fail(tr('err.chumBowl'))
+  const uses = p.bowl.uses - need
+  return ok({ ...p, bowl: uses > 0 ? { ...p.bowl, uses } : null, chum: { ...p.chum, [locId]: addChum(p.chum[locId], mode, t) } })
 }
 
 // ---------------------------------------------------------------- chỗ ngồi, quán nước
@@ -452,6 +459,7 @@ export function setupFor(p: PlayerState, loc: Location, waterTempC: number, t = 
     rodId: rod.id,
     castBonusM: rod.castBonusM,
     chum: t ? chumLevel(p, loc.id, t) : 0,
+    chumLevels: t ? chumLevels(p, loc.id, t) : { bottom: 0, column: 0 },
     hook: hookOf(p.equipped.hook),
   }
 }

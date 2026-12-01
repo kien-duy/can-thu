@@ -155,3 +155,43 @@ test('thẻ trạng thái: một hàng icon + số, bấm thì mở chi tiết (
   await page.context().setOffline(false)
   await expect(page.getByTestId('save-warn')).toHaveCount(0)
 })
+
+test('hai kiểu xả mồi: xả đáy tốn 3 lần móc, xả cột tốn 2; chip ổ hiện riêng từng kiểu; nút (i) giải thích', async ({ page }) => {
+  await enterShift(page)
+  const bottom = page.getByRole('button', { name: 'Xả đáy' })
+  const column = page.getByRole('button', { name: 'Xả cột' })
+  await expect(page.getByRole('group', { name: 'Xả mồi' })).toBeVisible()
+  // chưa dò đáy: mồi đang treo lửng, nút xả cột được đánh dấu là hợp tầng
+  await expect(column).toHaveAttribute('data-fit', 'yes')
+  await expect(column).toHaveAttribute('title', /Hợp với tầng mồi đang câu/)
+  await expect(bottom).not.toHaveAttribute('data-fit', 'yes')
+  await expect(page.getByTestId('bait-chip')).toContainText('còn 40 lần móc')
+
+  await bottom.click()
+  await expect(page.getByText(/Xả đáy: mồi chìm xuống tan thành ổ/)).toBeVisible()
+  await expect(page.getByTestId('bait-chip')).toContainText('còn 37 lần móc')
+  await expect(page.getByTestId('chum-level')).toHaveAttribute('data-bottom', '30%')
+  await expect(page.getByTestId('chum-level')).toHaveAttribute('data-column', '0%')
+
+  // bàn phím: đưa focus tới nút xả cột rồi Enter
+  await column.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByText(/Xả cột: mồi chạm đáy là kéo cần lên/)).toBeVisible()
+  await expect(page.getByTestId('bait-chip')).toContainText('còn 35 lần móc')
+  await expect(page.getByTestId('chum-level')).toHaveAttribute('title', 'Ổ: đáy 30%, cột 50%')
+  await expect(page.getByTestId('chum-level')).toHaveAttribute('data-chum', 'on')
+
+  const info = page.getByTestId('chum-info')
+  await expect(info).toHaveAttribute('aria-expanded', 'false')
+  await info.click()
+  await expect(info).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByTestId('chum-note')).toContainText('Hợp mồi nằm đáy')
+  await expect(page.getByTestId('chum-note')).toContainText('Hợp câu lửng, câu rơi')
+  await info.click()
+  await expect(page.getByTestId('chum-note')).toHaveCount(0)
+
+  // dây đang dưới nước: không xả được
+  await castLine(page)
+  await expect(bottom).toBeDisabled()
+  await expect(column).toBeDisabled()
+})

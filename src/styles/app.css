@@ -357,6 +357,59 @@ button:focus-visible {
   width: 20px;
   height: 20px;
 }
+/* hai nút xả mồi (xả đáy, xả cột) dính nhau thành một cụm */
+.action__chums {
+  display: inline-flex;
+  gap: 4px;
+}
+.action__chum {
+  position: relative;
+}
+/* kiểu xả hợp tầng mồi đang câu: chấm nhỏ ở góc */
+.action__chum.is-fit::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.action__chum:disabled.is-fit::after {
+  opacity: 0.5;
+}
+.chip-info {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  font: italic 700 14px/1 Georgia, serif;
+}
+.chum-note-row {
+  flex-basis: 100%;
+  display: flex;
+  justify-content: center;
+}
+.chum-note {
+  max-width: 460px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  color: var(--text);
+  text-align: left;
+}
+.chum-note p {
+  margin: 0 0 4px;
+}
+.chum-note p:last-child {
+  margin: 0;
+}
+.chum-note .icon {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+}
 .action__hint-row {
   display: flex;
   align-items: center;
@@ -1310,20 +1363,27 @@ button:focus-visible {
     min-width: 0;
     min-height: 60px;
   }
-  /* nút xả mồi: nút tròn cạnh nút chính, chỉ biểu tượng (tên ở aria-label, title) */
-  .action__chum {
+  /* hai nút xả mồi cạnh nút chính: biểu tượng trên, chữ ngắn dưới (tên đầy đủ ở title) */
+  .action__chums {
     flex: none;
-    width: 56px;
-    height: 56px;
+  }
+  .action__chum {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    width: 50px;
+    height: 60px;
     padding: 0;
-    border-radius: 50%;
+    border-radius: 14px;
   }
   .action__chum .icon {
-    width: 26px;
-    height: 26px;
+    width: 22px;
+    height: 22px;
   }
   .action__chum-text {
-    display: none;
+    font-size: 11px;
+    line-height: 1;
+    white-space: nowrap;
   }
   .cast-coach {
     width: calc(100% - 16px);

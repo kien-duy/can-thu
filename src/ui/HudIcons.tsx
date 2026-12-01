@@ -28,6 +28,24 @@ export const ChumIcon = () => (
   </svg>
 )
 
+/** xả đáy: viên mồi rơi xuống, tan thành thảm ở đáy */
+export const ChumBottomIcon = () => (
+  <svg {...base} className="icon">
+    <line x1="1" y1="3" x2="15" y2="3" stroke="currentColor" strokeWidth="1" opacity="0.5" />
+    <circle cx="8" cy="7" r="1.4" fill="currentColor" />
+    <path d="M2 14.5c1.5-2.6 3.5-3.4 6-3.4s4.5.8 6 3.4z" fill="currentColor" opacity="0.85" />
+  </svg>
+)
+
+/** xả cột: cột sương mù từ mặt nước xuống đáy */
+export const ChumColumnIcon = () => (
+  <svg {...base} className="icon">
+    <line x1="1" y1="3" x2="15" y2="3" stroke="currentColor" strokeWidth="1" opacity="0.5" />
+    <path d="M6 3.5c-1.2 2 1 3-.4 5s1 3.4-.2 6h5.2c-1.2-2.6 1.2-4-.2-6s.8-3-.4-5z" fill="currentColor" opacity="0.7" />
+    <line x1="2" y1="15" x2="14" y2="15" stroke="currentColor" strokeWidth="1.2" />
+  </svg>
+)
+
 /** con cá quay đầu theo hướng chạy (-1 trái, 1 phải, 0 ghì thẳng: quay đầu ra xa) */
 export function FishDirIcon({ dir }: { dir: -1 | 0 | 1 }) {
   if (dir === 0)

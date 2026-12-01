@@ -1,6 +1,7 @@
 import type { Location, Species } from '../content'
 import { between, createRng, type Rng, weighted } from './rng'
-import { dissolveMs, type Setup, signalScale, speciesWeight, waitFactor } from './setup'
+import { chumFit, chumLevelsOf, DROP_BITE_SEC, dropBiteChance, NO_CHUM } from './chum'
+import { baitOffsetCm, dissolveMs, type Setup, signalScale, speciesWeight, waitFactor } from './setup'
 
 /**
  * Kế hoạch một lượt cá cắn câu, tính ngay lúc quăng.
@@ -130,10 +131,15 @@ export function planSpeciesBite(
   })
   const species = weighted(rng, weights)
   const attract = weights.reduce((a, w) => a + w.weight, 0) / weights.reduce((a, w) => a + w.base, 0)
-  const waitMul = o.setup ? waitFactor(attract, o.setup.bait !== null, o.setup.chum ?? 0) : 1
+  const offsetCm = o.setup ? baitOffsetCm(loc, o.setup) : 0
+  const chum = o.setup ? chumLevelsOf(o.setup) : NO_CHUM
+  const waitMul = o.setup ? waitFactor(attract, o.setup.bait !== null, chumFit(chum, offsetCm)) : 1
   const amp = o.setup ? signalScale(loc, o.setup) : 1
   const falseBites = o.setup?.rig.falseBites ?? 1
-  const nibbleStart = o.settledAt + between(rng, loc.waitSec[0], loc.waitSec[1]) * 1000 * scale * waitMul
+  let nibbleStart = o.settledAt + between(rng, loc.waitSec[0], loc.waitSec[1]) * 1000 * scale * waitMul
+  // cột sương: cá tầng giữa đứng sẵn trong cột đớp mồi lúc mồi vừa rơi tới, không phải chờ (chỉ rút thêm số khi có cột)
+  const drop = o.setup?.bait ? dropBiteChance(species, chum, offsetCm) : 0
+  if (drop > 0 && rng() < drop) nibbleStart = o.settledAt + between(rng, DROP_BITE_SEC[0], DROP_BITE_SEC[1]) * 1000 * scale
   const rawOpen = nibbleStart + between(rng, species.bite.nibbleSec[0], species.bite.nibbleSec[1]) * 1000 * scale
   // nhịp phao rỉa rút từ một dòng số ngẫu nhiên riêng: chỉnh tập tính rỉa của loài nào không xáo cân nặng, số đợt của cả ván
   const decoyRng = createRng(Math.floor(rng() * 0x1_0000_0000))

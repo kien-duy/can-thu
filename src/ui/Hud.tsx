@@ -1,16 +1,17 @@
 import { type CSSProperties, type ReactNode, useEffect, useState } from 'react'
 import { activeTitle } from '../game/achievements'
 import { actionFor, announceFor, hintIsAnnounced, steerCue } from '../game/hints'
-import { chumLevel, levelOf } from '../game/player'
+import { chumLevels, levelOf } from '../game/player'
 import { readDevice } from '../game/prefs'
 import { bowlLabel, clockLabel, dayPart, weatherNow } from '../game/labels'
 import { kg, useGame } from '../game/store'
 import { setTips, showFightText, showKeys, soundTipDue, useTips } from '../game/tips'
 import { nm, num, t as tr, useT } from '../i18n'
+import { CHUM, type ChumMode, isHanging } from '../sim/chum'
 import { CHARGE_FULL_MS, chargePower, MIN_POWER } from '../sim/game'
 import { localHour, type SkyLook, skyAt } from '../sim/world'
 import { primaryDown, primaryUp, steer } from './controls'
-import { BaitIcon, ChumIcon, FishDirIcon, HookIcon } from './HudIcons'
+import { BaitIcon, ChumBottomIcon, ChumColumnIcon, ChumIcon, FishDirIcon, HookIcon } from './HudIcons'
 import {
   IconAlert,
   IconArrowUp,
@@ -200,7 +201,15 @@ export function ActionBar() {
   const soundTip = useSoundTip()
   const bowl = useGame((s) => s.player.bowl)
   const fightStyle = useGame((s) => s.prefs.fightStyle)
-  const chum = useGame((s) => chumLevel(s.player, s.cfg.location.id, Math.floor(s.now / 5000) * 5000))
+  const chumB = useGame((s) => chumLevels(s.player, s.cfg.location.id, Math.floor(s.now / 5000) * 5000).bottom)
+  const chumC = useGame((s) => chumLevels(s.player, s.cfg.location.id, Math.floor(s.now / 5000) * 5000).column)
+  const chum = Math.min(1, chumB + chumC)
+  // kiểu xả hợp tầng mồi đang câu (chưa dò đáy thì mồi đang treo lửng ~30 cm, như sim)
+  const fitMode = useGame((s): ChumMode => {
+    const loc = s.cfg.location
+    return isHanging((s.player.depthCm[loc.id] ?? loc.bottomDepthCm - 30) - loc.bottomDepthCm) ? 'column' : 'bottom'
+  })
+  const [chumInfo, setChumInfo] = useState(false)
   const tips = useTips()
   const canChum = game.phase === 'ready' || game.phase === 'result'
   // nút xả mồi đứng yên chỗ cũ (chỉ mờ đi) lúc đang nạp, đang chờ phao, để nút chính không nhảy chỗ
@@ -220,7 +229,29 @@ export function ActionBar() {
       }),
     [],
   )
-  const chumText = t('hud.chum', { v: chum < 0.05 ? t('hud.chumNone') : `${Math.round(chum * 100)}%` })
+  const pct = (x: number) => `${Math.round(x * 100)}%`
+  const chumText = t('hud.chum', { v: chum < 0.05 ? t('hud.chumNone') : t('hud.chumParts', { b: pct(chumB), c: pct(chumC) }) })
+  const chumBtn = (mode: ChumMode) => {
+    const label = t(mode === 'bottom' ? 'hud.chumBtnBottom' : 'hud.chumBtnColumn')
+    const fits = mode === fitMode
+    const title = `${t(mode === 'bottom' ? 'hud.chumTitleBottom' : 'hud.chumTitleColumn', { n: CHUM[mode].uses })}${fits ? ` ${t('hud.chumFits')}` : ''}`
+    return (
+      <button
+        type="button"
+        className={`ghost action__chum${fits ? ' is-fit' : ''}`}
+        data-testid={mode === 'bottom' ? 'chum-bottom' : 'chum-column'}
+        data-fit={fits ? 'yes' : undefined}
+        disabled={!canChum}
+        onClick={() => useGame.getState().throwChum(mode)}
+        title={title}
+        aria-label={label}
+        aria-describedby={chumInfo ? 'chum-note' : undefined}
+      >
+        {mode === 'bottom' ? <ChumBottomIcon /> : <ChumColumnIcon />}
+        <span className="action__chum-text">{label}</span>
+      </button>
+    )
+  }
   const baitName = bowl ? bowlLabel(bowl.label) : ''
   const baitFull = bowl ? t('hud.bait', { name: baitName, n: bowl.uses }) : ''
   return (
@@ -278,10 +309,10 @@ export function ActionBar() {
           )}
         </button>
         {!fighting && (
-          <button type="button" className="ghost action__chum" data-testid="chum" disabled={!canChum} onClick={() => useGame.getState().throwChum()} title={t('hud.chumTitle')} aria-label={t('hud.chumBtn')}>
-            <ChumIcon />
-            <span className="action__chum-text">{t('hud.chumBtn')}</span>
-          </button>
+          <div className="action__chums" role="group" aria-label={t('hud.chumGroup')}>
+            {chumBtn('bottom')}
+            {chumBtn('column')}
+          </div>
         )}
       </div>
       <div className="action__secondary">
@@ -302,11 +333,38 @@ export function ActionBar() {
           </span>
         )}
         {/* ổ mồi: icon mờ khi chưa có ổ, có ổ thì icon đậm kèm độ đậm; chữ đầy đủ ở tooltip và trình đọc màn hình */}
-        <span className={`chip chip--chum${chum < 0.05 ? ' is-empty' : ''}`} data-testid="chum-level" data-chum={chum < 0.05 ? 'none' : 'on'} title={chumText}>
-          <ChumIcon />
-          {chum >= 0.05 && <span aria-hidden="true">{`${Math.round(chum * 100)}%`}</span>}
+        <span className={`chip chip--chum${chum < 0.05 ? ' is-empty' : ''}`} data-testid="chum-level" data-chum={chum < 0.05 ? 'none' : 'on'} data-bottom={pct(chumB)} data-column={pct(chumC)} title={chumText}>
+          {chum < 0.05 && <ChumIcon />}
+          {chumB >= 0.05 && (
+            <span aria-hidden="true" className="chip__part">
+              <ChumBottomIcon />
+              {pct(chumB)}
+            </span>
+          )}
+          {chumC >= 0.05 && (
+            <span aria-hidden="true" className="chip__part">
+              <ChumColumnIcon />
+              {pct(chumC)}
+            </span>
+          )}
           <span className="sr-only">{chumText}</span>
         </span>
+        <button type="button" className="ghost chip-info" data-testid="chum-info" aria-expanded={chumInfo} aria-controls="chum-note" aria-label={t('hud.chumInfo')} title={t('hud.chumInfo')} onClick={() => setChumInfo((v) => !v)}>
+          i
+        </button>
+        {chumInfo && (
+          <div className="chum-note-row">
+            <div className="chum-note small" id="chum-note" role="note" data-testid="chum-note">
+              <p>
+                <ChumBottomIcon /> {t('hud.chumTitleBottom', { n: CHUM.bottom.uses })}
+              </p>
+              <p>
+                <ChumColumnIcon /> {t('hud.chumTitleColumn', { n: CHUM.column.uses })}
+              </p>
+              <p className="muted">{t('hud.chumInfoWrong')}</p>
+            </div>
+          </div>
+        )}
         {/* phím tắt chỉ có nghĩa trên máy có bàn phím; chỉ hiện ở ca đầu tiên, quen tay (bấm đủ vài lần) thì ẩn sớm hơn */}
         {!TOUCH && fightStyle === 'drag' && showKeys(tips) && (
           <span className="muted small" data-testid="controls-hint">
