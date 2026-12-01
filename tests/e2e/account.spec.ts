@@ -1,6 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
 import { app, castLine, enterShift, fightUntilLandable, strikeOnWindow } from './helpers'
 
+// Test giả cấu hình Google bằng page.route; trên WebKit service worker (PWA) nhận request /api trước page.route,
+// nên trang không thấy cấu hình giả. Chặn service worker trong file này.
+test.use({ serviceWorkers: 'block' })
+
 /**
  * Tài khoản trên server của game (không có ?store=local). Chỉ có khách và Google. Server e2e không có OAuth client
  * (không gọi được Google thật), nên phần Google giả lập trả lời của server ngay trong trình duyệt (page.route);

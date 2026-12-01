@@ -139,7 +139,9 @@ for (const [w, h] of [
     const full = await castFor(page, 1_400)
     await shot('cast-full')
     expect(full.m).toBeGreaterThan(soft.m)
-    expect(full.x - soft.x).toBeGreaterThan(w < h ? 45 : 200)
+    // thang mét theo cần quăng xa nhất (dMax + 2,5 m): cần tre ở khung dọc 375 px chỉ còn ~60 px từ mép gần tới hết
+    // sức, và quăng "nhẹ" 230 ms trên trình duyệt chậm có thể nạp hơn 230 ms, nên ngưỡng khung dọc là 30 px
+    expect(full.x - soft.x).toBeGreaterThan(w < h ? 30 : 200)
 
     // bóng cá lượn qua lại một lúc: không lúc nào chui vào bờ hay đáy
     for (let i = 0; i < 8; i++) {
