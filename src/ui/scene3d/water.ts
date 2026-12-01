@@ -234,10 +234,10 @@ function inPolygon(pts: readonly (readonly [number, number])[], x: number, z: nu
   return c
 }
 
-// ---------------------------------------------------------------- xả mồi mở ổ
+// ---------------------------------------------------------------- xả mồi
 
-/** Số viên mồi bay ra mỗi lần xả (mức thấp ít viên cho rẻ). */
-export const CHUM_BALLS: Record<Quality, number> = { low: 4, medium: 6, high: 9 }
+/** Xả đáy: ba viên to ném tay (mọi mức đồ hoạ). */
+export const CHUM_BED_BALLS = 3
 /** Thời gian một viên bay (s); các viên rời tay so le nhau tới CHUM_SPREAD_S. */
 export const CHUM_FLIGHT_S = 0.95
 const CHUM_SPREAD_S = 0.3
@@ -245,12 +245,12 @@ const CHUM_SPREAD_S = 0.3
 /** Một viên mồi: rời tay sau `delay` giây, rơi xuống (x, z), vồng cao `arc` m. */
 export type ChumBall = { delay: number; land: [number, number]; arc: number }
 
-/** Các viên của một lần xả: rải quanh chỗ ổ `target` (x, z) trong vòng chừng 0,9 m. Tất định theo `seed`. */
+/** Các viên của một lần xả: rải quanh chỗ xả `target` (x, z) trong vòng chừng 0,6 m. Tất định theo `seed`. */
 export function chumBalls(n: number, target: readonly [number, number], seed: number): ChumBall[] {
   const rng = createRng(seed)
   return Array.from({ length: n }, () => {
     const a = rng() * Math.PI * 2
-    const r = Math.sqrt(rng()) * 0.9
+    const r = Math.sqrt(rng()) * 0.6
     return { delay: rng() * CHUM_SPREAD_S, land: [target[0] + Math.cos(a) * r, target[1] + Math.sin(a) * r * 0.7], arc: 0.9 + rng() * 0.5 }
   })
 }
@@ -270,13 +270,17 @@ export function chumBallAt(from: readonly [number, number, number], b: ChumBall,
   }
 }
 
-/** Vệt nước đục quanh ổ theo độ đậm của ổ (0..1): to dần khi ổ đậm, nhạt dần khi ổ tan. */
-export function chumCloud(level: number): { radius: number; amount: number } {
+/**
+ * Vệt nước đục quanh ổ theo độ đậm của ổ (0..1): to dần khi ổ đậm, nhạt dần khi ổ tan. Ổ đáy (thảm mồi dưới sâu):
+ * vệt rộng mà nhạt. Cột sương (đứng tới gần mặt): vệt hẹp mà đậm.
+ */
+export function chumCloud(level: number, mode: 'bottom' | 'column' = 'bottom'): { radius: number; amount: number } {
   const l = Math.max(0, Math.min(1, level))
-  return { radius: l > 0 ? 1.1 + l * 1.4 : 0, amount: Math.min(1, l * 1.4) }
+  if (l <= 0) return { radius: 0, amount: 0 }
+  return mode === 'bottom' ? { radius: 1.4 + l * 1.6, amount: Math.min(0.7, l * 1.2) } : { radius: 0.55 + l * 0.6, amount: Math.min(1, l * 2) }
 }
 
-/** Ổ còn đậm thì thỉnh thoảng sủi bọt (cá xúm vào ăn): cứ chừng bấy nhiêu giây một bọt; ổ tan hẳn thì không. */
+/** Ổ đáy còn đậm thì thỉnh thoảng sủi bọt (cá xúm vào ăn): cứ chừng bấy nhiêu giây một bọt; ổ tan hẳn thì không. */
 export function chumBubbleEvery(level: number): number {
   return level < 0.03 ? Infinity : 0.6 + 2.4 * (1 - Math.min(1, level))
 }

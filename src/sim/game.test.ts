@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { LOCATIONS, SPECIES, speciesOf } from '../content'
 import { floatOffset, lastRound, signalDir } from './bite'
 import { advanceFight, initFight, outcomeOf } from './fight'
-import { type GameConfig, type GameState, initialState, reduce, waitStatus } from './game'
+import { castDistance, CHARGE_FULL_MS, type GameConfig, type GameState, initialState, powerForDistance, reduce, waitStatus } from './game'
+import { newPlayer, setupFor } from '../game/player'
+import type { ChumSpots } from './chum'
 
 const loc = LOCATIONS[0]!
 const cfg = (seed: number, timeScale = 1): GameConfig => ({ location: loc, species: SPECIES, seed, timeScale })
@@ -63,6 +65,43 @@ describe('vòng câu', () => {
     expect(early.result?.kind).toBe('too_early')
     const gone = reduce(c, { ...s, phase: 'waiting' }, { type: 'tick', t: lastRound(s.bite!).strikeClose + 10_000 })
     expect(gone.result?.kind).toBe('gone')
+  })
+
+  it('lực ↔ khoảng cách: powerForDistance ngược với castDistance, ngoài tầm thì kẹp', () => {
+    const r = [5, 9] as const
+    expect(castDistance(r, 0.5)).toBe(7)
+    expect(castDistance(r, 1, 1)).toBe(10)
+    expect(powerForDistance(r, castDistance(r, 0.37, 1), 1)).toBeCloseTo(0.37)
+    expect(powerForDistance(r, 3)).toBe(0)
+    expect(powerForDistance(r, 12)).toBe(1)
+  })
+
+  it('ổ mồi có chỗ: quăng trúng ổ cá tới nhanh hơn quăng lệch 4 m; cast ghi phao lệch ổ bao nhiêu', () => {
+    // cần cộng 2 m tầm quăng để lệch được 4 m mà vẫn quá MIN_POWER
+    const spot = loc.castDistanceM[1] + 1
+    const base = { ...setupFor(newPlayer(), loc, 27), castBonusM: 2, depthCm: loc.bottomDepthCm, chumLevels: { bottom: 1, column: 0 }, chumSpots: { bottom: spot } as ChumSpots }
+    const castWith = (seed: number, distanceM: number, setup = base) => {
+      const c = cfg(seed)
+      const p = powerForDistance(loc.castDistanceM, distanceM, setup.castBonusM)
+      let s = reduce(c, initialState(0), { type: 'charge', t: 0 })
+      s = reduce(c, s, { type: 'release', t: p * CHARGE_FULL_MS, hour: 7, setup })
+      return s
+    }
+    const hit = castWith(3, spot)
+    expect(hit.cast!.chumOffM).toBeCloseTo(0, 1)
+    expect(castWith(3, spot - 2).cast!.chumOffM).toBeCloseTo(-2, 1)
+    expect(castWith(3, spot, { ...base, chumSpots: {} }).cast!.chumOffM).toBeUndefined()
+    let near = 0
+    let far = 0
+    let none = 0
+    for (let seed = 0; seed < 300; seed++) {
+      near += castWith(seed, spot).bite!.nibbleStart
+      far += castWith(seed, spot - 4).bite!.nibbleStart
+      none += castWith(seed, spot - 4, { ...base, chumLevels: { bottom: 0, column: 0 } }).bite!.nibbleStart
+    }
+    expect(near).toBeLessThan(far * 0.8)
+    // lệch 4 m: như không có ổ (cùng seed, cùng lực)
+    expect(far).toBe(none)
   })
 
   it('thả vội (lấy đà quá ngắn) không quăng được', () => {

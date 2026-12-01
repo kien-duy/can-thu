@@ -18,9 +18,11 @@ import { anglerPreset, approach, clampOrbit, dragOrbit, fovFor, type Orbit, orbi
 import { prefersReducedMotion, useCamView } from '../game/cameraView'
 import { cosmeticOf, DEFAULT_LOOK, lookOf } from '../game/cosmetics'
 import { npcCatchesBetween, npcPlaces } from '../game/neighbours'
-import { chumLevel, snackNow } from '../game/player'
+import { chumSpotsOf } from '../game/chum'
+import { chumLevels, snackNow } from '../game/player'
 import { floatPose } from '../game/pose'
 import { type Quality, SNACK_MS, useGame, worldClock } from '../game/store'
+import { type ChumMode, chumThrowM } from '../sim/chum'
 import { isSurging } from '../sim/fight'
 import { type GameState, waitStatus } from '../sim/game'
 import { createRng } from '../sim/rng'
@@ -42,7 +44,7 @@ import { Stall3D } from './scene3d/stall3d'
 import { FAR_BANK_Y, type Land, LAND_BOTTOM, lakeLand, lakeSurfaceAt, NEAR_BANK_Y, type Pose, type SeatKind, seatKindsOf, seatPose, type Surface, visitorAnchor, WATER_Y } from './scene3d/terrain'
 import { fireflyAt, FLYER_SCALE, flyerPose, FROG_PAD, isFlyer, visitorPose } from './scene3d/visitors'
 import { npcTarget } from './scene3d/walkways'
-import { addRing, CHUM_BALLS, CHUM_FLIGHT_S, type ChumBall, chumBallAt, chumBalls, chumBubbleEvery, chumCloud, fightRing, RING_SLOTS, type RingSource, ringUniforms, SHORE_BOX, SHORE_MAX, shoreField, WATER_TIERS, windOf } from './scene3d/water'
+import { addRing, CHUM_BED_BALLS, CHUM_FLIGHT_S, type ChumBall, chumBallAt, chumBalls, chumBubbleEvery, chumCloud, fightRing, RING_SLOTS, type RingSource, ringUniforms, SHORE_BOX, SHORE_MAX, shoreField, WATER_TIERS, windOf } from './scene3d/water'
 
 /**
  * ?debug=scene: vẽ viền đất, vòng chân mỗi vật (xanh: đúng chỗ, đỏ: sai theo scene3d/audit.ts) và hành lang dây,
@@ -139,6 +141,7 @@ const waterFrag = /* glsl */ `
   uniform sampler2D uShore;
   uniform vec4 uShoreBox;
   uniform vec4 uChum;
+  uniform vec4 uChumCol;
   varying vec3 vWorld;
   varying vec2 vGrad;
 
@@ -225,9 +228,11 @@ const waterFrag = /* glsl */ `
     float depthMix = smoothstep(-2.0, -40.0, p.y);
     vec3 body = mix(uShallow, uDeep, depthMix) * (1.0 - shade * 0.3);
     // ổ mồi vừa xả: nước quanh đó đục màu cám, mép loang không đều
+    // ổ đáy (uChum): vệt rộng, nhạt; cột sương (uChumCol): vệt hẹp, đậm
     float murk = 0.0;
-    if (uChum.w > 0.0) {
-      murk = uChum.w * (1.0 - smoothstep(uChum.z * 0.3, uChum.z, length((p - uChum.xy) * vec2(1.0, 1.4))));
+    if (uChum.w > 0.0) murk = uChum.w * (1.0 - smoothstep(uChum.z * 0.3, uChum.z, length((p - uChum.xy) * vec2(1.0, 1.4))));
+    if (uChumCol.w > 0.0) murk = max(murk, uChumCol.w * (1.0 - smoothstep(uChumCol.z * 0.2, uChumCol.z, length((p - uChumCol.xy) * vec2(1.0, 1.4)))));
+    if (murk > 0.0) {
 #ifdef WARP
       murk *= 0.65 + 0.35 * noise(p * 1.7 + vec2(uTime * 0.04, 0.0));
 #endif
@@ -319,6 +324,7 @@ function Water({ theme, hour, quality, palette, weather, seat }: { theme: Theme;
       uRings: { value: Array.from({ length: tier.rings }, () => new THREE.Vector4()) },
       uShore: { value: shore },
       uChum: { value: CHUM_PATCH },
+      uChumCol: { value: CHUM_COL_PATCH },
       uShoreBox: { value: new THREE.Vector4(SHORE_BOX.x0, SHORE_BOX.z0, 1 / (SHORE_BOX.x1 - SHORE_BOX.x0), 1 / (SHORE_BOX.z1 - SHORE_BOX.z0)) },
     }
   }, [t, theme, hour, night, palette, weather, tier, shore, pose])
@@ -1653,22 +1659,26 @@ function CameraRig() {
 
 // ---------------------------------------------------------------- cảnh
 
-// ---------------------------------------------------------------- xả mồi mở ổ
+// ---------------------------------------------------------------- xả mồi
 
-/** Vệt nước đục quanh ổ (Chum3D ghi mỗi khung hình, shader nước đọc): x, z, bán kính, độ đục. */
+/** Vệt nước đục quanh ổ đáy (Chum3D ghi mỗi khung hình, shader nước đọc): x, z, bán kính, độ đục. */
 const CHUM_PATCH = new THREE.Vector4(0, 0, 0, 0)
+/** Như CHUM_PATCH, cho cột sương xả cột. */
+const CHUM_COL_PATCH = new THREE.Vector4(0, 0, 0, 0)
 /** Tay người câu ném mồi từ đây (bên trái cần, đã vung ra trước người, để viên mồi không bay sát ống kính). */
 const CHUM_HAND: [number, number, number] = [-0.4, 0.75, 0.9]
 /** Số bọt sủi cùng lúc tối đa theo mức đồ hoạ. */
 const CHUM_BUBBLES: Record<Quality, number> = { low: 3, medium: 6, high: 10 }
 
 /**
- * Xả mồi mở ổ: mỗi lần xả (thấy mốc thời gian của ổ ở địa điểm này đổi), một nắm viên mồi bay theo đường vồng từ
- * tay người câu ra chỗ ổ (giữa tầm quăng), rơi tõm: bọt trắng, vòng gợn, rồi sủi vài bọt. Ổ còn đậm thì nước quanh
- * đó đục đi (shader nước, CHUM_PATCH) và thỉnh thoảng sủi bọt, nhạt dần khi ổ tan. Chỉ đọc trạng thái, không đổi gì.
+ * Hai kiểu xả mồi. Mỗi lần xả (thấy mốc thời gian của ổ ở địa điểm này đổi) diễn ở chỗ xả (chỗ phao lần quăng gần
+ * nhất, chưa quăng thì giữa tầm, như store): xả đáy thì ba viên to bay vồng từ tay người câu, rơi tõm: bọt trắng,
+ * vòng gợn; xả cột thì nắm mồi xả bọc lưỡi bay theo đường quăng từ ngọn cần. Ổ đáy: nước quanh ổ đục nhạt, rộng,
+ * thỉnh thoảng sủi bọt, tan chậm; cột sương: vệt đục hẹp mà đậm, tan nhanh (theo mức sim). Mỗi ổ ở chỗ ổ của nó
+ * (sim/chum.ts). Chỉ đọc trạng thái, không đổi gì.
  */
 function Chum3D({ quality, night }: { quality: Quality; night: boolean }) {
-  const n = CHUM_BALLS[quality]
+  const n = CHUM_BED_BALLS
   const nb = CHUM_BUBBLES[quality]
   const balls = useRef<(THREE.Mesh | null)[]>([])
   const splashes = useRef<(THREE.Mesh | null)[]>([])
@@ -1678,56 +1688,77 @@ function Chum3D({ quality, night }: { quality: Quality; night: boolean }) {
     loc: '',
     at: undefined as number | undefined,
     thrownAt: -100,
+    mode: 'bottom' as ChumMode,
     list: [] as ChumBall[],
     landed: [] as boolean[],
     nextBubble: 0,
     bubble: [] as { x: number; z: number; t: number }[],
     slot: 0,
-    shown: 0,
+    shownBed: 0,
+    shownCol: 0,
   })
   const reduced = useMemo(() => prefersReducedMotion(), [])
   useFrame(({ clock }, delta) => {
-    const { player, cfg, now } = useGame.getState()
+    const { player, cfg, now, game } = useGame.getState()
     const s = st.current
     const el = clock.elapsedTime
     const loc = cfg.location
     const c = player.chum[loc.id]
-    const look = seatLook(loc.castDistanceM)
+    const mid = (loc.castDistanceM[0] + loc.castDistanceM[1]) / 2
+    const spots = chumSpotsOf(c)
+    const levels = chumLevels(player, loc.id, now)
     // lần xả mới: mốc thời gian của ổ đổi (lúc vào cảnh hay đổi địa điểm thì chỉ ghi nhận, không vẽ cú ném)
     if (!s.init || s.loc !== loc.id) {
       s.init = true
       s.loc = loc.id
       s.at = c?.at
-      s.shown = chumLevel(player, loc.id, now)
+      s.shownBed = levels.bottom
+      s.shownCol = levels.column
     } else if (c && c.at !== s.at) {
       s.at = c.at
       s.thrownAt = el
-      s.list = chumBalls(n, [look[0], look[2]], Math.floor(c.at) % 2_147_483_647)
+      s.mode = c.mode ?? 'bottom'
+      const z = -chumThrowM(loc.castDistanceM, game.cast?.distanceM)
+      // xả cột: một nắm bọc lưỡi, bay theo đường quăng (castFlight từ ngọn cần), vẽ bằng viên đầu
+      s.list = s.mode === 'bottom' ? chumBalls(n, [FLOAT_X, z], Math.floor(c.at) % 2_147_483_647) : [{ delay: 0, land: [FLOAT_X, z], arc: 0 }]
       s.landed = s.list.map(() => false)
     }
-    const level = chumLevel(player, loc.id, now)
     const since = el - s.thrownAt
     // nước đục dần sau khi mồi rơi xuống (không đục trước lúc mồi tới), rồi nhạt theo ổ
-    const goal = since < CHUM_FLIGHT_S + 0.3 ? s.shown : level
-    s.shown += (goal - s.shown) * Math.min(1, delta * 1.2)
-    const cloud = chumCloud(s.shown)
-    CHUM_PATCH.set(look[0], look[2], cloud.radius, cloud.amount)
+    const arrive = since < (s.mode === 'bottom' ? CHUM_FLIGHT_S : CAST_FLIGHT_MS / 1000) + 0.3
+    const goalBed = arrive && s.mode === 'bottom' ? s.shownBed : levels.bottom
+    const goalCol = arrive && s.mode === 'column' ? s.shownCol : levels.column
+    s.shownBed += (goalBed - s.shownBed) * Math.min(1, delta * 1.2)
+    s.shownCol += (goalCol - s.shownCol) * Math.min(1, delta * 2)
+    const bedZ = -(spots.bottom ?? mid)
+    const colZ = -(spots.column ?? mid)
+    const bed = chumCloud(s.shownBed, 'bottom')
+    const col = chumCloud(s.shownCol, 'column')
+    CHUM_PATCH.set(FLOAT_X, bedZ, bed.radius, bed.amount)
+    CHUM_COL_PATCH.set(FLOAT_X, colZ, col.radius, col.amount)
     const spawn = (x: number, z: number, t: number) => {
       if (!nb) return
       s.bubble[s.slot % nb] = { x, z, t }
       s.slot++
     }
     s.list.forEach((b, i) => {
-      const p = chumBallAt(CHUM_HAND, b, since)
+      const p =
+        s.mode === 'bottom'
+          ? chumBallAt(CHUM_HAND, b, since)
+          : (() => {
+              const f = castFlight(tipArr(), [b.land[0], 0, b.land[1]], since * 1000)
+              return { state: f.airborne ? ('air' as const) : ('landed' as const), pos: f.pos, landedFor: since - CAST_FLIGHT_MS / 1000 }
+            })()
       const m = balls.current[i]
       if (m) {
         m.visible = p.state === 'air'
         m.position.set(...p.pos)
+        m.scale.setScalar(s.mode === 'bottom' ? 1 : 0.6)
       }
       if (p.state === 'landed' && !s.landed[i]) {
         s.landed[i] = true
         if (p.landedFor < 0.5) {
-          dropRing(p.pos[0], p.pos[2], el, 0.55)
+          dropRing(p.pos[0], p.pos[2], el, s.mode === 'bottom' ? 0.6 : 0.4)
           spawn(p.pos[0] + 0.05, p.pos[2], el + 0.3 + Math.random() * 0.8)
         }
       }
@@ -1737,19 +1768,19 @@ function Chum3D({ quality, night }: { quality: Quality; night: boolean }) {
         sp.visible = age >= 0 && age < 0.45
         if (sp.visible) {
           sp.position.set(p.pos[0], 0.03, p.pos[2])
-          sp.scale.setScalar(0.5 + age * 2.2)
+          sp.scale.setScalar((s.mode === 'bottom' ? 0.6 : 0.4) + age * 2.2)
           ;(sp.material as THREE.MeshBasicMaterial).opacity = 0.75 * (1 - age / 0.45)
         }
       }
     })
-    // ổ còn đậm: cá xúm vào ăn, thỉnh thoảng sủi bọt (giảm chuyển động: thưa hơn)
-    const every = chumBubbleEvery(level) * (reduced ? 2 : 1)
+    // ổ đáy còn đậm: cá xúm vào ăn dưới đáy, bọt sủi lên lâu (giảm chuyển động: thưa hơn)
+    const every = chumBubbleEvery(levels.bottom) * (reduced ? 2 : 1)
     if (el >= s.nextBubble && Number.isFinite(every)) {
       if (s.nextBubble > 0) {
         const a = Math.random() * Math.PI * 2
-        const r = Math.sqrt(Math.random()) * cloud.radius * 0.6
-        const x = look[0] + Math.cos(a) * r
-        const z = look[2] + Math.sin(a) * r * 0.7
+        const r = Math.sqrt(Math.random()) * bed.radius * 0.6
+        const x = FLOAT_X + Math.cos(a) * r
+        const z = bedZ + Math.sin(a) * r * 0.7
         spawn(x, z, el)
         if (quality !== 'low') dropRing(x, z, el, 0.15)
       }
@@ -1777,7 +1808,7 @@ function Chum3D({ quality, night }: { quality: Quality; night: boolean }) {
             }}
             visible={false}
           >
-            <icosahedronGeometry args={[0.055, 0]} />
+            <icosahedronGeometry args={[0.085, 0]} />
             <meshStandardMaterial color="#8a6a3a" emissive={night ? '#3a2a14' : '#000000'} flatShading />
           </mesh>
           <mesh

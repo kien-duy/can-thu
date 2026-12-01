@@ -190,8 +190,12 @@ test('hai kiểu xả mồi: xả đáy tốn 3 lần móc, xả cột tốn 2; 
   await info.click()
   await expect(page.getByTestId('chum-note')).toHaveCount(0)
 
+  // thanh lực có vạch ổ (chưa quăng: ổ ở giữa tầm quăng); quăng xong thì báo trúng ổ hay lệch ổ
+  await expect(page.getByTestId('chum-mark')).toBeVisible()
   // dây đang dưới nước: không xả được
   await castLine(page)
+  await expect(page.getByTestId('chum-hit')).toBeVisible()
+  await expect(page.getByTestId('chum-hit')).toContainText(/Trúng ổ|Lệch ổ/)
   await expect(bottom).toBeDisabled()
   await expect(column).toBeDisabled()
 })

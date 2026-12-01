@@ -16,9 +16,14 @@ import {
   CAST_SCALE_BONUS_M,
   castReach,
   castReachAt,
+  CHUM_CAST,
+  CHUM_CAST_MS,
   CHUM_LOOK,
   CHUM_SHOW_MS,
-  chumCloud,
+  chumCarpet,
+  chumCast,
+  chumColumn,
+  chumShown,
   chumThrow,
   facingOf,
   fishOutline,
@@ -238,9 +243,10 @@ describe('mặt cắt 2D: bóng cá rỉa mồi đi liền mạch dù phải tr�
   })
 })
 
-describe('mặt cắt 2D: xả mồi mở ổ (chỉ để nhìn)', () => {
+describe('mặt cắt 2D: hai kiểu xả mồi (chỉ để nhìn)', () => {
   const hand = { x: 90, y: 250 }
-  it('nắm mồi bay từ tay ra chỗ câu, chạm nước có gợn, chìm, vỡ thành vụn trôi xuống đáy rồi hết', () => {
+  it('xả đáy: ba viên to bay từ tay ra chỗ xả, chìm thẳng xuống đáy, vỡ thành vụn lan ra sát đáy rồi hết', () => {
+    expect(CHUM_LOOK.balls).toBe(3)
     for (const l of layouts) {
       const spot = (l.castNearX + l.castFarX) / 2
       const at = 50_000
@@ -249,40 +255,110 @@ describe('mặt cắt 2D: xả mồi mở ổ (chỉ để nhìn)', () => {
       expect(flying.air.length).toBeGreaterThan(0)
       expect(flying.ripples).toHaveLength(CHUM_LOOK.balls)
       for (const r of flying.ripples) expect(Math.abs(r.x - spot)).toBeLessThan(30 * l.k)
-      const sinking = chumThrow(1, at, at + CHUM_LOOK.flightMs + CHUM_LOOK.gapMs * CHUM_LOOK.balls + 300, hand, spot, l)
-      expect(sinking.air).toHaveLength(0)
-      expect(sinking.balls.length).toBeGreaterThan(0)
-      const crumbs = [2_500, 4_500, 7_000].map((d) => chumThrow(1, at, at + d, hand, spot, l).crumbs)
+      const landed = at + CHUM_LOOK.flightMs + CHUM_LOOK.gapMs * CHUM_LOOK.balls
+      const early = chumThrow(1, at, landed + 200, hand, spot, l)
+      const late = chumThrow(1, at, landed + CHUM_LOOK.sinkMs * 0.7, hand, spot, l)
+      expect(early.air).toHaveLength(0)
+      expect(early.balls).toHaveLength(CHUM_LOOK.balls)
+      // chìm thẳng: x không đổi, y xuống dần, tới gần đáy
+      for (let i = 0; i < CHUM_LOOK.balls; i++) {
+        expect(late.balls[i]!.x).toBeCloseTo(early.balls[i]!.x)
+        expect(late.balls[i]!.y).toBeGreaterThan(early.balls[i]!.y)
+      }
+      const crumbs = [3_200, 4_500, 6_500].map((d) => chumThrow(1, at, at + d, hand, spot, l).crumbs)
       expect(crumbs[0]!.length).toBeGreaterThan(0)
-      for (const d of [...sinking.balls, ...crumbs.flat()]) {
+      for (const d of [...early.balls, ...late.balls, ...crumbs.flat()]) {
         expect(d.x).toBeGreaterThan(l.bankX)
         expect(d.y).toBeGreaterThan(l.waterY)
         expect(d.y).toBeLessThan(bottomAt(l, d.x))
       }
-      // vụn trôi xuống dần
-      const avg = (c: { y: number }[]) => c.reduce((a, b) => a + b.y, 0) / c.length
-      expect(avg(crumbs[1]!)).toBeGreaterThan(avg(crumbs[0]!))
+      // vụn nằm sát đáy và lan rộng ra
+      for (const d of crumbs.flat()) expect(bottomAt(l, d.x) - d.y).toBeLessThan(12 * l.k)
+      const spread = (c: { x: number }[]) => Math.max(...c.map((d) => d.x)) - Math.min(...c.map((d) => d.x))
+      expect(spread(crumbs[2]!)).toBeGreaterThan(spread(crumbs[0]!))
       const after = chumThrow(1, at, at + CHUM_SHOW_MS + 1, hand, spot, l)
       expect(after.air.length + after.balls.length + after.crumbs.length + after.ripples.length).toBe(0)
     }
   })
 
-  it('giảm chuyển động: không bay, nắm mồi hiện luôn ở mặt nước', () => {
+  it('xả đáy, giảm chuyển động: không bay, viên hiện luôn ở mặt nước', () => {
     const l = sceneLayout(375, 812)
     const c = chumThrow(1, 0, 100, hand, l.castNearX, l, true)
     expect(c.air).toHaveLength(0)
     expect(c.balls.length).toBeGreaterThan(0)
   })
 
-  it('đám đục ở đáy to, đậm theo mức ổ; hết ổ thì không còn', () => {
+  it('thảm mồi đáy: dẹt, ôm sát đáy, rộng và đậm theo mức ổ; hết ổ thì không còn', () => {
     const l = sceneLayout(1280, 800)
-    expect(chumCloud(0, 600, l)).toBeNull()
-    const weak = chumCloud(0.2, 600, l)!
-    const strong = chumCloud(0.9, 600, l)!
+    expect(chumCarpet(0, 600, l)).toBeNull()
+    const weak = chumCarpet(0.2, 600, l)!
+    const strong = chumCarpet(0.9, 600, l)!
     expect(strong.rx).toBeGreaterThan(weak.rx)
     expect(strong.alpha).toBeGreaterThan(weak.alpha)
-    expect(strong.cy).toBeLessThan(bottomAt(l, 600))
-    expect(strong.cy - strong.ry).toBeGreaterThan(l.waterY)
+    for (const p of strong.top) {
+      expect(p.y).toBeLessThanOrEqual(bottomAt(l, p.x))
+      expect(bottomAt(l, p.x) - p.y).toBeLessThan(12 * l.k)
+      expect(p.x).toBeGreaterThan(l.bankX)
+    }
+    // dẹt: rộng gấp nhiều lần dày
+    expect(strong.rx * 2).toBeGreaterThan(10 * 11 * l.k)
+  })
+
+  it('xả cột: phao bay từ ngọn cần ra chỗ xả, mồi chìm để lại vệt sương, chạm đáy thì phao bay về', () => {
+    for (const l of layouts) {
+      const tip = { x: 200 * l.k, y: l.waterY - 150 * l.k }
+      const spot = (l.castNearX + l.castFarX) / 2
+      const at = 10_000
+      const at_ = (d: number, calm = false) => chumCast(4, at, at + d, tip, spot, l, calm)
+      expect(at_(-1).stage).toBe('none')
+      const fly = at_(CHUM_CAST.flightMs / 2)
+      expect(fly.stage).toBe('flight')
+      expect(fly.float!.x).toBeGreaterThan(tip.x)
+      expect(fly.float!.x).toBeLessThan(spot)
+      expect(fly.ripples[0]!.x).toBe(spot)
+      const s1 = at_(CHUM_CAST.flightMs + 300)
+      const s2 = at_(CHUM_CAST.flightMs + CHUM_CAST.sinkMs - 100)
+      expect(s1.stage).toBe('sink')
+      expect(s1.float!.x).toBe(spot)
+      expect(s2.wad!.y).toBeGreaterThan(s1.wad!.y)
+      expect(s2.wad!.y).toBeLessThan(bottomAt(l, spot))
+      // vệt sương: đám nằm phía trên mồi đang chìm, nhiều dần
+      expect(s2.trail.length).toBeGreaterThan(s1.trail.length)
+      for (const d of s2.trail) expect(d.y).toBeLessThanOrEqual(s2.wad!.y + 1)
+      const lift = at_(CHUM_CAST.flightMs + CHUM_CAST.sinkMs + CHUM_CAST.liftMs / 2)
+      expect(lift.stage).toBe('lift')
+      expect(lift.wad).toBeUndefined()
+      expect(lift.float!.x).toBeLessThan(spot)
+      expect(at_(CHUM_CAST.flightMs + CHUM_CAST.sinkMs + CHUM_CAST.liftMs + 100).float).toBeUndefined()
+      expect(at_(CHUM_CAST_MS + 1).stage).toBe('none')
+      // giảm chuyển động: không bay ra, không bay về
+      expect(at_(10, true).stage).toBe('sink')
+      expect(at_(CHUM_CAST.sinkMs + 50, true).float).toBeUndefined()
+    }
+  })
+
+  it('cột sương: đứng từ gần mặt xuống đáy ở chỗ ổ, rộng và đậm theo mức cột; đám sương dâng lên (giảm chuyển động: đứng yên)', () => {
+    const l = sceneLayout(1280, 800)
+    const x = (l.castNearX + l.castFarX) / 2
+    expect(chumColumn(0, x, l, 0)).toBeNull()
+    const weak = chumColumn(0.2, x, l, 0)!
+    const strong = chumColumn(0.9, x, l, 0)!
+    expect(strong.w).toBeGreaterThan(weak.w)
+    expect(strong.alpha).toBeGreaterThan(weak.alpha)
+    expect(strong.top).toBeGreaterThan(l.waterY)
+    expect(strong.top - l.waterY).toBeLessThan(20 * l.k)
+    expect(strong.bottom).toBeLessThan(bottomAt(l, x))
+    expect(bottomAt(l, x) - strong.bottom).toBeLessThan(10 * l.k)
+    const later = chumColumn(0.9, x, l, 1_000)!
+    expect(later.puffs[0]!.y).toBeLessThan(strong.puffs[0]!.y)
+    expect(chumColumn(0.9, x, l, 1_000, true)!.puffs).toEqual(chumColumn(0.9, x, l, 0, true)!.puffs)
+  })
+
+  it('ổ chỉ đậm lên khi mồi tới nơi: trước đó giữ mức cũ, sau đó đúng mức sim', () => {
+    expect(chumShown(0.6, 0.3, 100, 500, 1_000)).toBe(0.3)
+    expect(chumShown(0.6, 0.3, 1_000, 500, 1_000)).toBeCloseTo(0.45)
+    expect(chumShown(0.6, 0.3, 2_000, 500, 1_000)).toBe(0.6)
+    expect(chumShown(0.6, -0.2, 0, 500, 1_000)).toBe(-0.2)
   })
 
   it('có ổ thì bóng cá lượn sâu kéo về gần ổ, vẫn nằm trong nước', () => {
@@ -291,16 +367,27 @@ describe('mặt cắt 2D: xả mồi mở ổ (chỉ để nhìn)', () => {
       const spot = l.castNearX
       const near: number[] = []
       const free: number[] = []
+      const nearCol: number[] = []
+      const freeCol: number[] = []
+      const colX = (l.castNearX + l.castFarX) / 2
       for (const a of ambientShadows(3, 6)) {
         for (let t = 0; t < 60_000; t += 900) {
           const p = ambientPose(a, t, l, false, { x: spot, level: 1 })
           bad.push(...outOfWater(l, p, l.k * AMBIENT_SCALE))
           near.push(Math.abs(p.x - spot))
           free.push(Math.abs(ambientPose(a, t, l).x - spot))
+          // cột sương: bóng lượn nông (cá tầng giữa) kéo về quanh cột
+          if (a.depth <= 0.5) {
+            const c = ambientPose(a, t, l, false, undefined, { x: colX, level: 1 })
+            bad.push(...outOfWater(l, c, l.k * AMBIENT_SCALE))
+            nearCol.push(Math.abs(c.x - colX))
+            freeCol.push(Math.abs(ambientPose(a, t, l).x - colX))
+          }
         }
       }
       const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length
       expect(mean(near)).toBeLessThan(mean(free))
+      if (nearCol.length) expect(mean(nearCol)).toBeLessThan(mean(freeCol))
     }
     expect(bad.slice(0, 5)).toEqual([])
   })
@@ -333,13 +420,13 @@ describe('mặt cắt 2D: bóng cá trôi đều từng khung hình', () => {
     for (const l of layouts) {
       const scale = l.k * AMBIENT_SCALE
       for (const seed of [3, 42]) {
-        for (const lure of [undefined, { x: l.castNearX, level: 1 }]) {
+        for (const [lure, col] of [[undefined, undefined], [{ x: l.castNearX, level: 1 }, undefined], [{ x: l.castNearX, level: 0.4 }, { x: (l.castNearX + l.castFarX) / 2, level: 1 }]] as const) {
           for (const calm of [false, true]) {
             for (const a of ambientShadows(seed, 6)) {
-              let prev = ambientPose(a, 0, l, calm, lure)
+              let prev = ambientPose(a, 0, l, calm, lure, col)
               // mỗi bóng quay đầu ít nhất hai lần (chu kỳ tới 60 s, giảm chuyển động chậm gấp đôi)
               for (let t = FRAME; t < (calm ? 75_000 : 40_000); t += FRAME) {
-                const p = ambientPose(a, t, l, calm, lure)
+                const p = ambientPose(a, t, l, calm, lure, col)
                 const d = step(prev, p, scale, l.k)
                 snout = Math.max(snout, d.snout)
                 tail = Math.max(tail, d.tail)

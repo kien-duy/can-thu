@@ -1,7 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import { BAIT, floatOf, LOCATIONS, lineOf, rigOf, SPECIES } from '../content'
 import { planSpeciesBite } from './bite'
-import { CHUM, chumAfterThrow, chumDecay, chumFit, chumLevelsOf, chumSpeciesFactor, chumTotal, DROP_BITE_MAX, dropBiteChance, NO_CHUM } from './chum'
+import {
+  CHUM,
+  chumAfterThrow,
+  chumAtCast,
+  chumDecay,
+  chumFit,
+  chumLevelsOf,
+  chumReach,
+  chumSpeciesFactor,
+  chumSpotAfterThrow,
+  chumTarget,
+  chumThrowM,
+  chumTotal,
+  DROP_BITE_MAX,
+  dropBiteChance,
+  NO_CHUM,
+} from './chum'
 import { shiftAverage, type ShiftConfig } from './chumShift'
 import { createRng } from './rng'
 import { mixAxes, type Setup, speciesWeight } from './setup'
@@ -35,17 +51,60 @@ describe('hai kiểu xả mồi: hàm thuần', () => {
     expect(chumTotal({ bottom: 0.7, column: 0.6 })).toBe(1)
   })
 
-  it('kiểu xả hợp tầng mồi thì cá tới nhanh hơn; sai tầng thì cá mải ăn ổ, chậm hơn cả không xả', () => {
+  it('kiểu xả hợp tầng mồi thì cá tới nhanh hơn; sai tầng thì như không xả (không âm)', () => {
     const lying = 0
     const hanging = -10
     expect(chumFit({ bottom: 1, column: 0 }, lying)).toBe(1)
     expect(chumFit({ bottom: 0, column: 1 }, hanging)).toBe(1)
-    expect(chumFit({ bottom: 0, column: 1 }, lying)).toBeLessThan(0)
-    expect(chumFit({ bottom: 1, column: 0 }, hanging)).toBeLessThan(0)
+    expect(chumFit({ bottom: 0, column: 1 }, lying)).toBe(0)
+    expect(chumFit({ bottom: 1, column: 0 }, hanging)).toBe(0)
     expect(chumFit(NO_CHUM, lying)).toBe(0)
     // ngưỡng treo lửng như layerFactor: −6 cm vẫn là nằm đáy
     expect(chumFit({ bottom: 1, column: 0 }, -6)).toBe(1)
-    expect(chumFit({ bottom: 0.5, column: 0.5 }, lying)).toBeGreaterThan(0)
+    expect(chumFit({ bottom: 0.5, column: 0.5 }, lying)).toBe(0.5)
+  })
+
+  it('chỗ ổ: trong 1 m hưởng trọn, giảm mượt, lệch từ 4 m là như không có ổ', () => {
+    expect(chumReach(0)).toBe(1)
+    expect(chumReach(1)).toBe(1)
+    expect(chumReach(-0.8)).toBe(1)
+    expect(chumReach(2.5)).toBeCloseTo(0.5)
+    expect(chumReach(-2.5)).toBeCloseTo(0.5)
+    expect(chumReach(4)).toBe(0)
+    expect(chumReach(9)).toBe(0)
+    // giảm dần đều, không nhảy bậc
+    let prev = 1
+    for (let d = 0; d <= 4.001; d += 0.1) {
+      const r = chumReach(d)
+      expect(r).toBeLessThanOrEqual(prev)
+      expect(prev - r).toBeLessThan(0.06)
+      prev = r
+    }
+  })
+
+  it('mức ổ ở chỗ phao rơi: mỗi kiểu theo chỗ ổ của kiểu đó; chưa biết chỗ (bản lưu cũ) thì hưởng trọn', () => {
+    const l = { bottom: 0.8, column: 0.6 }
+    expect(chumAtCast(l, { bottom: 7, column: 5 }, 7)).toEqual({ bottom: 0.8, column: 0.6 * chumReach(2) })
+    expect(chumAtCast(l, { bottom: 7 }, 12)).toEqual({ bottom: 0, column: 0.6 })
+    expect(chumAtCast(l, undefined, 12)).toEqual(l)
+  })
+
+  it('chỗ xả: chỗ phao lần quăng gần nhất, chưa quăng thì giữa tầm quăng; xả thêm thì ổ dịch theo độ đậm', () => {
+    expect(chumThrowM([5, 9], 8.2)).toBe(8.2)
+    expect(chumThrowM([5, 9])).toBe(7)
+    expect(chumSpotAfterThrow(0, 5, 0.3, 9)).toBe(9) // ổ cũ tan hết
+    expect(chumSpotAfterThrow(0.5, undefined, 0.3, 9)).toBe(9) // chưa biết chỗ ổ cũ
+    expect(chumSpotAfterThrow(0.3, 5, 0.3, 9)).toBeCloseTo(7)
+    expect(chumSpotAfterThrow(0.9, 5, 0.3, 9)).toBeCloseTo(6)
+  })
+
+  it('ổ chỉ cho người chơi: ưu tiên kiểu hợp tầng mồi, ổ nhạt hay chưa biết chỗ thì bỏ', () => {
+    const spots = { bottom: 6, column: 8 }
+    expect(chumTarget({ bottom: 0.5, column: 0.5 }, spots, 0)).toEqual({ mode: 'bottom', atM: 6 })
+    expect(chumTarget({ bottom: 0.5, column: 0.5 }, spots, -10)).toEqual({ mode: 'column', atM: 8 })
+    expect(chumTarget({ bottom: 0.5, column: 0.01 }, spots, -10)).toEqual({ mode: 'bottom', atM: 6 })
+    expect(chumTarget({ bottom: 0.01, column: 0.01 }, spots, 0)).toBeNull()
+    expect(chumTarget({ bottom: 0.5, column: 0 }, {}, 0)).toBeNull()
   })
 
   it('ổ gom loài hợp tầng, chỉ khi mồi câu ở đúng tầng của ổ', () => {
@@ -102,6 +161,16 @@ describe('hai kiểu xả mồi: hàm thuần', () => {
  *   Hồ núi Mây, lửng 10 cm, mè trắng    13,9       20,0       22,0 cột    10,9 đáy    2,02
  *
  * Lần móc tốn cho xả mồi mỗi giờ: trước ~22; ổ đáy ~18, cột lửng ~20.
+ *
+ * 2026-12-01, chủ dự án chốt: xả sai tầng chỉ phí lần móc, như không xả (bỏ OFF_LAYER −0,6); ổ có chỗ, quăng lệch
+ * ổ thì hưởng ít đi (chumReach). Đo lại (đúng kiểu / sai kiểu / không xả; đúng kiểu mà quăng lệch ổ 2 / 3 / 4 m):
+ *
+ *   Hồ Đồng Xanh, mồi nằm đáy           36,8 / 30,0 / 30,6;  34,9 / 31,9 / 30,5
+ *   Hồ Đồng Xanh, lửng 10 cm            31,5 / 25,5 / 25,6;  29,6 / 26,6 / 25,1
+ *   Bến sông làng, nằm đáy, cám thơm    33,9 / 27,0 / 27,6;  31,9 / 28,8 / 27,4
+ *   Hồ núi Mây, lửng 10 cm, mè trắng    22,0 / 13,9 / 13,9;  20,3 / 16,2 / 13,6
+ *
+ * Sai kiểu thấp hơn không xả chút ít chỉ vì mất mấy giây ném mồi.
  */
 describe('hai kiểu xả mồi: cân bằng một ca', () => {
   const cases: { name: string; c: Omit<ShiftConfig, 'mode'>; right: 'bottom' | 'column'; before: number }[] = [
@@ -111,11 +180,20 @@ describe('hai kiểu xả mồi: cân bằng một ca', () => {
     { name: 'Hồ núi Mây, lửng', c: { locId: 'ho_nui_may', recipeId: 'me_trang_toi', rigId: 'lung_10', offsetCm: -10 }, right: 'column', before: 20.0 },
   ]
   for (const k of cases) {
-    it(`${k.name}: xả đúng kiểu ≈ trước (±15 %), hơn sai kiểu ≥ 1,3 lần`, { timeout: 30_000 }, () => {
+    it(`${k.name}: xả đúng kiểu ≈ trước (±15 %), sai kiểu ≈ không xả, quăng lệch ổ 4 m ≈ không xả`, { timeout: 30_000 }, () => {
       const wrong = k.right === 'bottom' ? 'column' : 'bottom'
       const r = shiftAverage({ ...k.c, mode: k.right }).fishPerHour
       const w = shiftAverage({ ...k.c, mode: wrong }).fishPerHour
-      expect(r / w).toBeGreaterThanOrEqual(1.3)
+      const none = shiftAverage({ ...k.c, mode: null }).fishPerHour
+      const near = shiftAverage({ ...k.c, mode: k.right, missM: 2 }).fishPerHour
+      const far = shiftAverage({ ...k.c, mode: k.right, missM: 4 }).fishPerHour
+      expect(r / w).toBeGreaterThanOrEqual(1.15)
+      expect(w / none).toBeGreaterThan(0.95)
+      expect(w / none).toBeLessThan(1.03)
+      expect(near).toBeLessThan(r)
+      expect(near).toBeGreaterThan(far)
+      expect(far / none).toBeGreaterThan(0.95)
+      expect(far / none).toBeLessThan(1.03)
       expect(r / k.before).toBeGreaterThan(0.95)
       expect(r / k.before).toBeLessThan(1.15)
     })

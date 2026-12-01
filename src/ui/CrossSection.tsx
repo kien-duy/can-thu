@@ -9,7 +9,12 @@ import {
   castFlight,
   castFlightMs,
   castReachAt,
-  chumCloud,
+  CHUM_CAST,
+  CHUM_LOOK,
+  chumCarpet,
+  chumCast,
+  chumColumn,
+  chumShown,
   chumThrow,
   facingOf,
   FISH_PATH,
@@ -40,7 +45,8 @@ import { CREATURES, locationOf, type Seat } from '../content'
 import { fireflies2d, lilyPad2d, visitor2d, type Visitor2D } from '../game/crossSectionVisitors'
 import { whereOf } from '../game/visitorWhere'
 import { npcPlaces } from '../game/neighbours'
-import { chumLevel, setupFor, snackNow } from '../game/player'
+import { chumSpotsOf } from '../game/chum'
+import { chumLevel, chumLevels, setupFor, snackNow } from '../game/player'
 import { floatPose } from '../game/pose'
 import { SNACK_MS, useGame, worldClock } from '../game/store'
 import { lookOf } from '../game/cosmetics'
@@ -54,6 +60,7 @@ import { nm, useLang } from '../i18n'
 import type { GameState, Result } from '../sim/game'
 import { isSurging } from '../sim/fight'
 import { seatOf } from '../sim/seat'
+import { CHUM, type ChumMode, chumThrowM } from '../sim/chum'
 import { baitOffsetCm } from '../sim/setup'
 import { localHour } from '../sim/world'
 
@@ -67,17 +74,24 @@ import { localHour } from '../sim/world'
 let resultSeen: { result?: Result; at: number } = { at: 0 }
 // lúc giật dính (vào trận kéo), để bắn bọt chỗ phao
 let strikeAt = 0
-// lần xả mồi gần nhất: lúc ném (mốc của ổ mồi tăng lên) và tầm quăng lúc đó (ổ nằm ở chỗ phao vừa rơi; chưa quăng thì giữa tầm)
-let chumSeen: { locId?: string; at: number; distanceM?: number } = { at: 0 }
+// lần xả mồi gần nhất: lúc ném (mốc của ổ mồi tăng lên), kiểu xả và chỗ xả (như store: chỗ phao lần quăng gần nhất)
+let chumSeen: { locId?: string; at: number; mode: ChumMode; throwM?: number } = { at: 0, mode: 'bottom' }
 useGame.subscribe((s, prev) => {
   if (s.game.result !== resultSeen.result) resultSeen = { result: s.game.result, at: Date.now() }
   if (s.game.phase === 'fighting' && (prev.game.phase === 'waiting' || prev.game.phase === 'sinking')) strikeAt = Date.now()
   const id = s.cfg.location.id
   const c = s.player.chum[id]
   if (c && c.at !== prev.player.chum[id]?.at && c.level > (prev.player.chum[id] ? chumLevel(prev.player, id, c.at) : 0)) {
-    chumSeen = { locId: id, at: c.at, distanceM: s.game.cast?.distanceM }
+    chumSeen = { locId: id, at: c.at, mode: c.mode ?? 'bottom', throwM: chumThrowM(s.cfg.location.castDistanceM, s.game.cast?.distanceM) }
   }
 })
+
+/** Thảm mồi: mép trên theo đáy, kéo xuống dưới đáy `under` cho kín (phần dưới đáy bị lớp đất che). */
+const carpetPath = (top: readonly { x: number; y: number }[], under: number) => {
+  const a = top[0]!
+  const b = top[top.length - 1]!
+  return `M${top.map((p) => pt(p.x, p.y)).join(' L')} L${pt(b.x, b.y + under)} L${pt(a.x, a.y + under)} Z`
+}
 
 const reducedQuery = () => (typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null)
 
@@ -272,12 +286,28 @@ export function CrossSection() {
   const [dMin, dMax] = loc.castDistanceM
   const reach = useMemo(() => castReachAt(l, [dMin, dMax]), [l, dMin, dMax])
   const castX = cast ? xAtMetres(reach, cast.distanceM) : l.floatX
-  // ổ mồi xả: chỗ phao rơi lúc ném, đám đục ở đáy nhạt dần theo mức ổ của sim
-  const chumAt = player.chum[loc.id]?.at ?? 0
-  const chumX = xAtMetres(reach, chumSeen.locId === loc.id && chumSeen.at === chumAt && chumSeen.distanceM !== undefined ? chumSeen.distanceM : (dMin + dMax) / 2)
+  // ổ mồi xả: mỗi kiểu ở chỗ ổ của nó (sim/chum.ts), nhạt dần theo mức ổ của sim. Lần xả vừa rồi diễn ở chỗ xả:
+  // xả đáy ném tay ba viên, xả cột quăng cần; ổ chỉ đậm lên khi mồi tới nơi
+  const chumSpot = player.chum[loc.id]
+  const chumAt = chumSpot?.at ?? 0
+  const spots = chumSpotsOf(chumSpot)
+  const midM = (dMin + dMax) / 2
+  const seen = chumSeen.locId === loc.id && chumSeen.at === chumAt ? chumSeen : undefined
+  const throwMode: ChumMode = seen?.mode ?? chumSpot?.mode ?? 'bottom'
+  const throwX = xAtMetres(reach, seen?.throwM ?? spots[throwMode] ?? midM)
+  const bedX = xAtMetres(reach, spots.bottom ?? midM)
+  const colX = xAtMetres(reach, spots.column ?? midM)
   const chum = chumLevel(player, loc.id, t)
-  const chumShow = chumThrow(seed, chumAt, t, grip, chumX, l, calm)
-  const cloud = chumCloud(chum, chumX, l)
+  const levels = chumLevels(player, loc.id, t)
+  const sinceChum = t - chumAt
+  const shown = (mode: ChumMode, delay: number, ramp: number) =>
+    mode === throwMode && seen ? chumShown(levels[mode], levels[mode] - CHUM[mode].perThrow, sinceChum, calm ? 0 : delay, ramp) : levels[mode]
+  const bedLevel = shown('bottom', CHUM_LOOK.flightMs + CHUM_LOOK.sinkMs, CHUM_LOOK.crumbMs)
+  const colLevel = shown('column', CHUM_CAST.flightMs, CHUM_CAST.sinkMs + CHUM_CAST.trailMs)
+  const chumShow = throwMode === 'bottom' && seen ? chumThrow(seed, chumAt, t, grip, throwX, l, calm) : { air: [], balls: [], crumbs: [], ripples: [] }
+  const colCast = throwMode === 'column' && seen ? chumCast(seed, chumAt, t, lineFrom, throwX, l, calm) : null
+  const carpet = chumCarpet(bedLevel, bedX, l)
+  const column = chumColumn(colLevel, colX, l, t, calm)
   const fp = floatPose({ phase, casts: 0, reeling, lastTick: 0, cast, bite } satisfies GameState, t)
   // phao bay từ ngọn cần ra chỗ rơi (giảm chuyển động: hiện luôn ở chỗ rơi), rồi mới bắt đầu chìm chì
   const flightMs = cast && !calm ? castFlightMs(cast) : 0
@@ -326,7 +356,7 @@ export function CrossSection() {
   }
 
   // ------------------------------------------------ dây
-  let lineState: 'rig' | 'cast' | 'taut' | 'slack' | 'lifted' = 'rig'
+  let lineState: 'rig' | 'cast' | 'taut' | 'slack' | 'lifted' | 'chum' = 'rig'
   let linePath = ''
   const rigHang = { x: lineFrom.x + 4 * k, y: lineFrom.y + 46 * k }
   // phao nhấp nhô theo sóng, cộng thêm độ lệch nấc từ sim (floatOffset)
@@ -351,6 +381,11 @@ export function CrossSection() {
   } else if (pose.slack) {
     lineState = 'slack'
     linePath = `M${pt(lineFrom.x, lineFrom.y)} Q${pt(lineFrom.x + 50 * k, waterY + 14 * k)} ${pt(lineFrom.x + 150 * k, waterY + 1 * k)} L${pt(lineFrom.x + 260 * k, waterY + 4 * k)}`
+  } else if (colCast?.float) {
+    // xả cột: dây theo phao bay ra, nằm trên mặt nước, rồi bay về
+    lineState = 'chum'
+    const f = colCast.float
+    linePath = `M${pt(lineFrom.x, lineFrom.y)} Q${pt((lineFrom.x + f.x) / 2, Math.max(lineFrom.y, f.y) + (colCast.stage === 'sink' ? 26 : 6) * k)} ${pt(f.x, f.y)}`
   } else {
     linePath = `M${pt(lineFrom.x, lineFrom.y)} L${pt(rigHang.x, rigHang.y)}`
   }
@@ -371,6 +406,7 @@ export function CrossSection() {
   if (lifted) sources.push({ x: lifted.x, at: resultAt + 150, strength: 2.6 })
   if (main && mainState === 'hooked' && main.y - waterY < 30 * k) sources.push({ x: main.x, at: Math.floor(t / 700) * 700, strength: 1.2 })
   sources.push(...chumShow.ripples)
+  if (colCast) sources.push(...colCast.ripples)
   const rainW = w - l.bankX
   if (mood.rain > 0) for (const d of rainDrops(seed, calm ? Math.ceil(mood.rain / 3) : mood.rain, t)) sources.push({ ...d, x: l.bankX + d.x * rainW })
   const rings = ringsAt(sources, t, k)
@@ -463,6 +499,10 @@ export function CrossSection() {
           <clipPath id="cs-water-clip" clipPathUnits="userSpaceOnUse">
             <path d={waterClipPath} />
           </clipPath>
+          <linearGradient id="cs-chum-col" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#b39a68" stopOpacity="0.35" />
+            <stop offset="1" stopColor="#8a7448" stopOpacity="1" />
+          </linearGradient>
           <filter id="cs-chum" x="-30%" y="-80%" width="160%" height="260%">
             <feGaussianBlur stdDeviation={6 * k} />
           </filter>
@@ -495,7 +535,7 @@ export function CrossSection() {
         <g clipPath="url(#cs-water-clip)" data-testid="water-fish">
           <g data-testid="ambient-shadows">
             {ambient.map((s, i) => (
-              <Shadow key={i} p={ambientPose(s, t, l, calm, cloud ? { x: chumX, level: chum } : undefined)} k={k * AMBIENT_SCALE} t={t} calm={calm} />
+              <Shadow key={i} p={ambientPose(s, t, l, calm, carpet ? { x: bedX, level: bedLevel } : undefined, column ? { x: colX, level: colLevel } : undefined)} k={k * AMBIENT_SCALE} t={t} calm={calm} />
             ))}
           </g>
           {main && <Shadow p={main} k={k} t={t} calm={calm} testId="bite-shadow" />}
@@ -514,7 +554,39 @@ export function CrossSection() {
 
         {/* ổ mồi xả: đám đục sát đáy, vụn mồi trôi xuống, nắm mồi đang chìm (trên lớp đục, gọn trong vùng nước) */}
         <g clipPath="url(#cs-water-clip)">
-          {cloud && <ellipse data-testid="chum-cloud" data-level={chum.toFixed(2)} cx={cloud.cx} cy={cloud.cy} rx={cloud.rx} ry={cloud.ry} fill="#8a7448" opacity={cloud.alpha.toFixed(2)} filter="url(#cs-chum)" />}
+          {carpet && (
+            <path
+              data-testid="chum-cloud"
+              data-level={bedLevel.toFixed(2)}
+              data-total={chum.toFixed(2)}
+              data-x={bedX.toFixed(1)}
+              d={carpetPath(carpet.top, 12 * k)}
+              fill="#b0915a"
+              opacity={carpet.alpha.toFixed(2)}
+              filter="url(#cs-soft)"
+            />
+          )}
+          {column && (
+            <g data-testid="chum-column" data-level={colLevel.toFixed(2)} data-x={colX.toFixed(1)} fill="#b39a68">
+              <rect x={column.x - column.w / 2} y={column.top} width={column.w} height={column.bottom - column.top} rx={column.w / 2} fill="url(#cs-chum-col)" opacity={column.alpha.toFixed(2)} filter="url(#cs-chum)" />
+              {column.puffs.map((d, i) => (
+                <circle key={i} cx={d.x.toFixed(1)} cy={d.y.toFixed(1)} r={d.r.toFixed(2)} opacity={d.alpha.toFixed(2)} filter="url(#cs-soft)" />
+              ))}
+            </g>
+          )}
+          {colCast && (colCast.trail.length > 0 || colCast.wad) && (
+            <g data-testid="chum-falling" data-stage={colCast.stage} fill="#c8a868">
+              {colCast.trail.map((d, i) => (
+                <circle key={i} cx={d.x.toFixed(1)} cy={d.y.toFixed(1)} r={d.r.toFixed(2)} opacity={d.alpha.toFixed(2)} filter="url(#cs-soft)" />
+              ))}
+              {colCast.wad && colCast.float && (
+                <>
+                  <line x1={colCast.float.x} y1={colCast.float.y + 18 * k} x2={colCast.wad.x} y2={colCast.wad.y} stroke="#e6dfc8" strokeWidth={0.8} />
+                  <circle cx={colCast.wad.x.toFixed(1)} cy={colCast.wad.y.toFixed(1)} r={colCast.wad.r.toFixed(2)} />
+                </>
+              )}
+            </g>
+          )}
           {(chumShow.balls.length > 0 || chumShow.crumbs.length > 0) && (
             <g data-testid="chum-sinking" fill="#c8a868">
               {chumShow.balls.map((d, i) => (
@@ -560,6 +632,13 @@ export function CrossSection() {
           </g>
         )}
 
+        {colCast?.float && (
+          <g data-testid="chum-cast-float" data-stage={colCast.stage}>
+            {Array.from({ length: 6 }, (_, i) => (
+              <rect key={i} x={colCast.float!.x - 1.6 * k} y={colCast.float!.y + i * 4 * k} width={3.2 * k} height={3.6 * k} fill={look.floatColours[i % 2]} />
+            ))}
+          </g>
+        )}
         {chumShow.air.length > 0 && (
           <g data-testid="chum-air" fill="#c8a868">
             {chumShow.air.map((d, i) => (

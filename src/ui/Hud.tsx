@@ -1,14 +1,16 @@
 import { type CSSProperties, type ReactNode, useEffect, useState } from 'react'
+import { rodOf } from '../content'
 import { activeTitle } from '../game/achievements'
 import { actionFor, announceFor, hintIsAnnounced, steerCue } from '../game/hints'
+import { chumSpotsOf } from '../game/chum'
 import { chumLevels, levelOf } from '../game/player'
 import { readDevice } from '../game/prefs'
 import { bowlLabel, clockLabel, dayPart, weatherNow } from '../game/labels'
 import { kg, useGame } from '../game/store'
 import { setTips, showFightText, showKeys, soundTipDue, useTips } from '../game/tips'
 import { nm, num, t as tr, useT } from '../i18n'
-import { CHUM, type ChumMode, isHanging } from '../sim/chum'
-import { CHARGE_FULL_MS, chargePower, MIN_POWER } from '../sim/game'
+import { CHUM, CHUM_REACH_FULL_M, type ChumMode, chumReach, chumTarget, isHanging } from '../sim/chum'
+import { CHARGE_FULL_MS, chargePower, MIN_POWER, powerForDistance } from '../sim/game'
 import { localHour, type SkyLook, skyAt } from '../sim/world'
 import { primaryDown, primaryUp, steer } from './controls'
 import { BaitIcon, ChumBottomIcon, ChumColumnIcon, ChumIcon, FishDirIcon, HookIcon } from './HudIcons'
@@ -194,6 +196,20 @@ export function StatusCard() {
   )
 }
 
+/** Phao vừa rơi trúng ổ hay lệch ổ bao xa (dương = xa hơn ổ). */
+function ChumHit({ offM }: { offM: number }) {
+  const t = useT()
+  // "trúng" khi còn hưởng ≥ 90 % ổ (lệch dưới chừng 1,5 m), để số mét báo lệch luôn là chỗ đã thiệt thật
+  const hit = chumReach(offM) >= 0.9
+  const text = hit ? t('hud.chumHit') : t(offM > 0 ? 'hud.chumMissFar' : 'hud.chumMissNear', { m: num(Math.abs(offM), { max: 1 }) })
+  return (
+    <span className={`chip chip--chum-hit${hit ? ' is-hit' : ''}`} data-testid="chum-hit" data-hit={hit ? 'yes' : 'no'} role="status">
+      <ChumIcon />
+      {text}
+    </span>
+  )
+}
+
 /** Tên mồi ngắn cho chip (bỏ phần mô tả trong ngoặc). */
 const shortBait = (name: string) => name.replace(/\s*\(.*\)\s*$/, '')
 
@@ -213,6 +229,17 @@ export function ActionBar() {
     const loc = s.cfg.location
     return isHanging((s.player.depthCm[loc.id] ?? loc.bottomDepthCm - 30) - loc.bottomDepthCm) ? 'column' : 'bottom'
   })
+  // vạch ổ trên thanh lực: lực để phao rơi giữa ổ, và đoạn ±1 m quanh đó (hưởng trọn ổ); chuỗi để selector ổn định
+  const chumBand = useGame((s) => {
+    const loc = s.cfg.location
+    const off = (s.player.depthCm[loc.id] ?? loc.bottomDepthCm - 30) - loc.bottomDepthCm
+    const target = chumTarget(chumLevels(s.player, loc.id, Math.floor(s.now / 5000) * 5000), chumSpotsOf(s.player.chum[loc.id]), off)
+    if (!target) return ''
+    const bonus = rodOf(s.player.equipped.rod).castBonusM
+    const at = (m: number) => powerForDistance(loc.castDistanceM, m, bonus).toFixed(3)
+    return `${at(target.atM)} ${at(target.atM - CHUM_REACH_FULL_M)} ${at(target.atM + CHUM_REACH_FULL_M)}`
+  })
+  const [chumP, chumLo, chumHi] = chumBand ? chumBand.split(' ').map(Number) : []
   const [chumInfo, setChumInfo] = useState(false)
   const tips = useTips()
   const canChum = game.phase === 'ready' || game.phase === 'result'
@@ -309,6 +336,11 @@ export function ActionBar() {
             <span className={`action__gauge${power >= MIN_POWER ? ' is-ok' : ''}`} data-testid="power-gauge" aria-hidden="true">
               <span className="action__gauge-bad" style={{ width: `${MIN_POWER * 100}%` }} />
               <span className="action__power" style={{ width: `${power * 100}%` }} />
+              {chumP !== undefined && (
+                <span className="action__gauge-chum" data-testid="chum-mark" data-power={chumP.toFixed(2)} style={{ left: `${chumLo! * 100}%`, width: `${(chumHi! - chumLo!) * 100}%` }}>
+                  <span style={{ left: `${((chumP - chumLo!) / Math.max(0.001, chumHi! - chumLo!)) * 100}%` }} />
+                </span>
+              )}
             </span>
           )}
         </button>
@@ -356,6 +388,7 @@ export function ActionBar() {
         <button type="button" className="ghost chip-info" data-testid="chum-info" aria-expanded={chumInfo} aria-controls="chum-note" aria-label={t('hud.chumInfo')} title={t('hud.chumInfo')} onClick={() => setChumInfo((v) => !v)}>
           i
         </button>
+        {(game.phase === 'sinking' || game.phase === 'waiting') && game.cast?.chumOffM !== undefined && <ChumHit offM={game.cast.chumOffM} />}
         {chumInfo && (
           <div className="chum-note-row">
             <div className="chum-note small" id="chum-note" role="note" data-testid="chum-note">
@@ -365,6 +398,7 @@ export function ActionBar() {
               <p>
                 <ChumColumnIcon /> {t('hud.chumTitleColumn', { n: CHUM.column.uses })}
               </p>
+              <p className="muted">{t('hud.chumInfoSpot')}</p>
               <p className="muted">{t('hud.chumInfoWrong')}</p>
             </div>
           </div>
