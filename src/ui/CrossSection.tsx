@@ -40,6 +40,9 @@ import { chumLevel, setupFor, snackNow } from '../game/player'
 import { floatPose } from '../game/pose'
 import { SNACK_MS, useGame, worldClock } from '../game/store'
 import { lookOf } from '../game/cosmetics'
+import { anglerFigure } from '../game/anglerFigure'
+import { AnglerBody } from './AnglerBody'
+import { anglerColours } from './anglerColours'
 import type { GameState, Result } from '../sim/game'
 import { isSurging } from '../sim/fight'
 import { seatOf } from '../sim/seat'
@@ -195,6 +198,8 @@ export function CrossSection() {
   const offsetCm = useMemo(() => baitOffsetCm(loc, setup), [loc, setup])
   // đồ trang trí: chỉ đổi màu, không đổi gì trong sim
   const look = useMemo(() => lookOf(player), [player])
+  // màu người câu: cùng nguồn với nhân vật 3D (áo, nón lá, ghế theo đồ trang trí)
+  const colours = useMemo(() => anglerColours(look), [look])
   const { k, waterY } = l
   const far = useMemo(() => skyline(loc.theme), [loc.theme])
 
@@ -204,11 +209,9 @@ export function CrossSection() {
 
   // ------------------------------------------------ người câu, cần
   const hip = { x: l.seatX, y: l.seatY }
-  const lean = rad(pose.lean + (pose.straining && !calm && (fight?.tension ?? 0) > 0.7 ? Math.sin(t / 45) * 1.2 : 0))
-  const torso = 46 * k
-  const shoulder = { x: hip.x - Math.sin(lean) * torso, y: hip.y - Math.cos(lean) * torso }
-  const head = { x: shoulder.x - Math.sin(lean) * 15 * k, y: shoulder.y - Math.cos(lean) * 15 * k }
-  const grip = { x: shoulder.x + Math.cos(lean) * 30 * k, y: shoulder.y + 14 * k + Math.sin(lean) * 8 * k }
+  const lean = pose.lean + (pose.straining && !calm && (fight?.tension ?? 0) > 0.7 ? Math.sin(t / 45) * 1.2 : 0)
+  const fig = anglerFigure(hip, lean, pose.rodAngle, pose.straining, k)
+  const grip = fig.grip
   const R = 230 * k
   const a = rad(pose.rodAngle)
   const tipA = a - rad(pose.bend * 30)
@@ -216,6 +219,8 @@ export function CrossSection() {
   const ctrl = { x: grip.x + Math.cos(a) * R * 0.55, y: grip.y - Math.sin(a) * R * 0.55 }
   const joint = { x: grip.x + Math.cos(a) * R * 0.55, y: grip.y - Math.sin(a) * R * 0.55 }
   const brokenTip = { x: joint.x + 22 * k, y: joint.y + R * 0.4 }
+  // cán cần lòi ra sau tay nắm một đoạn (về phía bụng)
+  const butt = { x: grip.x - Math.cos(a) * 9 * k, y: grip.y + Math.sin(a) * 9 * k }
   const lineFrom = pose.snapped ? brokenTip : tip
 
   // ------------------------------------------------ phao, mồi
@@ -630,15 +635,6 @@ export function CrossSection() {
             </g>
           )}
           <path d={`M0 ${(waterY - 34 * k).toFixed(1)} L${pt(l.bankX - 46 * k, waterY - 34 * k)}`} stroke="#5f7d3e" strokeWidth={5 * k} />
-          {/* ghế */}
-          <path d={`M${pt(hip.x - 14 * k, hip.y + 4 * k)} L${pt(hip.x + 12 * k, hip.y + 4 * k)} M${pt(hip.x - 10 * k, hip.y + 4 * k)} L${pt(hip.x + 8 * k, waterY - 34 * k)} M${pt(hip.x + 8 * k, hip.y + 4 * k)} L${pt(hip.x - 10 * k, waterY - 34 * k)}`} stroke="#3b2f22" strokeWidth={3 * k} strokeLinecap="round" />
-          {/* đệm ghế (đồ trang trí) */}
-          {look.seat && (
-            <g data-testid="seat-cushion">
-              <rect x={hip.x - 16 * k} y={hip.y - 1 * k} width={30 * k} height={6 * k} rx={2.5 * k} fill={look.seat.colour} />
-              <path d={`M${pt(hip.x - 8 * k, hip.y - 1 * k)} v${(6 * k).toFixed(1)} M${pt(hip.x, hip.y - 1 * k)} v${(6 * k).toFixed(1)} M${pt(hip.x + 8 * k, hip.y - 1 * k)} v${(6 * k).toFixed(1)}`} stroke={look.seat.stripe} strokeWidth={1.6 * k} />
-            </g>
-          )}
           {/* món mua ở quán nước: để dưới đất cạnh ghế (chỉ để ngắm) */}
           {snack && (
             <g data-testid="snack-2d" data-snack={snack.id} transform={`translate(${pt(hip.x - 30 * k, waterY - 34 * k)}) scale(${k.toFixed(3)})`}>
@@ -653,25 +649,23 @@ export function CrossSection() {
               {snack.icon === 'bread' && <rect x={-8} y={-6} width={16} height={6} rx={3} fill={snack.colour} />}
             </g>
           )}
-          {/* chân */}
-          <path d={`M${pt(hip.x, hip.y)} L${pt(hip.x + 26 * k, hip.y - 2 * k)} L${pt(hip.x + 30 * k, waterY - 36 * k)}`} stroke="#2f3a44" strokeWidth={8 * k} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-          {/* thân, đầu, nón lá */}
-          <line x1={hip.x} y1={hip.y} x2={shoulder.x} y2={shoulder.y} stroke={look.shirt} strokeWidth={14 * k} strokeLinecap="round" />
-          <circle cx={head.x} cy={head.y} r={8 * k} fill="#d9a77c" />
-          <path d={`M${pt(head.x - 17 * k, head.y - 2 * k)} L${pt(head.x - Math.sin(lean) * 14 * k, head.y - 16 * k)} L${pt(head.x + 17 * k, head.y - 2 * k)} Z`} fill={look.hat} stroke={look.hatRim} strokeWidth={1} data-testid="hat" />
-          {/* tay cầm cần: gồng thì tay duỗi căng về sau */}
-          <path d={`M${pt(shoulder.x, shoulder.y + 2 * k)} L${pt((shoulder.x + grip.x) / 2 + 2 * k, (shoulder.y + grip.y) / 2 + (pose.straining ? 2 : 8) * k)} L${pt(grip.x, grip.y)}`} stroke={look.shirt} strokeWidth={6 * k} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-          <circle cx={grip.x} cy={grip.y} r={3.6 * k} fill="#d9a77c" />
-          {/* cần */}
-          {pose.snapped ? (
-            <g data-testid="rod-snapped">
-              <line x1={grip.x} y1={grip.y} x2={joint.x} y2={joint.y} stroke="#7a5a2e" strokeWidth={3.2 * k} strokeLinecap="round" />
-              <line x1={joint.x} y1={joint.y} x2={brokenTip.x} y2={brokenTip.y} stroke="#8a6a3a" strokeWidth={2 * k} strokeLinecap="round" />
-              <path d={`M${pt(joint.x, joint.y)} l${pt(5 * k, -6 * k)} M${pt(joint.x, joint.y)} l${pt(7 * k, -1 * k)} M${pt(joint.x, joint.y)} l${pt(2 * k, -8 * k)}`} stroke="#f3e2b5" strokeWidth={1.4 * k} />
-            </g>
-          ) : (
-            <path d={`M${pt(grip.x, grip.y)} Q${pt(ctrl.x, ctrl.y)} ${pt(tip.x, tip.y)}`} stroke="#7a5a2e" strokeWidth={2.6 * k} strokeLinecap="round" fill="none" />
-          )}
+          <AnglerBody
+            f={fig}
+            k={k}
+            c={colours}
+            cushion={look.seat}
+            rod={
+              pose.snapped ? (
+                <g data-testid="rod-snapped">
+                  <line x1={butt.x} y1={butt.y} x2={joint.x} y2={joint.y} stroke="#7a5a2e" strokeWidth={3.2 * k} strokeLinecap="round" />
+                  <line x1={joint.x} y1={joint.y} x2={brokenTip.x} y2={brokenTip.y} stroke="#8a6a3a" strokeWidth={2 * k} strokeLinecap="round" />
+                  <path d={`M${pt(joint.x, joint.y)} l${pt(5 * k, -6 * k)} M${pt(joint.x, joint.y)} l${pt(7 * k, -1 * k)} M${pt(joint.x, joint.y)} l${pt(2 * k, -8 * k)}`} stroke="#f3e2b5" strokeWidth={1.4 * k} />
+                </g>
+              ) : (
+                <path d={`M${pt(butt.x, butt.y)} L${pt(grip.x, grip.y)} Q${pt(ctrl.x, ctrl.y)} ${pt(tip.x, tip.y)}`} stroke="#7a5a2e" strokeWidth={2.6 * k} strokeLinecap="round" strokeLinejoin="round" fill="none" data-testid="rod-2d" />
+              )
+            }
+          />
         </g>
 
         {mood.dim > 0 && <rect x="0" y="0" width={w} height={h} fill="#0b1620" opacity={mood.dim} />}
