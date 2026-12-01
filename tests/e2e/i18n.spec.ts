@@ -82,12 +82,17 @@ async function expectNoOverflow(page: Page) {
   const r = await page.evaluate(() => {
     const out: string[] = []
     if (document.documentElement.scrollWidth > innerWidth + 0.5) out.push(`page scrolls sideways: ${document.documentElement.scrollWidth} > ${innerWidth}`)
+    // chấm đếm trên nút icon (vd. số nhiệm vụ nhận thưởng được) cố ý lòi ra góc nút, không phải chữ tràn: ẩn tạm khi đo.
+    // Trước đây test hỏng ngẫu nhiên khi một nhiệm vụ vừa xong đúng lúc đo ("Quests1").
+    const badges = Array.from(document.querySelectorAll<HTMLElement>('.ico-btn--icon .badge'))
+    for (const b of badges) b.style.display = 'none'
     for (const el of Array.from(document.querySelectorAll<HTMLElement>('button, summary, [role=tab], .loc-card, .ticket, .status > div, .meter, .toast, .sheet__head, .tag'))) {
       const b = el.getBoundingClientRect()
       if (b.width === 0 || b.height === 0) continue
       if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'auto') out.push(`text overflows ${el.tagName.toLowerCase()}.${el.className}: "${el.textContent?.trim().slice(0, 40)}"`)
       if (b.right > innerWidth + 0.5 && !el.closest('.tabs, .loc-row, [style*="overflow"]')) out.push(`off-screen right: "${el.textContent?.trim().slice(0, 40)}"`)
     }
+    for (const b of badges) b.style.display = ''
     return out
   })
   expect(r).toEqual([])
