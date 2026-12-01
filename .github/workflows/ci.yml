@@ -27,7 +27,8 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 171 test trên ba trình duyệt mất ~16–18 phút (2026-12-01); 15 phút làm job bị huỷ giữa chừng dù không test nào hỏng
+    timeout-minutes: 25
     # Ảnh chính thức đã có sẵn Chromium, Firefox, WebKit và thư viện hệ thống:
     # không phải chạy `playwright install --with-deps` (lần trước bước này treo 15 phút).
     # Giữ phiên bản ảnh trùng với @playwright/test trong package.json.
