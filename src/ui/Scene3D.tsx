@@ -14,7 +14,7 @@ import { Line2 } from 'three/examples/jsm/lines/Line2.js'
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js'
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
 import { type Creature, CREATURES, locationOf, type Npc, type Seat } from '../content'
-import { anglerPreset, approach, clampOrbit, dragOrbit, fovFor, type Orbit, orbitAllowed, orbitFrom, orbitLook, orbitPosition, settled, type Vec3, zoomOrbit } from '../game/camera'
+import { anglerPreset, approach, clampOrbit, dragOrbit, fovFor, type Orbit, orbitAllowed, orbitFrom, orbitLook, orbitPosition, settled, type Vec3, wideView, zoomOrbit } from '../game/camera'
 import { prefersReducedMotion, useCamView } from '../game/cameraView'
 import { cosmeticOf, DEFAULT_LOOK, lookOf } from '../game/cosmetics'
 import { npcCatchesBetween, npcPlaces } from '../game/neighbours'
@@ -33,16 +33,17 @@ import { riverReaches, skyPalette, type SkyPalette } from './scene3d/backdrop'
 import { SkyAndBackdrop } from './scene3d/backdrop3d'
 import { reachGeometry } from './scene3d/backdropMesh'
 import { CAST_FLIGHT_MS, castFlight, FIGHT_FISH_M, fightFish, fightHeading, FLOAT_X, SEAT_EYE, SEAT_ZOOM, seatLook } from './scene3d/cast'
+import { rodLook, type RodLook, shownRodId, TWIG_LEAVES } from './scene3d/rodLook'
 import { LandedFish3D, LIFT } from './scene3d/fish3d'
 import { liftedFish } from './scene3d/fish'
 import { AnimalModel, type AnimalAction, isAnimal, ModelBoundary, ModelGroups, ModelSet, PropGroups } from './scene3d/kit'
-import { allSeatModels, BRIDGE, CULVERT, ICE_BOX, type Placement, playerSeatProps, ROD, sceneryModels, STAKE_H, STAKE_Y, STAKES, type Theme, umbrellasOf } from './scene3d/layout'
+import { allSeatModels, BRIDGE, CULVERT, ICE_BOX, type Placement, playerSeatProps, sceneryModels, STAKE_H, STAKE_Y, STAKES, type Theme, umbrellasOf } from './scene3d/layout'
 import type { ModelId, PropId } from './scene3d/models'
 import { NpcCharacter, PlayerAngler, VICTORY_MS } from './scene3d/people3d'
 import { type PropPlacement, SNACK_MODEL, stallFor, stallLayout, stallPose } from './scene3d/stall'
 import { Stall3D } from './scene3d/stall3d'
 import { FAR_BANK_Y, type Land, LAND_BOTTOM, lakeLand, lakeSurfaceAt, NEAR_BANK_Y, type Pose, type SeatKind, seatKindsOf, seatPose, type Surface, visitorAnchor, WATER_Y } from './scene3d/terrain'
-import { fireflyAt, FLYER_SCALE, flyerPose, FROG_PAD, isFlyer, visitorPose } from './scene3d/visitors'
+import { fireflyAt, FLYER_SCALE, flyerPose, FROG_PAD, isFlyer, MONKEY_SCALE, visitorPose } from './scene3d/visitors'
 import { npcTarget } from './scene3d/walkways'
 import { addRing, CHUM_BED_BALLS, CHUM_FLIGHT_S, type ChumBall, chumBallAt, chumBalls, chumBubbleEvery, chumCloud, fightRing, RING_SLOTS, type RingSource, ringUniforms, SHORE_BOX, SHORE_MAX, shoreField, WATER_TIERS, windOf } from './scene3d/water'
 
@@ -658,11 +659,10 @@ function glowTexture() {
   return t
 }
 
-/** Cần tay 3 khúc, gốc ở tay người ngồi câu (xoay quanh gốc, không quanh giữa cần). */
-const ROD_BUTT = new THREE.Vector3(...ROD.butt)
-const ROD_PITCH = ROD.pitch // nghiêng về phía hồ
-const ROD_PIECE = 1.2 // m mỗi khúc, 3 khúc = cần 3m6
-const ROD_RADII = [0.022, 0.016, 0.011, 0.006] // gốc → ngọn
+/**
+ * Cần tay 3 khúc, gốc ở tay người ngồi câu (xoay quanh gốc, không quanh giữa cần). Dài, nghiêng, cong sẵn theo cần
+ * đang vẽ (scene3d/rodLook.ts): cần mua 3 × 1,2 m; cành tre ngắn, cong, có lá, cầm một tay.
+ */
 /** dòng cần sang một bên: góc xoay quanh gốc (rad) */
 const ROD_STEER_TILT = 0.32
 /**
@@ -677,13 +677,62 @@ const LINE_POINTS = 16
  * Ban đêm cần sẫm màu chìm vào nước tối thành một nét đen: đổi sang màu tre khô sáng, tự sáng nhẹ (như ánh đèn lồng
  * hắt lên), để vẫn đọc được dáng cần mà không làm cảnh đêm sáng như ngày.
  */
-function RodPiece({ i, night }: { i: number; night: boolean }) {
-  const colour = night ? (i === 2 ? '#c9a46a' : '#b8925a') : i === 2 ? '#4a3826' : '#5b4630'
+function RodPiece({ i, night, look }: { i: number; night: boolean; look: RodLook }) {
+  const colour = look.twig
+    ? night
+      ? '#c4bd7a'
+      : i === 2
+        ? '#7f8c3c'
+        : '#6f7434'
+    : night
+      ? i === 2
+        ? '#c9a46a'
+        : '#b8925a'
+      : i === 2
+        ? '#4a3826'
+        : '#5b4630'
+  const L = look.piece
   return (
-    <mesh position={[0, ROD_PIECE / 2, 0]}>
-      <cylinderGeometry args={[ROD_RADII[i + 1] ?? 0.006, ROD_RADII[i] ?? 0.02, ROD_PIECE, 6]} />
-      <meshStandardMaterial color={colour} emissive={night ? '#6a4a22' : '#000000'} emissiveIntensity={night ? 0.6 : 0} />
-    </mesh>
+    <>
+      <mesh position={[0, L / 2, 0]}>
+        <cylinderGeometry args={[look.radii[i + 1], look.radii[i], L, 6]} />
+        <meshStandardMaterial color={colour} emissive={night ? (look.twig ? '#4a4a22' : '#6a4a22') : '#000000'} emissiveIntensity={night ? 0.6 : 0} />
+      </mesh>
+      {look.twig && (
+        // mắt tre: gờ nhỏ ở giữa khúc (chỗ nối khúc đã là một mắt)
+        <mesh position={[0, L * 0.5, 0]}>
+          <cylinderGeometry args={[look.radii[i]! * 1.15, look.radii[i]! * 1.15, 0.018, 6]} />
+          <meshStandardMaterial color={night ? '#a8a060' : '#5d6129'} emissive={night ? '#4a4a22' : '#000000'} emissiveIntensity={night ? 0.6 : 0} />
+        </mesh>
+      )}
+      {look.twig && i > 0 && <TwigLeaves piece={i as 1 | 2} look={look} night={night} />}
+    </>
+  )
+}
+
+/** Lá tre: thuôn dài, nhọn hai đầu, gốc lá ở (0, 0), chĩa theo +y. */
+const LEAF_SHAPE = (() => {
+  const sh = new THREE.Shape()
+  sh.moveTo(0, 0)
+  sh.quadraticCurveTo(0.022, 0.35, 0, 1)
+  sh.quadraticCurveTo(-0.022, 0.35, 0, 0)
+  return sh
+})()
+
+/** Vài chiếc lá trên khúc giữa và khúc ngọn của cành tre (scene3d/rodLook.ts TWIG_LEAVES). */
+function TwigLeaves({ piece, look, night }: { piece: 1 | 2; look: RodLook; night: boolean }) {
+  return (
+    <>
+      {TWIG_LEAVES.filter((l) => l.piece === piece).map((l, k) => (
+        <group key={k} position={[0, look.piece * l.at, 0]} rotation={[0, l.around, 0]}>
+          {/* chĩa ra một bên rồi rủ xuống về phía ngọn */}
+          <mesh rotation={[0, 0, -l.tilt]} scale={[l.len * 4.5, l.len, 1]}>
+            <shapeGeometry args={[LEAF_SHAPE]} />
+            <meshStandardMaterial color={night ? '#8fa860' : '#5f8f2e'} side={THREE.DoubleSide} emissive={night ? '#2c3a18' : '#000000'} emissiveIntensity={night ? 0.6 : 0} />
+          </mesh>
+        </group>
+      ))}
+    </>
   )
 }
 
@@ -715,6 +764,8 @@ function RodAndLine({ rootRef, night }: { rootRef: RefObject<THREE.Group | null>
     return l
   }, [])
   const root = rootRef
+  // cành tre hay cần mua (đổi khi lắp cần khác; từ lúc quăng tới hết lượt là cần đã quăng, kể cả khi vừa gãy)
+  const look = rodLook(useGame((s) => shownRodId(s.game.phase, s.game.cast?.rodId, s.player.equipped.rod)))
   const piece0 = useRef<THREE.Group>(null)
   const piece1 = useRef<THREE.Group>(null)
   const piece2 = useRef<THREE.Group>(null)
@@ -738,6 +789,7 @@ function RodAndLine({ rootRef, night }: { rootRef: RefObject<THREE.Group | null>
   const lastFightRing = useRef(-10)
   useFrame(({ clock }, delta) => {
     const { game, now, player } = useGame.getState()
+    const rl = rodLook(shownRodId(game.phase, game.cast?.rodId, player.equipped.rod))
     const colour = lookOf(player).line3d
     if (colour !== lineColour.current) {
       lineColour.current = colour
@@ -783,15 +835,15 @@ function RodAndLine({ rootRef, night }: { rootRef: RefObject<THREE.Group | null>
       const lift = tension * 0.35 + landedLift.current
       const charge = game.phase === 'charging' && game.chargeStartedAt ? Math.min(1, (now - game.chargeStartedAt) / 1200) * 0.6 : 0
       castCharge.current += (charge - castCharge.current) * Math.min(1, delta * (charge > castCharge.current ? 30 : 9))
-      r.rotation.x = ROD_PITCH + lift + castCharge.current
+      r.rotation.x = rl.pitch + lift + castCharge.current
       const side = fighting && game.fight ? game.fight.rodSide : 0
       rodTilt.current += (-side * ROD_STEER_TILT - rodTilt.current) * k
-      r.rotation.z = rodTilt.current
+      r.rotation.z = rl.roll + rodTilt.current
       // cá kéo thì ngọn cong xuống và về phía cá; khúc gốc nằm trong tay nên không cong, khúc ngọn cong nhiều nhất
       const curve = broken ? 0 : tension * 0.14
       ;[piece1.current, broken ? null : piece2.current].forEach((pc, i) => {
         if (!pc) return
-        pc.rotation.x = -curve * (0.6 + i * 0.6)
+        pc.rotation.x = rl.bow[i]! - curve * (0.6 + i * 0.6)
         pc.rotation.z = sideBend * (0.6 + i * 0.6)
       })
       // gãy cần: khúc ngọn gập ở chỗ nối, rũ xuống theo dây; vết gãy lộ lõi sáng màu
@@ -805,10 +857,10 @@ function RodAndLine({ rootRef, night }: { rootRef: RefObject<THREE.Group | null>
           top.rotation.x = hang * brokenFold.current * brokenFold.current
           top.rotation.z = BROKEN_TIP_SWING * brokenFold.current
           // tuột khỏi chỗ gãy một chút: hai khúc không còn liền nhau
-          top.position.set(0.035 * brokenFold.current, ROD_PIECE - 0.06 * brokenFold.current, 0)
+          top.position.set(0.035 * brokenFold.current, rl.piece - 0.06 * brokenFold.current, 0)
         } else {
           brokenFold.current = 0
-          top.position.set(0, ROD_PIECE, 0)
+          top.position.set(0, rl.piece, 0)
         }
       }
       if (splinter.current) splinter.current.visible = broken
@@ -876,20 +928,21 @@ function RodAndLine({ rootRef, night }: { rootRef: RefObject<THREE.Group | null>
   return (
     <>
       <primitive object={line} />
-      <group ref={root} position={ROD_BUTT} rotation={[ROD_PITCH, 0, 0]}>
+      {/* userData.grip: quãng tay phải nắm trên cần (people3d.tsx PlayerRig) */}
+      <group ref={root} position={look.butt} rotation={[look.pitch, 0, look.roll]} userData={{ grip: look.grip }}>
         <group ref={piece0}>
-          <RodPiece i={0} night={night} />
-          <group ref={piece1} position={[0, ROD_PIECE, 0]}>
-            <RodPiece i={1} night={night} />
-            <group ref={splinter} position={[0, ROD_PIECE, 0]} visible={false}>
+          <RodPiece i={0} night={night} look={look} />
+          <group ref={piece1} position={[0, look.piece, 0]}>
+            <RodPiece i={1} night={night} look={look} />
+            <group ref={splinter} position={[0, look.piece, 0]} visible={false}>
               <Splinters />
             </group>
-            <group ref={piece2} position={[0, ROD_PIECE, 0]}>
-              <RodPiece i={2} night={night} />
+            <group ref={piece2} position={[0, look.piece, 0]}>
+              <RodPiece i={2} night={night} look={look} />
               <group ref={tipSplinter} rotation={[Math.PI, 0, 0]} visible={false}>
                 <Splinters />
               </group>
-              <object3D ref={tipAnchor} position={[0, ROD_PIECE, 0]} />
+              <object3D ref={tipAnchor} position={[0, look.piece, 0]} />
             </group>
           </group>
         </group>
@@ -1028,7 +1081,7 @@ const LOOKS: Record<Exclude<Creature['visual'], 'firefly'>, Look> = {
   duck: { size: [0.25, 0.2, 0.45], colour: '#6b5a3a' },
   buffalo: { size: [1.0, 0.9, 2.0], colour: '#3a3a3a' },
   deer: { size: [0.5, 0.7, 1.2], colour: '#8a5a32' },
-  monkey: { size: [0.45, 0.6, 0.45], colour: '#7a5a3a' }, // to hơn khỉ thật một chút: ở bờ xa, cách ~30 m
+  monkey: { size: [0.3, 0.55, 0.3], colour: '#8a6a44' }, // khỉ ngồi (MonkeyBody), vẽ to MONKEY_SCALE lần: ở bờ xa, cách ~30 m
   frog: { size: [0.12, 0.08, 0.15], colour: '#74b043' },
 }
 
@@ -1117,6 +1170,14 @@ function Visitor({ creature, startedAt, untilMs }: { creature: Creature; started
       action.current = pose.action
     } else {
       // hình khối: tâm khối ở nửa chiều cao trên chỗ chân chạm (vịt nổi sẵn trên mặt nước)
+      if (v === 'monkey') {
+        // khỉ: gốc hình ở chỗ chân chạm; chạy thì chúi người ra trước, nhảy lóc cóc; ngồi thì thẳng lưng, ngó quanh
+        const running = pose.action === 'Walk'
+        grp.position.set(pose.x, pose.y + (running ? Math.abs(Math.sin(el * 9)) * 0.12 : 0), pose.z)
+        grp.rotation.set(running ? 0.55 : 0, p > 0.8 ? Math.PI : 0, 0, 'YXZ') // chạy vào thì quay lưng lại
+        if (neck.current) neck.current.rotation.y = running ? 0 : Math.sin(el * 0.8) * 0.7
+        return
+      }
       const lift = v === 'duck' ? 0 : (LOOKS[v].size[1] / 2) * (v === 'frog' ? FLYER_SCALE.frog : 1)
       grp.position.set(pose.x, pose.y + lift, pose.z)
       grp.rotation.set(v !== 'duck' && v !== 'frog' && pose.action === 'Eating' ? 0.25 : 0, v === 'frog' ? pose.ry : 0, 0) // cúi xuống uống nước
@@ -1146,7 +1207,9 @@ function Visitor({ creature, startedAt, untilMs }: { creature: Creature; started
         </mesh>
       </group>
     )
-  const body = (
+  const body = v === 'monkey' ? (
+    <MonkeyBody head={neck} colour={b.colour} />
+  ) : (
     <group scale={scale}>
       <mesh>
         <boxGeometry args={b.size} />
@@ -1234,6 +1297,45 @@ function Visitor({ creature, startedAt, untilMs }: { creature: Creature; started
         </mesh>
       )}
     </>
+  )
+}
+
+/**
+ * Khỉ bằng hình khối (chưa có model khỉ): ngồi xổm, lưng hơi khom, mặt hồng nhạt nhìn về phía người câu (+z), hai tay
+ * chống trước, đuôi dài cong lên sau lưng. Gốc ở chỗ chân chạm; cỡ khỉ thật (~0,55 m lúc ngồi) nhân MONKEY_SCALE.
+ */
+function MonkeyBody({ head, colour }: { head: RefObject<THREE.Group | null>; colour: string }) {
+  const fur = <meshStandardMaterial color={colour} flatShading />
+  const pale = <meshStandardMaterial color="#c9a27a" flatShading />
+  const box = (size: [number, number, number], pos: [number, number, number], rot: [number, number, number] = [0, 0, 0], mat = fur) => (
+    <mesh position={pos} rotation={rot}>
+      <boxGeometry args={size} />
+      {mat}
+    </mesh>
+  )
+  return (
+    <group scale={MONKEY_SCALE}>
+      {box([0.26, 0.28, 0.2], [0, 0.24, -0.02], [-0.18, 0, 0])}
+      {box([0.16, 0.12, 0.05], [0, 0.22, 0.09], [-0.18, 0, 0], pale)}
+      {/* hai đùi gập trước bụng, hai tay chống xuống giữa hai gối */}
+      {box([0.09, 0.1, 0.2], [-0.085, 0.06, 0.05])}
+      {box([0.09, 0.1, 0.2], [0.085, 0.06, 0.05])}
+      {box([0.055, 0.22, 0.055], [-0.1, 0.13, 0.12], [0.25, 0, 0.12])}
+      {box([0.055, 0.22, 0.055], [0.1, 0.13, 0.12], [0.25, 0, -0.12])}
+      {/* đuôi: ba khúc từ mông vòng ra sau rồi cong lên */}
+      {box([0.045, 0.045, 0.16], [0, 0.08, -0.17], [0.3, 0, 0])}
+      {box([0.04, 0.16, 0.04], [0, 0.17, -0.26], [-0.25, 0, 0])}
+      {box([0.035, 0.035, 0.1], [0, 0.26, -0.23], [-0.6, 0, 0])}
+      <group ref={head} position={[0, 0.43, 0.01]}>
+        {box([0.17, 0.15, 0.15], [0, 0, 0])}
+        {box([0.11, 0.09, 0.03], [0, -0.01, 0.08], [0, 0, 0], pale)}
+        {box([0.04, 0.05, 0.03], [-0.1, 0.01, 0], [0, 0, 0], pale)}
+        {box([0.04, 0.05, 0.03], [0.1, 0.01, 0], [0, 0, 0], pale)}
+        {/* mắt */}
+        {box([0.022, 0.016, 0.01], [-0.03, 0.01, 0.096], [0, 0, 0], <meshStandardMaterial color="#2a1c12" />)}
+        {box([0.022, 0.016, 0.01], [0.03, 0.01, 0.096], [0, 0, 0], <meshStandardMaterial color="#2a1c12" />)}
+      </group>
+    </group>
   )
 }
 
@@ -1462,20 +1564,22 @@ const WIDE = new THREE.Vector3(0, 7, 9)
 
 /**
  * Góc mặc định lúc này: ngồi câu thì nhìn vào giữa tầm quăng của địa điểm (cố định, không theo phao: quăng nhẹ thấy
- * phao rơi gần, quăng mạnh thấy rơi xa); lúc cá rỉa thì ghé lại gần phao; góc rộng thì lùi xa và cao.
+ * phao rơi gần, quăng mạnh thấy rơi xa); lúc cá rỉa thì ghé lại gần phao; góc rộng thì lùi xa và cao (trừ lúc kéo cá: wideView).
  */
 function defaultPose(out: { pos: THREE.Vector3; look: THREE.Vector3; zoom: number }) {
   const { game, now, prefs, cfg } = useGame.getState()
   const d = game.cast?.distanceM ?? 7
   const w = waitStatus(game, now)
-  const close = !prefs.wide && (w === 'nibbling' || w === 'window')
-  if (prefs.wide) out.pos.copy(WIDE)
+  // trận kéo: về góc ngồi câu cả khi đang bật góc rộng (ở góc rộng cần khuất sau bảng kéo cá)
+  const wide = wideView(prefs.wide, game.phase)
+  const close = !wide && (w === 'nibbling' || w === 'window')
+  if (wide) out.pos.copy(WIDE)
   else if (close) out.pos.set(0.5, 1.0, -d + 3.2)
   else out.pos.copy(SEAT)
-  if (prefs.wide) out.look.set(0, 0, -16)
+  if (wide) out.look.set(0, 0, -16)
   else if (close) out.look.set(FLOAT_X, 0.05, -d)
   else out.look.set(...seatLook(cfg.location.castDistanceM))
-  out.zoom = prefs.wide || close ? 1 : SEAT_ZOOM
+  out.zoom = wide || close ? 1 : SEAT_ZOOM
   return out
 }
 

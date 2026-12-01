@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { LOCATIONS } from '../../content'
 import { CHARACTER_MODELS } from './models'
-import { EYES, lightness, npcLook, playerLook, SKIN, walkAlong, type Spot } from './people'
+import { EYES, lightness, NPC_FAR_M, NPC_NEAR_M, NPC_SCALE, npcLook, npcScaleAt, PLAYER_SCALE, playerLook, SKIN, walkAlong, type Spot } from './people'
 import { stallFor } from './stall'
 import { lakeGroundAt, lakeOf, polylineDistance, seatKindsOf } from './terrain'
 import { npcSeatSpot, npcTarget, offstageOf, walkPath } from './walkways'
@@ -15,6 +15,22 @@ describe('người trong cảnh 3D', () => {
     const x = npcLook({ id: 'nguoi_moi', shirt: '#123456', hat: '#eeeeee' })
     expect(npcLook({ id: 'nguoi_moi', shirt: '#123456', hat: '#eeeeee' })).toEqual(x)
     expect(Object.keys(CHARACTER_MODELS)).toContain(x.model)
+  })
+
+  it('hàng xóm ở gần cỡ thật như người chơi, xa dần thì to dần, đổi mượt', () => {
+    expect(npcScaleAt(0)).toBe(PLAYER_SCALE)
+    expect(npcScaleAt(NPC_NEAR_M)).toBe(PLAYER_SCALE)
+    expect(npcScaleAt(NPC_FAR_M)).toBeCloseTo(NPC_SCALE, 9)
+    expect(npcScaleAt(80)).toBe(NPC_SCALE)
+    expect(npcScaleAt(21)).toBeCloseTo((PLAYER_SCALE + NPC_SCALE) / 2, 9)
+    // không bao giờ nhỏ đi khi ra xa, và không nhảy cỡ: mỗi 10 cm đổi chưa tới 0,2%
+    let prev = npcScaleAt(0)
+    for (let d = 0.1; d <= 40; d += 0.1) {
+      const s = npcScaleAt(d)
+      expect(s).toBeGreaterThanOrEqual(prev)
+      expect(s - prev).toBeLessThan(0.002)
+      prev = s
+    }
   })
 
   it('cả 4 model đều có người dùng (không chở file thừa)', () => {

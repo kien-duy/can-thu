@@ -38,7 +38,7 @@ export type VisitorPose = { x: number; y: number; z: number; ry: number; action:
 export const WALKER_RULES: Record<Walker, { cls: PlaceClass; r: number; reach?: number; airborne?: boolean; still?: { cls: PlaceClass; reach?: number } }> = {
   buffalo: { cls: 'water', r: 0.6 },
   deer: { cls: 'land', r: 0.35, still: { cls: 'edge', reach: 0.8 } },
-  monkey: { cls: 'land', r: 0.25 },
+  monkey: { cls: 'land', r: 0.32 },
   duck: { cls: 'water', r: 0.25 },
   // ếch ra ngồi trên lá sen cách mép bờ gần ~4,5 m (FROG_PAD), để góc ngồi câu thấy được
   frog: { cls: 'edge', r: 0.08, reach: 5, airborne: true },
@@ -136,6 +136,12 @@ export const isFlyer = (v: string): v is Flyer => (FLYERS as readonly string[]).
  * pitch: chúc đầu xuống (bói cá lao), rad; dip: cò cúi mổ (0..1).
  */
 export type FlyerPose = { x: number; y: number; z: number; ry: number; flap: number; pitch: number; dip: number }
+
+/**
+ * Khỉ (hình khối, Scene3D MonkeyBody) vẽ to hơn khỉ thật chừng này lần: chỉ ra được mép bờ bên kia (~30 m), vì mọi chỗ
+ * đất gần hơn (bờ bên, bờ gần) đều nằm ngoài khung hình góc ngồi câu (visitors.test.ts).
+ */
+export const MONKEY_SCALE = 1.8
 
 /** Cỡ vẽ (bội số so với cỡ thật trong LOOKS của Scene3D) để nhìn thấy được từ góc ngồi câu, vẫn còn hợp lý. */
 export const FLYER_SCALE: Record<Flyer | 'frog', number> = { butterfly: 1.6, dragonfly: 1.7, kingfisher: 1.6, bird: 1, frog: 1.6 }

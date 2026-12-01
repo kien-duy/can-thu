@@ -137,3 +137,12 @@ export function seesAngler(cam: Vec3, inView: boolean): boolean {
 export function orbitAllowed(phase: string): boolean {
   return phase === 'ready' || phase === 'sinking' || phase === 'waiting' || phase === 'result'
 }
+
+/**
+ * Góc mặc định có dùng góc rộng không: người chơi bật góc rộng thì dùng, trừ lúc kéo cá. Ở góc rộng cây cần nằm khuất
+ * sau thanh hành động và bảng kéo cá, nên trong trận kéo camera về góc ngồi câu (thấy cần nghiêng, cần gãy, cá);
+ * hết trận thì quay lại góc rộng.
+ */
+export function wideView(wide: boolean, phase: string): boolean {
+  return wide && phase !== 'fighting' && phase !== 'landable'
+}

@@ -65,10 +65,11 @@ async function openAnglerView(page: Page) {
  * giờ thật: cửa sổ giật chưa tới 1 s, và không ai kéo thì cá chạy xa rồi sổng sau vài giây. Máy tải nặng vẽ 3D bằng
  * phần mềm có khi chặn trang lâu hơn thế, nên test hỏng ngẫu nhiên (lỡ hết cửa sổ giật, hoặc cá sổng trước khi kịp
  * thử rê). Móc vào store (?fast=1) ngay khi trạng thái đổi, trước mọi khung hình sau đó: lượt câu vừa lên kế hoạch thì
- * nới cửa sổ giật đợt đầu ra 60 s (bỏ các đợt sau và nhịp ăn), đang kéo thì giữ cá trong 10 m.
+ * nới cửa sổ giật đợt đầu ra 60 s (bỏ các đợt sau và nhịp ăn), đang kéo thì giữ cá trong 10 m (keep = false: không giữ,
+ * cá chạy xa rồi sổng).
  */
-async function holdFish(page: Page) {
-  await page.evaluate(() => {
+async function holdFish(page: Page, keep = true) {
+  await page.evaluate((keep) => {
     type Round = { nibbleStart: number; strikeOpen: number; strikeClose: number }
     type Game = { phase: string; bite?: Round & { empty?: boolean; rounds?: Round[] }; fight?: { distanceM: number } }
     type Store = { getState(): { game: Game }; setState(s: object): void; subscribe(f: (s: { game: Game }) => void): () => void }
@@ -80,11 +81,11 @@ async function holdFish(page: Page) {
         first.strikeClose = first.strikeOpen + 60_000
         // bỏ cả nhịp ăn (diếc): cửa sổ 60 s giật lúc nào cũng dính
         store.setState({ game: { ...game, bite: { ...b, strikeClose: first.strikeClose, rounds: [first], beat: undefined } } })
-      } else if (game.phase === 'fighting' && game.fight && game.fight.distanceM > 10) {
+      } else if (keep && game.phase === 'fighting' && game.fight && game.fight.distanceM > 10) {
         store.setState({ game: { ...game, fight: { ...game.fight, distanceM: 10 } } })
       }
     })
-  })
+  }, keep)
 }
 
 async function canvasCentre(page: Page) {
@@ -208,6 +209,24 @@ test('vào trận kéo thì camera về góc mặc định, mặt kéo cá "rê"
   await page.mouse.move(box.x + box.width * 0.5, y, { steps: 2 })
   await expect(pad).toHaveAttribute('data-rod-side', '0')
   await expect(app(page)).toHaveAttribute('data-camera', 'default')
+})
+
+test('góc rộng: vào trận kéo thì camera về góc ngồi câu (thấy cần), hết trận quay lại góc rộng', async ({ page }) => {
+  test.setTimeout(120_000)
+  await enter(page)
+  await page.locator('summary', { hasText: 'Thêm' }).click()
+  await page.getByRole('button', { name: 'Góc rộng toàn cảnh' }).click()
+  await expect(app(page)).toHaveAttribute('data-angler', 'visible', SLOW)
+  // không giữ cá: không ai kéo thì cá chạy xa rồi sổng, trận kéo tự hết
+  await holdFish(page, false)
+  await castLine(page)
+  await strikeOnWindow(page)
+  await expect(app(page)).toHaveAttribute('data-phase', /fighting|landable/)
+  // góc ngồi câu: camera là mắt người câu, không vẽ thân (ở góc rộng thì thấy thân)
+  await expect(app(page)).toHaveAttribute('data-angler', 'hidden', SLOW)
+  await expect(app(page)).toHaveAttribute('data-camera', 'default')
+  await expect(app(page)).toHaveAttribute('data-phase', 'result', { timeout: 60_000 })
+  await expect(app(page)).toHaveAttribute('data-angler', 'visible', SLOW)
 })
 
 test.describe('điện thoại 375×812', () => {
