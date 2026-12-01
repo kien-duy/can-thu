@@ -62,7 +62,7 @@ Repo → **Settings → Secrets and variables → Actions → tab Variables → 
 | `GCP_WIF_PROVIDER` | như script in ra (`projects/…/providers/can-thu`) |
 | `GCP_DEPLOYER` | `can-thu-deploy@<project>.iam.gserviceaccount.com` |
 | `GCP_RUNTIME` | `can-thu-run@<project>.iam.gserviceaccount.com` |
-| `PUBLIC_URL` | (tuỳ chọn, thêm sau lần deploy đầu) địa chỉ `https://can-thu-….run.app` |
+| `PUBLIC_URL` | (tuỳ chọn) địa chỉ `https://can-thu-….run.app`; đặt rồi thì mỗi lần deploy ghi đè giá trị đã gắn ở bước 6 |
 
 Các biến này không bí mật. Chuỗi kết nối database nằm trong Secret Manager; GitHub đăng nhập Google Cloud qua
 Workload Identity Federation nên không lưu khoá nào.
@@ -81,13 +81,31 @@ Google là cách đăng nhập duy nhất (không có email + mật khẩu). B�
 tài khoản khách: không liên kết được, không mở cùng sổ tay ở máy khác.
 
 
-1. Google Cloud → **APIs & Services → Credentials → Create credentials → OAuth client ID**, loại **Web
-   application**, Authorized redirect URI: `https://<địa chỉ>/api/auth/google/callback`.
-2. Lưu hai giá trị vào Secret Manager (`can-thu-google-client-id`, `can-thu-google-client-secret`), cho
-   `can-thu-run@…` quyền **Secret Manager Secret Accessor**, đặt biến `PUBLIC_URL` (bước 4).
-3. Thêm vào lệnh `gcloud run deploy` trong `ci.yml`:
-   `--set-secrets "DATABASE_URL=can-thu-database-url:latest,GOOGLE_CLIENT_ID=can-thu-google-client-id:latest,GOOGLE_CLIENT_SECRET=can-thu-google-client-secret:latest"`,
-   rồi chạy lại workflow.
+Làm sau lần deploy đầu (cần địa chỉ site). Không phải chạy lại workflow: gắn thẳng vào service bằng `gcloud`, job
+`deploy` dùng `--update-*` nên lần deploy sau vẫn giữ.
+
+1. Google Cloud → **Google Auth Platform** (APIs & Services → OAuth consent screen): tên app, email hỗ trợ, Audience
+   **External**, rồi **Publish app** (game chỉ xin `openid email`, không cần Google duyệt). Để ở Testing thì chỉ
+   email trong danh sách Test users đăng nhập được.
+2. **Credentials → Create credentials → OAuth client ID**, loại **Web application**, Authorized redirect URI:
+   `https://<địa chỉ>/api/auth/google/callback`.
+3. Lưu hai giá trị vào Secret Manager. Dùng `read -rs` để không dính dấu xuống dòng (server có cắt, nhưng nên sạch
+   từ đầu) và chữ dán vào không hiện ra:
+
+   ```bash
+   read -rs v && printf '%s' "$v" | gcloud secrets create can-thu-google-client-id --project <project> --data-file=- ; unset v
+   read -rs v && printf '%s' "$v" | gcloud secrets create can-thu-google-client-secret --project <project> --data-file=- ; unset v
+   for s in can-thu-google-client-id can-thu-google-client-secret; do gcloud secrets add-iam-policy-binding $s --project <project> --member serviceAccount:can-thu-run@<project>.iam.gserviceaccount.com --role roles/secretmanager.secretAccessor; done
+   ```
+
+4. Gắn vào service (tạo revision mới, khoảng 30 giây):
+
+   ```bash
+   gcloud run services update can-thu --region asia-southeast1 --project <project> --update-secrets GOOGLE_CLIENT_ID=can-thu-google-client-id:latest,GOOGLE_CLIENT_SECRET=can-thu-google-client-secret:latest --update-env-vars PUBLIC_URL=https://<địa chỉ>
+   ```
+
+5. Đổi secret (thêm version mới) thì server chưa đọc ngay: chạy lại lệnh ở bước 4, hoặc
+   `gcloud run services update can-thu --region asia-southeast1 --update-env-vars SECRETS_REV=<số mới>`.
 
 ## Cần biết
 
@@ -98,8 +116,8 @@ tài khoản khách: không liên kết được, không mở cùng sổ tay ở
   thức. Server tắt khi không có ai, nên thực tế việc dọn chạy theo mỗi lần có người vào. Vậy là đủ; muốn đều đặn thì
   thêm Cloud Scheduler gọi một endpoint như settleup-clone (`songphang-jobs`).
 - **Xem log:** Cloud Run → can-thu → **Logs**.
-- **Đổi DATABASE_URL:** Secret Manager → `can-thu-database-url` → **New version**, rồi chạy lại workflow (server chỉ
-  đọc secret lúc khởi động).
+- **Đổi DATABASE_URL:** Secret Manager → `can-thu-database-url` → **New version**, rồi tạo revision mới (bước 6
+  mục 5) hoặc chạy lại workflow (server chỉ đọc secret lúc khởi động).
 - **Thử image trên máy:** `docker build -t can-thu .` rồi
   `docker run -p 8080:8080 -e REQUIRE_DATABASE_URL=1 -e DATABASE_URL=postgres://… can-thu`.
 - **Repo đổi chủ hoặc đổi tên:** job `deploy` báo `The given credential is rejected by the attribute condition`:

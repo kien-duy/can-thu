@@ -278,3 +278,26 @@ describe('ca câu và tiến độ', () => {
     expect((await b.req('POST', '/sightings', { creatureId: 'rong', locationId: 'ho_dong_xanh', seenAt: NOW })).status).toBe(400)
   })
 })
+
+describe('cấu hình từ biến môi trường', () => {
+  it('cắt khoảng trắng và xuống dòng ở client Google và PUBLIC_URL; giá trị trống coi như không đặt', async () => {
+    const { optionsFromEnv } = await import('./app')
+    const keys = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'PUBLIC_URL'] as const
+    const saved = keys.map((k) => process.env[k])
+    try {
+      process.env.GOOGLE_CLIENT_ID = 'id.apps.googleusercontent.com\n\n'
+      process.env.GOOGLE_CLIENT_SECRET = ' secret\r\n'
+      process.env.PUBLIC_URL = 'https://x.run.app/\n'
+      const o = optionsFromEnv(async () => db)
+      expect(o.google).toEqual({ clientId: 'id.apps.googleusercontent.com', clientSecret: 'secret' })
+      expect(o.publicUrl).toBe('https://x.run.app/')
+      process.env.GOOGLE_CLIENT_SECRET = '\n'
+      process.env.PUBLIC_URL = ''
+      const off = optionsFromEnv(async () => db)
+      expect(off.google).toBeUndefined()
+      expect(off.publicUrl).toBeUndefined()
+    } finally {
+      keys.forEach((k, i) => (saved[i] === undefined ? delete process.env[k] : (process.env[k] = saved[i])))
+    }
+  })
+})

@@ -379,10 +379,14 @@ function clientIp(c: Context): string {
 
 /** Cấu hình lấy từ biến môi trường (xem .env.example). */
 export function optionsFromEnv(db: () => Promise<DB>): AppOptions {
-  const env = process.env
+  // Cắt khoảng trắng và xuống dòng: secret dán vào bằng `gcloud secrets create --data-file=-` rồi Enter sẽ dính
+  // "\n" ở cuối, và Google từ chối client_id có ký tự thừa.
+  const env = (name: string) => process.env[name]?.trim() || undefined
+  const clientId = env('GOOGLE_CLIENT_ID')
+  const clientSecret = env('GOOGLE_CLIENT_SECRET')
   return {
     db,
-    google: env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } : undefined,
-    publicUrl: env.PUBLIC_URL || undefined,
+    google: clientId && clientSecret ? { clientId, clientSecret } : undefined,
+    publicUrl: env('PUBLIC_URL'),
   }
 }
