@@ -1,0 +1,71 @@
+/**
+ * Số đo cho thẻ tiêu bản (thẻ "Câu được!" và Sổ tay): chiều dài ước tính, vạch thước, kim cân. Hàm thuần, tất định;
+ * chỉ để hiển thị, không ảnh hưởng cân bằng game.
+ *
+ * Chiều dài ước từ cân nặng theo quan hệ dài–nặng W = a·L^b (W gam, L cm tổng chiều dài), nên L = (W / a)^(1/b).
+ * Hệ số a, b từng loài nằm ở `lengthWeight` trong content/species.json, chép từ dòng "Bayesian length-weight" trên
+ * trang tóm tắt FishBase (fishbase.se/summary/<Chi>-<loài>.html, Froese, Thorson & Reyes 2014), lấy 2026-12-01.
+ * Đều theo tổng chiều dài (TL) và tính riêng cho loài đó, trừ:
+ * - điêu hồng (Oreochromis sp., rô phi đỏ lai): dùng số của rô phi vằn Oreochromis niloticus
+ * - lăng (Hemibagrus sp.): dùng số của lăng nha Hemibagrus wyckioides (FishBase gộp loài với họ phụ cùng dáng)
+ * - ngạnh (Cranoglanis henrici): FishBase chưa có số đo của loài, chỉ có số ước theo dáng thân
+ */
+
+/** Hệ số quan hệ dài–nặng W = a·L^b của một loài (content/species.json). */
+export interface LengthWeight {
+  a: number
+  b: number
+}
+
+/** Chiều dài ước tính (cm, tổng chiều dài) của con cá nặng `weightG` gam. */
+export function estimateLengthCm(lw: LengthWeight, weightG: number): number {
+  if (!(weightG > 0)) return 0
+  return (weightG / lw.a) ** (1 / lw.b)
+}
+
+/** Chiều dài để ghi lên thẻ ("dài khoảng N cm"): làm tròn tới cm, ít nhất 1. */
+export const lengthLabelCm = (lengthCm: number): number => Math.max(1, Math.round(lengthCm))
+
+export interface RulerMark {
+  /** vạch thứ mấy cm tính từ mõm cá */
+  cm: number
+  /** hoành độ, cùng đơn vị với `width` */
+  x: number
+  kind: 'minor' | 'major'
+  /** có ghi số dưới vạch không */
+  label: boolean
+}
+
+const STEPS = [1, 2, 5, 10, 20, 50]
+
+/**
+ * Vạch thước nằm dưới ảnh cá. Số 0 ở mõm cá (`x0`), con cá dài `lengthCm` thì đuôi ở `x1`, nên khoảng cách một cm là
+ * (x1 − x0) / lengthCm. Vạch nhỏ cách nhau ít nhất `minGap`, vạch lớn là mỗi 5 hoặc 10 vạch nhỏ, số ghi ở vạch lớn cách
+ * nhau ít nhất `labelGap`. Thước kéo hết bề rộng `width` (không vẽ vạch âm bên trái mõm).
+ */
+export function rulerMarks(o: { lengthCm: number; x0: number; x1: number; width: number; minGap: number; labelGap: number }): RulerMark[] {
+  const perCm = (o.x1 - o.x0) / o.lengthCm
+  if (!(perCm > 0) || !Number.isFinite(perCm)) return []
+  const minor = STEPS.find((s) => s * perCm >= o.minGap) ?? 100
+  const major = minor * (minor === 2 || minor === 20 ? 5 : minor === 5 || minor === 50 ? 2 : 5)
+  const label = [major, major * 2, major * 5, major * 10].find((s) => s * perCm >= o.labelGap) ?? major * 10
+  const out: RulerMark[] = []
+  for (let cm = 0; o.x0 + cm * perCm <= o.width + 1e-9; cm += minor) {
+    out.push({ cm, x: o.x0 + cm * perCm, kind: cm % major === 0 ? 'major' : 'minor', label: cm % label === 0 })
+  }
+  return out
+}
+
+/** Mức cân của chiếc cân đồng hồ (g): chiếc nhỏ nhất còn dư ít nhất 15% so với con cá. */
+const CAPACITIES_G = [1000, 2000, 5000, 10_000, 20_000, 30_000, 50_000, 100_000]
+export function scaleCapacityG(weightG: number): number {
+  return CAPACITIES_G.find((c) => c >= weightG * 1.15) ?? 100_000
+}
+
+/** Mặt cân quay 270°: kim ở −135° là 0, ở +135° là đầy mức cân. */
+export const DIAL_SWEEP_DEG = 270
+/** Góc kim (độ, 0 là thẳng đứng lên trên, dương là theo chiều kim đồng hồ) khi cân con cá nặng `weightG`. */
+export function needleDeg(weightG: number, capacityG: number): number {
+  const f = Math.min(1, Math.max(0, weightG / capacityG))
+  return -DIAL_SWEEP_DEG / 2 + f * DIAL_SWEEP_DEG
+}

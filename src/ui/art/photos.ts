@@ -20,3 +20,16 @@ export const FISH_PHOTOS: Record<string, string> = {
   tram_den: '/fish/tram_den.webp',
   me_trang: '/fish/me_trang.webp',
 }
+
+/**
+ * Mõm và chóp đuôi nằm ở đâu trên bề ngang ảnh (0–1), để thước trên thẻ tiêu bản đặt số 0 ở mõm và vạch chiều dài
+ * ở đuôi. Đo bằng khung bao phần không trong suốt (alpha > 40) của từng file ở public/fish, 2026-12-01. Phần lớn ảnh
+ * cá chạm lề 3% hai bên; cá thân cao (rô phi, điêu hồng, chim trắng) chạm lề trên dưới nên hẹp hơn. Đổi ảnh thì đo lại.
+ */
+const SPAN_DEFAULT = { x0: 0.03, x1: 0.97 }
+export const FISH_SPAN: Record<string, { x0: number; x1: number }> = {
+  ro_phi_den: { x0: 0.056, x1: 0.942 },
+  dieu_hong: { x0: 0.055, x1: 0.942 },
+  chim_trang: { x0: 0.08, x1: 0.92 },
+}
+export const fishSpan = (speciesId: string): { x0: number; x1: number } => FISH_SPAN[speciesId] ?? SPAN_DEFAULT

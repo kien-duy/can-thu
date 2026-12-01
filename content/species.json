@@ -8,6 +8,10 @@
       1500
     ],
     "typicalG": 450,
+    "lengthWeight": {
+      "a": 0.01698,
+      "b": 3.00
+    },
     "summary": "Cá ăn tạp, khoẻ, sinh sản nhanh; loài quen thuộc nhất ở hồ dịch vụ miền Bắc lẫn miền Nam.",
     "facts": [
       "Ưa nước ấm 25–32 °C; nước dưới 18 °C thì ăn rất yếu.",
@@ -83,6 +87,10 @@
       1500
     ],
     "typicalG": 500,
+    "lengthWeight": {
+      "a": 0.01778,
+      "b": 2.99
+    },
     "summary": "Dòng rô phi đỏ được lai chọn để nuôi thương phẩm; thân hồng cam, thịt dày, kéo khá lì.",
     "facts": [
       "Tập tính gần giống rô phi nhưng ít rỉa mồi hơn.",
@@ -159,6 +167,10 @@
       6000
     ],
     "typicalG": 1400,
+    "lengthWeight": {
+      "a": 0.01778,
+      "b": 2.95
+    },
     "summary": "Cá đáy có râu, sục bùn kiếm ăn; khôn, ăn thận trọng và kéo rất bền.",
     "facts": [
       "Dùng râu và miệng hút để lục mồi dưới đáy, thường để lại vệt bọt tăm sủi lên.",
@@ -235,6 +247,10 @@
       600
     ],
     "typicalG": 220,
+    "lengthWeight": {
+      "a": 0.01148,
+      "b": 3.04
+    },
     "summary": "Cá nhỏ, thân dẹp ánh bạc, sống được ở hầu hết ao hồ; dân câu đài quý diếc vì ăn tinh tế, khó câu.",
     "facts": [
       "Ăn đáy, ưa mồi thơm mịn; mồi tanh hợp hơn khi nước lạnh.",
@@ -309,6 +325,10 @@
       10000
     ],
     "typicalG": 2500,
+    "lengthWeight": {
+      "a": 0.00933,
+      "b": 3.09
+    },
     "summary": "Cá ăn thực vật, lớn nhanh, thân thon dài; khi dính câu chạy dài và rất khoẻ.",
     "facts": [
       "Thức ăn chính là cỏ và rong; ở hồ câu hay ăn ngô ủ chua, cám chua.",
@@ -383,6 +403,10 @@
       12000
     ],
     "typicalG": 3000,
+    "lengthWeight": {
+      "a": 0.00977,
+      "b": 3.10
+    },
     "summary": "Cá đầu to, ăn lọc sinh vật phù du ở tầng giữa; câu bằng mồi tơi, rã thành đám mây.",
     "facts": [
       "Không ăn mồi viên chắc; mồi phải rã nhanh, lơ lửng thành đám.",
@@ -457,6 +481,10 @@
       2000
     ],
     "typicalG": 600,
+    "lengthWeight": {
+      "a": 0.00933,
+      "b": 3.05
+    },
     "summary": "Cá ăn mùn bã và tảo ở đáy, đi theo đàn; mút mồi rất nhẹ nên phao báo nhỏ.",
     "facts": [
       "Ăn mùn đáy, rêu tảo; ở hồ câu mê mồi chua mềm.",
@@ -531,6 +559,10 @@
       2500
     ],
     "typicalG": 800,
+    "lengthWeight": {
+      "a": 0.03162,
+      "b": 3.00
+    },
     "summary": "Cá gốc Nam Mỹ được nuôi rộng ở Việt Nam; thân dẹp tròn, răng chắc, cắn mồi dứt khoát.",
     "facts": [
       "Ăn tạp thiên về hạt, quả; ở hồ câu ăn cả mồi tanh lẫn mồi ngọt.",
@@ -605,6 +637,10 @@
       200
     ],
     "typicalG": 60,
+    "lengthWeight": {
+      "a": 0.00661,
+      "b": 3.08
+    },
     "summary": "Cá nhỏ thân dài ánh bạc, sống thành đàn ở tầng mặt sông, kênh, ao làng; rất hay phá mồi.",
     "facts": [
       "Đi đàn đông ở tầng mặt và tầng giữa, thấy mồi rơi là tranh nhau đớp.",
@@ -681,6 +717,10 @@
       300
     ],
     "typicalG": 100,
+    "lengthWeight": {
+      "a": 0.02344,
+      "b": 2.93
+    },
     "summary": "Cá nhỏ, vảy cứng, gai sắc, có cơ quan thở khí trời nên sống được cả ruộng cạn, mương nước tù.",
     "facts": [
       "Thở được không khí nhờ cơ quan hô hấp phụ trên mang.",
@@ -755,6 +795,10 @@
       1500
     ],
     "typicalG": 400,
+    "lengthWeight": {
+      "a": 0.00676,
+      "b": 3.08
+    },
     "summary": "Cá sông thân thon, mắt có vệt đỏ; nhanh nhẹn, ăn tạp thiên về thực vật.",
     "facts": [
       "Sống ở sông suối nước chảy vừa và hồ chứa.",
@@ -829,6 +873,10 @@
       1500
     ],
     "typicalG": 400,
+    "lengthWeight": {
+      "a": 0.00389,
+      "b": 3.12
+    },
     "summary": "Cá da trơn có râu và ngạnh sắc ở vây ngực, vây lưng; kiếm ăn sát đáy sông, nhất là ban đêm.",
     "facts": [
       "Ăn động vật đáy: giun, tôm tép, ốc nhỏ.",
@@ -905,6 +953,10 @@
       8000
     ],
     "typicalG": 1800,
+    "lengthWeight": {
+      "a": 0.01148,
+      "b": 2.99
+    },
     "summary": "Cá da trơn cỡ lớn của sông lớn, thân không vảy, râu dài; săn mồi đêm và kéo rất nặng.",
     "facts": [
       "Là cá dữ ăn tạp: cá nhỏ, tôm, giun, ốc.",
@@ -983,6 +1035,10 @@
       25000
     ],
     "typicalG": 6000,
+    "lengthWeight": {
+      "a": 0.00891,
+      "b": 3.09
+    },
     "summary": "Cá lớn thân sẫm đen, răng hầu khoẻ nghiền được vỏ ốc; ở hồ chứa, sông lớn, có con hàng chục ký.",
     "facts": [
       "Thức ăn chính là ốc, hến; câu bằng mồi ốc xay hoặc mồi tanh.",
@@ -1057,6 +1113,10 @@
       8000
     ],
     "typicalG": 2000,
+    "lengthWeight": {
+      "a": 0.00891,
+      "b": 3.10
+    },
     "summary": "Cá ăn lọc thực vật phù du, thân bạc, hay nhảy vọt khỏi mặt nước khi bị động; nuôi nhiều ở hồ chứa.",
     "facts": [
       "Lọc tảo ở tầng mặt và tầng giữa.",

@@ -454,6 +454,8 @@ export const en: Dict = {
   'book.record': 'Record',
   'book.first': 'First',
   'book.favHour': 'Usual hour',
+  'book.length': 'Length (record fish)',
+  'book.aboutCm': 'about {n} cm',
   'book.hour': '{h}:00',
   'book.where': 'Caught at',
   'book.depth': 'Depth:',
@@ -481,6 +483,7 @@ export const en: Dict = {
   'catch.record': 'New personal best!',
   'catch.level': 'Level {n}!',
   'catch.close': 'Close the catch card',
+  'catch.length': 'about {n} cm long',
   // Nhiệm vụ
   'quest.reset': 'Resets at midnight',
   'quest.progressOf': 'Progress: {name}',

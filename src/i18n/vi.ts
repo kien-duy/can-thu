@@ -452,6 +452,8 @@ export const vi = {
   'book.record': 'Kỷ lục',
   'book.first': 'Lần đầu',
   'book.favHour': 'Hay câu lúc',
+  'book.length': 'Dài (con kỷ lục)',
+  'book.aboutCm': 'khoảng {n} cm',
   'book.hour': '{h} giờ',
   'book.where': 'Câu được ở',
   'book.depth': 'Tầng nước:',
@@ -479,6 +481,7 @@ export const vi = {
   'catch.record': 'Kỷ lục mới!',
   'catch.level': 'Lên cấp {n}',
   'catch.close': 'Đóng thẻ câu được cá',
+  'catch.length': 'dài khoảng {n} cm',
   // Nhiệm vụ
   'quest.reset': 'Làm mới lúc 0 giờ',
   'quest.progressOf': 'Tiến độ: {name}',

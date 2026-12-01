@@ -2478,6 +2478,150 @@ button:focus-visible {
   font-size: 14px;
 }
 
+/* ---------------------------------------------------------------- Thẻ tiêu bản: giấy, thước, cân
+   Nền giấy ngà ấm, có thớ giấy mịn (nhiễu SVG) và hơi ố ở góc. Chế độ tối: giấy kraft sẫm, mực sáng, để thẻ không
+   loá giữa màn tối mà ảnh cá vẫn nổi. */
+:root {
+  --paper: #f6efdf;
+  --paper-edge: #e9dcc0;
+  --paper-ink: #3b3226;
+  --paper-muted: #6b5d49;
+  --paper-line: rgb(80 60 30 / 0.55);
+  --paper-mark: #b3401a;
+  --paper-grain: 0.07;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --paper: #2b2822;
+    --paper-edge: #221f1a;
+    --paper-ink: #ece2cc;
+    --paper-muted: #b9ad96;
+    --paper-line: rgb(236 226 204 / 0.5);
+    --paper-mark: #f08a55;
+    --paper-grain: 0.1;
+  }
+}
+:root[data-theme='dark'] {
+  --paper: #2b2822;
+  --paper-edge: #221f1a;
+  --paper-ink: #ece2cc;
+  --paper-muted: #b9ad96;
+  --paper-line: rgb(236 226 204 / 0.5);
+  --paper-mark: #f08a55;
+  --paper-grain: 0.1;
+}
+.spec {
+  position: relative;
+  isolation: isolate;
+  color: var(--paper-ink);
+  background:
+    radial-gradient(120% 90% at 15% 0%, rgb(255 255 255 / 0.08), transparent 60%),
+    radial-gradient(90% 70% at 100% 100%, var(--paper-edge), transparent 70%),
+    var(--paper);
+  box-shadow: inset 0 0 0 1px rgb(120 90 40 / 0.14);
+}
+/* thớ giấy: nhiễu mịn phủ lên nền, dưới chữ và ảnh */
+.spec::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--paper-grain);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.25 0 0 0 0 0.1 0 0 0 1.6 -0.5'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.spec .art-fish--photo {
+  filter: drop-shadow(0 3px 3px rgb(40 28 10 / 0.22));
+}
+.spec-ruler {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.spec-ruler__bar {
+  fill: rgb(255 255 255 / 0.18);
+  stroke: var(--paper-line);
+  stroke-width: 1.4;
+}
+.spec-ruler--compact .spec-ruler__bar {
+  stroke-width: 2.6;
+}
+.spec-ruler__tick {
+  stroke: var(--paper-line);
+}
+.spec-ruler text {
+  fill: var(--paper-muted);
+  font-variant-numeric: tabular-nums;
+}
+.spec-ruler__tail {
+  fill: var(--paper-mark);
+}
+.spec-ruler__tail-line {
+  stroke: var(--paper-mark);
+}
+.spec__sci {
+  margin: -2px 0 0;
+  font: italic 14px/1.3 Georgia, 'Times New Roman', serif;
+  color: var(--paper-muted);
+}
+.spec__measure {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+.spec-dial {
+  flex: none;
+  width: 52px;
+  height: 52px;
+}
+.spec-dial__rim {
+  fill: #c9ccc9;
+  stroke: rgb(40 40 40 / 0.35);
+  stroke-width: 1;
+}
+.spec-dial__face {
+  fill: #fbf8f0;
+}
+.spec-dial__tick {
+  stroke: #2e2a24;
+}
+.spec-dial__cap {
+  fill: #5d544a;
+  font-weight: 600;
+}
+.spec-dial__needle {
+  fill: #c2410c;
+  transform-origin: 32px 32px;
+  transform: rotate(var(--deg));
+  animation: spec-needle 1.6s cubic-bezier(0.3, 0.7, 0.4, 1) 0.25s both;
+}
+.spec-dial__pin {
+  fill: #2e2a24;
+}
+@keyframes spec-needle {
+  0% {
+    transform: rotate(var(--deg0));
+  }
+  35% {
+    transform: rotate(calc(var(--deg) + 18deg));
+  }
+  55% {
+    transform: rotate(calc(var(--deg) - 8deg));
+  }
+  72% {
+    transform: rotate(calc(var(--deg) + 3deg));
+  }
+  86% {
+    transform: rotate(calc(var(--deg) - 1deg));
+  }
+  100% {
+    transform: rotate(var(--deg));
+  }
+}
+
 /* Sổ tay: hình cá bên trái, chữ bên phải */
 .art-species {
   display: grid;
@@ -2491,11 +2635,22 @@ button:focus-visible {
 .art-species__pic {
   grid-column: 1;
   grid-row: 1 / span 8;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 6px 5px;
+  border-radius: 8px;
+}
+/* loài chưa câu: khung giấy 2:1, chỉ có bóng mờ */
+.species--unknown .art-species__pic {
   aspect-ratio: 2 / 1;
-  border-radius: 10px;
-  background: linear-gradient(180deg, rgb(29 92 115 / 0.12), rgb(29 92 115 / 0.22));
+  padding: 8px 10px;
+}
+.species--unknown .art-species__pic .art-fish--shadow {
+  color: var(--paper-ink);
+  opacity: 0.32;
+  height: 100%;
 }
 .art-fish {
   display: block;
@@ -2559,7 +2714,7 @@ button:focus-visible {
   gap: 2px;
   padding: 14px 16px 16px;
   border-radius: 16px;
-  background: var(--surface);
+  /* nền giấy: lớp .spec (thẻ tiêu bản) */
   border: 3px solid var(--leaf);
   box-shadow: var(--shadow), 0 0 0 6px rgb(255 255 255 / 0.25);
   text-align: center;
@@ -2580,19 +2735,33 @@ button:focus-visible {
   font-size: 18px;
   box-shadow: var(--shadow);
 }
-.art-catch__fish {
-  width: 220px;
+.spec__plate {
+  width: 236px;
   max-width: 100%;
-  margin: 4px 0 -4px;
-  animation: art-wiggle 1.2s ease-in-out 0.3s 2;
+  margin: 2px 0 6px;
+}
+/* cá quẫy: xoay quanh phía đầu (bên trái) và uốn đuôi bằng skew, mạnh rồi tắt dần, nghỉ, quẫy lần nữa */
+.art-catch__fish {
+  width: 100%;
+  margin-bottom: -2px;
+  transform-origin: 28% 55%;
+  animation: art-wiggle 1.5s ease-in-out 0.35s 2;
 }
 .art-catch__name {
   margin: 0;
   font-size: 20px;
+  line-height: 1.25;
 }
 .art-catch__weight {
+  display: grid;
   margin: 0;
-  color: var(--text-muted);
+  text-align: left;
+  line-height: 1.35;
+  color: var(--paper-muted);
+}
+.art-catch__weight > :first-child {
+  color: var(--paper-ink);
+  font-weight: 600;
 }
 .art-catch__tags {
   display: flex;
@@ -2604,8 +2773,8 @@ button:focus-visible {
 .art-catch__tag {
   padding: 2px 10px;
   border-radius: 999px;
-  background: rgb(63 107 58 / 0.14);
-  color: var(--text);
+  background: rgb(63 107 58 / 0.16);
+  color: var(--paper-ink);
   font-size: 14px;
   font-weight: 600;
 }
@@ -2626,7 +2795,7 @@ button:focus-visible {
   border: 0;
   border-radius: 50%;
   background: none;
-  color: var(--text-muted);
+  color: var(--paper-muted);
   font-size: 22px;
   line-height: 1;
   cursor: pointer;
@@ -2669,14 +2838,24 @@ button:focus-visible {
 }
 @keyframes art-wiggle {
   0%,
+  62%,
   100% {
-    transform: rotate(0);
+    transform: none;
   }
-  25% {
-    transform: rotate(-4deg);
+  8% {
+    transform: rotate(-5deg) skewY(5deg) scaleX(0.97);
   }
-  75% {
-    transform: rotate(4deg);
+  18% {
+    transform: rotate(4deg) skewY(-4deg) scaleX(0.98);
+  }
+  28% {
+    transform: rotate(-3deg) skewY(3deg);
+  }
+  38% {
+    transform: rotate(2deg) skewY(-2deg);
+  }
+  48% {
+    transform: rotate(-1deg) skewY(1deg);
   }
 }
 @keyframes art-burst {
@@ -2693,15 +2872,16 @@ button:focus-visible {
   .art-catch-live {
     top: calc(var(--hud-bottom, 120px) + 28px);
   }
-  .art-catch__fish {
-    width: 180px;
+  .spec__plate {
+    width: 196px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .art-scene [class*='art-anim'],
   .art-catch,
-  .art-catch__fish {
+  .art-catch__fish,
+  .spec-dial__needle {
     animation: none !important;
   }
   .art-catch__burst {

@@ -4,7 +4,9 @@ import { kg, useGame } from '../game/store'
 import { bowlLabel, dateTimeLabel as date, weatherLabel } from '../game/labels'
 import { nm, num, tc, useLang, useT } from '../i18n'
 import { skyAt } from '../sim/world'
+import { estimateLengthCm, lengthLabelCm } from '../game/specimen'
 import { FishArt } from './art/FishArt'
+import { SpecimenRuler } from './art/Specimen'
 import { RhythmLab } from './RhythmLab'
 import { Sheet, Tabs } from './Sheet'
 
@@ -42,11 +44,20 @@ function SpeciesList({ caught }: { caught: Map<string, ReturnType<typeof useGame
     <ul className="species-list">
       {SPECIES.map((s) => {
         const e = caught.get(s.id)
+        const recordCm = e ? estimateLengthCm(s.lengthWeight, e.recordWeightG) : 0
         const where = LOCATIONS.filter((l) => l.species.some((x) => x.id === s.id)).map((l) => nm(l))
         return (
           <li key={s.id} className={`species art-species${e ? '' : ' species--unknown'}`} data-testid={`species-${s.id}`} data-caught={e ? 'yes' : 'no'}>
-            <div className="art-species__pic">
-              {e ? <FishArt speciesId={s.id} label={t('book.fishArt', { name: nm(s) })} /> : <FishArt speciesId={s.id} silhouette label={t('book.shadowArt')} />}
+            {/* thẻ tiêu bản: loài đã câu có ảnh trên thước đo theo con kỷ lục; loài chưa câu chỉ có bóng mờ */}
+            <div className="art-species__pic spec">
+              {e ? (
+                <>
+                  <FishArt speciesId={s.id} label={t('book.fishArt', { name: nm(s) })} />
+                  <SpecimenRuler speciesId={s.id} lengthCm={recordCm} compact />
+                </>
+              ) : (
+                <FishArt speciesId={s.id} silhouette label={t('book.shadowArt')} />
+              )}
             </div>
             <h3>
               {e ? nm(s) : t('book.unknown')}{' '}
@@ -67,6 +78,10 @@ function SpeciesList({ caught }: { caught: Map<string, ReturnType<typeof useGame
                   <div>
                     <dt>{t('book.record')}</dt>
                     <dd>{kg(e.recordWeightG)} kg</dd>
+                  </div>
+                  <div>
+                    <dt>{t('book.length')}</dt>
+                    <dd>{t('book.aboutCm', { n: num(lengthLabelCm(recordCm)) })}</dd>
                   </div>
                   <div>
                     <dt>{t('book.first')}</dt>
