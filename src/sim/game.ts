@@ -10,7 +10,8 @@ import { type Location, type Species, speciesOf } from '../content'
 import { judgeStrike, lastRound, onBeatAt, planSpeciesBite, roundAt, type SpeciesBitePlan } from './bite'
 import { advanceFight, brokenPart, type FightState, initFight, outcomeOf, STEP_MS } from './fight'
 import { createRng } from './rng'
-import type { Setup } from './setup'
+import { chumAtCast, chumLevelsOf, chumTarget } from './chum'
+import { baitOffsetCm, type Setup } from './setup'
 
 export const CHARGE_FULL_MS = 1200
 export const MIN_POWER = 0.15
@@ -55,7 +56,8 @@ export interface GameState {
   phase: Phase
   casts: number
   chargeStartedAt?: number
-  cast?: { at: number; settledAt: number; distanceM: number; power: number; strength: number; rodStrength?: number; lineStrength?: number; rodId?: string; hookMaxG?: number }
+  /** chumOffM: phao rơi lệch ổ đang chỉ cho người chơi (chumTarget) bao nhiêu mét, dương = xa hơn ổ; không có ổ thì thiếu */
+  cast?: { at: number; settledAt: number; distanceM: number; power: number; chumOffM?: number; strength: number; rodStrength?: number; lineStrength?: number; rodId?: string; hookMaxG?: number }
   bite?: SpeciesBitePlan
   fight?: FightState
   reeling: boolean
@@ -80,6 +82,16 @@ export function initialState(t: number): GameState {
   return { phase: 'ready', casts: 0, reeling: false, lastTick: t }
 }
 
+/** Phao rơi cách bờ bao xa với lực `power` (0..1), tầm quăng của hồ và thưởng tầm của cần. */
+export function castDistance(range: readonly [number, number], power: number, bonusM = 0): number {
+  return range[0] + (range[1] - range[0]) * power + bonusM * power
+}
+
+/** Ngược của castDistance: lực cần để phao rơi ở `distanceM` (0..1, ngoài tầm thì kẹp lại). */
+export function powerForDistance(range: readonly [number, number], distanceM: number, bonusM = 0): number {
+  return Math.min(1, Math.max(0, (distanceM - range[0]) / Math.max(0.01, range[1] - range[0] + bonusM)))
+}
+
 export function chargePower(startedAt: number, t: number): number {
   return Math.min(1, Math.max(0, (t - startedAt) / CHARGE_FULL_MS))
 }
@@ -94,22 +106,25 @@ export function reduce(cfg: GameConfig, s: GameState, e: GameEvent): GameState {
       if (s.phase !== 'charging' || s.chargeStartedAt === undefined) return s
       const power = chargePower(s.chargeStartedAt, e.t)
       if (power < MIN_POWER) return { ...s, phase: 'result', result: { kind: 'short_cast' }, chargeStartedAt: undefined }
-      const [dMin, dMax] = cfg.location.castDistanceM
+      const distanceM = castDistance(cfg.location.castDistanceM, power, e.setup?.castBonusM ?? 0)
       const settledAt = e.t + SINK_MS * Math.min(1, cfg.timeScale * 4)
       const rng = createRng(cfg.seed + s.casts * 7919)
+      // ổ mồi chỉ hưởng trọn khi phao rơi gần ổ (sim/chum.ts chumAtCast)
+      const setup = e.setup?.chumSpots ? { ...e.setup, chumLevels: chumAtCast(chumLevelsOf(e.setup), e.setup.chumSpots, distanceM) } : e.setup
       const bite = planSpeciesBite(rng, cfg.location, cfg.species, {
         castAt: e.t,
         settledAt,
         hour: e.hour,
         timeScale: cfg.timeScale,
-        setup: e.setup,
+        setup,
       })
+      const target = e.setup?.chumSpots ? chumTarget(chumLevelsOf(e.setup), e.setup.chumSpots, baitOffsetCm(cfg.location, e.setup)) : null
       return {
         ...s,
         phase: 'sinking',
         casts: s.casts + 1,
         chargeStartedAt: undefined,
-        cast: { at: e.t, settledAt, distanceM: dMin + (dMax - dMin) * power + (e.setup?.castBonusM ?? 0) * power, power, strength: e.setup?.strength ?? 1, rodStrength: e.setup?.rodStrength ?? 1, lineStrength: e.setup?.lineStrength ?? 1, rodId: e.setup?.rodId, hookMaxG: e.setup?.hook?.bestForG[1] },
+        cast: { at: e.t, settledAt, distanceM, power, ...(target ? { chumOffM: distanceM - target.atM } : {}), strength: e.setup?.strength ?? 1, rodStrength: e.setup?.rodStrength ?? 1, lineStrength: e.setup?.lineStrength ?? 1, rodId: e.setup?.rodId, hookMaxG: e.setup?.hook?.bestForG[1] },
         bite,
         lastTick: e.t,
       }

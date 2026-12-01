@@ -9,7 +9,7 @@ import type { Phase } from '../sim/game'
 import { seatOf, seatsOf } from '../sim/seat'
 import type { ChumLevels, ChumMode } from '../sim/chum'
 import { mixAxes, type Setup } from '../sim/setup'
-import { addChum, chumLevelsAt, ChumSpotSchema, chumSpotLevel, chumUses } from './chum'
+import { addChum, chumLevelsAt, ChumSpotSchema, chumSpotLevel, chumSpotsOf, chumUses } from './chum'
 import { LOW_DURABILITY, repairCost as repairCostOf, wearDown } from '../sim/wear'
 import { kgShort, nm, t as tr } from '../i18n'
 import { type Quest, type QuestState, rollover } from './quests'
@@ -367,12 +367,15 @@ export function chumLevels(p: PlayerState, locId: string, t: number): ChumLevels
   return chumLevelsAt(p.chum[locId], t)
 }
 
-/** Xả mồi một lần kiểu `mode` (mặc định ổ đáy): tốn vài lần móc trong chậu, ổ kiểu đó đậm thêm (tối đa 1). */
-export function throwChum(p: PlayerState, locId: string, t: number, mode: ChumMode = 'bottom'): Op {
+/**
+ * Xả mồi một lần kiểu `mode` (mặc định ổ đáy) ở chỗ `throwM` (m từ bờ, xem sim/chum.ts chumThrowM): tốn vài lần móc
+ * trong chậu, ổ kiểu đó đậm thêm (tối đa 1) và dịch về chỗ mới.
+ */
+export function throwChum(p: PlayerState, locId: string, t: number, mode: ChumMode = 'bottom', throwM?: number): Op {
   const need = chumUses(mode)
   if (!p.bowl || p.bowl.uses < need) return fail(tr('err.chumBowl'))
   const uses = p.bowl.uses - need
-  return ok({ ...p, bowl: uses > 0 ? { ...p.bowl, uses } : null, chum: { ...p.chum, [locId]: addChum(p.chum[locId], mode, t) } })
+  return ok({ ...p, bowl: uses > 0 ? { ...p.bowl, uses } : null, chum: { ...p.chum, [locId]: addChum(p.chum[locId], mode, t, throwM) } })
 }
 
 // ---------------------------------------------------------------- chỗ ngồi, quán nước
@@ -460,6 +463,7 @@ export function setupFor(p: PlayerState, loc: Location, waterTempC: number, t = 
     castBonusM: rod.castBonusM,
     chum: t ? chumLevel(p, loc.id, t) : 0,
     chumLevels: t ? chumLevels(p, loc.id, t) : { bottom: 0, column: 0 },
+    chumSpots: chumSpotsOf(p.chum[loc.id]),
     hook: hookOf(p.equipped.hook),
   }
 }

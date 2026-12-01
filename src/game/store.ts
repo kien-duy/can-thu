@@ -11,7 +11,7 @@ import {
   type SessionRecord,
   type Sighting,
 } from '../data'
-import type { ChumMode } from '../sim/chum'
+import { type ChumMode, chumThrowM } from '../sim/chum'
 import { roundAt, roundsOf } from '../sim/bite'
 import type { FightState } from '../sim/fight'
 import { type GameConfig, type GameEvent, type GameState, initialState, reduce, waitStatus } from '../sim/game'
@@ -359,7 +359,9 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
   throwChum(mode = 'bottom') {
     const { cfg, game } = get()
     if (game.phase !== 'ready' && game.phase !== 'result') return void get().toast(tr('store.chumLift'), 'error')
-    if (get().apply((p) => P.throwChum(p, cfg.location.id, Date.now(), mode))) get().toast(tr(mode === 'column' ? 'store.chummedColumn' : 'store.chummed'))
+    // ổ nằm ở chỗ phao lần quăng gần nhất (đang nằm trên nước hay vừa nhấc lên); chưa quăng thì giữa tầm quăng
+    const at = chumThrowM(cfg.location.castDistanceM, game.cast?.distanceM)
+    if (get().apply((p) => P.throwChum(p, cfg.location.id, Date.now(), mode, at))) get().toast(tr(mode === 'column' ? 'store.chummedColumn' : 'store.chummed'))
   },
 
   setPrefs(p) {

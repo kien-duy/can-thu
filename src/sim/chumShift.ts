@@ -1,11 +1,11 @@
 /**
  * Mô phỏng một ca câu của người chơi chăm, để đo tác dụng của mồi xả (chỉ dùng trong test cân bằng, chum.test.ts).
  * Tất định theo seed. Người chơi: đã dò đáy, ngồi nhìn phao, giật đúng đợt rỉa đầu; kéo cá mất 15 s + 20 s mỗi kg;
- * móc mồi, quăng lại mất 6 s. Xả mồi đầu ca rồi xả thêm khi ổ nhạt dưới `topUpBelow`.
+ * móc mồi, quăng lại mất 6 s. Xả mồi đầu ca rồi xả thêm khi ổ nhạt dưới `topUpBelow`; quăng lệch ổ `missM` mét.
  */
 import { BAIT, floatOf, LOCATIONS, lineOf, rigOf, SPECIES } from '../content'
 import { planSpeciesBite } from './bite'
-import { type ChumLevels, type ChumMode, CHUM, chumAfterThrow, chumDecay, NO_CHUM } from './chum'
+import { type ChumLevels, type ChumMode, CHUM, chumAfterThrow, chumAtCast, chumDecay, NO_CHUM } from './chum'
 import { SINK_MS } from './game'
 import { createRng } from './rng'
 import { mixAxes, type Setup } from './setup'
@@ -18,6 +18,8 @@ export interface ShiftConfig {
   offsetCm: number
   /** null = không xả */
   mode: ChumMode | null
+  /** phao rơi lệch ổ ngần này mét (mặc định 0: lần nào cũng quăng trúng ổ) */
+  missM?: number
 }
 
 export interface ShiftResult {
@@ -66,7 +68,7 @@ export function simulateShift(c: ShiftConfig, seed: number, opts: { startThrows?
   while (t < SHIFT_MS) {
     if (c.mode && now(t)[c.mode] < (opts.topUpBelow ?? 0.4)) throwOnce(c.mode)
     const settledAt = t + SINK_MS
-    const plan = planSpeciesBite(rng, loc, SPECIES, { castAt: t, settledAt, hour, setup: { ...base, chumLevels: now(t) } })
+    const plan = planSpeciesBite(rng, loc, SPECIES, { castAt: t, settledAt, hour, setup: { ...base, chumLevels: chumAtCast(now(t), { bottom: 0, column: 0 }, c.missM ?? 0) } })
     casts++
     if (plan.empty) {
       t = plan.dissolveAt + 6_000

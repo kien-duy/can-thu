@@ -460,19 +460,25 @@ export function ambientShadows(seed: number, n: number): AmbientSpec[] {
 
 /**
  * Vị trí bóng lượn tại t: qua lại chậm, chậm dần ở hai đầu như cá quay đầu. calm = chậm gấp đôi.
- * lure: có ổ mồi xả (level 0..1) ở x thì đường lượn co về phía ổ và chìm sâu hơn, cá ăn đáy (lượn sâu) bị hút mạnh hơn.
- * Chỉ để nhìn: không đổi gì trong kế hoạch cắn của sim.
+ * lure: có thảm mồi xả đáy (level 0..1) ở x thì đường lượn co về phía ổ và chìm sâu hơn, cá ăn đáy (lượn sâu) bị hút
+ * mạnh hơn. column: có cột sương xả cột thì cá tầng giữa (lượn nông) lượn quanh cột, ở lưng chừng nước. Có cả hai thì
+ * mỗi bóng theo ổ hút nó mạnh hơn. Chỉ để nhìn: không đổi gì trong kế hoạch cắn của sim.
  */
-export function ambientPose(a: AmbientSpec, t: number, l: SceneLayout, calm = false, lure?: { x: number; level: number }): ShadowPose {
+export function ambientPose(a: AmbientSpec, t: number, l: SceneLayout, calm = false, lure?: { x: number; level: number }, column?: { x: number; level: number }): ShadowPose {
   const ph = (t / (a.periodMs * (calm ? 2 : 1))) * 2 * Math.PI + a.phase
   const u = 0.5 - 0.5 * Math.cos(ph)
   // đầu gần bờ: chỗ đáy đã đủ sâu, cộng một thân cá, để lúc quay đầu ra hồ đuôi vẫn nằm trong nước
   const x0 = shoreX(l, 50) + (60 * a.size * AMBIENT_SCALE + 6) * l.k
   const free = lerp(x0, l.w + 40 * l.k, lerp(a.from, a.to, u))
-  const pull = lure ? clamp(lure.level, 0, 1) * (a.depth > 0.5 ? 0.8 : 0.3) : 0
+  const deep = a.depth > 0.5
+  const pullBed = lure ? clamp(lure.level, 0, 1) * (deep ? 0.8 : 0.3) : 0
+  const pullCol = column ? clamp(column.level, 0, 1) * (deep ? 0.3 : 0.8) : 0
+  const byCol = pullCol > pullBed
+  const pull = byCol ? pullCol : pullBed
+  const at = byCol ? column : lure
   // ổ gần bờ cũng không kéo cá vào sát hơn x0: không thì keepInWater phải lật cá quay vào bờ, lật qua lật lại từng khung
-  const x = pull > 0 ? Math.max(x0, lerp(free, lure!.x + (free - lure!.x) * 0.3, pull)) : free
-  const depth = lerp(a.depth, 0.85, pull * 0.6)
+  const x = pull > 0 ? Math.max(x0, lerp(free, at!.x + (free - at!.x) * 0.3, pull)) : free
+  const depth = lerp(a.depth, byCol ? 0.45 : 0.85, pull * 0.6)
   // quay đầu êm ở hai đầu đường lượn (vận tốc ngang ∝ sin ph); hướng lật ngay thì đáy dưới đuôi đổi bên, mõm nhảy cả chục px
   const facing = facingFrom(Math.sin(ph))
   const heading = headingOf(facing)
@@ -484,21 +490,22 @@ export function ambientPose(a: AmbientSpec, t: number, l: SceneLayout, calm = fa
   return keepInWater(l, pose, l.k * AMBIENT_SCALE)
 }
 
-// ---------------------------------------------------------------- xả mồi mở ổ (chỉ để nhìn)
+// ---------------------------------------------------------------- xả mồi (chỉ để nhìn)
 
+/** Xả đáy: vài viên to ném tay, chìm thẳng xuống đáy, vỡ thành vụn lan ra sát đáy (thành thảm mồi, chumCarpet). */
 export const CHUM_LOOK = {
-  balls: 4,
-  /** mỗi nắm ném cách nhau */
-  gapMs: 110,
+  balls: 3,
+  /** mỗi viên ném cách nhau */
+  gapMs: 160,
   flightMs: 650,
-  /** chìm từ mặt nước tới lúc vỡ (khoảng nửa đường xuống đáy) */
-  sinkMs: 1_400,
-  /** vụn mồi trôi xuống đáy rồi tan */
-  crumbMs: 5_000,
-  crumbsPerBall: 7,
+  /** chìm thẳng từ mặt nước xuống tới đáy */
+  sinkMs: 1_800,
+  /** vụn mồi lan ra sát đáy rồi lẫn vào thảm mồi */
+  crumbMs: 4_000,
+  crumbsPerBall: 8,
 } as const
 
-/** Tổng thời gian diễn một lần xả mồi, sau đó chỉ còn đám đục ở đáy (chumCloud). */
+/** Tổng thời gian diễn một lần xả đáy, sau đó chỉ còn thảm mồi ở đáy (chumCarpet). */
 export const CHUM_SHOW_MS = (CHUM_LOOK.balls - 1) * CHUM_LOOK.gapMs + CHUM_LOOK.flightMs + CHUM_LOOK.sinkMs + CHUM_LOOK.crumbMs
 
 export interface ChumDot {
@@ -509,20 +516,20 @@ export interface ChumDot {
 }
 
 export interface ChumThrow {
-  /** nắm mồi đang bay (trên mặt nước) */
+  /** viên mồi đang bay (trên mặt nước) */
   air: ChumDot[]
-  /** nắm mồi đang chìm (dưới mặt nước) */
+  /** viên mồi đang chìm (dưới mặt nước) */
   balls: ChumDot[]
-  /** vụn mồi sau khi nắm vỡ */
+  /** vụn mồi sau khi viên vỡ ở đáy */
   crumbs: ChumDot[]
-  /** gợn chỗ từng nắm chạm nước */
+  /** gợn chỗ từng viên chạm nước */
   ripples: RippleSource[]
 }
 
 /**
- * Một lần xả mồi tại t (ms kể từ lúc ném `at`): vài nắm bay từ tay người câu ra chỗ câu (spotX), chạm nước thành gợn,
- * chìm rồi vỡ thành vụn trôi xuống đáy. Vị trí từ seed, tất định. calm (giảm chuyển động): không bay, nắm hiện luôn ở
- * mặt nước, ít vụn hơn. Hết CHUM_SHOW_MS thì rỗng.
+ * Một lần xả đáy tại t (ms kể từ lúc ném `at`): ba viên to bay từ tay người câu ra chỗ xả (spotX), chạm nước thành
+ * gợn, chìm thẳng xuống đáy rồi vỡ thành vụn lan ra hai bên sát đáy. Vị trí từ seed, tất định. calm (giảm chuyển
+ * động): không bay, viên hiện luôn ở mặt nước, ít vụn hơn. Hết CHUM_SHOW_MS thì rỗng.
  */
 export function chumThrow(seed: number, at: number, t: number, hand: { x: number; y: number }, spotX: number, l: SceneLayout, calm = false): ChumThrow {
   const C = CHUM_LOOK
@@ -533,43 +540,162 @@ export function chumThrow(seed: number, at: number, t: number, hand: { x: number
   const k = l.k
   const flight = calm ? 0 : C.flightMs
   for (let i = 0; i < C.balls; i++) {
-    const x = clamp(spotX + (rng() - 0.5) * 44 * k, l.castNearX - 20 * k, l.w - 20 * k)
-    const r = (4 + rng() * 2) * k
+    const x = clamp(spotX + (rng() - 0.5) * 36 * k, l.castNearX - 20 * k, l.w - 20 * k)
+    const r = (6 + rng() * 2) * k
     const start = at + i * C.gapMs
     const land = start + flight
     const floor = bottomAt(l, x)
-    const breakY = lerp(l.waterY, floor, 0.45 + 0.15 * rng())
-    out.ripples.push({ x, at: land, strength: 1.5 })
-    const crumbs = Array.from({ length: calm ? 3 : C.crumbsPerBall }, () => ({ dx: (rng() - 0.5) * 50 * k, r: (1 + rng() * 1.4) * k, lag: rng() * 0.25 }))
+    out.ripples.push({ x, at: land, strength: 1.8 })
+    const crumbs = Array.from({ length: calm ? 3 : C.crumbsPerBall }, () => ({ dx: (rng() - 0.5) * 110 * k, r: (1.2 + rng() * 1.6) * k, lag: rng() * 0.25 }))
     if (t < start) continue
     if (t < land) {
       const p = castFlight(hand, { x, y: l.waterY }, (t - start) / flight, k)
       out.air.push({ ...p, r, alpha: 1 })
       continue
     }
+    // chìm thẳng (viên nặng): chậm lúc đầu, rơi đều dần
     const sink = (t - land) / C.sinkMs
     if (sink < 1) {
-      out.balls.push({ x, y: lerp(l.waterY + r, breakY, ease(sink)), r: r * (1 - 0.3 * sink), alpha: 0.95 })
+      out.balls.push({ x, y: lerp(l.waterY + r, floor - r * 0.8, sink * (0.4 + 0.6 * sink)), r, alpha: 0.95 })
       continue
     }
     const cu = (t - land - C.sinkMs) / C.crumbMs
     if (cu >= 1) continue
+    // vỡ ở đáy: vụn lan ngang, nằm sát đáy (nảy lên chút lúc vừa vỡ)
     for (const c of crumbs) {
       const v = clamp((cu - c.lag) / (1 - c.lag), 0, 1)
       const cx = x + c.dx * Math.sqrt(v)
-      const y = Math.min(lerp(breakY, bottomAt(l, cx) - 3 * k, ease(v)), bottomAt(l, cx) - 2 * k)
-      out.crumbs.push({ x: cx, y, r: c.r, alpha: 0.85 * (1 - ease((cu - 0.55) / 0.45)) })
+      const floorC = bottomAt(l, cx)
+      const hop = 5 * Math.sin(Math.PI * Math.min(1, v * 2)) * (1 - v)
+      out.crumbs.push({ x: cx, y: floorC - (2 + hop) * k - c.r, r: c.r, alpha: 0.9 * (1 - ease((cu - 0.55) / 0.45)) })
     }
   }
   return out
 }
 
-/** Đám đục ở đáy chỗ có ổ mồi: to và đậm theo mức ổ (0..1, nhạt dần theo thời gian như sim), ôm sát đáy. */
-export function chumCloud(level: number, spotX: number, l: SceneLayout): { cx: number; cy: number; rx: number; ry: number; alpha: number } | null {
+/** Thảm mồi xả đáy: dải dẹt ôm sát đáy quanh ổ, rộng và đậm theo mức ổ đáy (0..1). `top` là mép trên, theo đáy. */
+export function chumCarpet(level: number, spotX: number, l: SceneLayout): { cx: number; rx: number; top: { x: number; y: number }[]; alpha: number } | null {
   const v = clamp(level, 0, 1)
   if (v < 0.02) return null
-  const ry = (10 + 10 * v) * l.k
-  return { cx: spotX, cy: bottomAt(l, spotX) - ry * 0.55, rx: (45 + 55 * v) * l.k, ry, alpha: 0.25 + 0.4 * v }
+  const k = l.k
+  const rx = (60 + 70 * v) * k
+  const thick = (6 + 5 * v) * k
+  const top = Array.from({ length: 17 }, (_, i) => {
+    const u = i / 16
+    const x = Math.max(l.bankX + 4 * k, spotX - rx + 2 * rx * u)
+    // dày ở giữa, mỏng dần ra mép
+    return { x, y: bottomAt(l, x) - thick * Math.sin(Math.PI * u) ** 0.7 }
+  })
+  return { cx: spotX, rx, top, alpha: 0.45 + 0.4 * v }
+}
+
+/** Xả cột: quăng cần có mồi xả bọc lưỡi, mồi chìm để lại vệt sương, chạm đáy là nhấc cần lên ngay. */
+export const CHUM_CAST = {
+  flightMs: 650,
+  /** mồi chìm từ mặt nước xuống đáy (mồi xả nhẹ, chìm chậm hơn viên ném tay) */
+  sinkMs: 2_200,
+  /** nhấc cần: phao bay về ngọn cần */
+  liftMs: 600,
+  /** vệt sương mồi rơi để lại, loang rồi lẫn vào cột */
+  trailMs: 3_000,
+  puffs: 10,
+} as const
+export const CHUM_CAST_MS = CHUM_CAST.flightMs + CHUM_CAST.sinkMs + CHUM_CAST.trailMs
+
+export interface ChumCast {
+  /** đỉnh phao lúc đang bay ra, nằm trên mặt nước, hay bay về; không có = không vẽ */
+  float?: { x: number; y: number }
+  /** nắm mồi xả bọc lưỡi đang chìm */
+  wad?: ChumDot
+  /** vệt sương mồi rơi để lại */
+  trail: ChumDot[]
+  ripples: RippleSource[]
+  stage: 'none' | 'flight' | 'sink' | 'lift' | 'trail'
+}
+
+/**
+ * Một lần xả cột tại t: phao bay từ ngọn cần `tip` ra chỗ xả (như quăng câu), mồi xả chìm từ dưới phao xuống đáy, để
+ * lại vệt sương theo đường rơi; chạm đáy thì phao bay về ngọn cần, vệt sương còn loang thêm một lúc. calm: không
+ * bay ra, không bay về (phao hiện luôn ở chỗ xả rồi biến mất), vệt sương không loang. Hết CHUM_CAST_MS thì rỗng.
+ */
+export function chumCast(seed: number, at: number, t: number, tip: { x: number; y: number }, spotX: number, l: SceneLayout, calm = false): ChumCast {
+  const C = CHUM_CAST
+  const out: ChumCast = { trail: [], ripples: [], stage: 'none' }
+  const since = t - at
+  if (since < 0 || since > CHUM_CAST_MS) return out
+  const k = l.k
+  const flight = calm ? 0 : C.flightMs
+  const land = at + flight
+  const floor = bottomAt(l, spotX)
+  const onWater = { x: spotX, y: l.waterY - 9 * k }
+  const top = l.waterY + 6 * k
+  const wadAt = (u: number) => lerp(top, floor - 5 * k, u * (0.5 + 0.5 * u))
+  out.ripples.push({ x: spotX, at: land, strength: 2 })
+  if (t < land) {
+    out.stage = 'flight'
+    out.float = castFlight(tip, onWater, (t - at) / Math.max(1, flight), k)
+    return out
+  }
+  const sink = (t - land) / C.sinkMs
+  const rng = createRng((seed ^ Math.floor(at) ^ 0x5bd1) >>> 0)
+  // vệt sương: mỗi đám hiện khi mồi rơi qua, loang ra, nhạt dần
+  for (let i = 0; i < C.puffs; i++) {
+    const u = (i + 0.5) / C.puffs
+    const jitter = (rng() - 0.5) * 8 * k
+    const age = t - (land + C.sinkMs * u * (0.5 + 0.5 * u))
+    if (age < 0) continue
+    const grow = calm ? 0.5 : clamp(age / C.trailMs, 0, 1)
+    const fade = 1 - ease((t - land - C.sinkMs) / C.trailMs)
+    if (fade <= 0) continue
+    out.trail.push({ x: spotX + jitter * (1 + grow), y: wadAt(u) - (calm ? 0 : grow * 10 * k), r: (3 + 9 * grow) * k, alpha: 0.5 * fade })
+  }
+  if (sink < 1) {
+    out.stage = 'sink'
+    out.float = onWater
+    out.wad = { x: spotX, y: wadAt(sink), r: 4.5 * k * (1 - 0.4 * sink), alpha: 0.95 }
+    return out
+  }
+  const lift = (t - land - C.sinkMs) / C.liftMs
+  if (!calm && lift < 1) {
+    out.stage = 'lift'
+    out.float = castFlight(onWater, tip, lift, k * 0.5)
+    return out
+  }
+  out.stage = 'trail'
+  return out
+}
+
+/**
+ * Cột sương xả cột: đứng từ gần mặt nước xuống đáy ở chỗ ổ, mép loang, đám sương dâng dần lên (calm: đứng yên,
+ * không dâng), to và đậm theo mức cột (0..1, tan nhanh theo sim).
+ */
+export function chumColumn(level: number, spotX: number, l: SceneLayout, t: number, calm = false): { x: number; top: number; bottom: number; w: number; alpha: number; puffs: ChumDot[] } | null {
+  const v = clamp(level, 0, 1)
+  if (v < 0.02) return null
+  const k = l.k
+  const top = l.waterY + 10 * k
+  const bottom = bottomAt(l, spotX) - 3 * k
+  const w = (18 + 22 * v) * k
+  const puffs = Array.from({ length: 7 }, (_, i) => {
+    const f = calm ? (i + 0.5) / 7 : (t / 9_000 + i / 7) % 1
+    return {
+      x: spotX + Math.sin(i * 2.3 + (calm ? 0 : t / 2_600)) * w * 0.35,
+      y: lerp(bottom, top, f),
+      // dâng lên thì loang ra, nhạt dần ở gần mặt
+      r: (5 + 7 * f) * k * (0.7 + 0.5 * v),
+      alpha: (0.18 + 0.32 * v) * Math.sin(Math.PI * f),
+    }
+  })
+  return { x: spotX, top, bottom, w, alpha: 0.18 + 0.4 * v, puffs }
+}
+
+/**
+ * Mức ổ để vẽ ngay sau một lần xả (`since` ms trước): còn ở mức cũ `before` tới lúc mồi tới chỗ (`delayMs`), rồi
+ * đậm dần lên mức sim `level` trong `rampMs`. Ngoài lúc đó thì đúng mức sim.
+ */
+export function chumShown(level: number, before: number, since: number, delayMs: number, rampMs: number): number {
+  if (since < 0 || since >= delayMs + rampMs) return level
+  return lerp(Math.min(before, level), level, ease((since - delayMs) / rampMs))
 }
 
 // ---------------------------------------------------------------- trận kéo

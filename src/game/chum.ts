@@ -6,11 +6,12 @@
  *   - `at`: lúc xả gần nhất (kiểu nào cũng vậy), `mode`: kiểu của lần xả đó;
  *   - `level`: độ đậm gộp hai kiểu (chumTotal) ngay sau lần xả đó.
  * Bản lưu cũ chỉ có `{ level, at }`: coi là ổ đáy (trước đây chỉ có một kiểu, ném nắm mồi xuống đáy).
+ * Mỗi kiểu còn có `atM`: chỗ ổ, mét tính từ bờ (sim/chum.ts chumSpotAfterThrow). Bản lưu cũ không có: chưa biết chỗ.
  */
 import { z } from 'zod'
-import { CHUM, chumAfterThrow, chumDecay, type ChumLevels, type ChumMode, chumTotal, NO_CHUM } from '../sim/chum'
+import { CHUM, chumAfterThrow, chumDecay, type ChumLevels, type ChumMode, chumSpotAfterThrow, type ChumSpots, chumTotal, NO_CHUM } from '../sim/chum'
 
-const Part = z.object({ level: z.number(), at: z.number() })
+const Part = z.object({ level: z.number(), at: z.number(), atM: z.number().optional() })
 export const ChumSpotSchema = z.object({
   level: z.number(),
   at: z.number(),
@@ -21,7 +22,7 @@ export const ChumSpotSchema = z.object({
 export type ChumSpot = z.infer<typeof ChumSpotSchema>
 
 /** Phần của một kiểu xả; bản lưu cũ (không có bottom/column) là ổ đáy. */
-function partOf(c: ChumSpot, mode: ChumMode): { level: number; at: number } | undefined {
+function partOf(c: ChumSpot, mode: ChumMode): { level: number; at: number; atM?: number } | undefined {
   if (!c.bottom && !c.column) return mode === 'bottom' ? { level: c.level, at: c.at } : undefined
   return c[mode]
 }
@@ -41,17 +42,27 @@ export function chumSpotLevel(c: ChumSpot | undefined, t: number): number {
   return chumTotal(chumLevelsAt(c, t))
 }
 
-/** Xả một lần kiểu `mode` lúc t: kiểu đó đậm thêm, kiểu kia giữ nguyên (đã phân rã tới t để mốc mới không làm sai). */
-export function addChum(c: ChumSpot | undefined, mode: ChumMode, t: number): ChumSpot {
+/** Chỗ từng ổ (m từ bờ); kiểu chưa xả hay bản lưu cũ thì thiếu. */
+export function chumSpotsOf(c: ChumSpot | undefined): ChumSpots {
+  const out: ChumSpots = {}
+  for (const mode of ['bottom', 'column'] as const) {
+    const m = c && partOf(c, mode)?.atM
+    if (m !== undefined) out[mode] = m
+  }
+  return out
+}
+
+/**
+ * Xả một lần kiểu `mode` lúc t ở chỗ `throwM` (m từ bờ): kiểu đó đậm thêm và chỗ ổ dịch về chỗ mới, kiểu kia giữ
+ * nguyên (đã phân rã tới t để mốc mới không làm sai). Không có `throwM` thì không ghi chỗ (như bản lưu cũ).
+ */
+export function addChum(c: ChumSpot | undefined, mode: ChumMode, t: number, throwM?: number): ChumSpot {
   const now = chumLevelsAt(c, t)
   const next: ChumLevels = { ...now, [mode]: chumAfterThrow(mode, now[mode]) }
-  return {
-    level: chumTotal(next),
-    at: t,
-    mode,
-    bottom: { level: next.bottom, at: t },
-    column: { level: next.column, at: t },
-  }
+  const spots = chumSpotsOf(c)
+  if (throwM !== undefined) spots[mode] = chumSpotAfterThrow(now[mode], spots[mode], CHUM[mode].perThrow, throwM)
+  const part = (m: ChumMode) => ({ level: next[m], at: t, ...(spots[m] !== undefined ? { atM: spots[m] } : {}) })
+  return { level: chumTotal(next), at: t, mode, bottom: part('bottom'), column: part('column') }
 }
 
 /** Số lần móc lấy từ chậu mỗi lần xả kiểu này. */

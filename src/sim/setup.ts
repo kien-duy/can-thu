@@ -5,7 +5,7 @@
  *   thời gian chờ = cơ bản ÷ độ hấp dẫn tổng (có trần, có sàn)
  *   độ to của phao = cân phao × loại phao × độ sâu có đúng không
  */
-import { type ChumLevels, chumLevelsOf, chumSpeciesFactor } from './chum'
+import { type ChumLevels, chumLevelsOf, chumSpeciesFactor, type ChumSpots } from './chum'
 import { AXES, type Axes, BAIT, type FloatGear, type Hook, type Line, type Location, type Rig, type Species } from '../content'
 
 /** Tình trạng câu lúc quăng, gom từ túi đồ của người chơi. */
@@ -30,6 +30,8 @@ export interface Setup {
   chum?: number
   /** độ đậm từng kiểu xả (ổ đáy, cột lửng), 0..1, đã tính phân rã; có thì dùng thay `chum` */
   chumLevels?: ChumLevels
+  /** chỗ từng ổ (m từ bờ); lúc thả nút quăng, reduce nhân chumLevels theo độ lệch phao tới ổ (chumAtCast) */
+  chumSpots?: ChumSpots
   /** lưỡi câu đang buộc; không có thì coi như lưỡi vừa mọi cỡ cá */
   hook?: Hook
 }

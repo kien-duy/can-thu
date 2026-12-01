@@ -7,7 +7,10 @@
  *   trên đường chìm, để lại một cột sương mù từ mặt xuống đáy. Gom cá tầng giữa, hợp mồi treo lửng, và cá đứng
  *   trong cột hay đớp mồi ngay lúc mồi đang rơi (câu rơi hành trình). Mỗi lần đậm nhiều, nhưng sương tan nhanh.
  *
- * Xả sai kiểu so với tầng mồi đang câu thì cá tụ ở chỗ mồi không tới: chỉ còn một phần nhỏ tác dụng (OFF_LAYER).
+ * Xả sai kiểu so với tầng mồi đang câu thì cá tụ ở chỗ mồi không tới: chỉ phí mấy lần móc, như không xả.
+ *
+ * Ổ nằm ở một chỗ (khoảng cách từ bờ, m): xả đáy ném tay ra chỗ phao (chưa quăng thì giữa tầm quăng), xả cột quăng
+ * cần tới đúng tầm quăng lúc đó. Lần quăng sau rơi càng gần ổ thì hưởng càng trọn (chumReach).
  */
 import type { Species } from '../content'
 import type { Setup } from './setup'
@@ -31,11 +34,10 @@ export const CHUM: Record<ChumMode, ChumSpec> = {
   column: { perThrow: 0.5, halfLifeMs: 5 * 60_000, uses: 2 },
 }
 
-/**
- * Xả sai tầng (ổ đáy mà câu lửng, cột lửng mà mồi nằm đáy): cá tụ ở chỗ mồi không tới, mải ăn ổ mà bỏ qua mồi câu,
- * nên còn chờ lâu hơn cả không xả. Mỗi phần ổ sai tầng trừ đi ngần này phần ổ đúng tầng.
- */
-export const OFF_LAYER = -0.6
+/** Phao rơi trong ngần này mét quanh ổ thì hưởng trọn ổ. */
+export const CHUM_REACH_FULL_M = 1
+/** Lệch ổ từ ngần này mét trở ra thì như không có ổ; ở giữa giảm mượt (smoothstep). */
+export const CHUM_REACH_ZERO_M = 4
 /** Ổ đậm hết cỡ làm loài hợp ổ (cá đáy với ổ đáy, cá tầng giữa với cột) tụ về nhiều thêm ngần này. */
 export const SPECIES_PULL = 0.15
 /** Cột đậm hết cỡ, mồi treo lửng: ngần này phần cá tầng giữa đớp ngay lúc mồi rơi tới, không phải chờ. */
@@ -73,12 +75,59 @@ export function chumLevelsOf(setup: Setup): ChumLevels {
 }
 
 /**
- * Độ đậm có tác dụng lên thời gian chờ (waitFactor): kiểu hợp tầng mồi tính đủ, kiểu lệch tầng trừ đi (OFF_LAYER).
- * Âm = xả sai làm cá tới chậm hơn không xả. Trong khoảng −0,5..1.
+ * Độ đậm có tác dụng lên thời gian chờ (waitFactor): chỉ kiểu hợp tầng mồi. Kiểu lệch tầng không giúp mà cũng không
+ * hại (như không xả). Trong khoảng 0..1.
  */
 export function chumFit(l: ChumLevels, offsetCm: number): number {
-  const [fit, off] = isHanging(offsetCm) ? [l.column, l.bottom] : [l.bottom, l.column]
-  return Math.max(-0.5, Math.min(1, Math.min(1, fit) + OFF_LAYER * Math.min(1, off)))
+  return Math.max(0, Math.min(1, isHanging(offsetCm) ? l.column : l.bottom))
+}
+
+/** Kiểu xả hợp tầng mồi đang câu. */
+export const fitChumMode = (offsetCm: number): ChumMode => (isHanging(offsetCm) ? 'column' : 'bottom')
+
+/** Chỗ từng ổ (m từ bờ); thiếu = không biết chỗ (bản lưu cũ), coi như phao luôn trúng ổ. */
+export type ChumSpots = Partial<Record<ChumMode, number>>
+
+/** Phần ổ hưởng được khi phao rơi lệch ổ `offM` mét (0..1): trong 1 m là trọn, giảm mượt về 0 ở 4 m. */
+export function chumReach(offM: number): number {
+  const u = Math.min(1, Math.max(0, (Math.abs(offM) - CHUM_REACH_FULL_M) / (CHUM_REACH_ZERO_M - CHUM_REACH_FULL_M)))
+  return 1 - u * u * (3 - 2 * u)
+}
+
+/** Mức ổ hưởng được ở chỗ phao rơi `distanceM`: mỗi kiểu nhân với chumReach theo khoảng lệch tới ổ của kiểu đó. */
+export function chumAtCast(l: ChumLevels, spots: ChumSpots | undefined, distanceM: number): ChumLevels {
+  const at = (mode: ChumMode) => (spots?.[mode] === undefined ? l[mode] : l[mode] * chumReach(distanceM - spots[mode]))
+  return { bottom: at('bottom'), column: at('column') }
+}
+
+/**
+ * Chỗ ổ của lần xả mới (m): ném tay ra chỗ phao đang nằm, hoặc quăng cần tới tầm quăng lần trước (`floatM`, cả hai
+ * kiểu đều là chỗ phao rơi lần gần nhất); chưa quăng lần nào thì giữa tầm quăng của hồ (tầm ném tay).
+ */
+export function chumThrowM(castDistanceM: readonly [number, number], floatM?: number): number {
+  return floatM ?? (castDistanceM[0] + castDistanceM[1]) / 2
+}
+
+/**
+ * Chỗ ổ sau khi xả thêm ở `throwM`: ổ cũ (còn đậm `level`, ở `atM`) và nắm mới (`add`) gộp lại, chỗ ổ dịch về
+ * chỗ mới theo tỉ lệ độ đậm. Ổ cũ đã tan hết hay chưa biết chỗ thì ổ ở chỗ mới.
+ */
+export function chumSpotAfterThrow(level: number, atM: number | undefined, add: number, throwM: number): number {
+  if (atM === undefined || level <= 0) return throwM
+  return (atM * level + throwM * add) / (level + add)
+}
+
+/**
+ * Ổ nào để chỉ cho người chơi (vạch trên thanh lực, "trúng ổ"/"lệch ổ"): kiểu hợp tầng mồi nếu còn đậm, không thì
+ * kiểu kia; ổ nhạt dưới `min` hoặc chưa biết chỗ thì bỏ qua.
+ */
+export function chumTarget(l: ChumLevels, spots: ChumSpots | undefined, offsetCm: number, min = 0.05): { mode: ChumMode; atM: number } | null {
+  const fit = fitChumMode(offsetCm)
+  for (const mode of [fit, fit === 'bottom' ? 'column' : 'bottom'] as const) {
+    const atM = spots?.[mode]
+    if (atM !== undefined && l[mode] >= min) return { mode, atM }
+  }
+  return null
 }
 
 /**

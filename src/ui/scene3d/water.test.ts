@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { lakeGroundAt, lakeShoreDistance, PLAY_BOX } from './terrain'
-import { addRing, CHUM_BALLS, CHUM_FLIGHT_S, chumBallAt, chumBalls, chumBubbleEvery, chumCloud, fightRing, RING_LIFE, RING_SLOTS, ringAt, ringUniforms, SHORE_BOX, SHORE_MAX, shoreField, WATER_TIERS, windOf } from './water'
+import { addRing, CHUM_BED_BALLS, CHUM_FLIGHT_S, chumBallAt, chumBalls, chumBubbleEvery, chumCloud, fightRing, RING_LIFE, RING_SLOTS, ringAt, ringUniforms, SHORE_BOX, SHORE_MAX, shoreField, WATER_TIERS, windOf } from './water'
 
 describe('mặt nước 3D (water.ts)', () => {
   it('mức đồ hoạ thấp rẻ nhất, cao đắt nhất; không mức nào vượt số chỗ vòng gợn', () => {
@@ -99,9 +99,9 @@ describe('mặt nước 3D (water.ts)', () => {
   })
 
   it('xả mồi: viên mồi rải quanh ổ, tất định; bay vồng từ tay rồi chạm nước đúng chỗ', () => {
-    const a = chumBalls(CHUM_BALLS.medium, [0.2, -7], 42)
-    expect(a).toEqual(chumBalls(CHUM_BALLS.medium, [0.2, -7], 42))
-    expect(a).toHaveLength(CHUM_BALLS.medium)
+    const a = chumBalls(CHUM_BED_BALLS, [0.2, -7], 42)
+    expect(a).toEqual(chumBalls(CHUM_BED_BALLS, [0.2, -7], 42))
+    expect(a).toHaveLength(3)
     for (const b of a) expect(Math.hypot(b.land[0] - 0.2, b.land[1] + 7)).toBeLessThanOrEqual(0.9)
     const hand = [-0.3, 1.05, 1.5] as const
     const b = a[0]!
@@ -113,14 +113,16 @@ describe('mặt nước 3D (water.ts)', () => {
     expect(end.state).toBe('landed')
     expect(end.pos).toEqual([b.land[0], 0, b.land[1]])
     expect(end.landedFor).toBeCloseTo(0.2)
-    expect(CHUM_BALLS.low).toBeLessThan(CHUM_BALLS.high)
   })
 
   it('ổ mồi: đậm thì vệt đục to và rõ, sủi bọt dày; tan hẳn thì không còn gì', () => {
     expect(chumCloud(0)).toEqual({ radius: 0, amount: 0 })
     expect(chumCloud(1).radius).toBeGreaterThan(chumCloud(0.35).radius)
-    expect(chumCloud(1).amount).toBe(1)
     expect(chumCloud(0.35).amount).toBeLessThan(1)
+    // ổ đáy: vệt rộng mà nhạt; cột sương: hẹp mà đậm
+    expect(chumCloud(1).amount).toBeLessThan(chumCloud(1, 'column').amount)
+    expect(chumCloud(1).radius).toBeGreaterThan(chumCloud(1, 'column').radius)
+    expect(chumCloud(0, 'column')).toEqual({ radius: 0, amount: 0 })
     expect(chumBubbleEvery(0)).toBe(Infinity)
     expect(chumBubbleEvery(1)).toBeLessThan(chumBubbleEvery(0.35))
   })

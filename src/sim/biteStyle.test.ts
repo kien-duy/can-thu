@@ -42,6 +42,11 @@ function hookRate(id: string, who: Player): number {
  * (phao chỉ nháy 0,15–0,3 nấc), người trung bình dính trọn vẹn trừ mương (81%); theo trọng số loài từng hồ:
  */
 const AVERAGE_BEFORE: Record<string, number> = { ho_dong_xanh: 1.0, ben_song_lang: 0.938, ho_nui_may: 1.0 }
+/**
+ * 2026-12-01, chủ dự án chốt nới khựng của diếc 0,55 s → 0,6 s. Đo 1500 lượt, diếc trước → sau: người giật sớm
+ * 33 % → 59 %, người trung bình 70 % → 81 %, giật bừa 61 % → 66 %, người giỏi 100 %. Người trung bình theo trọng số
+ * loài: Hồ Đồng Xanh 0,971 → 0,981, Bến sông làng 0,899 → 0,913, Hồ núi Mây 0,947 → 0,966.
+ */
 
 describe('tập tính ăn mồi từng loài', () => {
   it('rô phi, điêu hồng: rỉa nhấp nhô lên xuống, ăn thật thì chìm hẳn / nâng hẳn', () => {
@@ -145,7 +150,8 @@ describe('tập tính ăn mồi từng loài', () => {
     // diếc: giật bừa trong cửa sổ hụt đáng kể (trước: 0%), người trung bình hụt chừng một phần ba
     expect(rate.diec!.random).toBeGreaterThan(0.45)
     expect(rate.diec!.random).toBeLessThan(0.75)
-    expect(rate.diec!.average).toBeGreaterThan(0.6)
+    expect(rate.diec!.average).toBeGreaterThan(0.75)
+    expect(speciesOf('diec').bite.windowSec).toBe(0.6)
     for (const s of SPECIES) {
       expect(rate[s.id]!.good, s.id).toBeGreaterThanOrEqual(0.95)
       expect(rate[s.id]!.average, s.id).toBeGreaterThanOrEqual(0.6)

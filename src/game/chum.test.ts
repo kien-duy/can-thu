@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BAIT, LOCATIONS } from '../content'
 import { CHUM } from '../sim/chum'
-import { addChum, chumLevelsAt, chumSpotLevel } from './chum'
+import { addChum, chumLevelsAt, chumSpotLevel, chumSpotsOf } from './chum'
 import { chumLevel, chumLevels, newPlayer, parsePlayer, setupFor, throwChum } from './player'
 
 const pond = LOCATIONS.find((l) => l.id === 'ho_dong_xanh')!
@@ -48,5 +48,19 @@ describe('ổ mồi trong bản lưu', () => {
     expect(back.chum[pond.id]).toEqual(r.state.chum[pond.id])
     expect(setupFor(back, pond, 27, 5000).chumLevels).toEqual({ bottom: 0, column: CHUM.column.perThrow })
     expect(setupFor(back, pond, 27).chumLevels).toEqual({ bottom: 0, column: 0 })
+  })
+
+  it('ghi chỗ ổ từng kiểu (m), xả thêm thì ổ dịch về chỗ mới; bản lưu cũ không có chỗ', () => {
+    expect(chumSpotsOf(parsePlayer({ ...newPlayer(), chum: { [pond.id]: { level: 0.7, at: 1000 } } }).chum[pond.id])).toEqual({})
+    let c = addChum(undefined, 'bottom', 0, 6)
+    expect(chumSpotsOf(c)).toEqual({ bottom: 6 })
+    c = addChum(c, 'bottom', 0, 9) // ổ 0,3 ở 6 m + nắm 0,3 ở 9 m
+    expect(chumSpotsOf(c).bottom).toBeCloseTo(7.5)
+    c = addChum(c, 'column', 0, 8)
+    expect(chumSpotsOf(c)).toEqual({ bottom: chumSpotsOf(c).bottom, column: 8 })
+    const r = throwChum(newPlayer(), pond.id, 5000, 'column', 8.5)
+    if (!r.ok) throw new Error(r.error)
+    const back = parsePlayer(JSON.parse(JSON.stringify(r.state)))
+    expect(setupFor(back, pond, 27, 5000).chumSpots).toEqual({ column: 8.5 })
   })
 })

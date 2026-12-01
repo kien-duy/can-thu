@@ -328,6 +328,23 @@ button:focus-visible {
   background: #dcfce7;
   box-shadow: 0 0 8px #86efac;
 }
+/* vạch ổ: đoạn phao rơi vào là hưởng trọn ổ, vạch giữa là giữa ổ */
+.action__gauge-chum {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 2;
+  background: rgb(217 158 64 / 0.45);
+  pointer-events: none;
+}
+.action__gauge-chum > span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  background: #b45309;
+  box-shadow: 0 0 0 1px #fff;
+}
 .action__button {
   padding-bottom: 10px;
 }
@@ -3122,6 +3139,13 @@ button:focus-visible {
 /* chip ổ: icon mờ khi chưa có ổ */
 .chip--chum.is-empty {
   color: var(--text-muted);
+}
+.chip--chum-hit {
+  color: var(--text-muted);
+}
+.chip--chum-hit.is-hit {
+  color: inherit;
+  font-weight: 600;
 }
 .chip--chum.is-empty .icon {
   opacity: 0.55;
