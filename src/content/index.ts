@@ -59,12 +59,30 @@ export const SpeciesSchema = z.object({
     stamina: z.number().positive().max(1),
     surge: unit,
   }),
-  bite: z.object({
-    nibbleSec: range,
-    windowSec: z.number().positive().max(5),
-    decoy: z.object({ amp: unit, everySec: range }),
-    signal: z.object({ kind: z.enum(['sink', 'rise', 'slow_sink']), amp: z.number().positive().max(3) }),
-  }),
+  /**
+   * Tập tính ăn mồi (src/sim/bite.ts). decoy.style: 'twitch' = nháy chìm lác đác (mặc định), 'bob' = nhấp nhô
+   * lên xuống dày (cá rỉa nhiều), 'sway' = dung dinh đều nhịp (everySec là chu kỳ một nhịp, rút một lần mỗi lượt).
+   * signal.kind: 'sink'/'rise' = đè/nâng gọn rồi đứng, 'slow_sink'/'slow_rise' = lún/nâng dần hết cửa sổ,
+   * 'dart' = chìm vụt rồi trả ngay khi cửa sổ đóng. signal.beats (chỉ với 'sway'): cá ăn theo nhịp, phao nâng
+   * rồi khựng `beats` lần; chỉ giật lúc phao khựng mới dính, windowSec khi đó là độ dài mỗi lần khựng.
+   */
+  bite: z
+    .object({
+      nibbleSec: range,
+      windowSec: z.number().positive().max(5),
+      decoy: z.object({ amp: unit, everySec: range, style: z.enum(['twitch', 'bob', 'sway']).optional() }),
+      signal: z.object({
+        kind: z.enum(['sink', 'rise', 'slow_sink', 'slow_rise', 'dart']),
+        amp: z.number().positive().max(3),
+        beats: z.number().int().min(2).max(5).optional(),
+      }),
+    })
+    .refine((b) => b.signal.beats === undefined || (b.decoy.style === 'sway' && (b.signal.kind === 'sink' || b.signal.kind === 'rise')), {
+      message: 'signal.beats chỉ dùng với decoy.style "sway" và signal sink/rise',
+    })
+    .refine((b) => b.signal.beats === undefined || b.windowSec * 1.5 <= b.decoy.everySec[0], {
+      message: 'ăn theo nhịp: mỗi lần khựng (windowSec) phải ngắn hơn nhiều so với một nhịp (everySec)',
+    }),
   en: en({ name: text, summary: text, facts: z.array(text).min(1), depth: text, floatTell: text, scientific: text.optional() }),
 })
 
@@ -193,12 +211,14 @@ export const RigSchema = z.object({
 })
 const GearSchema = z.object({
   rigs: z.array(RigSchema),
-  rods: z.array(z.object({ ...priced, strength: z.number().positive(), castBonusM: z.number().nonnegative() })),
+  /** durability = độ bền tối đa (điểm; một trận kéo cá vừa sức mòn chừng 1 điểm, xem src/sim/wear.ts) */
+  rods: z.array(z.object({ ...priced, strength: z.number().positive(), castBonusM: z.number().nonnegative(), durability: z.number().positive() })),
   lines: z.array(z.object({ ...priced, strength: z.number().positive(), shyFactor: z.number().positive().max(1) })),
   floats: z.array(z.object({ ...priced, sensitivity: z.number().positive() })),
   /** lưỡi câu: bestForG = khoảng cân nặng cá (g) mà cỡ lưỡi này hợp */
   hooks: z.array(z.object({ ...priced, sizeNo: z.number().int().positive(), bestForG: range })).min(1),
-  starter: z.object({ rod: id, line: id, float: id, rig: id, hook: id }),
+  /** rod = cần tặng người mới; freeRod = cần miễn phí luôn có trong túi (cành tre), hết cần thì dùng cái này */
+  starter: z.object({ rod: id, line: id, float: id, rig: id, hook: id, freeRod: id }),
 })
 
 export const CreatureSchema = z.object({
@@ -383,7 +403,7 @@ export function ingredientOf(ingredientId: string): Ingredient {
   return i
 }
 
-export const rodOf = (x: string) => GEAR.rods.find((r) => r.id === x) ?? GEAR.rods[0]!
+export const rodOf = (x: string) => GEAR.rods.find((r) => r.id === x) ?? GEAR.rods.find((r) => r.id === GEAR.starter.rod)!
 export const lineOf = (x: string) => GEAR.lines.find((r) => r.id === x) ?? GEAR.lines[0]!
 export const floatOf = (x: string) => GEAR.floats.find((r) => r.id === x) ?? GEAR.floats[0]!
 export const rigOf = (x: string) => GEAR.rigs.find((r) => r.id === x) ?? GEAR.rigs[0]!

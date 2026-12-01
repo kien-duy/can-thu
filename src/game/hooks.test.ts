@@ -20,7 +20,7 @@ describe('lưỡi câu trong túi đồ', () => {
     }
     const p = parsePlayer(old)
     expect(p.coins).toBe(1234)
-    expect(p.owned.rods).toEqual(['can_tre_36', 'can_carbon_45'])
+    expect(p.owned.rods).toEqual(['can_tre_36', 'can_carbon_45', 'canh_tre'])
     expect(p.equipped.rod).toBe('can_carbon_45')
     expect(p.equipped.rig).toBe('lung_10')
     expect(p.owned.hooks).toEqual(['luoi_3'])

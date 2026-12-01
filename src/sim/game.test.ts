@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LOCATIONS, SPECIES, speciesOf } from '../content'
-import { floatOffset, lastRound } from './bite'
+import { floatOffset, lastRound, signalDir } from './bite'
 import { advanceFight, initFight, outcomeOf } from './fight'
 import { type GameConfig, type GameState, initialState, reduce, waitStatus } from './game'
 
@@ -88,7 +88,7 @@ describe('vòng câu', () => {
       expect(floatOffset(b, b.nibbleStart - 1)).toBe(0)
       const mid = b.strikeOpen + (b.strikeClose - b.strikeOpen) * 0.9
       const off = floatOffset(b, mid)
-      if (b.signal.kind === 'rise') expect(off).toBeLessThan(-0.5)
+      if (signalDir(b.signal.kind) < 0) expect(off).toBeLessThan(-0.5)
       else expect(off).toBeGreaterThan(0.5)
     }
   })

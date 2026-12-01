@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { GEAR, LOCATIONS, SPECIES } from '../content'
-import { biteEvents, floatOffset, judgeStrike, lastRound, planSpeciesBite, REBITE, roundAt, type SpeciesBitePlan } from './bite'
+import { biteEvents, floatOffset, judgeStrike, lastRound, planSpeciesBite, REBITE, roundAt, signalDir, type SpeciesBitePlan } from './bite'
 import { type GameConfig, type GameState, initialState, LEAVE_AFTER_MS, reduce, waitStatus } from './game'
 import { createRng } from './rng'
 import type { Setup } from './setup'
@@ -125,7 +125,7 @@ describe('cá rỉa lại nhiều đợt', () => {
         const r = b.rounds[i]!
         const mid = r.strikeOpen + (r.strikeClose - r.strikeOpen) * 0.9
         const off = floatOffset(b, mid)
-        if (b.signal.kind === 'rise') expect(off).toBeLessThan(-0.5)
+        if (signalDir(b.signal.kind) < 0) expect(off).toBeLessThan(-0.5)
         else expect(off).toBeGreaterThan(0.5)
         expect(floatOffset(b, mid)).toBe(off)
         expect(roundAt(b, mid)).toBe(r)

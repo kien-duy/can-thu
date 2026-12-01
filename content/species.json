@@ -21,7 +21,7 @@
     ],
     "depth": "Sát đáy, trời ấm thì lên tầng giữa.",
     "layer": "bottom",
-    "floatTell": "Sau vài cái nháy nhỏ, phao đè gọn xuống khoảng một nấc rồi đứng: giật lúc phao vừa đứng.",
+    "floatTell": "Cá rỉa nhiều, phao nhấp nhô lên xuống liên tục; ăn thật thì phao bị kéo chìm hẳn hai, ba nấc và nằm dưới: giật lúc đó, đừng giật theo nhịp nhấp nhô.",
     "activeHours": [
       5,
       6,
@@ -54,15 +54,16 @@
       ],
       "windowSec": 1.0,
       "decoy": {
-        "amp": 0.25,
+        "amp": 0.6,
         "everySec": [
-          1.2,
-          2.6
-        ]
+          0.45,
+          1.1
+        ],
+        "style": "bob"
       },
       "signal": {
         "kind": "sink",
-        "amp": 1.0
+        "amp": 3.0
       }
     },
     "en": {
@@ -75,7 +76,7 @@
         "Moves in shoals; little ones picking at the bait keep the float twitching."
       ],
       "depth": "On the bottom; moves up to mid-water when it's warm.",
-      "floatTell": "After a few small twitches, the float dips cleanly about one mark and holds: strike as it settles."
+      "floatTell": "Lots of picking: the float keeps bobbing up and down; the real bite pulls it right under, two or three marks, and it stays down: strike then, not on the bobbing."
     }
   },
   {
@@ -100,7 +101,7 @@
     ],
     "depth": "Tầng đáy và tầng giữa.",
     "layer": "bottom",
-    "floatTell": "Phao được đỡ nhẹ lên chừng một nấc rồi dừng: giật lúc phao dừng.",
+    "floatTell": "Cá rỉa nhiều, phao nhấp nhô lên xuống; ăn thật thì phao bị nâng hẳn lên hai, ba nấc rồi đứng: giật lúc phao đứng.",
     "activeHours": [
       6,
       7,
@@ -133,15 +134,16 @@
       ],
       "windowSec": 1.1,
       "decoy": {
-        "amp": 0.2,
+        "amp": 0.55,
         "everySec": [
-          1.8,
-          3.4
-        ]
+          0.55,
+          1.2
+        ],
+        "style": "bob"
       },
       "signal": {
         "kind": "rise",
-        "amp": 1.0
+        "amp": 2.5
       }
     },
     "en": {
@@ -155,7 +157,7 @@
         "Fee ponds usually pay more for red tilapia than for Mozambique tilapia."
       ],
       "depth": "Bottom and mid-water.",
-      "floatTell": "The float is lifted gently about one mark, then stops: strike as it stops."
+      "floatTell": "Lots of picking, the float bobs up and down; the real bite lifts it right up two or three marks and it holds: strike as it holds."
     }
   },
   {
@@ -260,7 +262,7 @@
     ],
     "depth": "Sát đáy.",
     "layer": "bottom",
-    "floatTell": "Phao từ từ nhô lên một, hai nấc rồi đứng lại: giật lúc phao vừa dừng, đừng đợi lâu.",
+    "floatTell": "Phao dung dinh nhè nhẹ, đều nhịp; ăn thật thì phao nâng lên chừng một nấc rồi khựng, nhún xuống, lại nâng rồi khựng: giật đúng lúc phao khựng, giật lúc phao đang nhún là hụt.",
     "activeHours": [
       6,
       7,
@@ -290,17 +292,19 @@
         10,
         28
       ],
-      "windowSec": 0.9,
+      "windowSec": 0.55,
       "decoy": {
-        "amp": 0.2,
+        "amp": 0.18,
         "everySec": [
-          1.0,
-          2.2
-        ]
+          0.95,
+          1.15
+        ],
+        "style": "sway"
       },
       "signal": {
         "kind": "rise",
-        "amp": 1.3
+        "amp": 1.2,
+        "beats": 3
       }
     },
     "en": {
@@ -313,7 +317,7 @@
         "Takes the bait and tips its head up, lifting the float clearly."
       ],
       "depth": "On the bottom.",
-      "floatTell": "The float slowly rises one or two marks, then stops: strike as it stops, don't wait."
+      "floatTell": "The float rocks gently in a steady rhythm; the real bite lifts it about one mark and it pauses, dips, lifts and pauses again: strike on the pause, striking on the dip misses."
     }
   },
   {
@@ -378,7 +382,7 @@
       },
       "signal": {
         "kind": "slow_sink",
-        "amp": 2.2
+        "amp": 3.0
       }
     },
     "en": {
@@ -416,7 +420,7 @@
     ],
     "depth": "Tầng giữa, có khi lên tầng mặt.",
     "layer": "mid",
-    "floatTell": "Phao nhấp nhô mềm vài cái rồi nhô lên chậm một, hai nấc và đứng lâu: không cần vội.",
+    "floatTell": "Phao nhấp nhô mềm vài cái rồi nhô lên chậm, dần dần một, hai nấc và đứng lâu: không cần vội.",
     "activeHours": [
       9,
       10,
@@ -449,15 +453,16 @@
       ],
       "windowSec": 2.0,
       "decoy": {
-        "amp": 0.2,
+        "amp": 0.25,
         "everySec": [
           1.6,
           3.0
-        ]
+        ],
+        "style": "bob"
       },
       "signal": {
-        "kind": "rise",
-        "amp": 1.5
+        "kind": "slow_rise",
+        "amp": 1.6
       }
     },
     "en": {
@@ -470,7 +475,7 @@
         "Sucks gently but holds on long, so the float rises slowly and stays up."
       ],
       "depth": "Mid-water, sometimes up near the surface.",
-      "floatTell": "The float bobs softly a few times, then slowly rises one or two marks and holds: no need to rush."
+      "floatTell": "The float bobs softly a few times, then rises slowly, one or two marks, and holds a long time: no need to rush."
     }
   },
   {
@@ -613,7 +618,7 @@
       },
       "signal": {
         "kind": "sink",
-        "amp": 2.5
+        "amp": 3.0
       }
     },
     "en": {
@@ -651,7 +656,7 @@
     ],
     "depth": "Tầng mặt và tầng giữa.",
     "layer": "mid",
-    "floatTell": "Phao nháy loạn, chìm vụt rồi trả ngay: giật được nhưng hay trượt vì miệng bé.",
+    "floatTell": "Phao nháy loạn liên hồi, chìm vụt rồi trả ngay: giật thật nhanh, miệng bé nên vẫn hay trượt.",
     "activeHours": [
       7,
       8,
@@ -685,14 +690,14 @@
       ],
       "windowSec": 0.6,
       "decoy": {
-        "amp": 0.5,
+        "amp": 0.45,
         "everySec": [
-          0.4,
-          0.9
+          0.25,
+          0.6
         ]
       },
       "signal": {
-        "kind": "sink",
+        "kind": "dart",
         "amp": 2.0
       }
     },
@@ -706,7 +711,7 @@
         "Small, but delicious fried crispy; country kids catch them for fun."
       ],
       "depth": "Surface and mid-water.",
-      "floatTell": "The float twitches wildly, dives and pops straight back: you can strike, but its tiny mouth means many misses."
+      "floatTell": "The float twitches frantically, dives and pops straight back: strike fast, and its tiny mouth still means many misses."
     }
   },
   {
@@ -731,7 +736,7 @@
     ],
     "depth": "Nước nông ven bờ, sát đáy.",
     "layer": "bottom",
-    "floatTell": "Phao giật mạnh vài cái rồi kéo chìm hẳn: giật ngay.",
+    "floatTell": "Phao nhấp nhô mạnh liên tục rồi bị kéo chìm hẳn: giật ngay.",
     "activeHours": [
       6,
       7,
@@ -763,15 +768,16 @@
       ],
       "windowSec": 0.9,
       "decoy": {
-        "amp": 0.4,
+        "amp": 0.5,
         "everySec": [
-          1.2,
-          2.4
-        ]
+          0.5,
+          1.1
+        ],
+        "style": "bob"
       },
       "signal": {
         "kind": "sink",
-        "amp": 2.2
+        "amp": 2.8
       }
     },
     "en": {
@@ -784,7 +790,7 @@
         "Its dorsal spines are sharp; unhook carefully or you'll get stabbed."
       ],
       "depth": "Shallow water near the bank, on the bottom.",
-      "floatTell": "The float jerks hard a few times, then gets pulled right under: strike at once."
+      "floatTell": "The float bobs hard again and again, then gets pulled right under: strike at once."
     }
   },
   {
@@ -968,7 +974,7 @@
     ],
     "depth": "Sát đáy, chỗ nước sâu.",
     "layer": "bottom",
-    "floatTell": "Phao im lâu, nhấp mạnh một cái rồi bị kéo chìm mất hút: giật ngay.",
+    "floatTell": "Phao im rất lâu, chỉ nhấp một hai cái, rồi bị kéo chìm mất hút: giật ngay.",
     "activeHours": [
       19,
       20,
@@ -1007,13 +1013,13 @@
       "decoy": {
         "amp": 0.35,
         "everySec": [
-          3.0,
-          5.0
+          5.0,
+          9.0
         ]
       },
       "signal": {
         "kind": "sink",
-        "amp": 2.6
+        "amp": 3.0
       }
     },
     "en": {
@@ -1026,7 +1032,7 @@
         "Fights deep, hugging the bottom rather than running sideways."
       ],
       "depth": "On the bottom, in deep water.",
-      "floatTell": "The float sits still for ages, dips hard once, then gets dragged out of sight: strike at once."
+      "floatTell": "The float sits still for ages with only a dip or two, then gets dragged out of sight: strike at once."
     }
   },
   {
@@ -1130,7 +1136,7 @@
     ],
     "depth": "Tầng mặt, tầng giữa.",
     "layer": "mid",
-    "floatTell": "Phao nhấp nhô mềm rồi nhô lên chậm và đứng lâu: không cần vội.",
+    "floatTell": "Phao nhấp nhô mềm rồi nhô lên chậm dần chừng một nấc và đứng lâu: không cần vội.",
     "activeHours": [
       9,
       10,
@@ -1168,10 +1174,11 @@
         "everySec": [
           1.6,
           3.0
-        ]
+        ],
+        "style": "bob"
       },
       "signal": {
-        "kind": "rise",
+        "kind": "slow_rise",
         "amp": 1.4
       }
     },
@@ -1185,7 +1192,7 @@
         "Soft mouth: pull too hard and the hook tears free."
       ],
       "depth": "Surface and mid-water.",
-      "floatTell": "The float bobs softly, then slowly rises and holds: no need to rush."
+      "floatTell": "The float bobs softly, then rises slowly about one mark and holds: no need to rush."
     }
   }
 ]
