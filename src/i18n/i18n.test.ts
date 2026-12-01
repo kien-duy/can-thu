@@ -197,14 +197,14 @@ describe('ngôn ngữ mặc định', () => {
 describe('lỗi server dịch theo mã, không dùng câu server gửi', () => {
   it('mã đã biết, mã lạ, lỗi HTTP, mất mạng, lỗi bản trên máy', () => {
     setLang('en')
-    expect(errorText(new ApiError(401, 'wrong_login', 'Email hoặc mật khẩu chưa đúng.'))).toBe("Email or password isn't right.")
+    expect(errorText(new ApiError(429, 'slow_down', 'Bạn thử quá nhiều lần. Đợi ít phút rồi thử lại.'))).toBe('Too many tries. Wait a few minutes and try again.')
     expect(errorText(new ApiError(418, 'teapot', 'Ấm trà'))).toBe('Something went wrong: teapot')
     expect(errorText(new ApiError(502, 'http_502', 'HTTP 502'))).toBe('The server replied with error 502.')
     expect(errorText(new TypeError('Failed to fetch'))).toBe("Can't reach the server.")
     expect(errorText(new NeedsServerError())).toMatch(/^Leaderboards need the server/)
     expect(errorText(new LocalOnlyError())).toMatch(/^This copy is saving on your device only/)
     setLang('vi')
-    expect(errorText(new ApiError(401, 'wrong_login', 'x'))).toBe('Email hoặc mật khẩu chưa đúng.')
+    expect(errorText(new ApiError(429, 'slow_down', 'x'))).toBe('Bạn thử quá nhiều lần. Đợi ít phút rồi thử lại.')
   })
 
   it('mọi mã lỗi server trả về (server/app.ts, server/game.ts, server/names.ts) đều có bản dịch', () => {

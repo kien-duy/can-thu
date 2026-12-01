@@ -167,12 +167,11 @@ export interface GameRepository {
   account(): Promise<Account>
   /** Server có bật đăng nhập Google không. */
   authConfig(): Promise<{ google: boolean }>
-  /** Chuyển trình duyệt sang Google; quay về thì khách thành tài khoản, mọi thứ giữ nguyên. */
+  /**
+   * Chuyển trình duyệt sang Google (cách đăng nhập duy nhất ngoài khách). Quay về thì: Google chưa có ai thì khách
+   * thành tài khoản, mọi thứ giữ nguyên; Google đã có tài khoản (máy khác) thì đăng nhập vào đó, khách trên máy này bị bỏ.
+   */
   linkGoogle(): Promise<void>
-  /** Khách đặt email + mật khẩu: thành tài khoản chính thức, giữ nguyên mọi thứ đã câu. */
-  register(email: string, password: string): Promise<void>
-  /** Đăng nhập tài khoản có sẵn. Tiến độ khách trên máy này bị bỏ. */
-  login(email: string, password: string): Promise<void>
   logout(): Promise<void>
   deleteAccount(): Promise<void>
   /** Bảng xếp hạng thật (chỉ có khi nối server; bản lưu trên máy báo lỗi 'needs_server'). */

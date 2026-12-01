@@ -1,12 +1,11 @@
 // API của Cần Thủ (Hono). Chạy được trên Node (server/index.ts, Vite dev) và sau này trên Cloudflare Workers.
 // Client không bao giờ chạm DB: mọi đường dưới /api đều lọc theo người đang đăng nhập (cookie phiên).
 import { randomBytes } from 'node:crypto'
-import { and, eq, isNull, ne, or, sql } from 'drizzle-orm'
+import { and, eq, isNull, ne, sql } from 'drizzle-orm'
 import { Hono, type Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { z } from 'zod'
 import type { Account } from '../src/data/types'
-import { hashPassword, verifyPassword } from './auth/password'
 import { createSession, deleteSession, SESSION_LIFETIME_MS, sessionCookie, userForToken } from './auth/session'
 import type { DB } from './db/client'
 import { users, type User } from './db/schema'
@@ -16,8 +15,11 @@ import { cleanName, guestName, nameKey, nameProblem } from './names'
 
 export interface AppOptions {
   db: () => Promise<DB>
-  /** Bật nút "Liên kết Google" khi có OAuth client (Google Cloud, loại "Web application"). */
-  google?: { clientId: string; clientSecret: string }
+  /**
+   * Đăng nhập Google, cách đăng nhập duy nhất ngoài khách. Có OAuth client (Google Cloud, loại "Web application")
+   * thì mới bật. `fetch` chỉ để test thay máy chủ token của Google (server/testing.ts), không gọi mạng.
+   */
+  google?: { clientId: string; clientSecret: string; fetch?: typeof fetch }
   /** Địa chỉ công khai của site, khi request đi qua proxy và không mang đúng host. */
   publicUrl?: string
   /** Ép bật/tắt cờ Secure của cookie. Bỏ trống: bật khi request là HTTPS. */
@@ -27,14 +29,9 @@ export interface AppOptions {
 
 type Env = { Variables: { db: DB } }
 
-const credentials = z.object({ email: z.string().trim().toLowerCase().email().max(254), password: z.string().min(8).max(200) })
-
 const MESSAGES: Record<string, string> = {
   invalid: 'Dữ liệu gửi lên không hợp lệ.',
   not_signed_in: 'Chưa có phiên chơi. Tải lại trang.',
-  email_taken: 'Email này đã có tài khoản. Dùng "Đăng nhập" thay vì tạo mới.',
-  wrong_login: 'Email hoặc mật khẩu chưa đúng.',
-  already_linked: 'Tài khoản này đã liên kết rồi.',
   slow_down: 'Bạn thử quá nhiều lần. Đợi ít phút rồi thử lại.',
   csrf: 'Yêu cầu bị chặn.',
   name_length: 'Tên cần từ 3 đến 24 ký tự.',
@@ -70,11 +67,10 @@ function limiter() {
 }
 
 export function toAccount(u: User): Account {
-  const providers = [u.passwordHash ? 'email' : null, u.googleSub ? 'google' : null].filter((x): x is string => x !== null)
   return {
     mode: u.isGuest ? 'guest' : 'linked',
     email: u.email ?? undefined,
-    providers,
+    providers: u.googleSub ? ['google'] : [],
     displayName: u.displayName ?? undefined,
     hideFromBoards: u.hideFromBoards,
   }
@@ -179,42 +175,6 @@ export function createApp(opts: AppOptions) {
 
   app.get('/auth/config', (c) => c.json({ google: !!opts.google }))
 
-  /** Khách đặt email + mật khẩu: thành tài khoản chính thức, giữ nguyên mọi thứ đã câu. */
-  app.post('/account/register', async (c) => {
-    const { email, password } = await body(c, credentials)
-    if (limited(`register:${clientIp(c)}`, 10, 10 * 60_000, now())) return fail(c, 429, 'slow_down')
-    const db = c.var.db
-    const u = await requireUser(c)
-    if (u.passwordHash) return fail(c, 409, 'already_linked')
-    const [taken] = await db
-      .select({ id: users.id })
-      .from(users)
-      .where(and(sql`lower(${users.email}) = ${email}`, ne(users.id, u.id)))
-    if (taken) return fail(c, 409, 'email_taken')
-    const [updated] = await db
-      .update(users)
-      .set({ email, passwordHash: await hashPassword(password), isGuest: false })
-      .where(eq(users.id, u.id))
-      .returning()
-    return c.json(toAccount(updated!))
-  })
-
-  /** Đăng nhập tài khoản có sẵn (máy khác, hoặc sau khi đăng xuất). */
-  app.post('/auth/login', async (c) => {
-    const { email, password } = await body(c, credentials)
-    const t = now()
-    if (limited(`login:${clientIp(c)}`, 20, 10 * 60_000, t) || limited(`login:${email}`, 8, 10 * 60_000, t)) return fail(c, 429, 'slow_down')
-    const db = c.var.db
-    const [u] = await db
-      .select()
-      .from(users)
-      .where(sql`lower(${users.email}) = ${email}`)
-    // Cùng một câu trả lời cho email không có và sai mật khẩu.
-    if (!u?.passwordHash || !(await verifyPassword(password, u.passwordHash))) return fail(c, 401, 'wrong_login')
-    await switchTo(c, await currentUser(c), u)
-    return c.json(toAccount(u))
-  })
-
   app.post('/auth/logout', async (c) => {
     await deleteSession(c.var.db, getCookie(c, sessionCookie()))
     deleteCookie(c, sessionCookie(), { path: '/' })
@@ -257,7 +217,7 @@ export function createApp(opts: AppOptions) {
     deleteCookie(c, STATE_COOKIE, { path: '/api/auth/google' })
     const code = c.req.query('code')
     if (!code || !state || c.req.query('state') !== state) return back('failed')
-    const res = await fetch('https://oauth2.googleapis.com/token', {
+    const res = await (opts.google.fetch ?? fetch)('https://oauth2.googleapis.com/token', {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
@@ -281,24 +241,28 @@ export function createApp(opts: AppOptions) {
       return back('signed_in')
     }
     const email = claims.email_verified ? claims.email?.toLowerCase() : undefined
-    if (!me) {
-      const [u] = await db.insert(users).values({ isGuest: false, googleSub: claims.sub, email }).returning()
-      await G.ensurePlayer(db, u!.id)
-      await ensureDisplayName(db, u!)
-      setSession(c, await createSession(db, u!.id))
-      return back('signed_in')
-    }
+    // email chỉ để hiện trong bảng Tài khoản; đã có người khác giữ email này thì bỏ qua (chỉ mục users_email_lower)
     const [emailOwner] = email
       ? await db
           .select({ id: users.id })
           .from(users)
-          .where(and(sql`lower(${users.email}) = ${email}`, ne(users.id, me.id)))
+          .where(sql`lower(${users.email}) = ${email}`)
       : []
-    await db
-      .update(users)
-      .set({ googleSub: claims.sub, isGuest: false, email: me.email ?? (emailOwner ? null : email) })
-      .where(and(eq(users.id, me.id), or(isNull(users.googleSub), eq(users.googleSub, claims.sub))))
-    return back('linked')
+    const keptEmail = emailOwner ? null : email
+    if (me?.isGuest) {
+      // khách liên kết Google: thành tài khoản chính thức, id giữ nguyên nên mọi thứ đã câu ở lại
+      await db
+        .update(users)
+        .set({ googleSub: claims.sub, isGuest: false, email: keptEmail })
+        .where(and(eq(users.id, me.id), isNull(users.googleSub)))
+      return back('linked')
+    }
+    // chưa có phiên, hoặc đang ở một tài khoản Google khác: Google này chưa có ai thì tạo tài khoản mới
+    const [u] = await db.insert(users).values({ isGuest: false, googleSub: claims.sub, email: keptEmail }).returning()
+    await G.ensurePlayer(db, u!.id)
+    await ensureDisplayName(db, u!)
+    await switchTo(c, me, u!)
+    return back('signed_in')
   })
 
   // ---------------------------------------------------------------- game

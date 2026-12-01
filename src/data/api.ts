@@ -74,12 +74,6 @@ export class ApiRepository implements GameRepository {
   async linkGoogle() {
     location.assign(this.base + '/auth/google')
   }
-  async register(email: string, password: string) {
-    await this.call('POST', '/account/register', { email, password })
-  }
-  async login(email: string, password: string) {
-    await this.call('POST', '/auth/login', { email, password })
-  }
   async logout() {
     await this.call('POST', '/auth/logout')
   }

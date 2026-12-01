@@ -2,18 +2,17 @@ import { expect, test, type Page } from '@playwright/test'
 import { app, castLine, enterShift, fightUntilLandable, strikeOnWindow } from './helpers'
 
 /**
- * Lưu lên server của game (không có ?store=local): câu một con bằng tài khoản khách, tạo tài khoản,
- * rồi đăng nhập ở "máy khác" (một trình duyệt mới, không chung cookie) và thấy cùng sổ tay.
+ * Tài khoản trên server của game (không có ?store=local). Chỉ có khách và Google. Server e2e không có OAuth client
+ * (không gọi được Google thật), nên phần Google giả lập trả lời của server ngay trong trình duyệt (page.route);
+ * luồng OAuth phía server có unit test với Google giả trong server/app.test.ts.
  */
 async function openAccount(page: Page) {
   await page.getByTestId('more').click()
   await page.getByRole('button', { name: 'Tài khoản' }).click()
 }
 
-test('khách câu được cá, tạo tài khoản, đăng nhập ở máy khác thấy cùng sổ tay', async ({ page, browser }) => {
+test('khách câu được cá, không có ô email + mật khẩu, xoá tài khoản thì thành khách mới trống', async ({ page }) => {
   test.setTimeout(120_000)
-  const email = `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@can-thu.test`
-
   await enterShift(page, '/?fast=1&seed=3')
   await expect(app(page)).toHaveAttribute('data-repo', 'server')
   await castLine(page)
@@ -29,25 +28,52 @@ test('khách câu được cá, tạo tài khoản, đăng nhập ở máy khác
   await page.getByTestId('status-toggle').click()
 
   await openAccount(page)
-  const reg = page.getByTestId('register-form')
-  await reg.getByLabel('Email').fill(email)
-  await reg.getByLabel(/Mật khẩu/).fill('mat-khau-e2e')
-  await reg.getByRole('button', { name: 'Tạo tài khoản' }).click()
-  await expect(page.getByTestId('linked')).toContainText(email)
+  await expect(page.getByText('Bạn đang chơi bằng tài khoản khách')).toBeVisible()
+  await expect(page.locator('input[type=password], input[type=email]')).toHaveCount(0)
+  // server không có OAuth client: không có nút Google, chỉ có lời báo
+  await expect(page.getByTestId('google-off')).toBeVisible()
+  await expect(page.getByTestId('link-google')).toHaveCount(0)
 
-  const other = await browser.newContext({ locale: 'vi-VN' })
-  const p2 = await other.newPage()
-  await p2.goto('/?fast=1')
-  await expect(app(p2)).toHaveAttribute('data-repo', 'server')
-  // máy mới: màn chọn vé có lối đăng nhập, mở thẳng thẻ "Đã có tài khoản"
-  await p2.getByTestId('picker-login').click()
-  const login = p2.getByTestId('login-form')
-  await login.getByLabel('Email').fill(email)
-  await login.getByLabel(/Mật khẩu/).fill('mat-khau-e2e')
-  await login.getByRole('button', { name: 'Đăng nhập' }).click()
-  // trang tải lại sau khi đăng nhập: ca câu đang mở và sổ tay đến từ server
-  await expect(app(p2)).toHaveAttribute('data-shift', 'on', { timeout: 15_000 })
-  await p2.getByTestId('open-handbook').click()
-  await expect(p2.locator('[data-caught="yes"]')).toHaveCount(1)
-  await other.close()
+  await page.getByRole('button', { name: 'Xoá tài khoản' }).click()
+  await page.getByRole('button', { name: 'Xoá vĩnh viễn' }).click()
+  // trang tải lại: khách mới, chưa có ca nào, xu về mức đầu
+  await expect(page.getByTestId('ticket-1')).toBeVisible({ timeout: 15_000 })
+  await expect(app(page)).not.toHaveAttribute('data-shift', 'on')
+  await expect(page.getByTestId('coins')).toContainText('500')
+  // server không bật Google thì màn chọn vé không có lối đăng nhập
+  await expect(page.getByTestId('picker-login')).toHaveCount(0)
+})
+
+test('server bật Google: màn chọn vé và bảng Tài khoản dẫn sang Google; tài khoản đã liên kết đăng xuất được', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.route('**/api/auth/config', (r) => r.fulfill({ json: { google: true } }))
+  // đường sang Google: chỉ kiểm là trình duyệt đã đi tới đó (không đi tiếp sang accounts.google.com). Service worker
+  // có thể nhận lượt điều hướng này trước page.route, nên chỉ so địa chỉ, không so nội dung trang.
+  await page.route('**/api/auth/google', (r) => r.fulfill({ contentType: 'text/html', body: '<p>google giả</p>' }))
+
+  await page.goto('/?fast=1')
+  await expect(app(page)).toHaveAttribute('data-repo', 'server')
+  await expect(page.getByTestId('picker-login')).toHaveText('Đã có tài khoản? Đăng nhập Google')
+  await page.getByTestId('picker-login').click()
+  await expect(page).toHaveURL(/\/api\/auth\/google$/)
+
+  await enterShift(page, '/?fast=1')
+  await openAccount(page)
+  await page.getByTestId('link-google').click()
+  await expect(page).toHaveURL(/\/api\/auth\/google$/)
+
+  // giả như Google đã liên kết xong (server trả tài khoản đã liên kết), rồi đăng xuất thật trên server
+  await page.route('**/api/account', (r) =>
+    r.request().method() === 'GET'
+      ? r.fulfill({ json: { mode: 'linked', email: 'ca@can-thu.test', providers: ['google'], displayName: 'Cần thủ 1234', hideFromBoards: false } })
+      : r.fallback(),
+  )
+  await page.goto('/?fast=1')
+  await expect(app(page)).toHaveAttribute('data-shift', 'on', { timeout: 15_000 })
+  await openAccount(page)
+  await expect(page.getByTestId('linked')).toContainText('Đã liên kết Google (ca@can-thu.test)')
+  await page.getByRole('button', { name: 'Đăng xuất' }).click()
+  // phiên cũ bị xoá: trang tải lại thành khách mới, không còn ca đang mở
+  await expect(page.getByTestId('ticket-1')).toBeVisible({ timeout: 15_000 })
+  await expect(app(page)).not.toHaveAttribute('data-shift', 'on')
 })

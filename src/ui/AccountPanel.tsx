@@ -3,7 +3,8 @@ import { activeTitle } from '../game/achievements'
 import { levelOf, xpForLevel } from '../game/player'
 import { useGame } from '../game/store'
 import { errorText, num, useT, xu } from '../i18n'
-import { Sheet, Tabs } from './Sheet'
+import type { GameRepository } from '../data/types'
+import { Sheet } from './Sheet'
 
 /** Tên hiện trên bảng xếp hạng và "Ẩn tôi khỏi bảng xếp hạng". Email không bao giờ hiện trên bảng. */
 function BoardProfile() {
@@ -64,23 +65,30 @@ function BoardProfile() {
   )
 }
 
+/** Server có bật đăng nhập Google không (bảng Tài khoản, lối đăng nhập ở màn chọn vé). Chưa biết, lỗi: coi như tắt. */
+export function useGoogleEnabled(repo: GameRepository): boolean {
+  const [google, setGoogle] = useState(false)
+  useEffect(() => {
+    let live = true
+    repo
+      .authConfig()
+      .then((c) => live && setGoogle(c.google))
+      .catch(() => live && setGoogle(false))
+    return () => {
+      live = false
+    }
+  }, [repo])
+  return google
+}
+
 export function AccountPanel() {
   const account = useGame((s) => s.account)
   const repo = useGame((s) => s.repo)
   const player = useGame((s) => s.player)
   const toast = useGame((s) => s.toast)
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [mode, setMode] = useState<'register' | 'login'>(() => useGame.getState().accountTab)
-  const [google, setGoogle] = useState(false)
+  const google = useGoogleEnabled(repo)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const t = useT()
-  useEffect(() => {
-    repo
-      .authConfig()
-      .then((c) => setGoogle(c.google))
-      .catch(() => setGoogle(false))
-  }, [repo])
   const level = levelOf(player.xp)
   const run = async (f: () => Promise<void>, okText: string, refresh = true) => {
     try {
@@ -118,59 +126,24 @@ export function AccountPanel() {
         {account?.mode === 'guest' && (
           <>
             <p>{t('acc.guest')}</p>
-            {google && (
-              <button type="button" className="primary" onClick={() => void run(() => repo.linkGoogle(), t('acc.toGoogle'), false)}>
-                {t('acc.linkGoogle')}
-              </button>
+            {google ? (
+              <>
+                <button type="button" className="primary" data-testid="link-google" onClick={() => void run(() => repo.linkGoogle(), t('acc.toGoogle'), false)}>
+                  {t('acc.linkGoogle')}
+                </button>
+                <p className="muted small">{t('acc.loginWarn')}</p>
+              </>
+            ) : (
+              <p className="muted small" data-testid="google-off">
+                {t('apierr.google_off')}
+              </p>
             )}
-            <Tabs
-              value={mode}
-              onChange={setMode}
-              options={[
-                { id: 'register', label: t('acc.register') },
-                { id: 'login', label: t('acc.haveAccount') },
-              ]}
-            />
-            <form
-              className="stack"
-              data-testid={`${mode}-form`}
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (mode === 'register') void run(() => repo.register(email, password), t('acc.registered'))
-                else
-                  void run(async () => {
-                    await repo.login(email, password)
-                    location.reload()
-                  }, t('acc.signedIn'))
-              }}
-            >
-              {mode === 'login' && <p className="warn small">{t('acc.loginWarn')}</p>}
-              <label>
-                <span className="muted small">{t('acc.email')}</span>
-                <input type="email" name="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-              </label>
-              <label>
-                <span className="muted small">{t('acc.password')}</span>
-                <input
-                  type="password"
-                  name="password"
-                  autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-                  minLength={8}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </label>
-              <button type="submit" className={google ? 'ghost' : 'primary'}>
-                {mode === 'register' ? t('acc.register') : t('acc.login')}
-              </button>
-            </form>
           </>
         )}
         {account?.mode === 'linked' && (
           <>
             <p data-testid="linked">
-              {account.email ? t('acc.linkedWith', { email: account.email, via: account.providers.join(', ') }) : t('acc.linked', { via: account.providers.join(', ') })}
+              {account.email ? t('acc.linkedWith', { email: account.email }) : t('acc.linked')}
             </p>
             <button
               type="button"

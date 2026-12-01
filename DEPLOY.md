@@ -75,7 +75,11 @@ Workload Identity Federation nên không lưu khoá nào.
    tận cùng bằng `z`.
 4. Vào game, mua vé, câu một con: con cá phải còn sau khi tải lại trang (đã ghi vào Neon).
 
-## Bước 6 (tuỳ chọn). Nút "Liên kết Google"
+## Bước 6. Đăng nhập Google
+
+Google là cách đăng nhập duy nhất (không có email + mật khẩu). Bỏ qua bước này thì game vẫn chạy nhưng chỉ có
+tài khoản khách: không liên kết được, không mở cùng sổ tay ở máy khác.
+
 
 1. Google Cloud → **APIs & Services → Credentials → Create credentials → OAuth client ID**, loại **Web
    application**, Authorized redirect URI: `https://<địa chỉ>/api/auth/google/callback`.
@@ -89,7 +93,8 @@ Workload Identity Federation nên không lưu khoá nào.
 
 - **Một instance:** `--max-instances 1` để chặn chi phí. Game không giữ trạng thái quan trọng trong bộ nhớ (chỉ cache
   bảng xếp hạng 30 s), nên sau này cần thì tăng được.
-- **Dọn khách bỏ hoang** (`server/sweep.ts`): chạy 5 giây sau mỗi lần server khởi động, rồi mỗi 6 giờ nếu server còn
+- **Dọn khách bỏ hoang** (`server/sweep.ts`): chỉ xoá khách "trắng" quá 30 ngày không mở game (chưa gắn Google, không
+  cá, không sinh vật, xu và xp như người mới, chưa mua đồ), theo lô 500 dòng, tối đa 20 lô mỗi lượt. Chạy 5 giây sau mỗi lần server khởi động, rồi mỗi 6 giờ nếu server còn
   thức. Server tắt khi không có ai, nên thực tế việc dọn chạy theo mỗi lần có người vào. Vậy là đủ; muốn đều đặn thì
   thêm Cloud Scheduler gọi một endpoint như settleup-clone (`songphang-jobs`).
 - **Xem log:** Cloud Run → can-thu → **Logs**.

@@ -187,16 +187,6 @@ export class OutboxRepository implements GameRepository {
     await this.flush()
     return this.inner.linkGoogle()
   }
-  async register(email: string, password: string) {
-    await this.flush()
-    return this.inner.register(email, password)
-  }
-  /** Đổi người chơi: gửi nốt hàng đợi của người cũ, rồi bỏ phần không gửi được. */
-  async login(email: string, password: string) {
-    await this.flush()
-    await this.inner.login(email, password)
-    this.save([])
-  }
   async logout() {
     await this.flush()
     await this.inner.logout()

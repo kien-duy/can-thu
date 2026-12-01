@@ -133,14 +133,6 @@ export class LocalRepository implements GameRepository {
     throw new LocalOnlyError()
   }
 
-  async register() {
-    throw new LocalOnlyError()
-  }
-
-  async login() {
-    throw new LocalOnlyError()
-  }
-
   async logout() {}
 
   async deleteAccount() {

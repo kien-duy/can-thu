@@ -22,7 +22,7 @@ npm run check        # typecheck + lint + unit test + build + e2e: chạy trư�
 
 Không cần cài Postgres hay Docker. `npm run dev` gắn API (`server/app.ts`) vào Vite dev server, và DB là **PGlite** (Postgres biên dịch sang WASM, chạy ngay trong Node), dữ liệu nằm ở `.data/pglite`. Xoá thư mục đó là về DB trống. `PGLITE_DIR=memory` giữ DB trong bộ nhớ.
 
-- Mở game là có ngay tài khoản khách trên server (cookie phiên). Bảng Tài khoản cho tạo tài khoản bằng email + mật khẩu (giữ nguyên mọi thứ đã câu), đăng nhập ở máy khác, đăng xuất, xoá tài khoản.
+- Mở game là có ngay tài khoản khách trên server (cookie phiên). Cách đăng nhập duy nhất là Google (không có email + mật khẩu): bảng Tài khoản cho liên kết khách với Google (giữ nguyên mọi thứ đã câu), đăng xuất, xoá tài khoản; máy khác bấm "Đã có tài khoản? Đăng nhập Google" ở màn chọn vé là thấy cùng sổ tay. Chưa đặt `GOOGLE_CLIENT_ID` thì chỉ chơi được bằng khách. Test server dùng Google giả (`fakeGoogle` trong `server/testing.ts`), không gọi mạng.
 - Mất mạng: ca câu và cá nằm trong hàng đợi trên máy, có mạng lại thì tự gửi.
 - Bản production chạy thử trên máy: `npm run build && npm start` (http://localhost:8787).
 - Trang đo báo động: `/spike.html`. Bấm "Đo đầy đủ", chuyển sang ứng dụng khác, đợi 10 phút, rồi quay lại bấm "Chép kết quả JSON".
@@ -66,10 +66,10 @@ Giống caro-clone: một server Node (Hono) phục vụ cả API dưới `/api`
 | `DATABASE_URL` | Postgres khi lên mạng (Neon). Bỏ trống: PGlite trong `.data/pglite` |
 | `DATABASE_URL_UNPOOLED` | Neon: URL không qua pooler, dùng để chạy migration |
 | `REQUIRE_DATABASE_URL` | đặt trên host xoá đĩa khi khởi động lại (gói miễn phí Render): thiếu `DATABASE_URL` thì không chạy |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | bật nút "Liên kết Google". OAuth client loại "Web application", redirect URI `<site>/api/auth/google/callback` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | bật đăng nhập Google (nút "Liên kết Google", lối đăng nhập ở màn chọn vé); thiếu thì chỉ có khách. OAuth client loại "Web application", redirect URI `<site>/api/auth/google/callback` |
 | `PUBLIC_URL` | địa chỉ công khai của site khi đứng sau proxy |
 | `PORT`, `HOST` | mặc định 8787, 0.0.0.0 |
-| `SWEEP_INTERVAL_MIN` | số phút giữa hai lượt dọn DB (phiên hết hạn; khách chưa có cá, chưa gắn email/Google, quá 30 ngày không mở game). Mặc định 360; `0` tắt. Lượt đầu chạy 5 giây sau khi server khởi động (`server/sweep.ts`, chỉ trong `npm start`, không trong `npm run dev`) |
+| `SWEEP_INTERVAL_MIN` | số phút giữa hai lượt dọn DB (phiên hết hạn; khách "trắng" quá 30 ngày không mở game: chưa gắn Google, không có cá, chưa gặp sinh vật nào, xu và xp đúng mức khởi đầu, chưa mua đồ nghề hay đồ trang trí; xoá theo lô 500, tối đa 20 lô mỗi lượt). Mặc định 360; `0` tắt. Lượt đầu chạy 5 giây sau khi server khởi động (`server/sweep.ts`, chỉ trong `npm start`, không trong `npm run dev`) |
 
 Quy tắc chống gian lận thô nằm trong `server/game.ts`: cân nặng trong giới hạn của loài, loài có ở hồ đó, cá nằm trong giờ ca, tối đa 6 con mỗi phút, ca vé tối đa 8 tiếng. Server đọc chính `content/*.json` để kiểm tra. Con cá lên bờ nhanh hơn thời gian kéo tối thiểu, ca nặng quá mức hay chỗ ngồi lạ thì vẫn lưu nhưng bị gắn cờ `catches.suspect` và không lên bảng xếp hạng (`server/plausible.ts`, chi tiết ở mục "Gian lận" trong [`replica/architecture.md`](replica/architecture.md)).
 

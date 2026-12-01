@@ -7,6 +7,7 @@ import { missedOf, shiftVerdict } from '../game/shiftStats'
 import { nm, num, tc, useT, xu } from '../i18n'
 import { localHour, weatherFor } from '../sim/world'
 import { LocationArt, LockBadge } from './art/LocationArt'
+import { useGoogleEnabled } from './AccountPanel'
 import { LangSwitch } from './SettingsPanel'
 
 /** Chọn chỗ câu (S03 làm lại): mỗi địa điểm một thẻ, vé cho hồ dịch vụ, câu tự do cho sông, hồ núi. */
@@ -15,6 +16,8 @@ export function ShiftPicker() {
   const now = useGame((s) => Math.floor(s.now / 60_000) * 60_000)
   const start = useGame((s) => s.startShift)
   const guest = useGame((s) => s.account?.mode === 'guest')
+  const repo = useGame((s) => s.repo)
+  const google = useGoogleEnabled(repo)
   const [pick, setPick] = useState(LOCATIONS[0]!.id)
   const level = levelOf(player.xp)
   const loc = locationOf(pick)
@@ -34,17 +37,14 @@ export function ShiftPicker() {
         </div>
         <p className="muted">
           {t('pick.have')} <strong data-testid="coins">{xu(player.coins)}</strong> · {t('hud.level', { n: level })}
-          {guest && (
+          {guest && google && (
             <>
               {' · '}
               <button
                 type="button"
                 className="link"
                 data-testid="picker-login"
-                onClick={() => {
-                  useGame.setState({ accountTab: 'login' })
-                  useGame.getState().openPanel('account')
-                }}
+                onClick={() => void repo.linkGoogle()}
               >
                 {t('pick.login')}
               </button>

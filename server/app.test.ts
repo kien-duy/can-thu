@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { aggregateHandbook, type CatchRecord } from '../src/data/types'
 import { createApp } from './app'
 import { memoryDb, type DB } from './db/client'
+import { browserFor, fakeGoogle } from './testing'
 
 let db: DB
 let close: () => Promise<void>
@@ -13,24 +14,7 @@ beforeAll(async () => {
 })
 afterAll(() => close())
 
-/** Một trình duyệt giả: giữ cookie giữa các request như trình duyệt thật. */
-function browser(app = createApp({ db: async () => db, now: () => NOW })) {
-  let cookie = ''
-  const req = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
-    const res = await app.request('/api' + path, {
-      method,
-      headers: { ...(method === 'GET' ? {} : { 'content-type': 'application/json' }), ...(cookie ? { cookie } : {}), ...headers },
-      body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
-    })
-    const set = res.headers.get('set-cookie')
-    if (set) {
-      const [pair] = set.split(';')
-      cookie = /=$/.test(pair!) || /Max-Age=0/i.test(set) ? '' : pair!
-    }
-    return { status: res.status, json: (await res.json()) as Record<string, unknown> & { error?: { code: string } } }
-  }
-  return { req, cookie: () => cookie }
-}
+const browser = (app = createApp({ db: async () => db, now: () => NOW })) => browserFor(app)
 
 const weather = { kind: 'sunny' as const, tempC: 28, windMs: 1, waterTempC: 27 }
 const shift = (id = randomUUID(), startedAt = NOW - 10 * 60_000) => ({
@@ -90,46 +74,99 @@ describe('phiên và tài khoản', () => {
     expect(res.status).toBe(415)
   })
 
-  it('khách tạo tài khoản: giữ nguyên cá đã câu; máy khác đăng nhập thấy cùng sổ tay', async () => {
-    const a = browser()
-    await a.req('POST', '/session')
+  it('không còn đăng ký, đăng nhập bằng email + mật khẩu', async () => {
+    const b = browser()
+    await b.req('POST', '/session')
+    expect((await b.req('POST', '/account/register', { email: 'ca@vi.vn', password: 'mat-khau-dai' })).status).toBe(404)
+    expect((await b.req('POST', '/auth/login', { email: 'ca@vi.vn', password: 'mat-khau-dai' })).status).toBe(404)
+  })
+
+  it('khách liên kết Google: giữ nguyên cá đã câu; máy khác đăng nhập Google thấy cùng sổ tay', async () => {
+    const g = fakeGoogle()
+    const app = createApp({ db: async () => db, now: () => NOW, google: g.options, publicUrl: 'https://cau.vn' })
+    const a = browser(app)
+    const guest = (await a.req('POST', '/session')).json
     const s = shift()
     expect((await a.req('POST', '/sessions', s)).status).toBe(200)
     expect((await a.req('POST', '/catches', fish(s.id))).status).toBe(200)
-    const reg = await a.req('POST', '/account/register', { email: 'Ca@Vi.vn', password: 'mat-khau-dai' })
-    expect(reg.json).toMatchObject({ mode: 'linked', email: 'ca@vi.vn', providers: ['email'] })
+    const sub = randomUUID()
+    expect(await g.signIn(a, { sub, email: 'Ca@Vi.vn' })).toBe('linked')
+    // máy chủ token được gọi đúng địa chỉ, đúng redirect_uri
+    expect(g.calls.at(-1)?.url).toBe('https://oauth2.googleapis.com/token')
+    expect(g.calls.at(-1)?.body.get('redirect_uri')).toBe('https://cau.vn/api/auth/google/callback')
+    const acc = (await a.req('GET', '/account')).json
+    expect(acc).toMatchObject({ mode: 'linked', email: 'ca@vi.vn', providers: ['google'], displayName: guest.displayName })
+    expect((await a.req('GET', '/handbook')).json).toHaveLength(1)
 
-    const b = browser()
-    await b.req('POST', '/session') // khách khác trên máy khác
-    expect((await b.req('POST', '/auth/login', { email: 'ca@vi.vn', password: 'sai-mat-khau' })).status).toBe(401)
-    expect((await b.req('POST', '/auth/login', { email: 'ca@vi.vn', password: 'mat-khau-dai' })).status).toBe(200)
+    // máy khác: đang là khách mới (chưa câu gì), đăng nhập Google thì sang tài khoản cũ, khách kia bị bỏ
+    const b = browser(app)
+    await b.req('POST', '/session')
+    const strayGuest = b.cookie()
+    expect(await g.signIn(b, { sub })).toBe('signed_in')
+    expect(b.cookie()).not.toBe(strayGuest)
     const hb = (await b.req('GET', '/handbook')).json as unknown as { speciesId: string; totalCaught: number }[]
     expect(hb).toEqual([expect.objectContaining({ speciesId: 'ro_phi_den', totalCaught: 1 })])
 
-    // email đã có tài khoản thì không tạo trùng
-    const c = browser()
-    await c.req('POST', '/session')
-    expect((await c.req('POST', '/account/register', { email: 'ca@vi.vn', password: 'mat-khau-khac' })).json.error?.code).toBe('email_taken')
+    // chưa có phiên nào (trình duyệt mới tinh) cũng đăng nhập được
+    const c = browser(app)
+    expect(await g.signIn(c, { sub })).toBe('signed_in')
+    expect((await c.req('GET', '/account')).json).toMatchObject({ mode: 'linked', providers: ['google'] })
   })
 
-  it('đăng xuất rồi mở lại game là khách mới; xoá tài khoản thì không đăng nhập lại được', async () => {
-    const a = browser()
+  it('Google mới chưa có ai: tạo tài khoản; email trùng người khác thì không lưu email', async () => {
+    const g = fakeGoogle()
+    const app = createApp({ db: async () => db, now: () => NOW, google: g.options })
+    const a = browser(app)
+    expect(await g.signIn(a, { sub: randomUUID(), email: 'trung@vi.vn' })).toBe('signed_in')
+    expect((await a.req('GET', '/account')).json).toMatchObject({ mode: 'linked', email: 'trung@vi.vn', providers: ['google'] })
+    expect((await a.req('GET', '/player')).json).toMatchObject({ coins: 500 })
+
+    // đang ở tài khoản Google này mà chọn một Google khác: sang tài khoản mới, tài khoản cũ vẫn còn
+    const other = randomUUID()
+    expect(await g.signIn(a, { sub: other, email: 'trung@vi.vn' })).toBe('signed_in')
+    const acc = (await a.req('GET', '/account')).json
+    expect(acc).toMatchObject({ mode: 'linked', providers: ['google'] })
+    expect(acc.email).toBeUndefined()
+    const c = browser(app)
+    expect(await g.signIn(c, { sub: other })).toBe('signed_in')
+    expect((await c.req('GET', '/account')).json.email).toBeUndefined()
+  })
+
+  it('Google trả về sai: mã không đổi được, aud lạ, thiếu sub thì không làm gì', async () => {
+    const g = fakeGoogle()
+    const app = createApp({ db: async () => db, now: () => NOW, google: g.options, publicUrl: 'https://cau.vn' })
+    const a = browser(app)
     await a.req('POST', '/session')
-    await a.req('POST', '/account/register', { email: 'xoa@vi.vn', password: 'mat-khau-dai' })
+    expect(await g.signIn(a, { sub: randomUUID(), aud: 'client-khac' })).toBe('failed')
+    expect(await g.signIn(a, { sub: '' })).toBe('failed')
+    // mã giả (máy chủ token từ chối)
+    const start = await a.req('GET', '/auth/google')
+    const state = new URL(start.location!).searchParams.get('state')!
+    expect((await a.req('GET', `/auth/google/callback?code=ma-gia&state=${state}`)).location).toBe('https://cau.vn/?google=failed')
+    expect((await a.req('GET', '/account')).json).toMatchObject({ mode: 'guest', providers: [] })
+  })
+
+  it('đăng xuất rồi mở lại game là khách mới; xoá tài khoản thì Google đó thành tài khoản mới trống', async () => {
+    const g = fakeGoogle()
+    const app = createApp({ db: async () => db, now: () => NOW, google: g.options })
+    const a = browser(app)
+    await a.req('POST', '/session')
+    const s = shift()
+    await a.req('POST', '/sessions', s)
+    await a.req('POST', '/catches', fish(s.id))
+    const sub = randomUUID()
+    expect(await g.signIn(a, { sub })).toBe('linked')
     await a.req('POST', '/auth/logout')
     expect(a.cookie()).toBe('')
+    expect((await a.req('GET', '/account')).status).toBe(401)
     expect((await a.req('POST', '/session')).json.mode).toBe('guest')
-    await a.req('POST', '/auth/login', { email: 'xoa@vi.vn', password: 'mat-khau-dai' })
+    expect((await a.req('GET', '/handbook')).json).toHaveLength(0)
+    expect(await g.signIn(a, { sub })).toBe('signed_in')
+    expect((await a.req('GET', '/handbook')).json).toHaveLength(1)
     expect((await a.req('DELETE', '/account')).status).toBe(200)
-    expect((await a.req('POST', '/auth/login', { email: 'xoa@vi.vn', password: 'mat-khau-dai' })).status).toBe(401)
-  })
-
-  it('đăng nhập sai liên tục thì bị chặn một lúc', async () => {
-    const app = createApp({ db: async () => db, now: () => NOW })
-    const b = browser(app)
-    let last = 0
-    for (let i = 0; i < 10; i++) last = (await b.req('POST', '/auth/login', { email: 'khong@co.vn', password: 'mat-khau-dai' })).status
-    expect(last).toBe(429)
+    expect(a.cookie()).toBe('')
+    expect(await g.signIn(a, { sub })).toBe('signed_in')
+    expect((await a.req('GET', '/handbook')).json).toHaveLength(0)
   })
 
   it('Google chỉ bật khi có OAuth client', async () => {

@@ -18,14 +18,14 @@ const updatedAt = () =>
     .$onUpdate(() => new Date())
 const tstz = (name: string) => timestamp(name, { withTimezone: true })
 
-/** Khách được tạo ngay lần đầu mở game. Liên kết email + mật khẩu hoặc Google thì thành tài khoản chính thức, id giữ nguyên. */
+/** Khách được tạo ngay lần đầu mở game. Liên kết Google thì thành tài khoản chính thức, id giữ nguyên. */
 export const users = pgTable(
   'users',
   {
     id: uuid('id').primaryKey().defaultRandom(),
     isGuest: boolean('is_guest').notNull().default(true),
+    /** email Google đã xác minh (chỉ để hiện trong bảng Tài khoản, không dùng để đăng nhập) */
     email: text('email'),
-    passwordHash: text('password_hash'),
     googleSub: text('google_sub'),
     /** Tên hiện trên bảng xếp hạng (không bao giờ hiện email). Khách được tên tự động "Cần thủ 4821". */
     displayName: text('display_name'),
@@ -43,7 +43,7 @@ export const users = pgTable(
   },
   (t) => [
     check('display_name_length', sql`${t.displayName} is null or char_length(${t.displayName}) between 3 and 24`),
-    check('account_has_login', sql`${t.isGuest} or ${t.passwordHash} is not null or ${t.googleSub} is not null`),
+    check('account_has_login', sql`${t.isGuest} or ${t.googleSub} is not null`),
     uniqueIndex('users_email_lower').on(sql`lower(${t.email})`),
     uniqueIndex('users_google_sub').on(t.googleSub),
     uniqueIndex('users_name_key').on(t.nameKey),

@@ -5,7 +5,7 @@ import { BOARD_CACHE_MS, createApp } from './app'
 import { memoryDb, type DB } from './db/client'
 import { weekStartVN } from './leaderboard'
 import { cleanName, guestName, nameKey, nameProblem } from './names'
-import { browserFor, fishAt, shiftAt } from './testing'
+import { browserFor, fakeGoogle, fishAt, shiftAt } from './testing'
 
 // Thứ Sáu 2026-11-27 09:00 giờ Việt Nam
 const NOW = Date.parse('2026-11-27T02:00:00Z')
@@ -21,7 +21,8 @@ beforeEach(async () => {
 afterEach(() => close())
 
 /** Một server dùng chung (chung bộ nhớ đệm bảng xếp hạng), đồng hồ chỉnh được. */
-const server = () => createApp({ db: async () => db, now: () => clock })
+const google = fakeGoogle()
+const server = () => createApp({ db: async () => db, now: () => clock, google: google.options })
 
 /** Một người chơi mới (khách), đã mở ca ở `locationId` từ 30 phút trước. */
 async function player(app: ReturnType<typeof server>, locationId = 'ho_dong_xanh', startedAt = clock - 30 * MIN) {
@@ -47,7 +48,7 @@ describe('bảng xếp hạng', () => {
     await a.fish({ weightG: 800, caughtAt: clock - 10 * MIN })
     await c.fish({ weightG: 500 })
     await a.fish({ weightG: 300, caughtAt: clock - 2 * MIN }) // con nhỏ hơn không kéo hạng xuống
-    await a.b.req('POST', '/account/register', { email: 'a@vi.vn', password: 'mat-khau-dai' })
+    expect(await google.signIn(a.b, { sub: 'google-a', email: 'a@vi.vn' })).toBe('linked')
 
     const board = await c.board('board=biggest&species=ro_phi_den&period=all')
     expect(board.rows.map((r) => [r.rank, r.name, r.value, r.me])).toEqual([
@@ -229,7 +230,8 @@ describe('tên hiện và quyền riêng tư', () => {
     const app = server()
     const a = await player(app)
     expect(a.acc.displayName).toMatch(/^Cần thủ \d{4}$/)
-    const reg = (await a.b.req('POST', '/account/register', { email: 'ten@vi.vn', password: 'mat-khau-dai' })).json as unknown as Account
+    expect(await google.signIn(a.b, { sub: 'google-ten', email: 'ten@vi.vn' })).toBe('linked')
+    const reg = (await a.b.req('GET', '/account')).json as unknown as Account
     expect(reg.displayName).toBe(a.acc.displayName)
 
     const r1 = await a.b.req('PATCH', '/profile', { displayName: '  Cá   Rô Đồng ' })
