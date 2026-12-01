@@ -29,13 +29,12 @@ import {
   type SceneLayout,
   shadowSize,
   type ShadowPose,
-  skyline,
   splash,
   surfaceY,
   xAtMetres,
 } from '../game/crossSection'
 import { CREATURES, locationOf, rodOf, type Seat } from '../content'
-import { FAR_SLOTS, fireflies2d, lilyPad2d, visitor2d, type Visitor2D } from '../game/crossSectionVisitors'
+import { fireflies2d, lilyPad2d, visitor2d, type Visitor2D } from '../game/crossSectionVisitors'
 import { whereOf } from '../game/visitorWhere'
 import { npcPlaces } from '../game/neighbours'
 import { chumLevel, setupFor, snackNow } from '../game/player'
@@ -44,6 +43,8 @@ import { SNACK_MS, useGame, worldClock } from '../game/store'
 import { lookOf } from '../game/cosmetics'
 import { anglerFigure } from '../game/anglerFigure'
 import { AnglerBody } from './AnglerBody'
+import { CrossSectionScenery } from './CrossSectionScenery'
+import { stallSideFor } from './sceneryPalette'
 import { DiveSplash, Fireflies2D, LilyPad2D, VisitorShape } from './Visitor2D'
 import { anglerColours } from './anglerColours'
 import type { GameState, Result } from '../sim/game'
@@ -165,12 +166,6 @@ function Shadow({ p, k, t, calm, testId }: { p: ShadowPose; k: number; t: number
 const pt = (x: number, y: number) => `${x.toFixed(1)} ${y.toFixed(1)}`
 const rad = (deg: number) => (deg * Math.PI) / 180
 
-/** Trộn hai màu hex (#rrggbb) theo t (0 = a, 1 = b). */
-function mixHex(a: string, b: string, t: number) {
-  const c = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16)
-  return `#${[0, 1, 2].map((i) => Math.round(c(a, i) + (c(b, i) - c(a, i)) * t).toString(16).padStart(2, '0')).join('')}`
-}
-
 export function CrossSection() {
   const phase = useGame((s) => s.game.phase)
   const bite = useGame((s) => s.game.bite)
@@ -202,7 +197,8 @@ export function CrossSection() {
   // màu người câu: cùng nguồn với nhân vật 3D (áo, nón lá, ghế theo đồ trang trí)
   const colours = useMemo(() => anglerColours(look), [look])
   const { k, waterY } = l
-  const far = useMemo(() => skyline(loc.theme), [loc.theme])
+  // quán nước ở bờ xa: cùng bên với quán trong cảnh 3D
+  const stallSide = useMemo(() => stallSideFor(loc.theme, seat?.kind ?? 'open'), [loc.theme, seat?.kind])
 
   const sinceResult = result && resultSeen.result === result ? Math.max(0, t - resultSeen.at) : 1e9
   const resultAt = t - sinceResult
@@ -381,12 +377,10 @@ export function CrossSection() {
       data-seat-kind={seat?.kind ?? 'open'}
       data-neighbours={neighbours.length}
     >
-      <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} aria-hidden="true">
+      {/* trời, phông xa, bờ xa, hàng xóm: vẽ theo cảnh 3D của từng địa điểm, ở SVG riêng bên dưới (CrossSectionScenery.tsx) */}
+      <CrossSectionScenery theme={loc.theme} frame={l} hour={hour} weather={weather} calm={calm} stallSide={stallSide} neighbours={neighbours} />
+      <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} aria-hidden="true" style={{ position: 'relative' }}>
         <defs>
-          <linearGradient id="cs-sky" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={mood.skyTop} />
-            <stop offset="1" stopColor={mood.skyLow} />
-          </linearGradient>
           <linearGradient id="cs-water" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor={mood.waterTop} />
             <stop offset="1" stopColor={mood.waterBottom} />
@@ -430,39 +424,6 @@ export function CrossSection() {
             <feGaussianBlur stdDeviation="3.2" />
           </filter>
         </defs>
-
-        {/* trời, phông xa (đồi núi, mái nhà theo địa điểm), hàng cây bờ xa */}
-        <rect x="0" y="0" width={w} height={waterY} fill="url(#cs-sky)" />
-        <g data-testid="skyline-2d" data-theme={loc.theme}>
-          {far.map((layer, i) => (
-            <path key={i} d={`M0 ${waterY} ${layer.pts.map(([u, v]) => `L${pt(u * w, waterY - v * k)}`).join(' ')} L${w} ${waterY} Z`} fill={mixHex(mood.skyLow, mood.trees, layer.tone)} />
-          ))}
-        </g>
-        <path
-          d={`M${l.bankX} ${waterY} ${Array.from({ length: 14 }, (_, i) => {
-            const x = l.bankX + ((w - l.bankX) * (i + 0.5)) / 14
-            return `L${pt(x, waterY - (16 + ((i * 37) % 23)) * k)}`
-          }).join(' ')} L${w} ${waterY} Z`}
-          fill={mood.trees}
-        />
-        {/* hàng xóm câu ở bờ xa: dáng ngồi nhỏ xíu, áo theo màu từng người */}
-        <g data-testid="neighbours-2d" opacity={0.9}>
-          {neighbours.map(({ npc, slot }) => {
-            const x = l.bankX + (w - l.bankX) * (FAR_SLOTS[slot] ?? 0.5)
-            const y = waterY - 1.5 * k
-            const s = k * 0.55
-            return (
-              <g key={npc.id} data-npc={npc.id} transform={`translate(${pt(x, y)}) scale(${s.toFixed(3)})`}>
-                <path d="M-6 0 L-6 -10 L6 -10" stroke="#2f2a24" strokeWidth={2} fill="none" />
-                <rect x={-4} y={-30} width={9} height={18} rx={3} fill={npc.shirt} />
-                <circle cx={0} cy={-35} r={5} fill="#d9a77c" />
-                <path d="M-10 -36 L0 -46 L10 -36 Z" fill={npc.hat} />
-                <path d="M4 -22 L44 -52" stroke="#5b4630" strokeWidth={1.6} />
-                <path d="M44 -52 Q50 -20 52 0" stroke="#e6dfc8" strokeWidth={0.6} fill="none" />
-              </g>
-            )
-          })}
-        </g>
 
         {/* thú ghé bờ xa: vẽ trước lớp nước, nên trâu đầm mình chỉ lộ phần trên mặt nước */}
         {farVisitor && creature.visual !== 'firefly' && (

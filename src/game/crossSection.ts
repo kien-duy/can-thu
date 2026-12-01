@@ -698,61 +698,10 @@ export interface Mood {
   rain: number
 }
 
-// ---------------------------------------------------------------- phông xa trên trời (chỉ để nhìn)
+// ---------------------------------------------------------------- kiểu cảnh theo địa điểm
 
+/** Địa điểm theo kiểu cảnh (như cảnh 3D): cảnh vật 2D vẽ theo kiểu này (game/crossSectionScenery.ts). */
 export type SkylineTheme = 'fee_pond' | 'river' | 'mountain'
-/**
- * Một lớp bóng phông xa sau hàng cây bờ xa: đường viền [u, v] với u là phần bề ngang (0..1), v là độ cao trên mặt
- * nước (đơn vị k của bố cục, như hàng cây bờ xa cao 16–39); tone: 0 = gần màu chân trời (xa), 1 = màu hàng cây.
- * Cùng kiểu cảnh với phông xa 3D (scene3d/backdrop.ts): hồ dịch vụ đồi thấp + dãy nhà ống, tháp nước; bến sông
- * đồi + lũy tre, mái ngói, mái đình; hồ núi ba lớp núi. Tất định, thuần.
- */
-export type SkylineLayer = { tone: number; pts: [number, number][] }
-
-export function skyline(theme: SkylineTheme): SkylineLayer[] {
-  const rng = createRng(theme.length * 4099 + 7)
-  /** đường đồi núi: n đỉnh, cao lo..hi, nhọn (núi) hay tròn (đồi) */
-  const ridge = (n: number, lo: number, hi: number, sharp: boolean): [number, number][] => {
-    const pts: [number, number][] = []
-    for (let i = 0; i <= n; i++) {
-      const v = lo + (hi - lo) * rng()
-      pts.push([i / n, v])
-      if (!sharp && i < n) pts.push([(i + 0.5) / n, lo + (v - lo) * 0.6 + (hi - lo) * 0.2 * rng()])
-    }
-    return pts
-  }
-  const hills = { tone: 0.25, pts: ridge(7, 14, 30, false) }
-  if (theme === 'mountain') return [{ tone: 0.15, pts: ridge(9, 60, 110, true) }, { tone: 0.32, pts: ridge(12, 40, 80, true) }, { tone: 0.5, pts: ridge(16, 26, 52, true) }]
-  const town: [number, number][] = [[0, 0]]
-  if (theme === 'fee_pond') {
-    // dãy nhà ống: khối chữ nhật cao thấp xen kẽ; một tháp nước (cột mảnh, bồn trên đỉnh)
-    let u = 0
-    while (u < 1) {
-      const w = 0.025 + rng() * 0.03
-      const v = 20 + rng() * 24
-      if (rng() < 0.75) town.push([u, v], [u + w, v])
-      else town.push([u, 16], [u + w, 16])
-      u += w
-      if (u > 0.3 && u < 0.36) town.push([u, 52], [u + 0.006, 52], [u - 0.012, 52], [u - 0.012, 64], [u + 0.018, 64], [u + 0.018, 52], [u + 0.006, 52], [u + 0.006, 16])
-    }
-  } else {
-    // làng: bụi tre tròn, mái ngói nhọn, mái đình hai tầng cong đầu đao
-    let u = 0
-    while (u < 1) {
-      const w = 0.03 + rng() * 0.04
-      if (u > 0.55 && u < 0.62) {
-        town.push([u, 18], [u - 0.01, 30], [u + 0.02, 27], [u + 0.03, 36], [u + 0.07, 36], [u + 0.08, 27], [u + 0.11, 30], [u + 0.1, 18])
-        u += 0.1
-        continue
-      }
-      if (rng() < 0.55) town.push([u, 22], [u + w * 0.5, 34 + rng() * 10], [u + w, 22])
-      else town.push([u, 16], [u + w * 0.5, 24], [u + w, 16])
-      u += w
-    }
-  }
-  town.push([1, 0])
-  return [hills, { tone: 0.45, pts: town }]
-}
 
 /** Buổi của bầu trời: đêm 19h–5h, sáng sớm và chiều muộn (5h–7h, 17h–19h) là hoàng hôn. Dùng chung cho 2D và 3D. */
 export function skyPhase(hour: number): 'day' | 'dusk' | 'night' {
