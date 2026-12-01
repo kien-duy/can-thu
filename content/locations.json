@@ -72,10 +72,6 @@
         "note": "Chỗ quen của hội câu: đáy bằng, đủ mọi loài, không lệch về cá nào.",
         "bottomDepthCm": 180,
         "waitMul": 1,
-        "map": {
-          "x": 50,
-          "y": 62
-        },
         "en": {
           "name": "Middle dam bank",
           "note": "The club's usual spot: a flat bottom and every species, with no lean towards any one fish."
@@ -95,10 +91,6 @@
           "ro_phi_den": 0.85,
           "dieu_hong": 0.85
         },
-        "map": {
-          "x": 12,
-          "y": 36
-        },
         "en": {
           "name": "Inflow sluice",
           "note": "Fresh water flows in and small fish gather, so bites come quicker. Expect mud carp and pacu, fewer tilapia. Slightly shallower bottom."
@@ -116,10 +108,6 @@
           "diec": 1.6,
           "dieu_hong": 1.2,
           "ro_phi_den": 0.9
-        },
-        "map": {
-          "x": 27,
-          "y": 13
         },
         "en": {
           "name": "Shady fig tree",
@@ -139,10 +127,6 @@
           "chep": 1.4,
           "ro_phi_den": 0.85
         },
-        "map": {
-          "x": 73,
-          "y": 13
-        },
         "en": {
           "name": "Deep far corner",
           "note": "The deepest part of the pond, where big fish lie: grass carp, bighead, big common carp. Bites come slower; use a big hook."
@@ -161,10 +145,6 @@
           "chep": 0.6,
           "tram_co": 0.4,
           "me_hoa": 0.4
-        },
-        "map": {
-          "x": 88,
-          "y": 44
         },
         "en": {
           "name": "Shallow reed bed",
@@ -209,10 +189,6 @@
     ],
     "stall": {
       "nameVi": "Quán nước cô Ba",
-      "map": {
-        "x": 80,
-        "y": 64
-      },
       "en": {
         "name": "Auntie Ba's stall"
       }
@@ -282,10 +258,6 @@
         "note": "Bến chính, nước chảy đều, đủ mọi loài của khúc sông.",
         "bottomDepthCm": 240,
         "waitMul": 1,
-        "map": {
-          "x": 45,
-          "y": 56
-        },
         "en": {
           "name": "Bamboo jetty",
           "note": "The main landing: steady flow and every species this stretch has."
@@ -303,10 +275,6 @@
           "chay_mat_do": 1.4,
           "lang": 0.7,
           "nganh": 0.8
-        },
-        "map": {
-          "x": 20,
-          "y": 14
         },
         "en": {
           "name": "Creek mouth",
@@ -326,10 +294,6 @@
           "ro_dong": 1.4,
           "muong": 0.9
         },
-        "map": {
-          "x": 82,
-          "y": 56
-        },
         "en": {
           "name": "Shady bamboo",
           "note": "Bamboo leans over the water: at sunny midday it's about 2 °C cooler. Crucian and climbing perch hide in the roots."
@@ -347,10 +311,6 @@
           "lang": 1.2,
           "nganh": 1.15,
           "muong": 0.75
-        },
-        "map": {
-          "x": 72,
-          "y": 14
         },
         "en": {
           "name": "Deep eddy",
@@ -384,10 +344,6 @@
     ],
     "stall": {
       "nameVi": "Quán nước đầu bến",
-      "map": {
-        "x": 12,
-        "y": 60
-      },
       "en": {
         "name": "Landing drinks stall"
       }
@@ -453,10 +409,6 @@
         "note": "Mỏm đá nhô ra lòng hồ, đủ mọi loài, ném xa được.",
         "bottomDepthCm": 420,
         "waitMul": 1,
-        "map": {
-          "x": 50,
-          "y": 62
-        },
         "en": {
           "name": "Rocky point",
           "note": "A rock jutting out into the lake: every species, and room for a long cast."
@@ -474,10 +426,6 @@
           "chep": 1.25,
           "tram_den": 0.7,
           "me_trang": 0.85
-        },
-        "map": {
-          "x": 20,
-          "y": 20
         },
         "en": {
           "name": "Stream inflow",
@@ -497,10 +445,6 @@
           "chep": 1.2,
           "me_trang": 0.9
         },
-        "map": {
-          "x": 86,
-          "y": 32
-        },
         "en": {
           "name": "Under the pines",
           "note": "The pines block the sun: at sunny midday the water is about 2 °C cooler. Grass carp and common carp often cruise past."
@@ -518,10 +462,6 @@
           "chep": 1.2,
           "me_trang": 0.75,
           "tram_den": 0.5
-        },
-        "map": {
-          "x": 16,
-          "y": 52
         },
         "en": {
           "name": "Shallow reed cove",
@@ -555,10 +495,6 @@
     ],
     "stall": {
       "nameVi": "Lán nước bên đường",
-      "map": {
-        "x": 82,
-        "y": 64
-      },
       "en": {
         "name": "Roadside drinks hut"
       }

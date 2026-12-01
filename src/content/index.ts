@@ -69,12 +69,12 @@ export const SpeciesSchema = z.object({
 })
 
 const hexColour = z.string().regex(/^#[0-9a-fA-F]{6}$/)
-/** Toạ độ trên sơ đồ hồ (khung 100 × 70). */
-const MapPoint = z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(70) })
 
 /**
  * Chỗ ngồi quanh hồ. Mỗi chỗ chỉ lệch nhẹ so với hồ: đáy sâu nông (dò đáy ra số khác), cá tới nhanh chậm,
  * trọng số loài (chỉ trong số loài sẵn có của hồ, nên server vẫn nhận cá), bóng mát làm nước mát hơn lúc trưa nắng.
+ * Chỗ của chỗ ngồi trên bờ (theo kind, mỗi kind một chỗ ở mỗi hồ) nằm trong hình hồ ui/scene3d/terrain.ts: cảnh 3D
+ * và sơ đồ hồ dùng chung, không ghi toạ độ ở đây.
  */
 export const SeatSchema = z.object({
   id,
@@ -88,7 +88,6 @@ export const SeatSchema = z.object({
   shadeC: z.number().min(0).max(4).default(0),
   /** nhân trọng số loài của hồ; loài không ghi = 1 */
   tilt: z.record(id, z.number().positive().max(3)).default({}),
-  map: MapPoint,
   en: enNameNote,
 })
 
@@ -120,7 +119,8 @@ export const LocationSchema = z.object({
   /** chỗ ngồi; chỗ đầu tiên là chỗ mặc định (giữ nguyên số đo kinh tế cũ). Không có = một chỗ duy nhất theo số của hồ */
   seats: z.array(SeatSchema).min(2).optional(),
   npcs: z.array(NpcSchema).max(4).optional(),
-  stall: z.object({ nameVi: z.string().min(1), map: MapPoint, en: enName }).optional(),
+  /** quán nước; chỗ của quán trên bờ nằm trong hình hồ (ui/scene3d/terrain.ts), cảnh 3D và sơ đồ hồ dùng chung */
+  stall: z.object({ nameVi: z.string().min(1), en: enName }).optional(),
   en: en({ name: text, summary: text }),
 })
 
