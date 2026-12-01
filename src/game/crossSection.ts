@@ -35,6 +35,12 @@ export interface SceneLayout {
   /** chỗ hông người câu ngồi */
   seatX: number
   seatY: number
+  /**
+   * Chỗ phao rơi khi quăng nhẹ nhất (castNearX) và quăng hết sức (castFarX): xem `castReach`. Gần thì vẫn đủ sâu
+   * cho chì, lưỡi và bóng cá; xa thì không chui dưới khung phao cận cảnh sát mép phải.
+   */
+  castNearX: number
+  castFarX: number
 }
 
 /**
@@ -65,7 +71,12 @@ export function sceneLayout(w: number, h: number, o: LayoutOptions = {}): SceneL
   const bottom0 = Math.round(h * (portrait ? 0.72 : 0.78))
   const r = Math.min(1.35, Math.max(0.6, o.depthRatio ?? 1))
   const bottomY = Math.round(Math.min(h * 0.94, waterY + (bottom0 - waterY) * r))
-  return { w, h, k, waterY, bankX, floatX, bottomY, seatX: bankX - 70 * k, seatY: waterY - 58 * k }
+  const base = { w, h, k, waterY, bankX, floatX, bottomY, seatX: bankX - 70 * k, seatY: waterY - 58 * k, castNearX: floatX, castFarX: floatX }
+  const waterW = w - bankX
+  // gần: đủ sâu chừng 90 đơn vị (hoặc 60% đáy nếu đáy nông hơn); xa: khung phao cận cảnh rộng tới ~90 px (dọc), ~120 px (ngang) cộng lề
+  const castNearX = Math.round(Math.max(bankX + waterW * 0.15, shoreX(base, Math.min(90, ((bottomY - waterY) / k) * 0.6))))
+  const castFarX = Math.round(Math.max(castNearX + 40 * k, Math.min(bankX + waterW * (portrait ? 0.58 : 0.7), w - (portrait ? 110 : 160))))
+  return { ...base, castNearX, castFarX }
 }
 
 /** Độ sâu đáy tại x: dốc từ mép bờ xuống, ra xa thì phẳng, gợn nhẹ. */
@@ -74,6 +85,124 @@ export function bottomAt(l: SceneLayout, x: number): number {
   const slope = Math.min(1, (x - l.bankX) / ((l.floatX - l.bankX) * 0.7))
   const s = slope * slope * (3 - 2 * slope)
   return l.waterY + (l.bottomY - l.waterY) * s + Math.sin(x / (90 * l.k)) * 5 * l.k * s
+}
+
+/** x nhỏ nhất (px) mà đáy đã sâu ít nhất `units` đơn vị dưới mặt nước: mép nước "bơi được" sát bờ. Không có thì w. */
+export function shoreX(l: SceneLayout, units: number): number {
+  let memo = shoreMemo.get(l)
+  if (!memo) shoreMemo.set(l, (memo = new Map()))
+  const hit = memo.get(units)
+  if (hit !== undefined) return hit
+  const need = units * l.k
+  let x = l.bankX
+  while (x < l.w && bottomAt(l, x) - l.waterY < need) x += 1
+  memo.set(units, x)
+  return x
+}
+// bố cục chỉ đổi khi khung đổi cỡ: nhớ kết quả theo từng bố cục (mỗi khung hình có vài bóng cá lượn hỏi lại)
+const shoreMemo = new WeakMap<SceneLayout, Map<number, number>>()
+
+/** Một hình bóng cá chung cho mọi loài: mõm ở gốc toạ độ, quay sang phải (thân, đuôi về phía x âm). */
+export const FISH_PATH = 'M0,0 C-6,-9 -30,-12 -46,-4 L-60,-11 L-56,0 L-60,11 L-46,4 C-30,12 -6,9 0,0 Z'
+/** Các điểm viền của FISH_PATH (đơn vị gốc), để kiểm bóng cá có nằm gọn trong nước không. */
+export const FISH_OUTLINE: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [-8, -6],
+  [-8, 6],
+  [-20, -9.5],
+  [-20, 9.5],
+  [-34, -8.5],
+  [-34, 8.5],
+  [-46, -4],
+  [-46, 4],
+  [-56, 0],
+  [-60, -11],
+  [-60, 11],
+]
+/** Bóng cá lượn vẽ nhỏ hơn bóng cá cắn câu chút ít. */
+export const AMBIENT_SCALE = 0.9
+
+/** Các điểm viền của bóng cá tại pose (px), với `scale` là px trên đơn vị gốc của hình (k, hay k × AMBIENT_SCALE). */
+export function fishOutline(p: Pick<ShadowPose, 'x' | 'y' | 'heading' | 'size'>, scale: number): { x: number; y: number }[] {
+  const s = p.size * scale
+  return FISH_OUTLINE.map(([u, v]) => ({ x: p.x + u * s * p.heading, y: p.y + v * s }))
+}
+
+/**
+ * Giữ cả thân bóng cá trong nước: không lấn vào vách bờ, không lấn xuống đáy, không nhô khỏi mặt.
+ * Chỉ dịch ít nhất có thể (đẩy ra phía hồ, rồi nâng lên hay hạ xuống); đường bơi đã tránh bờ sẵn nên thường không phải dịch.
+ * Đuôi quay vào vách dốc mà phải dịch nhiều thì cho cá quay mặt vào bờ (mõm giữ nguyên chỗ), như cá lùi ra khỏi bờ.
+ * floorSlack (đơn vị): cho bụng cá chạm sát đáy chừng ấy (cá rỉa mồi nằm đáy), lớp nước cắt theo đáy che phần đó.
+ */
+export function keepInWater(l: SceneLayout, p: ShadowPose, scale: number, floorSlack = 0): ShadowPose {
+  const fit = fitHeading(l, p, scale, floorSlack)
+  const cost = Math.abs(fit.x - p.x) + Math.abs(fit.y - p.y)
+  if (cost <= 3 * l.k) return fit
+  // sát vách bờ dốc mà đuôi quay vào bờ: cá quay mặt vào bờ (lùi ra) thay vì bị đẩy hẳn đi chỗ khác
+  const turned = fitHeading(l, { ...p, heading: p.heading === 1 ? -1 : 1 }, scale, floorSlack)
+  return Math.abs(turned.x - p.x) + Math.abs(turned.y - p.y) < cost ? turned : fit
+}
+
+function fitHeading(l: SceneLayout, p: ShadowPose, scale: number, floorSlack: number): ShadowPose {
+  const s = p.size * scale
+  const back = Math.min(...FISH_OUTLINE.map(([u]) => u * s * p.heading))
+  let x = Math.max(p.x, l.bankX + 4 * l.k - back)
+  const top = l.waterY + 5 * l.k
+  for (let i = 0; i < 120; i++) {
+    let lo = -Infinity
+    let hi = Infinity
+    for (const [u, v] of FISH_OUTLINE) {
+      lo = Math.max(lo, top - v * s)
+      hi = Math.min(hi, bottomAt(l, x + u * s * p.heading) + (floorSlack - 2) * l.k - v * s)
+    }
+    if (lo <= hi) return x === p.x && p.y >= lo && p.y <= hi ? p : { ...p, x, y: Math.min(hi, Math.max(lo, p.y)) }
+    x += 4 * l.k
+  }
+  return { ...p, x }
+}
+
+// ---------------------------------------------------------------- tầm quăng: mét → px
+
+/**
+ * Tầm quăng trên mặt cắt. Sim cho khoảng cách phao rơi (cast.distanceM = dMin + (dMax − dMin + thưởng cần) × lực);
+ * mặt cắt đặt dMin ở castNearX, dMax + thưởng cần của lượt quăng ở castFarX, nên quăng nhẹ rơi gần bờ, quăng hết sức
+ * rơi xa. Dưới dMin (cá bị kéo vào gần) thì từ castNearX lùi dần về mép bờ (0 m); quá tầm (cá lấy dây) thì ra xa tiếp
+ * cùng tỉ lệ, tới sát mép phải.
+ */
+export interface CastReach {
+  minM: number
+  maxM: number
+  /** px ở 0 m (sát mép bờ) */
+  edgeX: number
+  nearX: number
+  farX: number
+  /** px xa nhất cá có thể ra */
+  limitX: number
+}
+
+export function castReach(l: SceneLayout, minM: number, maxM: number): CastReach {
+  return { minM, maxM: Math.max(maxM, minM + 0.1), edgeX: l.bankX + 8 * l.k, nearX: l.castNearX, farX: l.castFarX, limitX: l.w - 12 * l.k }
+}
+
+/** Vị trí ngang (px) của một khoảng cách tính từ bờ (m). Tăng dần theo m, liền mạch. */
+export function xAtMetres(r: CastReach, m: number): number {
+  if (m <= r.minM) return lerp(r.edgeX, r.nearX, clamp(m / Math.max(0.1, r.minM), 0, 1))
+  return Math.min(r.limitX, r.nearX + ((m - r.minM) / (r.maxM - r.minM)) * (r.farX - r.nearX))
+}
+
+/** Phao bay từ ngọn cần ra chỗ rơi trong ngần này (ms); sim coi phao đã xuống nước từ lúc thả nút, nên ngắn. */
+export const CAST_FLIGHT_MS = 380
+
+/** Thời gian bay của phao cho một lượt quăng: không quá 30% thời gian chìm (?fast=1 chìm nhanh). */
+export function castFlightMs(cast: { at: number; settledAt: number }): number {
+  return Math.max(0, Math.min(CAST_FLIGHT_MS, 0.3 * (cast.settledAt - cast.at)))
+}
+
+/** Phao đang bay: x đều theo u (0..1), y theo đường parabol vồng lên trên đường nối ngọn cần với chỗ rơi. */
+export function castFlight(from: { x: number; y: number }, to: { x: number; y: number }, u: number, k: number): { x: number; y: number } {
+  const v = clamp(u, 0, 1)
+  const arc = (30 + 0.18 * (Math.abs(to.x - from.x) / k)) * k
+  return { x: lerp(from.x, to.x, v), y: lerp(from.y, to.y, v) - 4 * arc * v * (1 - v) }
 }
 
 const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x))
@@ -266,15 +395,114 @@ export function ambientShadows(seed: number, n: number): AmbientSpec[] {
   })
 }
 
-/** Vị trí bóng lượn tại t: qua lại chậm, chậm dần ở hai đầu như cá quay đầu. calm = chậm gấp đôi. */
-export function ambientPose(a: AmbientSpec, t: number, l: SceneLayout, calm = false): ShadowPose {
+/**
+ * Vị trí bóng lượn tại t: qua lại chậm, chậm dần ở hai đầu như cá quay đầu. calm = chậm gấp đôi.
+ * lure: có ổ mồi xả (level 0..1) ở x thì đường lượn co về phía ổ và chìm sâu hơn, cá ăn đáy (lượn sâu) bị hút mạnh hơn.
+ * Chỉ để nhìn: không đổi gì trong kế hoạch cắn của sim.
+ */
+export function ambientPose(a: AmbientSpec, t: number, l: SceneLayout, calm = false, lure?: { x: number; level: number }): ShadowPose {
   const ph = (t / (a.periodMs * (calm ? 2 : 1))) * 2 * Math.PI + a.phase
   const u = 0.5 - 0.5 * Math.cos(ph)
-  const x0 = l.bankX + 40 * l.k
-  const x = lerp(x0, l.w + 40 * l.k, lerp(a.from, a.to, u))
-  const floor = bottomAt(l, x)
-  const y = lerp(l.waterY + 30 * l.k, floor - 18 * l.k, a.depth) + Math.sin(ph * 3) * 6 * l.k
-  return { x, y: Math.min(y, floor - 10 * l.k), heading: Math.sin(ph) >= 0 ? 1 : -1, alpha: a.alpha, size: a.size, beat: 0.3 }
+  // đầu gần bờ: chỗ đáy đã đủ sâu, cộng một thân cá, để lúc quay đầu ra hồ đuôi vẫn nằm trong nước
+  const x0 = shoreX(l, 50) + (60 * a.size * AMBIENT_SCALE + 6) * l.k
+  const free = lerp(x0, l.w + 40 * l.k, lerp(a.from, a.to, u))
+  const pull = lure ? clamp(lure.level, 0, 1) * (a.depth > 0.5 ? 0.8 : 0.3) : 0
+  const x = pull > 0 ? lerp(free, lure!.x + (free - lure!.x) * 0.3, pull) : free
+  const depth = lerp(a.depth, 0.85, pull * 0.6)
+  const heading = Math.sin(ph) >= 0 ? 1 : -1
+  // đáy dưới cả thân cá (thân nằm phía sau mõm), không chỉ dưới mõm
+  const floor = Math.min(bottomAt(l, x), bottomAt(l, x - heading * 60 * a.size * AMBIENT_SCALE * l.k))
+  const y = lerp(l.waterY + 30 * l.k, floor - 18 * l.k, depth) + Math.sin(ph * 3) * 6 * l.k
+  const pose: ShadowPose = { x, y: Math.max(l.waterY + 16 * l.k, Math.min(y, floor - 14 * l.k)), heading, alpha: a.alpha, size: a.size, beat: 0.3 }
+  return keepInWater(l, pose, l.k * AMBIENT_SCALE)
+}
+
+// ---------------------------------------------------------------- xả mồi mở ổ (chỉ để nhìn)
+
+export const CHUM_LOOK = {
+  balls: 4,
+  /** mỗi nắm ném cách nhau */
+  gapMs: 110,
+  flightMs: 650,
+  /** chìm từ mặt nước tới lúc vỡ (khoảng nửa đường xuống đáy) */
+  sinkMs: 1_400,
+  /** vụn mồi trôi xuống đáy rồi tan */
+  crumbMs: 5_000,
+  crumbsPerBall: 7,
+} as const
+
+/** Tổng thời gian diễn một lần xả mồi, sau đó chỉ còn đám đục ở đáy (chumCloud). */
+export const CHUM_SHOW_MS = (CHUM_LOOK.balls - 1) * CHUM_LOOK.gapMs + CHUM_LOOK.flightMs + CHUM_LOOK.sinkMs + CHUM_LOOK.crumbMs
+
+export interface ChumDot {
+  x: number
+  y: number
+  r: number
+  alpha: number
+}
+
+export interface ChumThrow {
+  /** nắm mồi đang bay (trên mặt nước) */
+  air: ChumDot[]
+  /** nắm mồi đang chìm (dưới mặt nước) */
+  balls: ChumDot[]
+  /** vụn mồi sau khi nắm vỡ */
+  crumbs: ChumDot[]
+  /** gợn chỗ từng nắm chạm nước */
+  ripples: RippleSource[]
+}
+
+/**
+ * Một lần xả mồi tại t (ms kể từ lúc ném `at`): vài nắm bay từ tay người câu ra chỗ câu (spotX), chạm nước thành gợn,
+ * chìm rồi vỡ thành vụn trôi xuống đáy. Vị trí từ seed, tất định. calm (giảm chuyển động): không bay, nắm hiện luôn ở
+ * mặt nước, ít vụn hơn. Hết CHUM_SHOW_MS thì rỗng.
+ */
+export function chumThrow(seed: number, at: number, t: number, hand: { x: number; y: number }, spotX: number, l: SceneLayout, calm = false): ChumThrow {
+  const C = CHUM_LOOK
+  const out: ChumThrow = { air: [], balls: [], crumbs: [], ripples: [] }
+  const since = t - at
+  if (since < 0 || since > CHUM_SHOW_MS) return out
+  const rng = createRng((seed ^ Math.floor(at)) >>> 0)
+  const k = l.k
+  const flight = calm ? 0 : C.flightMs
+  for (let i = 0; i < C.balls; i++) {
+    const x = clamp(spotX + (rng() - 0.5) * 44 * k, l.castNearX - 20 * k, l.w - 20 * k)
+    const r = (4 + rng() * 2) * k
+    const start = at + i * C.gapMs
+    const land = start + flight
+    const floor = bottomAt(l, x)
+    const breakY = lerp(l.waterY, floor, 0.45 + 0.15 * rng())
+    out.ripples.push({ x, at: land, strength: 1.5 })
+    const crumbs = Array.from({ length: calm ? 3 : C.crumbsPerBall }, () => ({ dx: (rng() - 0.5) * 50 * k, r: (1 + rng() * 1.4) * k, lag: rng() * 0.25 }))
+    if (t < start) continue
+    if (t < land) {
+      const p = castFlight(hand, { x, y: l.waterY }, (t - start) / flight, k)
+      out.air.push({ ...p, r, alpha: 1 })
+      continue
+    }
+    const sink = (t - land) / C.sinkMs
+    if (sink < 1) {
+      out.balls.push({ x, y: lerp(l.waterY + r, breakY, ease(sink)), r: r * (1 - 0.3 * sink), alpha: 0.95 })
+      continue
+    }
+    const cu = (t - land - C.sinkMs) / C.crumbMs
+    if (cu >= 1) continue
+    for (const c of crumbs) {
+      const v = clamp((cu - c.lag) / (1 - c.lag), 0, 1)
+      const cx = x + c.dx * Math.sqrt(v)
+      const y = Math.min(lerp(breakY, bottomAt(l, cx) - 3 * k, ease(v)), bottomAt(l, cx) - 2 * k)
+      out.crumbs.push({ x: cx, y, r: c.r, alpha: 0.85 * (1 - ease((cu - 0.55) / 0.45)) })
+    }
+  }
+  return out
+}
+
+/** Đám đục ở đáy chỗ có ổ mồi: to và đậm theo mức ổ (0..1, nhạt dần theo thời gian như sim), ôm sát đáy. */
+export function chumCloud(level: number, spotX: number, l: SceneLayout): { cx: number; cy: number; rx: number; ry: number; alpha: number } | null {
+  const v = clamp(level, 0, 1)
+  if (v < 0.02) return null
+  const ry = (10 + 10 * v) * l.k
+  return { cx: spotX, cy: bottomAt(l, spotX) - ry * 0.55, rx: (45 + 55 * v) * l.k, ry, alpha: 0.25 + 0.4 * v }
 }
 
 // ---------------------------------------------------------------- trận kéo
@@ -286,16 +514,16 @@ export function ambientPose(a: AmbientSpec, t: number, l: SceneLayout, calm = fa
  * người xem: chạy sang trái thì bóng to và đậm lên (gần mắt), sang phải thì nhỏ và nhạt đi.
  * Mõm cá quay về bờ khi bị dắt; lúc vùng chạy thì quay ra hồ, quẫy mạnh.
  */
-export function hookedShadow(f: FightState, castDistanceM: number, size: number, t: number, l: SceneLayout, calm = false): ShadowPose {
+export function hookedShadow(f: FightState, castDistanceM: number, size: number, t: number, l: SceneLayout, reach: CastReach, calm = false): ShadowPose {
   const along = clamp(f.distanceM / Math.max(1, castDistanceM), 0, 1.6)
-  const x = l.bankX + 24 * l.k + along * (l.floatX - l.bankX)
+  const x = xAtMetres(reach, f.distanceM)
   const floor = bottomAt(l, x)
   const surging = isSurging(f)
   const depth = clamp(0.15 + 0.55 * f.stamina * Math.min(1, along * 1.4), 0.06, 0.75)
   const amp = (surging ? 1 : 0.35) * (calm ? 0.35 : 1)
   const wiggle = Math.sin(t / 70) * 7 * amp * l.k
   const y = lerp(l.waterY + 14 * l.k, floor - 16 * l.k, depth) + Math.sin(t / 110) * 4 * amp * l.k
-  return {
+  const pose: ShadowPose = {
     x: x + wiggle,
     y,
     heading: surging ? 1 : -1,
@@ -303,6 +531,7 @@ export function hookedShadow(f: FightState, castDistanceM: number, size: number,
     size: size * (1 - f.fishDir * 0.08),
     beat: surging ? 1 : 0.5,
   }
+  return keepInWater(l, pose, l.k)
 }
 
 /** Cá đuối được nhấc khỏi nước: từ mặt nước sát bờ lên tới dưới ngọn cần. u: 0..1. */
@@ -526,10 +755,10 @@ export function ringsAt(sources: readonly RippleSource[], t: number, k: number):
  * Nguồn gợn quanh phao từ kế hoạch cắn: phao chạm nước lúc quăng (mạnh), mỗi nhịp phao giật (vừa), lúc cá ăn
  * thật ở mỗi đợt (mạnh), cộng một vòng nhỏ đều đặn quanh phao đang nằm yên. Chỉ lấy các nguồn gần t.
  */
-export function floatRipples(plan: SpeciesBitePlan | undefined, castAt: number | undefined, x: number, t: number): RippleSource[] {
+export function floatRipples(plan: SpeciesBitePlan | undefined, castAt: number | undefined, x: number, t: number, landMs = 150): RippleSource[] {
   const out: RippleSource[] = []
   const near = (at: number) => at <= t && t - at < RIPPLE_MS * 2
-  if (castAt !== undefined && near(castAt + 150)) out.push({ x, at: castAt + 150, strength: 3 })
+  if (castAt !== undefined && near(castAt + landMs)) out.push({ x, at: castAt + landMs, strength: 3 })
   if (plan) {
     for (const w of plan.twitches) if (near(w.at)) out.push({ x, at: w.at, strength: 1.6 + Math.min(1, Math.abs(w.amp)) })
     if (!plan.empty) for (const r of roundsOf(plan)) if (near(r.strikeOpen)) out.push({ x, at: r.strikeOpen, strength: 2.6 })

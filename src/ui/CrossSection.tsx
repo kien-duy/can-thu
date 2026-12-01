@@ -1,14 +1,22 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
+  AMBIENT_SCALE,
   ambientPose,
   ambientShadows,
   anglerPose,
   biteShadow,
   bottomAt,
+  castFlight,
+  castFlightMs,
+  castReach,
+  chumCloud,
+  chumThrow,
+  FISH_PATH,
   flee,
   floatRipples,
   glints,
   hookedShadow,
+  keepInWater,
   liftPose,
   moodFor,
   particleAt,
@@ -23,10 +31,11 @@ import {
   skyline,
   splash,
   surfaceY,
+  xAtMetres,
 } from '../game/crossSection'
-import { locationOf, type Seat } from '../content'
+import { locationOf, rodOf, type Seat } from '../content'
 import { npcPlaces } from '../game/neighbours'
-import { setupFor, snackNow } from '../game/player'
+import { chumLevel, setupFor, snackNow } from '../game/player'
 import { floatPose } from '../game/pose'
 import { SNACK_MS, useGame, worldClock } from '../game/store'
 import { lookOf } from '../game/cosmetics'
@@ -46,9 +55,16 @@ import { localHour } from '../sim/world'
 let resultSeen: { result?: Result; at: number } = { at: 0 }
 // lúc giật dính (vào trận kéo), để bắn bọt chỗ phao
 let strikeAt = 0
+// lần xả mồi gần nhất: lúc ném (mốc của ổ mồi tăng lên) và tầm quăng lúc đó (ổ nằm ở chỗ phao vừa rơi; chưa quăng thì giữa tầm)
+let chumSeen: { locId?: string; at: number; distanceM?: number } = { at: 0 }
 useGame.subscribe((s, prev) => {
   if (s.game.result !== resultSeen.result) resultSeen = { result: s.game.result, at: Date.now() }
   if (s.game.phase === 'fighting' && (prev.game.phase === 'waiting' || prev.game.phase === 'sinking')) strikeAt = Date.now()
+  const id = s.cfg.location.id
+  const c = s.player.chum[id]
+  if (c && c.at !== prev.player.chum[id]?.at && c.level > (prev.player.chum[id] ? chumLevel(prev.player, id, c.at) : 0)) {
+    chumSeen = { locId: id, at: c.at, distanceM: s.game.cast?.distanceM }
+  }
 })
 
 const reducedQuery = () => (typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null)
@@ -129,9 +145,6 @@ function useNeighbours() {
 /** Vị trí (phần bề ngang mặt nước, tính từ mép bờ) của hàng xóm ở bờ xa theo chỗ ngồi. */
 const FAR_SLOTS = [0.12, 0.3, 0.48, 0.66, 0.8]
 
-/** Một hình bóng cá chung cho mọi loài: mõm ở gốc toạ độ, quay sang phải. */
-const FISH_PATH = 'M0,0 C-6,-9 -30,-12 -46,-4 L-60,-11 L-56,0 L-60,11 L-46,4 C-30,12 -6,9 0,0 Z'
-
 function Shadow({ p, k, t, calm, testId }: { p: ShadowPose; k: number; t: number; calm: boolean; testId?: string }) {
   const s = p.size * k
   const wag = calm ? 0 : Math.sin(t / (90 + 140 * (1 - p.beat))) * 4 * p.beat
@@ -174,7 +187,8 @@ export function CrossSection() {
   const snack = useGame((s) => snackNow(s.player, Math.floor(s.now / 10_000) * 10_000, SNACK_MS))
   const ambient = useMemo(() => ambientShadows(seed, calm ? 3 : 6), [seed, calm])
   const specks = useMemo(() => particles(seed, calm ? 24 : 48), [seed, calm])
-  const offsetCm = useMemo(() => baitOffsetCm(loc, setupFor(player, loc, 27)), [loc, player])
+  const setup = useMemo(() => setupFor(player, loc, 27), [loc, player])
+  const offsetCm = useMemo(() => baitOffsetCm(loc, setup), [loc, setup])
   // đồ trang trí: chỉ đổi màu, không đổi gì trong sim
   const look = useMemo(() => lookOf(player), [player])
   const { k, waterY } = l
@@ -201,10 +215,27 @@ export function CrossSection() {
   const lineFrom = pose.snapped ? brokenTip : tip
 
   // ------------------------------------------------ phao, mồi
+  // chỗ phao rơi theo khoảng cách sim tính từ lực quăng: dMin ở castNearX, dMax + thưởng cần ở castFarX
+  const [dMin, dMax] = loc.castDistanceM
+  const bonusM = cast ? rodOf(cast.rodId ?? setup.rodId ?? '').castBonusM : setup.castBonusM
+  const reach = useMemo(() => castReach(l, dMin, dMax + bonusM), [l, dMin, dMax, bonusM])
+  const castX = cast ? xAtMetres(reach, cast.distanceM) : l.floatX
+  // ổ mồi xả: chỗ phao rơi lúc ném, đám đục ở đáy nhạt dần theo mức ổ của sim
+  const chumAt = player.chum[loc.id]?.at ?? 0
+  const chumX = xAtMetres(reach, chumSeen.locId === loc.id && chumSeen.at === chumAt && chumSeen.distanceM !== undefined ? chumSeen.distanceM : (dMin + dMax) / 2)
+  const chum = chumLevel(player, loc.id, t)
+  const chumShow = chumThrow(seed, chumAt, t, grip, chumX, l, calm)
+  const cloud = chumCloud(chum, chumX, l)
   const fp = floatPose({ phase, casts: 0, reeling, lastTick: 0, cast, bite } satisfies GameState, t)
-  const restBaitY = bottomAt(l, l.floatX) - 5 * k - Math.min(40, Math.max(0, -offsetCm)) * 0.9 * k
-  const sinkP = phase === 'sinking' && cast ? Math.min(1, Math.max(0, (t - cast.at) / Math.max(1, cast.settledAt - cast.at))) : 1
-  const bait = { x: l.floatX, y: waterY + (restBaitY - waterY) * (sinkP * sinkP * (3 - 2 * sinkP)) }
+  // phao bay từ ngọn cần ra chỗ rơi (giảm chuyển động: hiện luôn ở chỗ rơi), rồi mới bắt đầu chìm chì
+  const flightMs = cast && !calm ? castFlightMs(cast) : 0
+  const landAt = (cast?.at ?? 0) + flightMs
+  const inFlight = phase === 'sinking' && !!cast && t < landAt
+  const restBaitY = bottomAt(l, castX) - 5 * k - Math.min(40, Math.max(0, -offsetCm)) * 0.9 * k
+  const sinkP = phase === 'sinking' && cast ? Math.min(1, Math.max(0, (t - landAt) / Math.max(1, cast.settledAt - landAt))) : 1
+  const bait = { x: castX, y: waterY + (restBaitY - waterY) * (sinkP * sinkP * (3 - 2 * sinkP)) }
+  // bóng cá luôn nằm gọn trong nước (không lấn vào vách bờ, đáy); bóng rỉa mồi được chạm sát đáy chỗ mồi nằm
+  const inWater = <P extends ShadowPose>(p: P | null): P | null => (p ? { ...p, ...keepInWater(l, p, k, 10) } : null)
 
   // ------------------------------------------------ bóng cá cắn câu / cá dính câu
   let main: ShadowPose | null = null
@@ -212,31 +243,31 @@ export function CrossSection() {
   let lifted: ReturnType<typeof liftPose> | null = null
   let baitDy = 0
   if ((phase === 'sinking' || phase === 'waiting') && bite) {
-    const b = biteShadow(bite, t, bait, k, calm)
+    const b = inWater(biteShadow(bite, t, bait, k, calm))
     if (b) {
       main = b
       mainState = b.state
       if (b.state === 'take') baitDy = b.y - bait.y
     }
   } else if ((phase === 'fighting' || phase === 'landable') && fight && cast && bite) {
-    main = hookedShadow(fight, cast.distanceM, shadowSize(bite), t, l, calm)
-    if (phase === 'landable') main = { ...main, y: waterY + 9 * k, beat: 0.2 }
+    main = hookedShadow(fight, cast.distanceM, shadowSize(bite), t, l, reach, calm)
+    if (phase === 'landable') main = keepInWater(l, { ...main, y: waterY + 9 * k, beat: 0.2 }, k)
     mainState = 'hooked'
   } else if (phase === 'result' && result && bite) {
     if (result.kind === 'landed' && fight && cast) {
-      const from = hookedShadow(fight, cast.distanceM, shadowSize(bite), resultAt, l, calm)
+      const from = hookedShadow(fight, cast.distanceM, shadowSize(bite), resultAt, l, reach, calm)
       lifted = liftPose({ x: from.x, y: waterY + 6 * k }, lineFrom, sinceResult, k)
       mainState = 'lifted'
     } else if ((result.kind === 'broke' || result.kind === 'rod_broke' || result.kind === 'escaped') && fight && cast) {
-      main = flee(hookedShadow(fight, cast.distanceM, shadowSize(bite), resultAt, l, calm), sinceResult, k)
+      main = inWater(flee(hookedShadow(fight, cast.distanceM, shadowSize(bite), resultAt, l, reach, calm), sinceResult, k))
       mainState = main ? 'fleeing' : 'none'
     } else if (result.kind === 'too_early' || result.kind === 'too_late' || result.kind === 'nothing' || result.kind === 'gone') {
       const at = biteShadow(bite, resultAt, bait, k, calm)
       if (at && result.kind === 'gone') {
-        main = biteShadow(bite, t, bait, k, calm)
+        main = inWater(biteShadow(bite, t, bait, k, calm))
         mainState = main ? 'leave' : 'none'
       } else if (at) {
-        main = flee(at, sinceResult, k)
+        main = inWater(flee(at, sinceResult, k))
         mainState = main ? 'fleeing' : 'none'
       }
     }
@@ -248,12 +279,15 @@ export function CrossSection() {
   const rigHang = { x: lineFrom.x + 4 * k, y: lineFrom.y + 46 * k }
   // phao nhấp nhô theo sóng, cộng thêm độ lệch nấc từ sim (floatOffset)
   const sy = (x: number) => surfaceY(l, x, t, mood.chop, calm)
-  const floatWaterY = sy(l.floatX)
-  const floatTop = { x: l.floatX, y: floatWaterY - 9 * k + fp.sink * 4 * k }
+  const floatWaterY = sy(castX)
+  const landTop = { x: castX, y: floatWaterY - 9 * k + fp.sink * 4 * k }
+  const floatTop = inFlight && cast ? castFlight(lineFrom, landTop, (t - cast.at) / Math.max(1, flightMs), k) : landTop
+  // trục xoay của phao (chân phao): lúc bay theo phao, lúc nằm thì ở mặt nước
+  const floatPivotY = inFlight ? floatTop.y + 9 * k : floatWaterY
   if ((phase === 'sinking' || phase === 'waiting') && fp.visible) {
     lineState = 'cast'
     const mx = (lineFrom.x + floatTop.x) / 2
-    const my = Math.max(lineFrom.y, floatTop.y) + 26 * k
+    const my = Math.max(lineFrom.y, floatTop.y) + (inFlight ? 6 : 26) * k
     linePath = `M${pt(lineFrom.x, lineFrom.y)} Q${pt(mx, my)} ${pt(floatTop.x, floatTop.y)}`
   } else if ((phase === 'fighting' || phase === 'landable') && main) {
     lineState = 'taut'
@@ -280,10 +314,11 @@ export function CrossSection() {
 
   // gợn: quanh phao, lúc quăng, lúc giật dính, lúc nhấc cá, hạt mưa
   const sources: RippleSource[] = []
-  if ((phase === 'sinking' || phase === 'waiting') && fp.visible) sources.push(...floatRipples(bite, cast?.at, l.floatX, t))
-  if (strikeAt && t - strikeAt < 2_500) sources.push({ x: l.floatX, at: strikeAt, strength: 3 })
+  if ((phase === 'sinking' || phase === 'waiting') && fp.visible) sources.push(...floatRipples(bite, cast?.at, castX, t, flightMs || 150))
+  if (strikeAt && t - strikeAt < 2_500) sources.push({ x: castX, at: strikeAt, strength: 3 })
   if (lifted) sources.push({ x: lifted.x, at: resultAt + 150, strength: 2.6 })
   if (main && mainState === 'hooked' && main.y - waterY < 30 * k) sources.push({ x: main.x, at: Math.floor(t / 700) * 700, strength: 1.2 })
+  sources.push(...chumShow.ripples)
   const rainW = w - l.bankX
   if (mood.rain > 0) for (const d of rainDrops(seed, calm ? Math.ceil(mood.rain / 3) : mood.rain, t)) sources.push({ ...d, x: l.bankX + d.x * rainW })
   const rings = ringsAt(sources, t, k)
@@ -298,6 +333,16 @@ export function CrossSection() {
       pts.push(`L${pt(x, bottomAt(l, x))}`)
     }
     pts.push(`L${l.w} ${l.h}`, `L0 ${l.h}`, 'Z')
+    return pts.join(' ')
+  })()
+  // vùng nước (dưới mặt, trên đáy, ngoài mép bờ): lưới an toàn, bóng cá có lệch chút cũng không hiện trong đất
+  const waterClipPath = (() => {
+    const pts = [`M${pt(l.bankX, waterY - 12 * k)}`, `L${pt(l.bankX, waterY)}`]
+    for (let i = 1; i <= 40; i++) {
+      const x = l.bankX + ((l.w - l.bankX) * i) / 40
+      pts.push(`L${pt(x, bottomAt(l, x))}`)
+    }
+    pts.push(`L${pt(l.w, waterY - 12 * k)}`, 'Z')
     return pts.join(' ')
   })()
   const tSpeck = calm ? 0 : t
@@ -353,6 +398,12 @@ export function CrossSection() {
           <mask id="cs-clear" maskUnits="userSpaceOnUse" x="0" y="0" width={w} height={h}>
             <rect x="0" y="0" width={w} height={h} fill="url(#cs-clear-g)" />
           </mask>
+          <clipPath id="cs-water-clip" clipPathUnits="userSpaceOnUse">
+            <path d={waterClipPath} />
+          </clipPath>
+          <filter id="cs-chum" x="-30%" y="-80%" width="160%" height="260%">
+            <feGaussianBlur stdDeviation={6 * k} />
+          </filter>
           <filter id="cs-soft" x="-40%" y="-80%" width="180%" height="260%">
             <feGaussianBlur stdDeviation="3.2" />
           </filter>
@@ -394,7 +445,7 @@ export function CrossSection() {
         {/* nước, đáy */}
         <rect x="0" y={waterY} width={w} height={h - waterY} fill="url(#cs-water)" />
         <path d={waterTopPath} fill={mood.waterTop} />
-        <path d={groundPath} fill="url(#cs-ground)" />
+        <path d={groundPath} fill="url(#cs-ground)" data-testid="ground-2d" />
         <g data-testid="light-rays">
           {rays.map((f, i) => {
             const x = l.bankX + (w - l.bankX) * f + Math.sin(t / 2300 + i * 1.7) * 14 * k
@@ -405,12 +456,14 @@ export function CrossSection() {
         </g>
 
         {/* bóng cá: dưới lớp nước đục, nên càng sâu càng mờ */}
-        <g data-testid="ambient-shadows">
-          {ambient.map((s, i) => (
-            <Shadow key={i} p={ambientPose(s, t, l, calm)} k={k * 0.9} t={t} calm={calm} />
-          ))}
+        <g clipPath="url(#cs-water-clip)" data-testid="water-fish">
+          <g data-testid="ambient-shadows">
+            {ambient.map((s, i) => (
+              <Shadow key={i} p={ambientPose(s, t, l, calm, cloud ? { x: chumX, level: chum } : undefined)} k={k * AMBIENT_SCALE} t={t} calm={calm} />
+            ))}
+          </g>
+          {main && <Shadow p={main} k={k} t={t} calm={calm} testId="bite-shadow" />}
         </g>
-        {main && <Shadow p={main} k={k} t={t} calm={calm} testId="bite-shadow" />}
 
         <g mask="url(#cs-clear)">
           <rect x="0" y={waterY} width={w} height={h - waterY} fill="url(#cs-murk)" />
@@ -423,10 +476,25 @@ export function CrossSection() {
           })}
         </g>
 
+        {/* ổ mồi xả: đám đục sát đáy, vụn mồi trôi xuống, nắm mồi đang chìm (trên lớp đục, gọn trong vùng nước) */}
+        <g clipPath="url(#cs-water-clip)">
+          {cloud && <ellipse data-testid="chum-cloud" data-level={chum.toFixed(2)} cx={cloud.cx} cy={cloud.cy} rx={cloud.rx} ry={cloud.ry} fill="#8a7448" opacity={cloud.alpha.toFixed(2)} filter="url(#cs-chum)" />}
+          {(chumShow.balls.length > 0 || chumShow.crumbs.length > 0) && (
+            <g data-testid="chum-sinking" fill="#c8a868">
+              {chumShow.balls.map((d, i) => (
+                <circle key={i} cx={d.x.toFixed(1)} cy={d.y.toFixed(1)} r={d.r.toFixed(2)} opacity={d.alpha.toFixed(2)} />
+              ))}
+              {chumShow.crumbs.map((d, i) => (
+                <circle key={`c${i}`} cx={d.x.toFixed(1)} cy={d.y.toFixed(1)} r={d.r.toFixed(2)} opacity={d.alpha.toFixed(2)} />
+              ))}
+            </g>
+          )}
+        </g>
+
         {/* dây dưới phao, chì, lưỡi, mồi: vẽ trên lớp đục cho người chơi luôn thấy */}
-        {(phase === 'sinking' || phase === 'waiting') && fp.visible && (
+        {(phase === 'sinking' || phase === 'waiting') && fp.visible && !inFlight && (
           <g data-testid="rig" opacity="0.92">
-            <line x1={l.floatX} y1={waterY + 16 * k + fp.sink * 4 * k} x2={bait.x} y2={bait.y - 24 * k + baitDy} stroke="#e6dfc8" strokeWidth={0.9} />
+            <line x1={castX} y1={waterY + 16 * k + fp.sink * 4 * k} x2={bait.x} y2={bait.y - 24 * k + baitDy} stroke="#e6dfc8" strokeWidth={0.9} />
             <rect x={bait.x - 3 * k} y={bait.y - 28 * k + baitDy} width={6 * k} height={7 * k} rx={1.5 * k} fill="#9aa0a6" />
             <path d={`M${pt(bait.x, bait.y - 21 * k + baitDy)} L${pt(bait.x - 9 * k, bait.y + baitDy)} M${pt(bait.x, bait.y - 21 * k + baitDy)} L${pt(bait.x + 8 * k, bait.y - 6 * k + baitDy)}`} stroke="#e6dfc8" strokeWidth={0.7} fill="none" />
             <circle cx={bait.x - 9 * k} cy={bait.y + baitDy} r={3.6 * k} fill="#e8b86b" />
@@ -456,13 +524,29 @@ export function CrossSection() {
           </g>
         )}
 
+        {chumShow.air.length > 0 && (
+          <g data-testid="chum-air" fill="#c8a868">
+            {chumShow.air.map((d, i) => (
+              <circle key={i} cx={d.x.toFixed(1)} cy={d.y.toFixed(1)} r={d.r.toFixed(2)} />
+            ))}
+          </g>
+        )}
+
         {/* phao */}
         {(phase === 'sinking' || phase === 'waiting') && fp.visible && (
-          <g data-testid="float-2d" data-alert={nibbling ? 'on' : 'off'} data-float-skin={look.floatId} transform={`rotate(${((fp.tilt * 180) / Math.PI).toFixed(1)} ${l.floatX} ${floatWaterY.toFixed(1)})`}>
+          <g
+            data-testid="float-2d"
+            data-alert={nibbling ? 'on' : 'off'}
+            data-float-skin={look.floatId}
+            data-flying={inFlight ? 'yes' : 'no'}
+            data-cast-m={cast ? cast.distanceM.toFixed(2) : undefined}
+            data-x={castX.toFixed(1)}
+            transform={`rotate(${((fp.tilt * 180) / Math.PI).toFixed(1)} ${floatTop.x.toFixed(1)} ${floatPivotY.toFixed(1)})`}
+          >
             {Array.from({ length: 6 }, (_, i) => (
-              <rect key={i} x={l.floatX - 1.6 * k} y={floatTop.y + i * 4 * k} width={3.2 * k} height={3.6 * k} fill={look.floatColours[i % 2]} />
+              <rect key={i} x={floatTop.x - 1.6 * k} y={floatTop.y + i * 4 * k} width={3.2 * k} height={3.6 * k} fill={look.floatColours[i % 2]} />
             ))}
-            <ellipse cx={l.floatX} cy={floatTop.y + 30 * k} rx={3.4 * k} ry={8 * k} fill="#e8dcc3" opacity="0.75" />
+            <ellipse cx={floatTop.x} cy={floatTop.y + 30 * k} rx={3.4 * k} ry={8 * k} fill="#e8dcc3" opacity="0.75" />
           </g>
         )}
 
