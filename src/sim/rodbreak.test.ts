@@ -78,20 +78,27 @@ describe('breakRod', () => {
     const p = newPlayer()
     return { ...p, owned: { ...p.owned, rods }, equipped: { ...p.equipped, rod: equipped } }
   }
-  it('bỏ cần gãy khỏi túi, lắp lại cần khoẻ nhất còn lại', () => {
-    const p = breakRod(withRods(['can_tre_36', 'can_carbon_45', 'can_cung_54'], 'can_cung_54'), 'can_cung_54')
-    expect(p.owned.rods).toEqual(['can_tre_36', 'can_carbon_45'])
+  const FREE = GEAR.starter.freeRod
+  it('bỏ cần gãy khỏi túi, lắp lại cần khoẻ nhất còn lại (cành tre miễn phí vẫn còn)', () => {
+    const p = breakRod(withRods(['can_tre_36', 'can_carbon_45', 'can_cung_54', FREE], 'can_cung_54'), 'can_cung_54')
+    expect(p.owned.rods).toEqual(['can_tre_36', 'can_carbon_45', FREE])
     expect(p.equipped.rod).toBe('can_carbon_45')
   })
-  it('hết sạch cần thì cấp lại cần tre khởi đầu', () => {
+  it('hết sạch cần thật thì lắp cành tre miễn phí', () => {
     const p = breakRod(withRods(['can_carbon_45'], 'can_carbon_45'), 'can_carbon_45')
-    expect(p.owned.rods).toEqual([GEAR.starter.rod])
-    expect(p.equipped.rod).toBe(GEAR.starter.rod)
+    expect(p.owned.rods).toEqual([FREE])
+    expect(p.equipped.rod).toBe(FREE)
   })
-  it('gãy chính cần tre khởi đầu cũng được cấp lại', () => {
+  it('gãy cần tre tặng lúc mới vào: còn cành tre, cần tre phải mua lại', () => {
     const p = breakRod(newPlayer(), GEAR.starter.rod)
-    expect(p.owned.rods).toEqual([GEAR.starter.rod])
-    expect(p.equipped.rod).toBe(GEAR.starter.rod)
+    expect(p.owned.rods).toEqual([FREE])
+    expect(p.equipped.rod).toBe(FREE)
+  })
+  it('gãy chính cành tre thì bẻ cành khác: vẫn trong túi, bền nguyên', () => {
+    const p = breakRod({ ...withRods([FREE], FREE), durability: { [FREE]: 2 } }, FREE)
+    expect(p.owned.rods).toEqual([FREE])
+    expect(p.equipped.rod).toBe(FREE)
+    expect(p.durability[FREE]).toBeUndefined()
   })
   it('không đụng tới phần còn lại của túi đồ', () => {
     const before = withRods(['can_tre_36', 'can_carbon_45'], 'can_carbon_45')

@@ -59,16 +59,31 @@
   ],
   "rods": [
     {
+      "id": "canh_tre",
+      "nameVi": "Cành tre + dây thẻo",
+      "note": "Cành tre bẻ ven bờ, buộc đoạn dây thẻo. Không mất xu nhưng rất yếu, câu vài con là gãy; gãy thì bẻ cành khác.",
+      "priceXu": 0,
+      "strength": 0.7,
+      "castBonusM": 0,
+      "durability": 8,
+      "minLevel": 1,
+      "en": {
+        "name": "Bamboo twig + hook length",
+        "note": "A bamboo twig snapped off by the bank with a short line tied on. Free but very weak: it breaks after a few fish, then you just snap off another."
+      }
+    },
+    {
       "id": "can_tre_36",
       "nameVi": "Cần tre 3m6",
-      "note": "Cần khởi đầu, dẻo, đỡ sốc tốt nhưng yếu với cá to.",
-      "priceXu": 0,
+      "note": "Cần tre dẻo, đỡ sốc tốt nhưng yếu với cá to. Người mới được tặng một cây.",
+      "priceXu": 200,
       "strength": 1.0,
       "castBonusM": 0,
+      "durability": 150,
       "minLevel": 1,
       "en": {
         "name": "Bamboo rod 3.6 m",
-        "note": "Starter rod: soft and forgiving, but weak against big fish."
+        "note": "Soft and forgiving, but weak against big fish. New anglers get one for free."
       }
     },
     {
@@ -78,6 +93,7 @@
       "priceXu": 800,
       "strength": 1.3,
       "castBonusM": 1.5,
+      "durability": 400,
       "minLevel": 2,
       "en": {
         "name": "Carbon rod 4.5 m",
@@ -91,6 +107,7 @@
       "priceXu": 2200,
       "strength": 1.7,
       "castBonusM": 2.5,
+      "durability": 1000,
       "minLevel": 3,
       "en": {
         "name": "Stiff rod 5.4 m",
@@ -224,6 +241,7 @@
     "line": "day_10",
     "float": "phao_nano",
     "rig": "can4_cau2",
-    "hook": "luoi_3"
+    "hook": "luoi_3",
+    "freeRod": "canh_tre"
   }
 }

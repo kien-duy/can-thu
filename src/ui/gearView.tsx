@@ -1,5 +1,7 @@
-import { AXES, GEAR, type Axes, type FloatGear, type Hook, type Line, type Rig, type Rod } from '../content'
-import { num, t, useT } from '../i18n'
+import { AXES, GEAR, type Axes, type FloatGear, type Hook, type Line, type Rig, type Rod, rodOf } from '../content'
+import { isFreeRod, type PlayerState, rodCondition, repairCost } from '../game/player'
+import { nm, num, t, useT, xu } from '../i18n'
+import { LOW_DURABILITY } from '../sim/wear'
 import { FloatArt, HookArt, LineArt, RigArt, RodArt } from './icons'
 import { Chip, Stat } from './ItemRow'
 
@@ -74,5 +76,36 @@ export function AxisStats({ axes }: { axes: Axes }) {
         <Stat key={a} label={t(`axis.${a}`)} value={axes[a]} max={1} text={pct(axes[a])} />
       ))}
     </>
+  )
+}
+
+/**
+ * Độ bền còn lại của một cần trong túi: thanh ngắn kèm phần trăm (còn ít thì tô màu cảnh báo).
+ * Cành tre vốn chỉ bền vài con cá nên không tô cảnh báo.
+ */
+export function RodDurability({ player, rodId }: { player: PlayerState; rodId: string }) {
+  useT()
+  const c = rodCondition(player, rodId)
+  const p = Math.round(c * 100)
+  const low = c < LOW_DURABILITY && !isFreeRod(rodId)
+  return (
+    <span className={`ico-dur${low ? ' ico-dur--low' : ''}`} data-testid={`dur-${rodId}`} data-pct={p}>
+      <Stat label={t('item.durability')} value={Math.max(c, 0.001)} max={1} text={`${num(p)}%`} />
+      <span className="ico-dur__pct small" aria-hidden="true">
+        {num(p)}%
+      </span>
+    </span>
+  )
+}
+
+/** Nút sửa cần (giá theo phần đã mòn). Không cần sửa hoặc là cành tre thì không hiện gì. */
+export function RepairButton({ player, rodId, onRepair }: { player: PlayerState; rodId: string; onRepair: () => void }) {
+  useT()
+  const cost = repairCost(player, rodId)
+  if (cost <= 0) return null
+  return (
+    <button type="button" className="ghost" data-testid={`repair-${rodId}`} disabled={player.coins < cost} aria-label={t('shop.repairLabel', { rod: nm(rodOf(rodId)), price: xu(cost) })} onClick={onRepair}>
+      {t('shop.repair', { price: xu(cost) })}
+    </button>
   )
 }

@@ -8,15 +8,16 @@ import { BAIT, floatOf, GEAR, hookOf, ingredientOf, type Location, lineOf, rigOf
 import type { Phase } from '../sim/game'
 import { seatOf, seatsOf } from '../sim/seat'
 import { CHUM_PER_THROW, CHUM_USES, chumNow, mixAxes, type Setup } from '../sim/setup'
+import { LOW_DURABILITY, repairCost as repairCostOf, wearDown } from '../sim/wear'
 import { kgShort, nm, t as tr } from '../i18n'
 import { type Quest, type QuestState, rollover } from './quests'
 
 /**
  * Phiên bản cấu trúc bản lưu (trường `schema` trong blob). 1 = trước thành tích (không có trường này);
- * 2 = có thành tích, danh hiệu, đồ trang trí; 3 = có chỗ ngồi quanh hồ và món mua ở quán nước.
- * `parsePlayer` nâng bản cũ lên bản mới.
+ * 2 = có thành tích, danh hiệu, đồ trang trí; 3 = có chỗ ngồi quanh hồ và món mua ở quán nước;
+ * 4 = có độ bền cần và cành tre miễn phí. `parsePlayer` nâng bản cũ lên bản mới.
  */
-export const STATE_SCHEMA_VERSION = 3
+export const STATE_SCHEMA_VERSION = 4
 export const START_COINS = 500
 
 /** Số đếm không âm; sai hay thiếu thì về 0 thay vì làm hỏng cả bản lưu. */
@@ -86,6 +87,8 @@ export const PlayerStateSchema = z.object({
   seats: z.record(z.string(), z.string()).catch({}),
   /** món vừa mua ở quán nước (chỉ để hiện cốc cạnh người câu), null = chưa mua gì */
   snack: z.object({ id: z.string(), at: z.number() }).nullable().catch(null),
+  /** độ bền còn lại (điểm) của từng cần trong túi; chưa có = còn nguyên (bản lưu cũ: mọi cần còn nguyên) */
+  durability: z.record(z.string(), z.number().nonnegative()).catch({}),
 })
 export type PlayerState = z.infer<typeof PlayerStateSchema>
 
@@ -99,8 +102,9 @@ export function newPlayer(): PlayerState {
   return {
     coins: START_COINS,
     xp: 0,
-    owned: { rods: [s.rod], lines: [s.line], floats: [s.float], hooks: [s.hook] },
-    equipped: { ...s },
+    // người mới được tặng cần tre (bền nguyên), kèm cành tre miễn phí lúc nào cũng có
+    owned: { rods: [s.rod, s.freeRod], lines: [s.line], floats: [s.float], hooks: [s.hook] },
+    equipped: { rod: s.rod, line: s.line, float: s.float, rig: s.rig, hook: s.hook },
     depthCm: {},
     stock: { ...BAIT.starterStock },
     // chậu mồi rô phi trộn sẵn: người mới vào là câu được ngay
@@ -115,6 +119,7 @@ export function newPlayer(): PlayerState {
     cosmetics: { owned: [], equipped: {} },
     seats: {},
     snack: null,
+    durability: {},
   }
 }
 
@@ -132,11 +137,18 @@ export function parsePlayer(raw: unknown): PlayerState {
  */
 function migrate(o: Record<string, unknown>, raw: unknown): Record<string, unknown> {
   const from = typeof raw === 'object' && raw && typeof (raw as { schema?: unknown }).schema === 'number' ? (raw as { schema: number }).schema : 1
-  const m = withHookDefaults(o)
+  const m = withFreeRod(withHookDefaults(o))
   // bản 2 trở về trước: chưa có chỗ ngồi (ngồi chỗ mặc định, đúng như trước), chưa mua gì ở quán
   const world = from < 3 ? { seats: {}, snack: null } : {}
   if (from < 2) return { ...m, ...world, ach: { tiers: {}, stats: { ...EMPTY_STATS, bestG: {} } }, title: null, cosmetics: { owned: [], equipped: {} }, schema: STATE_SCHEMA_VERSION }
   return { ...m, ...world, schema: STATE_SCHEMA_VERSION }
+}
+
+/** Cành tre miễn phí lúc nào cũng có trong túi (bản lưu cũ chưa có thì thêm vào cuối, cần đang lắp giữ nguyên). */
+function withFreeRod(o: Record<string, unknown>): Record<string, unknown> {
+  const owned = o.owned as { rods?: unknown } | undefined
+  if (!owned || typeof owned !== 'object' || !Array.isArray(owned.rods) || owned.rods.includes(GEAR.starter.freeRod)) return o
+  return { ...o, owned: { ...owned, rods: [...owned.rods, GEAR.starter.freeRod] } }
 }
 
 /** Bản lưu cũ chưa có lưỡi câu: lấp lưỡi khởi đầu vào túi và lắp sẵn, giữ nguyên mọi thứ khác. */
@@ -186,7 +198,16 @@ export function buyGear(p: PlayerState, kind: Kind, id: string): Op {
     coins: p.coins - item.priceXu,
     owned: { ...p.owned, [kind]: [...p.owned[kind], id] },
     equipped: { ...p.equipped, [slot[kind]]: id },
+    // cần mới mua: bền nguyên
+    durability: kind === 'rods' ? withoutKey(p.durability, id) : p.durability,
   })
+}
+
+function withoutKey<T>(r: Record<string, T>, key: string): Record<string, T> {
+  if (!(key in r)) return r
+  const { [key]: _drop, ...rest } = r
+  void _drop
+  return rest
 }
 
 /**
@@ -217,14 +238,67 @@ export function equip(p: PlayerState, kind: Kind, id: string): Op {
 }
 
 /**
- * Cần gãy thì bỏ khỏi túi. Lắp lại cần khoẻ nhất còn lại; hết sạch cần thì cấp lại cần tre khởi đầu
- * (miễn phí), để người chơi không bao giờ phải ngồi bờ không cần.
+ * Cần gãy (gãy ngang trong trận, hoặc mòn hết độ bền) thì bỏ khỏi túi, muốn dùng lại phải mua cây mới.
+ * Lắp lại cần khoẻ nhất còn lại; cành tre miễn phí luôn còn, nên người chơi không bao giờ phải ngồi bờ không cần.
+ * Gãy chính cành tre thì bẻ cành khác: vẫn trong túi, bền nguyên.
  */
 export function breakRod(p: PlayerState, rodId: string): PlayerState {
-  const rods = p.owned.rods.filter((id) => id !== rodId)
-  if (rods.length === 0) rods.push(GEAR.starter.rod)
+  const free = GEAR.starter.freeRod
+  const rods = p.owned.rods.filter((id) => id !== rodId || id === free)
+  if (!rods.includes(free)) rods.push(free)
   const keep = rods.includes(p.equipped.rod) ? p.equipped.rod : strongestRod(rods)
-  return { ...p, owned: { ...p.owned, rods }, equipped: { ...p.equipped, rod: keep } }
+  return { ...p, owned: { ...p.owned, rods }, equipped: { ...p.equipped, rod: keep }, durability: withoutKey(p.durability, rodId) }
+}
+
+// ---------------------------------------------------------------- độ bền cần
+
+export const isFreeRod = (rodId: string) => rodId === GEAR.starter.freeRod
+
+/** Độ bền còn lại (điểm) của một cần trong túi. */
+export function rodDurability(p: PlayerState, rodId: string): number {
+  const max = rodOf(rodId).durability
+  return Math.min(max, p.durability[rodId] ?? max)
+}
+
+/** Phần độ bền còn lại, 0..1. */
+export function rodCondition(p: PlayerState, rodId: string): number {
+  return rodDurability(p, rodId) / rodOf(rodId).durability
+}
+
+/**
+ * Chuyện gì xảy ra với cần sau khi mòn:
+ * 'ok' bình thường; 'low' vừa tụt dưới LOW_DURABILITY (báo một lần); 'worn' mòn hết, cần gãy và bỏ khỏi túi;
+ * 'twig' cành tre mòn hết, bẻ cành khác (miễn phí).
+ */
+export type WearEvent = 'ok' | 'low' | 'worn' | 'twig'
+
+/** Mòn cần sau một trận kéo. Cần không có trong túi (đã gãy) thì không làm gì. */
+export function wearRod(p: PlayerState, rodId: string, wear: number): { state: PlayerState; event: WearEvent } {
+  if (!p.owned.rods.includes(rodId) || wear <= 0) return { state: p, event: 'ok' }
+  const max = rodOf(rodId).durability
+  const before = rodDurability(p, rodId)
+  const after = wearDown(before, wear)
+  if (after <= 0) return { state: breakRod(p, rodId), event: isFreeRod(rodId) ? 'twig' : 'worn' }
+  const state = { ...p, durability: { ...p.durability, [rodId]: after } }
+  // cành tre vốn rất yếu: không nhắc sửa (không sửa được), gãy thì bẻ cành khác
+  const low = !isFreeRod(rodId) && before / max >= LOW_DURABILITY && after / max < LOW_DURABILITY
+  return { state, event: low ? 'low' : 'ok' }
+}
+
+/** Giá sửa cho đầy lại; 0 = không cần sửa hoặc không sửa được (cành tre). */
+export function repairCost(p: PlayerState, rodId: string): number {
+  const rod = rodOf(rodId)
+  return repairCostOf(rod.priceXu, rod.durability, rodDurability(p, rodId))
+}
+
+/** Sửa cần cho bền lại như mới. Chỉ sửa được cần còn trong túi (độ bền > 0); mòn hết là gãy, phải mua cây mới. */
+export function repairRod(p: PlayerState, rodId: string): Op {
+  if (!p.owned.rods.includes(rodId)) return fail(tr('err.notOwned'))
+  if (isFreeRod(rodId)) return fail(tr('err.twigRepair'))
+  const cost = repairCost(p, rodId)
+  if (cost <= 0) return fail(tr('err.repairFull'))
+  if (p.coins < cost) return fail(tr('err.short', { n: cost - p.coins }))
+  return ok({ ...p, coins: p.coins - cost, durability: withoutKey(p.durability, rodId) })
 }
 
 function strongestRod(ids: readonly string[]): string {
