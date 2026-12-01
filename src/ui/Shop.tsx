@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { ACHIEVEMENTS, BAIT, COSMETICS, GEAR } from '../content'
+import { ACHIEVEMENTS, BAIT, COSMETICS, GEAR, rodOf } from '../content'
 import { medal } from '../game/achievements'
 import * as C from '../game/cosmetics'
 import * as P from '../game/player'
 import { useGame } from '../game/store'
 import { nm, t as tr, tc, useT, xu } from '../i18n'
-import { AxisStats, GearArt, GearStats } from './gearView'
+import { AxisStats, GearArt, GearStats, RepairButton, RodDurability } from './gearView'
 import { CosmeticArt, IconCheck, IconLock, IngredientArt } from './icons'
 import { Chip, ItemRow } from './ItemRow'
 import { Sheet, Tabs } from './Sheet'
@@ -20,6 +20,9 @@ export function Shop() {
   const t = useT()
   const buy = (op: (p: P.PlayerState) => P.Op, what: string) => {
     if (apply(op)) toast(t('shop.bought', { what }))
+  }
+  const repair = (rodId: string) => {
+    if (apply((p) => P.repairRod(p, rodId))) toast(t('shop.repaired', { rod: nm(rodOf(rodId)) }))
   }
   const groups = [
     { kind: 'rods' as const, title: t('gear.rods'), items: GEAR.rods },
@@ -54,17 +57,26 @@ export function Shop() {
                     key={i.id}
                     art={<GearArt kind={g.kind} item={i} checked={owned} />}
                     title={nm(i)}
-                    meta={<GearStats kind={g.kind} item={i} />}
+                    meta={
+                      <>
+                        <GearStats kind={g.kind} item={i} />
+                        {g.kind === 'rods' && owned && <RodDurability player={player} rodId={i.id} />}
+                      </>
+                    }
                     note={tc(i, 'note')}
                     extra={
-                      risk && (
+                      risk ? (
                         <div className="warn small ico-row__extra" role="note" id={riskId} data-testid={riskId}>
                           {risk}
                         </div>
-                      )
+                      ) : g.kind === 'rods' && P.isFreeRod(i.id) ? (
+                        <div className="muted small ico-row__extra">{t('shop.twigFree')}</div>
+                      ) : null
                     }
                     action={
-                      owned ? (
+                      g.kind === 'rods' && owned && P.repairCost(player, i.id) > 0 ? (
+                        <RepairButton player={player} rodId={i.id} onRepair={() => repair(i.id)} />
+                      ) : owned ? (
                         <span className="ico-state good">
                           <IconCheck size={16} />
                           {t('shop.owned')}

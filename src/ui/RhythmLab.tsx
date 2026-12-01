@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { type Location, SPECIES, speciesOf } from '../content'
-import { floatOffset, judgeStrike, planSpeciesBite, roundAt, type SpeciesBitePlan, type StrikeResult } from '../sim/bite'
+import { floatOffset, judgeStrike, onBeatAt, planSpeciesBite, roundAt, type SpeciesBitePlan, type StrikeResult } from '../sim/bite'
 import { createRng } from '../sim/rng'
 import { nm, tc, useT } from '../i18n'
 import { FloatSvg } from './FloatView'
@@ -52,7 +52,9 @@ export function RhythmLab({ unlocked }: { unlocked: Set<string> }) {
   if (list.length === 0) return <p className="muted">{t('lab.locked')}</p>
   const sp = speciesOf(speciesId)
   const round = roundAt(plan, now)
-  const phase = now < plan.nibbleStart ? t('lab.waiting') : now < round.strikeOpen ? t('lab.nibbling') : now <= round.strikeClose ? t('lab.window') : t('lab.gone')
+  // cá ăn theo nhịp (diếc): trong cửa sổ, lúc phao đang nhún vẫn là "đang rỉa"
+  const inWindow = now >= round.strikeOpen && now <= round.strikeClose && onBeatAt(plan, round, now)
+  const phase = now < plan.nibbleStart ? t('lab.waiting') : inWindow ? t('lab.window') : now <= round.strikeClose ? t('lab.nibbling') : t('lab.gone')
   const restart = (sid = speciesId) => {
     setSpecies(sid)
     setRun((r) => ({ seed: r.seed + 1, t0: Date.now() }))
@@ -69,7 +71,7 @@ export function RhythmLab({ unlocked }: { unlocked: Set<string> }) {
       </div>
       <div className="lab__body">
         <div className="lab__float">
-          <FloatSvg pose={{ visible: true, sink: floatOffset(plan, now), tilt: 0 }} alert={now >= round.strikeOpen && now <= round.strikeClose} />
+          <FloatSvg pose={{ visible: true, sink: floatOffset(plan, now), tilt: 0 }} alert={inWindow} />
         </div>
         <div className="stack">
           <p>

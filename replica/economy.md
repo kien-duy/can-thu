@@ -235,15 +235,28 @@ Hàng xóm (NPC) chỉ để ngắm và nói chuyện: không bán cá, không �
 
 Món đắt nhất bằng khoảng 3 phút người chơi chăm (~430 xu/giờ) hoặc 6 phút nửa idle. Uống một cốc mỗi ca 2 giờ tốn chưa tới 2 % lãi, nên không tính vào các bảng thu nhập.
 
+## Độ bền cần (2026-12-01)
+
+Cần mòn sau mỗi trận kéo (`src/sim/wear.ts`), sửa tốn xu, mòn hết thì gãy và phải mua lại. Mới thêm "Cành tre + dây thẻo" miễn phí, luôn có trong túi; cần tre 3m6 nay giá 200 xu nhưng người mới vẫn được tặng, nên 500 xu khởi đầu và mục tiêu 2 ở trên không đổi.
+
+| Cần | Giá (xu) | Sức | Độ bền (điểm) | Sửa (xu/điểm) |
+|---|---:|---:|---:|---:|
+| Cành tre + dây thẻo | 0 | 0,7 | 8 | không sửa, gãy thì bẻ cành khác |
+| Cần tre 3m6 | 200 (tặng người mới) | 1,0 | 150 | 0,53 |
+| Cần carbon 4m5 | 800 | 1,3 | 400 | 0,8 |
+| Cần cứng 5m4 | 2200 | 1,7 | 1000 | 0,88 |
+
+Một trận kéo cá ~0,6 kg bằng cần tre, kéo đúng bài, mòn ~1 điểm; cá to so với cần, dây căng nặng, quá tải, suýt gãy thì mòn thêm. Đo tất định (`src/game/durability.test.ts`, người chơi chăm ở Hồ Đồng Xanh, kéo như `fightUntilLandable`): một ca 2 giờ còn ~37 % cần tre; không sửa thì gãy sau ~143 trận (~3,5 giờ chăm); sửa cuối mỗi ca tốn ~4,5 % tiền bán cá (~22 xu/giờ), nên lãi theo giờ ở các bảng trên giảm chừng 5 %. Cành tre gãy sau 2–8 trận, vẫn vớt được gần hết cá. Chưa đo bằng script 100 ca, chưa đo ở sông và núi.
+
 ## Hai kiểu xả mồi (2026-12-01)
 
 Thay một kiểu xả bằng hai (`src/sim/chum.ts`): ổ đáy (+0,30 mỗi lần, nửa đời 15 phút, 3 lần móc) hợp mồi nằm đáy; cột lửng (+0,50, nửa đời 5 phút, 2 lần móc) hợp mồi treo lửng, và có cột thì cá tầng giữa đôi khi đớp ngay lúc mồi vừa rơi tới. Xả sai tầng làm cá tới chậm hơn cả không xả. Đo bằng `src/sim/chumShift.ts` (mô hình gọn hơn script ở trên: người chơi chăm, móc trúng đợt đầu, kéo cá 15 s + 20 s/kg; nên số cá/giờ thấp hơn bảng trên một chút), 60 ca 2 giờ mỗi cấu hình:
 
 | Cấu hình | không xả | trước (một kiểu) | xả đúng kiểu | xả sai kiểu | đúng/sai |
 |---|---:|---:|---:|---:|---:|
-| Hồ Đồng Xanh, mồi nằm đáy | 30,7 | 35,7 | 36,7 (đáy) | 27,4 (cột) | 1,34 |
-| Hồ Đồng Xanh, lửng 10 cm | 25,7 | 30,5 | 31,3 (cột) | 23,4 (đáy) | 1,34 |
-| Bến sông làng, nằm đáy, cám thơm | 27,7 | 33,7 | 33,8 (đáy) | 23,2 (cột) | 1,46 |
-| Hồ núi Mây, lửng 10 cm, mè trắng | 13,8 | 19,7 | 21,9 (cột) | 10,7 (đáy) | 2,05 |
+| Hồ Đồng Xanh, mồi nằm đáy | 30,6 | 35,8 | 36,8 (đáy) | 27,3 (cột) | 1,35 |
+| Hồ Đồng Xanh, lửng 10 cm | 25,6 | 30,6 | 31,5 (cột) | 23,2 (đáy) | 1,36 |
+| Bến sông làng, nằm đáy, cám thơm | 27,6 | 33,7 | 33,9 (đáy) | 23,4 (cột) | 1,45 |
+| Hồ núi Mây, lửng 10 cm, mè trắng | 13,9 | 20,0 | 22,0 (cột) | 10,9 (đáy) | 2,02 |
 
-Người chơi xả đúng kiểu câu được ngang trước (Hồ núi Mây hơn 11 %), tốn ít lần móc cho xả hơn (~18–20 so với ~22 mỗi giờ), nên lãi/giờ ở các bảng trên gần như không đổi.
+Người chơi xả đúng kiểu câu được ngang trước (Hồ núi Mây hơn 10 %), tốn ít lần móc cho xả hơn (~18–20 so với ~22 mỗi giờ), nên lãi/giờ ở các bảng trên gần như không đổi.

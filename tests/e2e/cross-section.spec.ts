@@ -224,3 +224,50 @@ for (const [w, h] of [
     expect(r.tail).toBeLessThan(12)
   })
 }
+
+for (const [w, h] of [
+  [375, 812],
+  [1280, 800],
+] as const) {
+  test(`mặt cắt 2D ${w}×${h}: sinh vật ghé qua hiện trong cảnh, thông báo nói chỗ nhìn`, async ({ page }, info) => {
+    test.setTimeout(60_000)
+    await page.setViewportSize({ width: w, height: h })
+    await page.clock.install({ time: new Date(2026, 11, 1, 10, 0) })
+    await page.addInitScript(() => localStorage.setItem('can-thu:prefs', JSON.stringify({ scene: '2d' })))
+    await enterShift(page, '/?fast=1&seed=3&store=local', '3d')
+    await expect(page.getByTestId('cross-section')).toBeVisible()
+    // hẹn lượt ghé kế tiếp ngay sau đây: đi đúng đường của store (đếm lượt, ghi sổ, thông báo), chỉ chọn trước con nào
+    // ghi lại mọi thông báo (máy tải nặng thì thông báo có thể đã tắt trước khi kịp đọc trên trang)
+    await page.evaluate(() => {
+      const g = globalThis as unknown as { __toasts: string[]; __canThu: { getState(): { toasts: { short?: string; text: string }[] }; setState(s: object): void; subscribe(f: (s: { toasts: { short?: string; text: string }[] }) => void): void } }
+      g.__toasts = []
+      g.__canThu.subscribe((st) => {
+        for (const t of st.toasts) if (!g.__toasts.includes(t.short ?? t.text)) g.__toasts.push(t.short ?? t.text)
+      })
+      g.__canThu.setState({ visitor: undefined, nextVisit: { creatureId: 'buom_vang', at: Date.now() + 300, untilMs: 8_000 } })
+    })
+    const v = page.getByTestId('visitor-2d')
+    await expect(v).toHaveAttribute('data-creature', 'buom_vang', { timeout: 10_000 })
+    await expect(v).toHaveAttribute('data-where', 'rod')
+    await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __toasts: string[] }).__toasts)).toContain('Bướm vàng quanh cần câu · mới')
+    await expect(v).toHaveAttribute('data-stage', 'stay', { timeout: 6_000 })
+    if (shots) await page.screenshot({ path: `${shots}/${info.project.name}-${w}-visitor.png` })
+    // nằm trong khung, không sau khung phao cận cảnh hay thẻ trạng thái
+    const box = (await v.boundingBox())!
+    expect(box.width).toBeGreaterThan(10)
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(w)
+    for (const sel of ['.float-view', '.topbar .status']) {
+      const o = await page.locator(sel).first().boundingBox()
+      if (!o) continue
+      const hit = box.x < o.x + o.width && box.x + box.width > o.x && box.y < o.y + o.height && box.y + box.height > o.y
+      expect(hit, `sinh vật nằm sau ${sel}`).toBe(false)
+    }
+    // hết lượt ghé thì không còn vẽ (?fast=1 hẹn lượt sau ngay sau lượt này, nên kết thúc lượt bằng tay và dời lượt sau thật xa)
+    await page.evaluate(() => {
+      const s = (globalThis as unknown as { __canThu: { setState(s: object): void } }).__canThu
+      s.setState({ visitor: undefined, nextVisit: { creatureId: 'buom_vang', at: Date.now() + 3_600_000, untilMs: 1000 } })
+    })
+    await expect(v).toHaveCount(0)
+  })
+}

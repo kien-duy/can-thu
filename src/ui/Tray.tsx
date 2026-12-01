@@ -7,7 +7,7 @@ import { nm, num, tc, useT } from '../i18n'
 import { seatOf, seatWaterTempC } from '../sim/seat'
 import { baitMatch, baitOffsetCm, mixAxes, signalScale, UNSOUNDED_SHORT_CM } from '../sim/setup'
 import { localHour } from '../sim/world'
-import { GearArt, GearStats, RigArt, RigStats } from './gearView'
+import { GearArt, GearStats, RepairButton, RigArt, RigStats, RodDurability } from './gearView'
 import { BowlArt, IngredientArt, IngredientGlyph } from './icons'
 import { Chip, InfoNote, ItemRow } from './ItemRow'
 import { Sheet, Tabs } from './Sheet'
@@ -234,7 +234,11 @@ function GearTab() {
   const line = lineOf(player.equipped.line)
   const fl = floatOf(player.equipped.float)
   const hook = hookOf(player.equipped.hook)
+  const toast = useGame((s) => s.toast)
   const t = useT()
+  const repair = (rodId: string) => {
+    if (apply((p) => P.repairRod(p, rodId))) toast(t('shop.repaired', { rod: nm(rodOf(rodId)) }))
+  }
   const groups = [
     { kind: 'rods' as const, title: t('gear.rods'), items: GEAR.rods, cur: rod.id },
     { kind: 'lines' as const, title: t('gear.lines'), items: GEAR.lines, cur: line.id },
@@ -262,9 +266,15 @@ function GearTab() {
                   key={i.id}
                   art={<GearArt kind={g.kind} item={i} checked={g.cur === i.id} />}
                   title={nm(i)}
-                  meta={<GearStats kind={g.kind} item={i} />}
+                  meta={
+                    <>
+                      <GearStats kind={g.kind} item={i} />
+                      {g.kind === 'rods' && <RodDurability player={player} rodId={i.id} />}
+                    </>
+                  }
                   note={tc(i, 'note')}
                   pick={{ pressed: g.cur === i.id, onClick: () => apply((p) => P.equip(p, g.kind, i.id)) }}
+                  action={g.kind === 'rods' ? <RepairButton player={player} rodId={i.id} onRepair={() => repair(i.id)} /> : undefined}
                 />
               ))}
           </ul>

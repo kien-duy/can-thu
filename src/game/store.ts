@@ -13,8 +13,10 @@ import {
 } from '../data'
 import type { ChumMode } from '../sim/chum'
 import { roundAt, roundsOf } from '../sim/bite'
+import type { FightState } from '../sim/fight'
 import { type GameConfig, type GameEvent, type GameState, initialState, reduce, waitStatus } from '../sim/game'
 import { createRng } from '../sim/rng'
+import { fightWear } from '../sim/wear'
 import { nextVisit, type Visit } from '../sim/wildlife'
 import { seatedLocation, seatOf, seatWaterTempC } from '../sim/seat'
 import { localHour, weatherFor } from '../sim/world'
@@ -27,6 +29,7 @@ import * as P from './player'
 import { errorText, isLang, kgNum, nm, setLang, t as tr, tc } from '../i18n'
 import { deviceDefaults, parsePrefs, type Prefs, readDevice } from './prefs'
 import { noteFightStart, noteShiftStart } from './tips'
+import { type VisitorWhere, whereOf } from './visitorWhere'
 
 const params = new URLSearchParams(location.search)
 /** `?fast=1`: thu nhỏ thời gian (để test, để thử nhanh): 1 "giờ" vé = 60 giây. `?seed=n`: lượt câu tái hiện được. */
@@ -571,16 +574,29 @@ function tickWildlife(t: number) {
         ? [...s.sightings, { creatureId: creature.id, firstLocation: cfg.location.id, firstSeenAt: t, lastSeenAt: t, timesSeen: 1 }]
         : s.sightings.map((x) => (x.creatureId === creature.id ? { ...x, lastSeenAt: t, timesSeen: x.timesSeen + 1 } : x)),
     }))
+    // nói luôn chỗ nhìn ("quanh cần câu", "ở bờ xa"): con nhỏ dễ bị bỏ qua nếu không biết nhìn vào đâu
+    const where = tr(WHERE_KEY[whereOf(creature.visual)])
+    const name = nm(creature)
     if (isNew) {
-      st.toast(tr('store.firstSighting', { name: nm(creature) }), 'ok', { short: tr('toast.newSighting', { name: nm(creature) }), icon: 'creature' })
+      st.toast(tr('store.firstSighting', { name, where }), 'ok', { short: tr('toast.newSighting', { name, where }), icon: 'creature' })
       checkAchievements()
-    }
+    } else st.toast(tr('store.visit', { name, where }), 'ok', { short: tr('toast.visit', { name, where }), icon: 'creature' })
     questEvent({ type: 'sighting' })
     void st.repo.recordSighting(creature.id, cfg.location.id, t).catch(() => undefined)
   }
 }
 
 let wildlifeRetryAt = 0
+
+const WHERE_KEY = {
+  rod: 'visitor.where.rod',
+  float: 'visitor.where.float',
+  water: 'visitor.where.water',
+  swim: 'visitor.where.swim',
+  shallows: 'visitor.where.shallows',
+  far: 'visitor.where.far',
+  pad: 'visitor.where.pad',
+} as const satisfies Record<VisitorWhere, string>
 
 function hashStr(s: string): number {
   let h = 2166136261
@@ -733,7 +749,11 @@ function onTransition(prev: GameState, next: GameState) {
   if (next.phase === 'result' && prev.phase !== 'result' && next.result?.kind === 'rod_broke') {
     const broken = rodOf(next.result.rodId ?? st.player.equipped.rod)
     st.apply((p) => P.breakRod(p, broken.id))
-    st.toast(tr('store.rodBroke', { rod: nm(broken), next: nm(rodOf(useGame.getState().player.equipped.rod)) }), 'error')
+    const now = useGame.getState().player.equipped.rod
+    st.toast(P.isFreeRod(broken.id) ? tr('store.twigNew') : P.isFreeRod(now) ? tr('store.rodBrokeTwig', { rod: nm(broken) }) : tr('store.rodBroke', { rod: nm(broken), next: nm(rodOf(now)) }), 'error')
+  } else if (next.phase === 'result' && (prev.phase === 'fighting' || prev.phase === 'landable') && next.fight) {
+    // trận kéo xong (vớt được, đứt thẻo, sổng): cần mòn theo sức cá đã giật
+    wearAfterFight(next.cast?.rodId ?? st.player.equipped.rod, next.fight)
   }
   if (next.phase === 'result' && prev.phase !== 'result' && next.result?.kind === 'escaped' && next.result.reason === 'unhooked') {
     // gợi ý một lần sau lần tuột lưỡi đầu tiên, nhớ vào tiến độ để không nhắc lại
@@ -743,6 +763,18 @@ function onTransition(prev: GameState, next: GameState) {
       st.toast(tip)
     }
   }
+}
+
+function wearAfterFight(rodId: string, fight: FightState) {
+  const st = useGame.getState()
+  const rod = rodOf(rodId)
+  const r = P.wearRod(st.player, rod.id, fightWear(fight))
+  if (r.state === st.player) return
+  st.apply(() => r.state)
+  const now = useGame.getState().player
+  if (r.event === 'low') st.toast(tr('store.rodLow', { rod: nm(rod), pct: Math.round(P.rodCondition(now, rod.id) * 100) }), 'error')
+  else if (r.event === 'twig') st.toast(tr('store.twigNew'), 'error')
+  else if (r.event === 'worn') st.toast(P.isFreeRod(now.equipped.rod) ? tr('store.rodWornTwig', { rod: nm(rod) }) : tr('store.rodWorn', { rod: nm(rod), next: nm(rodOf(now.equipped.rod)) }), 'error')
 }
 
 async function saveCatch(g: GameState) {

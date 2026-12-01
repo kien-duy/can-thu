@@ -7,7 +7,7 @@
  *                                                      fighting ─đứt / gãy cần / sổng─▶ result(lost)
  */
 import { type Location, type Species, speciesOf } from '../content'
-import { judgeStrike, lastRound, planSpeciesBite, roundAt, type SpeciesBitePlan } from './bite'
+import { judgeStrike, lastRound, onBeatAt, planSpeciesBite, roundAt, type SpeciesBitePlan } from './bite'
 import { advanceFight, brokenPart, type FightState, initFight, outcomeOf, STEP_MS } from './fight'
 import { createRng } from './rng'
 import type { Setup } from './setup'
@@ -211,6 +211,7 @@ export function waitStatus(s: GameState, t: number): WaitStatus | undefined {
   // 'after' = cá vừa nhả mồi: giữa hai đợt rỉa, hoặc sau đợt cuối trước khi cá bỏ đi
   const r = roundAt(s.bite, t)
   if (t < r.strikeOpen) return 'nibbling'
-  if (t <= r.strikeClose) return 'window'
+  // cá ăn theo nhịp: phao đang nhún giữa hai lần khựng thì chưa phải lúc giật
+  if (t <= r.strikeClose) return onBeatAt(s.bite, r, t) ? 'window' : 'nibbling'
   return 'after'
 }

@@ -40,7 +40,19 @@ export interface FightState {
   hookMaxG?: number
   /** true = lưỡi đã tuột khỏi miệng cá */
   unhooked?: boolean
+  // Sổ ghi sức cần phải gánh trong trận (chỉ để tính độ mòn cần, src/sim/wear.ts; không ảnh hưởng trận kéo).
+  /** độ căng cao nhất đã gặp */
+  peakTension?: number
+  /** tổng thời gian (ms) dây căng từ STRAIN_TENSION trở lên */
+  strainMs?: number
+  /** tổng thời gian (ms) quá tải (độ căng ≥ 1), cộng dồn mọi lần */
+  overTotalMs?: number
+  /** lần quá tải liên tục dài nhất (ms); gần OVERLOAD_MS là suýt gãy */
+  maxOverloadMs?: number
 }
+
+/** Dây căng từ mức này trở lên thì cần đang oằn nặng: tính vào độ mòn cần. */
+export const STRAIN_TENSION = 0.85
 
 export type FightOutcome = 'fighting' | 'landable' | 'broke' | 'escaped'
 
@@ -126,7 +138,11 @@ function step(f: FightState, reeling: boolean): FightState {
   distanceM = Math.max(0.5, distanceM)
   const stamina = Math.max(0, f.stamina - ((dt * (0.008 + 0.055 * tension)) / f.staminaScale) * (steer > 0 ? STEER_GOOD_STAMINA : 1))
   const overloadMs = tension >= 1 ? f.overloadMs + STEP_MS : 0
-  return { ...f, rng, surgeUntil, nextSurgeAt, elapsedMs, pull, tension, distanceM, stamina, overloadMs, fishDir, dirRng }
+  const peakTension = Math.max(f.peakTension ?? 0, tension)
+  const strainMs = (f.strainMs ?? 0) + (tension >= STRAIN_TENSION ? STEP_MS : 0)
+  const overTotalMs = (f.overTotalMs ?? 0) + (tension >= 1 ? STEP_MS : 0)
+  const maxOverloadMs = Math.max(f.maxOverloadMs ?? 0, overloadMs)
+  return { ...f, rng, surgeUntil, nextSurgeAt, elapsedMs, pull, tension, distanceM, stamina, overloadMs, fishDir, dirRng, peakTension, strainMs, overTotalMs, maxOverloadMs }
 }
 
 /** Mỗi lần cá vùng chạy, cá vượt sức lưỡi bao nhiêu lần thì thêm ngần này cơ hội tuột (có trần). */

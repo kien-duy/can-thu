@@ -93,22 +93,22 @@ describe('hai kiểu xả mồi: hàm thuần', () => {
 
 /**
  * Cân bằng: mô phỏng ca 2 giờ của người chơi chăm (chumShift.ts), 60 ca mỗi cấu hình. Số "trước" đo bằng chính
- * script này trên main f0fe2be (một kiểu xả: +0,35 mỗi nắm, nửa đời 10 phút, tốn 3 lần móc, tác dụng như nhau ở mọi tầng):
+ * script này trên main d0db6f4 (một kiểu xả: +0,35 mỗi nắm, nửa đời 10 phút, tốn 3 lần móc, tác dụng như nhau ở mọi tầng):
  *
  *   cấu hình                         không xả   trước (xả)   đúng kiểu   sai kiểu   đúng/sai
- *   Hồ Đồng Xanh, mồi nằm đáy           30,7       35,7       36,7 đáy    27,4 cột    1,34
- *   Hồ Đồng Xanh, lửng 10 cm            25,7       30,5       31,3 cột    23,4 đáy    1,34
- *   Bến sông làng, nằm đáy, cám thơm    27,7       33,7       33,8 đáy    23,2 cột    1,46
- *   Hồ núi Mây, lửng 10 cm, mè trắng    13,8       19,7       21,9 cột    10,7 đáy    2,05
+ *   Hồ Đồng Xanh, mồi nằm đáy           30,6       35,8       36,8 đáy    27,3 cột    1,35
+ *   Hồ Đồng Xanh, lửng 10 cm            25,6       30,6       31,5 cột    23,2 đáy    1,36
+ *   Bến sông làng, nằm đáy, cám thơm    27,6       33,7       33,9 đáy    23,4 cột    1,45
+ *   Hồ núi Mây, lửng 10 cm, mè trắng    13,9       20,0       22,0 cột    10,9 đáy    2,02
  *
  * Lần móc tốn cho xả mồi mỗi giờ: trước ~22; ổ đáy ~18, cột lửng ~20.
  */
 describe('hai kiểu xả mồi: cân bằng một ca', () => {
   const cases: { name: string; c: Omit<ShiftConfig, 'mode'>; right: 'bottom' | 'column'; before: number }[] = [
-    { name: 'Hồ Đồng Xanh, nằm đáy', c: { locId: 'ho_dong_xanh', recipeId: 'ro_phi', rigId: 'can4_cau2', offsetCm: 0 }, right: 'bottom', before: 35.7 },
-    { name: 'Hồ Đồng Xanh, lửng', c: { locId: 'ho_dong_xanh', recipeId: 'ro_phi', rigId: 'lung_10', offsetCm: -10 }, right: 'column', before: 30.5 },
+    { name: 'Hồ Đồng Xanh, nằm đáy', c: { locId: 'ho_dong_xanh', recipeId: 'ro_phi', rigId: 'can4_cau2', offsetCm: 0 }, right: 'bottom', before: 35.8 },
+    { name: 'Hồ Đồng Xanh, lửng', c: { locId: 'ho_dong_xanh', recipeId: 'ro_phi', rigId: 'lung_10', offsetCm: -10 }, right: 'column', before: 30.6 },
     { name: 'Bến sông làng, nằm đáy', c: { locId: 'ben_song_lang', recipeId: 'cam_thom', rigId: 'can4_cau2', offsetCm: 0 }, right: 'bottom', before: 33.7 },
-    { name: 'Hồ núi Mây, lửng', c: { locId: 'ho_nui_may', recipeId: 'me_trang_toi', rigId: 'lung_10', offsetCm: -10 }, right: 'column', before: 19.7 },
+    { name: 'Hồ núi Mây, lửng', c: { locId: 'ho_nui_may', recipeId: 'me_trang_toi', rigId: 'lung_10', offsetCm: -10 }, right: 'column', before: 20.0 },
   ]
   for (const k of cases) {
     it(`${k.name}: xả đúng kiểu ≈ trước (±15 %), hơn sai kiểu ≥ 1,3 lần`, { timeout: 30_000 }, () => {

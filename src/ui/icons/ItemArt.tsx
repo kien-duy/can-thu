@@ -26,7 +26,8 @@ function Art({ children, checked, size = 44 }: { children: ReactNode; checked?: 
 
 /* ------------------------------------------------------------------ cần */
 
-function rodStyle(r: Rod): 'bamboo' | 'carbon' | 'stiff' {
+function rodStyle(r: Rod): 'twig' | 'bamboo' | 'carbon' | 'stiff' {
+  if (r.id.startsWith('canh_')) return 'twig'
   if (r.id.startsWith('can_tre')) return 'bamboo'
   if (r.id.startsWith('can_cung') || r.strength >= 1.6) return 'stiff'
   return 'carbon'
@@ -34,13 +35,29 @@ function rodStyle(r: Rod): 'bamboo' | 'carbon' | 'stiff' {
 
 function RodShape({ rod }: { rod: Rod }) {
   const style = rodStyle(rod)
-  // cần dài hơn thì ngọn vươn xa hơn (3m6 → 4m5 → 5m4)
-  const reach = Math.min(1, 0.8 + rod.castBonusM * 0.08)
+  // cần dài hơn thì ngọn vươn xa hơn (3m6 → 4m5 → 5m4); cành tre ngắn hẳn
+  const reach = style === 'twig' ? 0.6 : Math.min(1, 0.8 + rod.castBonusM * 0.08)
   const tx = 6 + 30 * reach
   const ty = 34 - 30 * reach
   const at = (k: number) => [6 + (tx - 6) * k, 34 - (34 - ty) * k] as const
   const [hx, hy] = at(0.22)
   const w = style === 'stiff' ? 3.2 : style === 'carbon' ? 1.9 : 2.5
+  if (style === 'twig') {
+    // cành tre: một que hơi cong, không có cán, vài mắt tre và một chiếc lá
+    const [mx, my] = at(0.5)
+    const [lx, ly] = at(0.68)
+    return (
+      <>
+        <path d={`M6 34 Q ${mx + 2} ${my + 2} ${tx} ${ty}`} strokeWidth={2.2} />
+        {[0.3, 0.55, 0.8].map((k) => {
+          const [x, y] = at(k)
+          return <path key={k} d={`M${x - 1.6} ${y - 1.6} L${x + 1.6} ${y + 1.6}`} strokeWidth={1.2} />
+        })}
+        <path d={`M${lx} ${ly} q 5 -1 7 -5 q -5 0 -7 5 z`} {...SOFT} fillOpacity={0.35} strokeWidth={1} />
+        <path d={`M${tx} ${ty} q 1.2 5 0 9`} strokeWidth={0.9} strokeDasharray="1.6 1.8" />
+      </>
+    )
+  }
   return (
     <>
       <path d={`M${hx} ${hy} L${tx} ${ty}`} strokeWidth={w} />

@@ -1,4 +1,4 @@
-import { roundsOf, type SpeciesBitePlan } from '../sim/bite'
+import { roundsOf, signalDir, type SpeciesBitePlan } from '../sim/bite'
 import { type FightState, isSurging } from '../sim/fight'
 import type { Phase, Result } from '../sim/game'
 import { createRng } from '../sim/rng'
@@ -397,7 +397,7 @@ export function biteShadow(plan: SpeciesBitePlan | undefined, t: number, bait: {
     if (t < holdEnd) {
       // ngậm mồi, kéo mồi theo hướng phao báo: chìm thì kéo xuống, nổi thì nâng lên
       const u = ease((t - r.strikeOpen) / 200)
-      const tug = (plan.signal.kind === 'rise' ? -4 : 4) * u * k
+      const tug = 4 * signalDir(plan.signal.kind) * u * k
       // từ chỗ đang lượn lao vào ngậm mồi trong 200 ms, không nhảy cóc
       const h = hover(r.strikeOpen)
       const p0 = 1 - peckAt(plan, r.strikeOpen)

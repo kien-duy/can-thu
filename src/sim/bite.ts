@@ -1,5 +1,5 @@
 import type { Location, Species } from '../content'
-import { between, type Rng, weighted } from './rng'
+import { between, createRng, type Rng, weighted } from './rng'
 import { chumFit, chumLevelsOf, DROP_BITE_SEC, dropBiteChance, NO_CHUM } from './chum'
 import { baitOffsetCm, dissolveMs, type Setup, signalScale, speciesWeight, waitFactor } from './setup'
 
@@ -42,11 +42,23 @@ export interface BiteRound {
   strikeClose: number
 }
 
+/**
+ * Cá ăn theo nhịp (diếc): trong cửa sổ giật phao nâng rồi khựng `count` lần, mỗi nhịp dài periodMs.
+ * Chỉ lúc khựng, pauseMs đầu mỗi nhịp kể từ strikeOpen, cá mới ngậm chắc; giật lúc phao đang nhún là hụt.
+ */
+export interface Beat {
+  periodMs: number
+  pauseMs: number
+  count: number
+}
+
 /** nibbleStart, strikeOpen, strikeClose là của đợt đầu tiên. */
 export interface BitePlan extends BiteRound {
   castAt: number
   /** mọi đợt rỉa theo thứ tự thời gian, đợt đầu trùng các mốc ở trên; không có = chỉ một đợt */
   rounds?: readonly BiteRound[]
+  /** có = cá ăn theo nhịp, cửa sổ giật chia thành các lần phao khựng */
+  beat?: Beat
 }
 
 /**
@@ -128,17 +140,42 @@ export function planSpeciesBite(
   // cột sương: cá tầng giữa đứng sẵn trong cột đớp mồi lúc mồi vừa rơi tới, không phải chờ (chỉ rút thêm số khi có cột)
   const drop = o.setup?.bait ? dropBiteChance(species, chum, offsetCm) : 0
   if (drop > 0 && rng() < drop) nibbleStart = o.settledAt + between(rng, DROP_BITE_SEC[0], DROP_BITE_SEC[1]) * 1000 * scale
-  const strikeOpen = nibbleStart + between(rng, species.bite.nibbleSec[0], species.bite.nibbleSec[1]) * 1000 * scale
-  const windowMs = species.bite.windowSec * 1000 * Math.max(scale, 1)
-  const twitches: Twitch[] = []
+  const rawOpen = nibbleStart + between(rng, species.bite.nibbleSec[0], species.bite.nibbleSec[1]) * 1000 * scale
+  // nhịp phao rỉa rút từ một dòng số ngẫu nhiên riêng: chỉnh tập tính rỉa của loài nào không xáo cân nặng, số đợt của cả ván
+  const decoyRng = createRng(Math.floor(rng() * 0x1_0000_0000))
+  const style = species.bite.decoy.style ?? 'twitch'
   const [eMin, eMax] = species.bite.decoy.everySec
+  // dung dinh: một nhịp cố định cho cả lượt (không thu theo chế độ nhanh, như cửa sổ giật), để người câu bắt được nhịp
+  const periodMs = style === 'sway' ? between(decoyRng, eMin, eMax) * 1000 : 0
+  const beats = species.bite.signal.beats
+  const beat: Beat | undefined = beats ? { periodMs, pauseMs: species.bite.windowSec * 1000 * Math.max(scale, 1), count: beats } : undefined
+  const liftMs = beat ? beat.periodMs - beat.pauseMs : 0
+  /** ăn theo nhịp: dời mốc ăn thật cho khớp nhịp dung dinh của đợt (đủ số nhịp tròn rồi một lần nâng) */
+  const onBeat = (start: number, open: number) =>
+    beat ? start + liftMs + Math.max(0, Math.ceil((open - start - liftMs) / beat.periodMs)) * beat.periodMs : open
+  const strikeOpen = onBeat(nibbleStart, rawOpen)
+  const windowMs = beat ? (beat.count - 1) * beat.periodMs + beat.pauseMs : species.bite.windowSec * 1000 * Math.max(scale, 1)
+  const twitches: Twitch[] = []
   const every = (x: number) => (x * 1000 * Math.max(scale, 0.25)) / Math.max(0.3, falseBites)
   const addTwitches = (from: number, open: number) => {
+    if (style === 'sway') {
+      // dung dinh: phao nhô lên rồi nhún xuống đều đặn, nửa nhịp mỗi chiều, tới lúc cá ngậm mồi
+      const half = periodMs / 2
+      const end = open - liftMs
+      for (let t = from, up = true; t + half <= end + 1; t += half, up = !up) {
+        twitches.push({ at: t, durMs: half, amp: (up ? -1 : 1) * species.bite.decoy.amp * amp })
+      }
+      return
+    }
     let t = from
     while (true) {
-      t += between(rng, every(eMin), every(eMax))
+      t += between(decoyRng, every(eMin), every(eMax))
       if (t > open - 700) break
-      twitches.push({ at: t, durMs: between(rng, 250, 500), amp: species.bite.decoy.amp * amp * between(rng, 0.6, 1.2) })
+      const durMs = between(decoyRng, 250, 500)
+      const a = species.bite.decoy.amp * amp * between(decoyRng, 0.6, 1.2)
+      // nhấp nhô: cá rỉa kéo mồi xuống rồi đẩy lên, phao lúc chìm lúc nhô
+      const sign = style === 'bob' && decoyRng() < 0.45 ? -1 : 1
+      twitches.push({ at: t, durMs, amp: sign * a })
     }
     if (species.bite.signal.kind === 'slow_sink') {
       // chép, trắm: "chớp đầu" ngay trước khi ăn thật. Phao tụt rồi bật về, cá mới ngậm hờ.
@@ -156,7 +193,7 @@ export function planSpeciesBite(
     if (rng() < REBITE.spookChance) break
     const prev = rounds[rounds.length - 1]!
     const start = prev.strikeClose + Math.max(REBITE.minPauseMs, between(rng, REBITE.pauseSec[0], REBITE.pauseSec[1]) * 1000 * scale)
-    const open = start + between(rng, species.bite.nibbleSec[0], species.bite.nibbleSec[1]) * 1000 * scale
+    const open = onBeat(start, start + between(rng, species.bite.nibbleSec[0], species.bite.nibbleSec[1]) * 1000 * scale)
     // cá chỉ ăn được khi trên lưỡi còn mồi
     if (open + windowMs > dissolveAt) break
     addTwitches(start, open)
@@ -174,6 +211,7 @@ export function planSpeciesBite(
     weightG,
     signal: { kind: species.bite.signal.kind, amp: species.bite.signal.amp * amp },
     twitches,
+    ...(beat ? { beat } : {}),
   }
 }
 
@@ -198,12 +236,21 @@ export function lastRound(plan: BitePlan): BiteRound {
 
 export type StrikeResult = 'hooked' | 'too_early' | 'too_late' | 'nothing'
 
-/** Chấm cú giật tại thời điểm t. Giật lúc cá vừa nhả mồi, giữa hai đợt, cũng là muộn: cá hoảng bỏ đi. */
+/** Cá ăn theo nhịp: t (đã trong cửa sổ giật của đợt r) có rơi vào lúc phao khựng không. Không có nhịp thì luôn đúng. */
+export function onBeatAt(plan: BitePlan, r: BiteRound, t: number): boolean {
+  if (!plan.beat) return true
+  return (t - r.strikeOpen) % plan.beat.periodMs <= plan.beat.pauseMs
+}
+
+/**
+ * Chấm cú giật tại thời điểm t. Giật lúc cá vừa nhả mồi, giữa hai đợt, cũng là muộn: cá hoảng bỏ đi.
+ * Cá ăn theo nhịp: giật trong cửa sổ nhưng lúc phao đang nhún (cá chưa ngậm chắc) cũng là sớm.
+ */
 export function judgeStrike(plan: BitePlan & { empty?: boolean }, t: number): StrikeResult {
   if (plan.empty || t < plan.nibbleStart) return 'nothing'
   const r = roundAt(plan, t)
   if (t < r.strikeOpen) return 'too_early'
-  if (t <= r.strikeClose) return 'hooked'
+  if (t <= r.strikeClose) return onBeatAt(plan, r, t) ? 'hooked' : 'too_early'
   return 'too_late'
 }
 
@@ -216,6 +263,11 @@ export function biteEvents(plan: BitePlan): { at: number; kind: BiteEventKind }[
     { at: r.strikeOpen, kind: 'strike_open' as const },
     { at: r.strikeClose, kind: 'strike_close' as const },
   ])
+}
+
+/** Chiều phao báo ăn thật: 1 = chìm xuống, -1 = nâng lên. */
+export function signalDir(kind: Species['bite']['signal']['kind']): 1 | -1 {
+  return kind === 'rise' || kind === 'slow_rise' ? -1 : 1
 }
 
 const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x))
@@ -236,14 +288,37 @@ export function floatOffset(plan: SpeciesBitePlan, t: number): number {
     if (x > 0 && x < 1) off += w.amp * Math.sin(Math.PI * x)
   }
   const r = roundAt(plan, t)
+  const { kind, amp } = plan.signal
+  const dir = signalDir(kind)
+  if (plan.beat) return off + dir * beatLift(plan.beat, amp, r, t)
   if (t >= r.strikeOpen) {
-    const { kind, amp } = plan.signal
     const sinceOpen = t - r.strikeOpen
     const windowMs = r.strikeClose - r.strikeOpen
-    const holdEnd = r.strikeClose + 1200
-    const fade = 1 - ease((t - holdEnd) / 1500) // cá nhả mồi, phao trả về nấc cũ
-    const shape = kind === 'slow_sink' ? ease(sinceOpen / windowMs) : ease(sinceOpen / 180)
-    off += (kind === 'rise' ? -amp : amp) * shape * fade
+    // chìm vụt rồi trả ngay lúc cá nhả; các kiểu khác giữ thêm một lúc rồi mới trả về nấc cũ
+    const fade = kind === 'dart' ? 1 - ease((t - r.strikeClose) / 300) : 1 - ease((t - (r.strikeClose + 1200)) / 1500)
+    const shape = kind === 'slow_sink' || kind === 'slow_rise' ? ease(sinceOpen / windowMs) : ease(sinceOpen / (kind === 'dart' ? 120 : 180))
+    off += dir * amp * shape * fade
   }
   return off
+}
+
+/** phao nhún xuống bao nhiêu (phần của amp) giữa hai lần khựng */
+const BEAT_DIP = 0.35
+
+/**
+ * Cá ăn theo nhịp: ngay trước strikeOpen phao nâng lên (một nhịp trừ lần khựng), khựng pauseMs, nhún xuống rồi
+ * nâng cao hơn chút, khựng tiếp... đủ count lần. Trả về độ lệch theo chiều báo (dương = theo hướng signal).
+ */
+function beatLift(b: Beat, amp: number, r: BiteRound, t: number): number {
+  const liftMs = b.periodMs - b.pauseMs
+  const level = (k: number) => amp * (0.7 + (0.3 * Math.min(k, b.count - 1)) / (b.count - 1))
+  if (t < r.strikeOpen - liftMs) return 0
+  if (t < r.strikeOpen) return level(0) * ease((t - (r.strikeOpen - liftMs)) / liftMs)
+  if (t > r.strikeClose) return level(b.count - 1) * (1 - ease((t - (r.strikeClose + 1200)) / 1500))
+  const since = t - r.strikeOpen
+  const k = Math.floor(since / b.periodMs)
+  const ph = since - k * b.periodMs
+  if (ph <= b.pauseMs) return level(k)
+  const u = (ph - b.pauseMs) / liftMs
+  return level(k) + (level(k + 1) - level(k)) * ease(u) - BEAT_DIP * amp * Math.sin(Math.PI * u)
 }
