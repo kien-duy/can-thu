@@ -344,7 +344,7 @@ export const en: Dict = {
   'bait.add': 'Add',
   'bait.less': 'Less {name}',
   'bait.more': 'More {name}',
-  'bait.best': 'Best for: {list}',
+  'bait.best': 'Water {c} °C, best for: {list}',
   'bait.mix': { one: 'Mix {n} scoop', other: 'Mix {n} scoops' },
   'gear.rods': 'Rods',
   'gear.lines': 'Lines',

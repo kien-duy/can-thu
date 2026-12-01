@@ -1,5 +1,15 @@
 {
   "usesPerBowl": 40,
+  "tempShift": {
+    "neutralC": 26,
+    "fullAtC": 6,
+    "warm": {
+      "fishy": 0.2,
+      "sweet": -0.2,
+      "sour": 0.15,
+      "loose": 0.1
+    }
+  },
   "ingredients": [
     {
       "id": "bot_nen",
@@ -106,7 +116,7 @@
     {
       "id": "bot_ra",
       "nameVi": "Bột rã",
-      "note": "Làm viên mồi rã nhanh thành đám mây. Dùng cho mè, hoặc chút ít cho mồi bông.",
+      "note": "Làm viên mồi rã nhanh thành đám mây. Dùng cho mè, hoặc chút ít cho mồi bông lúc nước ấm.",
       "axes": {
         "fishy": 0,
         "sweet": 0,
@@ -117,13 +127,13 @@
       "packXu": 13,
       "en": {
         "name": "Cloud powder",
-        "note": "Makes the bait break down fast into a cloud. Use it for bighead, or a pinch in a fluffy mix."
+        "note": "Makes the bait break down fast into a cloud. Use it for bighead, or a pinch in a fluffy mix when the water's warm."
       }
     },
     {
       "id": "bot_keo",
       "nameVi": "Bột kéo sợi",
-      "note": "Giữ mồi trên lưỡi, rã chậm. Chỉ cần ít; nhiều quá viên mồi chết, ít mùi.",
+      "note": "Giữ mồi trên lưỡi, rã chậm; hợp lúc nước mát. Chỉ cần ít; nhiều quá viên mồi chết, ít mùi.",
       "axes": {
         "fishy": 0,
         "sweet": 0,
@@ -134,7 +144,7 @@
       "packXu": 13,
       "en": {
         "name": "Stringy binder",
-        "note": "Keeps bait on the hook and slows the breakdown. Go easy: too much and the ball goes dead, with little scent."
+        "note": "Keeps bait on the hook and slows the breakdown; suits cool water. Go easy: too much and the ball goes dead, with little scent."
       }
     },
     {

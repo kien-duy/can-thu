@@ -48,6 +48,11 @@ export const SpeciesSchema = z.object({
   activeHours: z.array(z.number().int().min(0).max(23)),
   waterTempC: range,
   prefs: AxesSchema,
+  /**
+   * Khẩu vị đổi theo nhiệt độ nước mạnh tới đâu, nhân với luật chung `tempShift` trong bait.json
+   * (0 = không đổi, 1 = như luật chung). Không ghi = 1.
+   */
+  tempSensitivity: z.number().min(0).max(2).default(1),
   priceXuPerKg: z.number().int().positive(),
   fight: z.object({
     power: unit,
@@ -157,8 +162,19 @@ export const RecipeSchema = z.object({
   en: enName,
 })
 
+/**
+ * Luật chung: nước ấm hơn `neutralC` thì cá thèm mồi tanh, chua, tơi hơn; nước mát thì thèm ngọt, mịn hơn.
+ * Lệch `fullAtC` độ trở lên thì khẩu vị lệch hết cỡ `warm` (nước mát: lệch ngược dấu).
+ */
+const TempShiftSchema = z.object({
+  neutralC: z.number().min(10).max(40),
+  fullAtC: z.number().positive().max(20),
+  warm: z.object({ fishy: z.number().min(-0.5).max(0.5), sweet: z.number().min(-0.5).max(0.5), sour: z.number().min(-0.5).max(0.5), loose: z.number().min(-0.5).max(0.5) }),
+})
+
 const BaitSchema = z.object({
   usesPerBowl: z.number().int().positive(),
+  tempShift: TempShiftSchema,
   ingredients: z.array(IngredientSchema),
   recipes: z.array(RecipeSchema),
   starterStock: z.record(id, z.number().int().nonnegative()),

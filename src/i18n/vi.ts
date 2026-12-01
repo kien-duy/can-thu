@@ -342,7 +342,7 @@ export const vi = {
   'bait.add': 'Cho vào',
   'bait.less': 'Bớt {name}',
   'bait.more': 'Thêm {name}',
-  'bait.best': 'Hợp nhất với: {list}',
+  'bait.best': 'Nước {c} °C, hợp nhất với: {list}',
   'bait.mix': { other: 'Trộn {n} muỗng' },
   'gear.rods': 'Cần',
   'gear.lines': 'Dây',

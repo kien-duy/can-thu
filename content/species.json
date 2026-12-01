@@ -16,7 +16,7 @@
     "facts": [
       "Ưa nước ấm 25–32 °C; nước dưới 18 °C thì ăn rất yếu.",
       "Ăn mạnh lúc sáng sớm và chiều muộn, đặc biệt ngày nắng ấm.",
-      "Thích mồi có mùi tanh (tôm, cá) và hơi chua khi trời nóng.",
+      "Thích mồi tanh (tôm, cá); nước nóng thêm chút chua, nước mát bớt tanh, thêm ngọt.",
       "Hay đi theo đàn; đàn cá con rỉa mồi làm phao nháy liên tục."
     ],
     "depth": "Sát đáy, trời ấm thì lên tầng giữa.",
@@ -71,7 +71,7 @@
       "facts": [
         "Loves warm water, 25–32 °C; below 18 °C it barely feeds.",
         "Feeds hardest early morning and late afternoon, especially on warm, sunny days.",
-        "Goes for fishy baits (shrimp, fish), with a touch of sour when it's hot.",
+        "Goes for fishy baits (shrimp, fish); add a touch of sour in hot water, go less fishy and sweeter in cool water.",
         "Moves in shoals; little ones picking at the bait keep the float twitching."
       ],
       "depth": "On the bottom; moves up to mid-water when it's warm.",
@@ -174,7 +174,7 @@
     "summary": "Cá đáy có râu, sục bùn kiếm ăn; khôn, ăn thận trọng và kéo rất bền.",
     "facts": [
       "Dùng râu và miệng hút để lục mồi dưới đáy, thường để lại vệt bọt tăm sủi lên.",
-      "Thích mồi thơm ngọt: ngô, cám rang, mồi có mùi sữa.",
+      "Thích mồi thơm ngọt: ngô, cám rang, mùi sữa; nước ấm thì pha thêm chút tanh.",
       "Ăn mạnh khi nước mát (18–25 °C), lúc sáng sớm và đêm.",
       "Hay quệt vào dây phao trước khi ăn, làm phao lắc nghiêng mà chưa phải tín hiệu ăn."
     ],
@@ -230,7 +230,7 @@
       "summary": "A whiskered bottom feeder that roots through the mud; wary, careful with the bait, and fights for ages.",
       "facts": [
         "Uses its barbels and sucking mouth to root for food, often sending up a trail of bubbles.",
-        "Loves sweet, scented baits: corn, roasted bran, anything milky.",
+        "Loves sweet, scented baits: corn, roasted bran, anything milky; add a little fishy scent when the water's warm.",
         "Feeds best in cool water (18–25 °C), early morning and at night.",
         "Often brushes the line before feeding, tilting the float without a real bite."
       ],
@@ -253,7 +253,7 @@
     },
     "summary": "Cá nhỏ, thân dẹp ánh bạc, sống được ở hầu hết ao hồ; dân câu đài quý diếc vì ăn tinh tế, khó câu.",
     "facts": [
-      "Ăn đáy, ưa mồi thơm mịn; mồi tanh hợp hơn khi nước lạnh.",
+      "Ăn đáy, ưa mồi thơm mịn; nước càng mát càng chuộng mồi ngọt, mịn.",
       "Vẫn ăn khi nước mát (12–24 °C), là loài câu được cả mùa đông.",
       "Miệng nhỏ, nên lưỡi nhỏ và thẻo mảnh dính tốt hơn.",
       "Diếc ngậm mồi rồi ngóc đầu lên, làm phao được đỡ lên rõ."
@@ -307,7 +307,7 @@
       "name": "Crucian carp",
       "summary": "A small, flat, silvery fish found in almost every pond; float anglers prize it for its delicate, tricky bites.",
       "facts": [
-        "Feeds on the bottom and likes fine, sweet baits; fishy baits work better in cold water.",
+        "Feeds on the bottom and likes fine, sweet baits, all the more as the water cools.",
         "Keeps feeding in cool water (12–24 °C), so you can catch it all winter.",
         "Small mouth, so a small hook and a fine hook length hook up better.",
         "Takes the bait and tips its head up, lifting the float clearly."
@@ -435,6 +435,7 @@
       "sour": 0.8,
       "loose": 0.9
     },
+    "tempSensitivity": 0.5,
     "priceXuPerKg": 15,
     "fight": {
       "power": 0.55,
@@ -907,6 +908,7 @@
       "sour": 0.1,
       "loose": 0.2
     },
+    "tempSensitivity": 0.3,
     "priceXuPerKg": 80,
     "fight": {
       "power": 0.45,
@@ -989,6 +991,7 @@
       "sour": 0.0,
       "loose": 0.1
     },
+    "tempSensitivity": 0.3,
     "priceXuPerKg": 90,
     "fight": {
       "power": 0.75,
@@ -1067,6 +1070,7 @@
       "sour": 0.1,
       "loose": 0.1
     },
+    "tempSensitivity": 0.5,
     "priceXuPerKg": 45,
     "fight": {
       "power": 0.85,
@@ -1146,6 +1150,7 @@
       "sour": 0.9,
       "loose": 1.0
     },
+    "tempSensitivity": 0.5,
     "priceXuPerKg": 13,
     "fight": {
       "power": 0.5,
