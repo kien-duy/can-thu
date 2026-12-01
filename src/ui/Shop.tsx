@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ACHIEVEMENTS, BAIT, COSMETICS, GEAR, rodOf } from '../content'
 import { medal } from '../game/achievements'
 import * as C from '../game/cosmetics'
@@ -13,7 +13,11 @@ import { Sheet, Tabs } from './Sheet'
 type Tab = 'gear' | 'bait' | 'looks'
 
 export function Shop() {
-  const [tab, setTab] = useState<Tab>('gear')
+  // openShop(tab) chọn sẵn thẻ cho lần mở này; đọc xong thì xoá, lần mở sau về thẻ mặc định
+  const [tab, setTab] = useState<Tab>(() => useGame.getState().shopTab ?? 'gear')
+  useEffect(() => {
+    if (useGame.getState().shopTab) useGame.setState({ shopTab: undefined })
+  }, [])
   const player = useGame((s) => s.player)
   const apply = useGame((s) => s.apply)
   const toast = useGame((s) => s.toast)

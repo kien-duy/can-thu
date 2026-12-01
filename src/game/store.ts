@@ -24,7 +24,7 @@ import { countResult, emptyStats, parseStats, type ShiftStats } from './shiftSta
 import * as A from './achievements'
 import { cosmeticOf } from './cosmetics'
 import * as N from './neighbours'
-import { advanceQuests, dailyQuests, type Quest, type QuestEvent } from './quests'
+import { advanceQuests, bowlRecipeId, dailyQuests, type Quest, type QuestEvent } from './quests'
 import * as P from './player'
 import { errorText, isLang, kgNum, nm, setLang, t as tr, tc } from '../i18n'
 import { deviceDefaults, parsePrefs, type Prefs, readDevice } from './prefs'
@@ -107,6 +107,13 @@ interface Store {
   panel: Panel
   /** Thẻ mở sẵn khi vào bảng Tài khoản (màn chọn vé mở thẳng thẻ Đăng nhập). */
   accountTab: 'register' | 'login'
+  /**
+   * Bài mồi vừa được yêu cầu trộn (nút "Trộn bài này" ở bảng Nhiệm vụ), cho khay Chuẩn bị đọc: mở tab Mồi và
+   * làm nổi bài này. `at` đổi mỗi lần bấm để bấm lại cùng bài vẫn nhận ra. Khay đọc xong thì gọi clearRecipeRequest.
+   */
+  recipeRequest?: { recipeId: string; at: number }
+  /** thẻ mở sẵn khi vào Cửa hàng lần tới (openShop); Cửa hàng đọc lúc mở rồi xoá */
+  shopTab?: 'gear' | 'bait' | 'looks'
   account?: Account
   notifyPrompt: boolean
   toasts: Toast[]
@@ -131,6 +138,11 @@ interface Store {
   tick(t: number, paused?: boolean): void
   setView(v: ViewMode): void
   openPanel(p: Panel): void
+  /** ghi bài mồi đang yêu cầu (recipeRequest) rồi mở khay Chuẩn bị; khay chọn tab Mồi theo recipeRequest */
+  requestRecipe(recipeId: string): void
+  clearRecipeRequest(): void
+  /** mở Cửa hàng ở một thẻ (vd. 'bait' = Nguyên liệu mồi khi thiếu nguyên liệu trộn bài) */
+  openShop(tab: 'gear' | 'bait' | 'looks'): void
   toast(text: string, tone?: Toast['tone'], more?: Pick<Toast, 'short' | 'icon'>): void
   /** áp một thao tác lên tiến độ; lỗi thì báo bằng toast. Trả về true nếu thành công. */
   apply(op: (p: P.PlayerState) => P.Op | P.PlayerState): boolean
@@ -254,6 +266,20 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
   setView(v) {
     writePref('can-thu:view', v)
     set({ view: v })
+  },
+
+  requestRecipe(recipeId) {
+    set({ recipeRequest: { recipeId, at: Date.now() } })
+    get().openPanel('tray')
+  },
+
+  clearRecipeRequest() {
+    set({ recipeRequest: undefined })
+  },
+
+  openShop(tab) {
+    set({ shopTab: tab })
+    get().openPanel('shop')
   },
 
   openPanel(p) {
@@ -719,11 +745,18 @@ function checkAchievements(when: 'boot' | 'play' = 'play') {
 
 /** Đợt rỉa lúc vừa móc được cá (0 = đợt đầu), ghi lúc giật trúng, dùng cho thành tích "Kiên nhẫn". */
 let hookedRound = 0
+/**
+ * Chậu mồi lúc quăng (trước khi móc viên mồi): cá lên bờ được ghi theo mồi đã móc, kể cả khi viên vừa rồi là viên
+ * cuối và chậu đã hết. null = lưỡi không mồi; undefined = chưa quăng lần nào từ lúc mở trang (tải lại giữa chừng):
+ * khi đó lấy chậu hiện tại như trước đây.
+ */
+let castBowl: P.PlayerState['bowl'] | undefined
 
 /** Tác dụng phụ khi đổi pha: hẹn báo động, tốn mồi, ghi cá, hiện thông báo. Reducer vẫn thuần. */
 function onTransition(prev: GameState, next: GameState) {
   const st = useGame.getState()
   if (prev.phase === 'charging' && next.phase === 'sinking' && next.bite) {
+    castBowl = st.player.bowl && st.player.bowl.uses > 0 ? st.player.bowl : null
     st.apply((p) => P.useBait(p))
     // mỗi đợt cá rỉa lại báo một lần nữa: người đang làm việc lỡ đợt trước vẫn được gọi về
     st.alerts.schedule(
@@ -783,6 +816,8 @@ async function saveCatch(g: GameState) {
   const fish = g.result.fish
   const session = st.session!
   const player = st.player
+  const bowl = castBowl === undefined ? player.bowl : castBowl
+  const recipeId = bowlRecipeId(bowl)
   const record: CatchRecord = {
     id: crypto.randomUUID(),
     sessionId: session.id,
@@ -794,7 +829,7 @@ async function saveCatch(g: GameState) {
     weatherKind: session.weather.kind,
     waterTempC: session.weather.waterTempC,
     depthCm: player.depthCm[session.locationId],
-    bait: player.bowl ? { label: player.bowl.label, ...player.bowl.axes } : {},
+    bait: bowl ? { label: bowl.label, ...bowl.axes, ...(recipeId ? { recipe: recipeId } : {}) } : {},
     rig: { rig: player.equipped.rig, float: player.equipped.float, line: player.equipped.line, rod: player.equipped.rod, hook: player.equipped.hook },
     fate: 'kept',
     seatId: P.seatIdAt(player, locationOf(session.locationId)),
@@ -821,7 +856,7 @@ async function saveCatch(g: GameState) {
     handbook: optimisticHandbook(s.handbook, record),
     notifyPrompt: firstEver && !player.notifyAsked && typeof Notification !== 'undefined' && Notification.permission === 'default',
   }))
-  questEvent({ type: 'catch', speciesId: fish.speciesId, weightG: fish.weightG, locationId: session.locationId })
+  questEvent({ type: 'catch', speciesId: fish.speciesId, weightG: fish.weightG, locationId: session.locationId, recipeId })
   // cá lên bờ, trang mới, kỷ lục, lên cấp: gộp vào một thẻ "Câu được!" thay cho ba bốn dòng thông báo chồng nhau
   useGame.setState({ catchCard: { id: ++toastId, speciesId: fish.speciesId, weightG: fish.weightG, isNew, isRecord: !isNew && fish.weightG > prevRecord, levelUp: after > before ? after : undefined } })
   checkAchievements()

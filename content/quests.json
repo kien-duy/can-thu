@@ -1,5 +1,6 @@
 {
   "perDay": 3,
+  "recipePerDay": 1,
   "templates": [
     { "id": "catch_any", "kind": "catch_count", "textVi": "Câu được {n} con cá bất kỳ", "n": [3, 6], "rewardXu": [30, 60], "rewardXp": 20, "en": { "text": "Catch {n} fish of any kind" } },
     { "id": "catch_species_ro_phi", "kind": "catch_species", "species": "ro_phi_den", "textVi": "Câu được {n} con rô phi đen", "n": [2, 4], "rewardXu": [30, 50], "rewardXp": 15, "en": { "text": "Catch {n} Mozambique tilapia" } },
@@ -9,6 +10,14 @@
     { "id": "see_creature", "kind": "sighting", "textVi": "Gặp {n} sinh vật ghé qua bờ nước", "n": [1, 2], "rewardXu": [20, 40], "rewardXp": 15, "en": { "text": "Spot {n} creatures visiting the water" } },
     { "id": "sell_shift", "kind": "profit_shift", "textVi": "Kết thúc một ca hồ dịch vụ có lãi", "rewardXu": [40, 60], "rewardXp": 20, "en": { "text": "Finish a fee-pond shift in profit" } },
     { "id": "visit_river", "kind": "catch_at", "location": "ben_song_lang", "minLevel": 2, "textVi": "Câu được {n} con ở Bến sông làng", "n": [2, 3], "rewardXu": [40, 60], "rewardXp": 25, "en": { "text": "Catch {n} fish at Village River Landing" } },
-    { "id": "visit_mountain", "kind": "catch_at", "location": "ho_nui_may", "minLevel": 4, "textVi": "Câu được {n} con ở Hồ núi Mây", "n": [1, 2], "rewardXu": [60, 90], "rewardXp": 35, "en": { "text": "Catch {n} fish at Cloud Mountain Lake" } }
+    { "id": "visit_mountain", "kind": "catch_at", "location": "ho_nui_may", "minLevel": 4, "textVi": "Câu được {n} con ở Hồ núi Mây", "n": [1, 2], "rewardXu": [60, 90], "rewardXp": 35, "en": { "text": "Catch {n} fish at Cloud Mountain Lake" } },
+    { "id": "bai_ro_phi", "kind": "catch_recipe", "recipe": "ro_phi", "species": "ro_phi_den", "location": "ho_dong_xanh", "textVi": "Trộn bài {recipe} rồi câu được {n} con rô phi đen ở {location}", "n": [2, 3], "rewardXu": [50, 70], "rewardXp": 25, "en": { "text": "Mix the {recipe} recipe and catch {n} Mozambique tilapia at {location}" } },
+    { "id": "bai_chep_thom_diec", "kind": "catch_recipe", "recipe": "chep_thom", "species": "diec", "location": "ho_dong_xanh", "textVi": "Trộn bài {recipe} rồi câu được {n} con diếc ở {location}", "n": [1, 2], "rewardXu": [60, 80], "rewardXp": 30, "en": { "text": "Mix the {recipe} recipe and catch {n} crucian carp at {location}" } },
+    { "id": "bai_tram_chua_troi", "kind": "catch_recipe", "recipe": "tram_chua", "species": "troi", "location": "ho_dong_xanh", "textVi": "Trộn bài {recipe} rồi câu được {n} con trôi ở {location}", "n": [1, 2], "rewardXu": [60, 80], "rewardXp": 30, "en": { "text": "Mix the {recipe} recipe and catch {n} mud carp at {location}" } },
+    { "id": "bai_tap_chim_trang", "kind": "catch_recipe", "recipe": "tap", "species": "chim_trang", "location": "ho_dong_xanh", "textVi": "Trộn bài {recipe} rồi câu được {n} con chim trắng ở {location}", "n": [1, 1], "rewardXu": [70, 90], "rewardXp": 35, "en": { "text": "Mix the {recipe} recipe and catch {n} red-bellied pacu at {location}" } },
+    { "id": "bai_cam_thom_muong", "kind": "catch_recipe", "recipe": "cam_thom", "species": "muong", "location": "ben_song_lang", "textVi": "Trộn bài {recipe} rồi câu được {n} con mương ở {location}", "n": [2, 3], "rewardXu": [60, 80], "rewardXp": 30, "en": { "text": "Mix the {recipe} recipe and catch {n} sharpbelly at {location}" } },
+    { "id": "bai_giun_ro_dong", "kind": "catch_recipe", "recipe": "giun", "species": "ro_dong", "location": "ben_song_lang", "textVi": "Trộn bài {recipe} rồi câu được {n} con rô đồng ở {location}", "n": [1, 2], "rewardXu": [60, 85], "rewardXp": 30, "en": { "text": "Mix the {recipe} recipe and catch {n} climbing perch at {location}" } },
+    { "id": "bai_me_trang", "kind": "catch_recipe", "recipe": "me_trang_toi", "species": "me_trang", "location": "ho_nui_may", "textVi": "Trộn bài {recipe} rồi câu được {n} con mè trắng ở {location}", "n": [1, 2], "rewardXu": [80, 100], "rewardXp": 40, "en": { "text": "Mix the {recipe} recipe and catch {n} silver carp at {location}" } },
+    { "id": "bai_oc_tram_den", "kind": "catch_recipe", "recipe": "oc", "species": "tram_den", "location": "ho_nui_may", "textVi": "Trộn bài {recipe} rồi câu được {n} con trắm đen ở {location}", "n": [1, 1], "rewardXu": [100, 130], "rewardXp": 45, "en": { "text": "Mix the {recipe} recipe and catch {n} black carp at {location}" } }
   ]
 }

@@ -235,18 +235,24 @@ export const CreatureSchema = z.object({
 
 const QuestTemplateSchema = z.object({
   id,
-  kind: z.enum(['catch_count', 'catch_species', 'catch_weight', 'sighting', 'profit_shift', 'catch_at']),
+  /** catch_recipe = "bài mồi": câu được loài `species` ở `location` bằng chậu trộn đúng bài `recipe` (xem src/game/quests.ts) */
+  kind: z.enum(['catch_count', 'catch_species', 'catch_weight', 'sighting', 'profit_shift', 'catch_at', 'catch_recipe']),
   textVi: z.string().min(1),
   n: range.or(z.tuple([z.number(), z.number()])).optional(),
   kg: z.tuple([z.number(), z.number()]).optional(),
   species: id.optional(),
   location: id.optional(),
+  recipe: id.optional(),
   minLevel: z.number().int().positive().optional(),
   rewardXu: z.tuple([z.number().int(), z.number().int()]),
   rewardXp: z.number().int().nonnegative(),
   en: en({ text }),
 })
-const QuestsSchema = z.object({ perDay: z.number().int().positive(), templates: z.array(QuestTemplateSchema).min(1) })
+const QuestsSchema = z.object({
+  perDay: z.number().int().positive(),
+  /** số nhiệm vụ bài mồi (catch_recipe) thêm vào bộ ngày, ngoài perDay nhiệm vụ thường */
+  recipePerDay: z.number().int().nonnegative().default(0),
+  templates: z.array(QuestTemplateSchema).min(1) })
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 
@@ -341,6 +347,12 @@ for (const c of CREATURES) for (const l of c.locations) if (!locationIds.has(l))
 for (const q of QUESTS.templates) {
   if (q.species && !speciesById.has(q.species)) throw new Error(`content: nhiệm vụ ${q.id} trỏ tới loài không có`)
   if (q.location && !locationIds.has(q.location)) throw new Error(`content: nhiệm vụ ${q.id} trỏ tới địa điểm không có`)
+  if (q.kind === 'catch_recipe') {
+    const r = BAIT.recipes.find((x) => x.id === q.recipe)
+    if (!r || !q.species || !q.location) throw new Error(`content: nhiệm vụ bài mồi ${q.id} cần recipe, species, location có thật`)
+    if (!r.for.includes(q.species)) throw new Error(`content: nhiệm vụ ${q.id}: bài ${r.id} không dành cho ${q.species}`)
+    if (!LOCATIONS.find((l) => l.id === q.location)!.species.some((s) => s.id === q.species)) throw new Error(`content: nhiệm vụ ${q.id}: ${q.species} không có ở ${q.location}`)
+  }
 }
 {
   const cosmeticIds = new Set<string>()

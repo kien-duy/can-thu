@@ -3360,3 +3360,75 @@ button:focus-visible {
   transform: none;
   max-width: min(280px, calc(100vw - 32px));
 }
+
+/* Nhiệm vụ bài mồi: hình cá, hồ, nguyên liệu kèm số muỗng, nút trộn hoặc sang cửa hàng */
+.quest__tag {
+  display: flex;
+  width: fit-content;
+  margin-bottom: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.quest__recipe {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+}
+.quest__target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.quest__target .ico-row__note {
+  flex-basis: 100%;
+  margin: 0;
+}
+.quest__fish {
+  width: 84px;
+  height: auto;
+  flex: none;
+}
+.quest__ratio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.quest__part {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.quest__part-text {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  white-space: nowrap;
+}
+.quest__sep {
+  margin: 0 2px 0 4px;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+.quest__bowl {
+  width: fit-content;
+  gap: 4px;
+}
+.quest__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 8px;
+}
+@media (pointer: coarse), (max-width: 640px) {
+  .quest__actions button {
+    min-height: 44px;
+  }
+}
+@media (max-width: 640px) {
+  .quest__fish {
+    width: 64px;
+  }
+}

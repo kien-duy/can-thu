@@ -113,8 +113,10 @@ describe('nhiệm vụ ngày', () => {
     expect(dailyQuests('2026-11-26', 1).map((q) => q.templateId)).not.toEqual(dailyQuests('2026-11-27', 1).map((q) => q.templateId))
     for (let d = 1; d <= 28; d++) {
       const qs = dailyQuests(`2026-11-${String(d).padStart(2, '0')}`, 1)
-      expect(qs).toHaveLength(3)
-      expect(qs.some((q) => q.location)).toBe(false)
+      // ba nhiệm vụ thường (không cái nào ở hồ chưa mở) và một nhiệm vụ bài mồi ở hồ đầu tiên
+      expect(qs).toHaveLength(4)
+      expect(qs.slice(0, 3).some((q) => q.location)).toBe(false)
+      expect(qs[3]).toMatchObject({ kind: 'catch_recipe', location: 'ho_dong_xanh' })
     }
   })
   it('câu cá cộng tiến độ, đủ thì nhận thưởng một lần; sang ngày mới thì làm lại', () => {
