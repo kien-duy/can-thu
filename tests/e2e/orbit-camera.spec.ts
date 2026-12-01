@@ -65,7 +65,7 @@ async function openAnglerView(page: Page) {
  * giờ thật: cửa sổ giật chưa tới 1 s, và không ai kéo thì cá chạy xa rồi sổng sau vài giây. Máy tải nặng vẽ 3D bằng
  * phần mềm có khi chặn trang lâu hơn thế, nên test hỏng ngẫu nhiên (lỡ hết cửa sổ giật, hoặc cá sổng trước khi kịp
  * thử rê). Móc vào store (?fast=1) ngay khi trạng thái đổi, trước mọi khung hình sau đó: lượt câu vừa lên kế hoạch thì
- * nới cửa sổ giật đợt đầu ra 60 s (bỏ các đợt sau), đang kéo thì giữ cá trong 10 m.
+ * nới cửa sổ giật đợt đầu ra 60 s (bỏ các đợt sau và nhịp ăn), đang kéo thì giữ cá trong 10 m.
  */
 async function holdFish(page: Page) {
   await page.evaluate(() => {
@@ -78,7 +78,8 @@ async function holdFish(page: Page) {
       if (b && !b.empty && b.strikeClose - b.strikeOpen < 60_000) {
         const first = { ...(b.rounds?.[0] ?? b) }
         first.strikeClose = first.strikeOpen + 60_000
-        store.setState({ game: { ...game, bite: { ...b, strikeClose: first.strikeClose, rounds: [first] } } })
+        // bỏ cả nhịp ăn (diếc): cửa sổ 60 s giật lúc nào cũng dính
+        store.setState({ game: { ...game, bite: { ...b, strikeClose: first.strikeClose, rounds: [first], beat: undefined } } })
       } else if (game.phase === 'fighting' && game.fight && game.fight.distanceM > 10) {
         store.setState({ game: { ...game, fight: { ...game.fight, distanceM: 10 } } })
       }

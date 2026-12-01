@@ -84,14 +84,14 @@ export async function fightUntilLandable(page: Page) {
  * Đợi phao báo ăn thật rồi giật (như người đang nhìn phao). Đọc mốc thời gian của lượt câu qua móc test
  * (chỉ có ở ?fast=1) thay vì đợi trang vẽ ra "window": máy CI vẽ 3D bằng phần mềm có khi chỉ vài khung hình
  * mỗi giây, cửa sổ giật 0,8 s có thể trôi qua giữa hai lần vẽ. Cá rỉa nhiều đợt: lỡ cửa sổ đợt này
- * (máy test chậm) thì giật ở cửa sổ của đợt sau.
+ * (máy test chậm) thì giật ở cửa sổ của đợt sau. Cá ăn theo nhịp (diếc) thì giật đúng lúc phao khựng.
  */
 export async function strikeOnWindow(page: Page, timeoutMs = 30_000, by: 'key' | 'touch' = 'key') {
   const r = await page.evaluate(
     ([timeout, by]) =>
       new Promise<string>((resolve) => {
         type Win = { strikeOpen: number; strikeClose: number }
-        type Bite = Win & { empty?: boolean; rounds?: Win[] }
+        type Bite = Win & { empty?: boolean; rounds?: Win[]; beat?: { periodMs: number; pauseMs: number } }
         type St = { game: { phase: string; bite?: Bite } }
         const store = (globalThis as unknown as { __canThu?: { getState(): St } }).__canThu
         if (!store) return resolve('không có móc test: mở trang với ?fast=1')
@@ -100,7 +100,9 @@ export async function strikeOnWindow(page: Page, timeoutMs = 30_000, by: 'key' |
           const { game } = store.getState()
           const b = game.bite
           const now = Date.now()
-          const inWindow = (b?.rounds ?? (b ? [b] : [])).some((w) => now >= w.strikeOpen + 60 && now <= w.strikeClose - 60)
+          // cá ăn theo nhịp (diếc): chỉ giật lúc phao khựng, đầu mỗi nhịp kể từ strikeOpen
+          const onBeat = (w: Win) => !b?.beat || (now - w.strikeOpen) % b.beat.periodMs <= b.beat.pauseMs - 60
+          const inWindow = (b?.rounds ?? (b ? [b] : [])).some((w) => now >= w.strikeOpen + 60 && now <= w.strikeClose - 60 && onBeat(w))
           if (b && !b.empty && (game.phase === 'waiting' || game.phase === 'sinking') && inWindow) {
             if (by === 'touch') {
               // chạm vào nút chính như ngón tay (sự kiện con trỏ kiểu touch)
