@@ -18,7 +18,7 @@ import { anglerPreset, approach, clampOrbit, dragOrbit, fovFor, type Orbit, orbi
 import { prefersReducedMotion, useCamView } from '../game/cameraView'
 import { cosmeticOf, DEFAULT_LOOK, lookOf } from '../game/cosmetics'
 import { npcCatchesBetween, npcPlaces } from '../game/neighbours'
-import { snackNow } from '../game/player'
+import { chumLevel, snackNow } from '../game/player'
 import { floatPose } from '../game/pose'
 import { type Quality, SNACK_MS, useGame, worldClock } from '../game/store'
 import { isSurging } from '../sim/fight'
@@ -26,6 +26,7 @@ import { type GameState, waitStatus } from '../sim/game'
 import { createRng } from '../sim/rng'
 import { seatOf } from '../sim/seat'
 import { localHour } from '../sim/world'
+import type { WeatherKind } from '../data/types'
 import { riverReaches, skyPalette, type SkyPalette } from './scene3d/backdrop'
 import { SkyAndBackdrop } from './scene3d/backdrop3d'
 import { reachGeometry } from './scene3d/backdropMesh'
@@ -41,6 +42,7 @@ import { type PropPlacement, SNACK_MODEL, stallLayout, stallSideOf } from './sce
 import { Stall3D } from './scene3d/stall3d'
 import { FAR_BANK_Y, type Land, LAND_BOTTOM, landOf, NEAR_BANK_Y, type SeatKind, type Surface, WATER_Y } from './scene3d/terrain'
 import { visitorPose } from './scene3d/visitors'
+import { addRing, CHUM_BALLS, CHUM_FLIGHT_S, type ChumBall, chumBallAt, chumBalls, chumBubbleEvery, chumCloud, fightRing, RING_SLOTS, type RingSource, ringUniforms, SHORE_BOX, SHORE_MAX, shoreField, WATER_TIERS, windOf } from './scene3d/water'
 
 /**
  * ?debug=scene: vẽ viền đất, vòng chân mỗi vật (xanh: đúng chỗ, đỏ: sai theo scene3d/audit.ts) và hành lang dây,
@@ -66,74 +68,274 @@ function sunPosition(hour: number): [number, number, number] {
 
 // ---------------------------------------------------------------- nước
 
+/**
+ * Vòng gợn đang loang trên mặt nước (scene3d/water.ts): phao và cá thả vòng vào đây, Water đọc mỗi khung hình.
+ * Thời gian theo đồng hồ khung hình của R3F (clock.elapsedTime), cùng đồng hồ mọi useFrame dùng.
+ */
+const WATER_RINGS = { list: [] as RingSource[], slots: RING_SLOTS }
+function dropRing(x: number, z: number, at: number, strength: number) {
+  WATER_RINGS.list = addRing(WATER_RINGS.list, WATER_RINGS.slots, { x, z, at, strength })
+}
+
+const SHORE_W = 256
+const SHORE_H = 112
+const shoreCache = new Map<string, THREE.DataTexture>()
+/** Bảng khoảng cách tới bờ thành texture (tính một lần cho mỗi địa điểm, chỗ ngồi; giữ lại cho lần vào sau). */
+function shoreTexture(theme: Theme, seat: SeatKind) {
+  const key = `${theme}/${seat}`
+  let t = shoreCache.get(key)
+  if (!t) {
+    t = new THREE.DataTexture(shoreField(theme, seat, SHORE_W, SHORE_H), SHORE_W, SHORE_H, THREE.RedFormat, THREE.UnsignedByteType)
+    t.magFilter = t.minFilter = THREE.LinearFilter
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping
+    t.needsUpdate = true
+    shoreCache.set(key, t)
+  }
+  return t
+}
+
 const waterVert = /* glsl */ `
   uniform float uTime;
   uniform float uFlow;
   varying vec3 vWorld;
-  varying vec3 vNormal;
+  varying vec2 vGrad;
   void main() {
     vec3 p = position;
     float a = p.x * 0.35 + uTime * 0.9 + p.y * 0.2;
     float b = p.y * 0.6 - uTime * (1.3 + uFlow);
     p.z += sin(a) * 0.05 + sin(b) * 0.03;
-    vNormal = normalize(normalMatrix * vec3(-cos(a) * 0.0175, -cos(b) * 0.018, 1.0));
+    // độ dốc sóng lớn theo x, z của thế giới (mặt phẳng xoay -90° quanh x: z thế giới = -y của hình)
+    vGrad = vec2(cos(a) * 0.0175, -(cos(a) * 0.01 + cos(b) * 0.018));
     vec4 world = modelMatrix * vec4(p, 1.0);
     vWorld = world.xyz;
     gl_Position = projectionMatrix * viewMatrix * world;
   }
 `
+/**
+ * Mặt nước: màu nước theo độ sâu, phản chiếu trời theo pháp tuyến đã gợn (Fresnel), ánh mặt trời (đêm: ánh trăng)
+ * lấp lánh trên gợn. Gợn nhỏ là WAVES lớp sóng hướng theo gió, tắt dần ở xa (khỏi nhiễu răng cưa), mạnh yếu theo
+ * vệt gió trôi chậm; vòng gợn quanh phao từ uRings; viền bọt sát bờ và bóng hàng cây bờ xa từ bảng uShore.
+ * Chỉ dùng GLSL ES 1.0 (vòng lặp số lần cố định, không đạo hàm màn hình).
+ */
 const waterFrag = /* glsl */ `
+  uniform float uTime;
   uniform vec3 uDeep;
   uniform vec3 uShallow;
   uniform vec3 uSky;
+  uniform vec3 uZenith;
   uniform vec3 uSunDir;
+  uniform vec3 uSunCol;
+  uniform vec3 uMoonDir;
   uniform float uNight;
+  uniform float uGlint;
+  uniform vec2 uWindDir;
+  uniform float uWind;
+  uniform float uCalm;
+  uniform float uDrift;
+  uniform float uFlowX;
+  uniform vec4 uRings[RINGS];
+  uniform sampler2D uShore;
+  uniform vec4 uShoreBox;
+  uniform vec4 uChum;
   varying vec3 vWorld;
-  varying vec3 vNormal;
+  varying vec2 vGrad;
+
+  float hash(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+  }
+  float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+  }
+
   void main() {
-    vec3 viewDir = normalize(cameraPosition - vWorld);
-    vec3 n = normalize(vNormal);
-    float fres = pow(1.0 - max(dot(viewDir, vec3(0.0, 1.0, 0.0)), 0.0), 3.0);
-    float depthMix = smoothstep(-2.0, -40.0, vWorld.z);
-    vec3 col = mix(mix(uShallow, uDeep, depthMix), uSky, fres * 0.65);
-    vec3 h = normalize(uSunDir + viewDir);
-    col += vec3(1.0, 0.95, 0.8) * pow(max(dot(n, h), 0.0), 120.0) * 0.8 * (1.0 - uNight);
+    vec2 p = vWorld.xz;
+    vec3 toCam = cameraPosition - vWorld;
+    float dist = length(toCam);
+    vec3 v = toCam / dist;
+    vec2 flow = vec2(uFlowX * uTime, 0.0);
+
+    // bờ: khoảng cách tới mép nước (ngoài bảng thì coi như giữa hồ)
+    vec2 suv = (p - uShoreBox.xy) * uShoreBox.zw;
+    float ds = ${SHORE_MAX.toFixed(1)};
+    if (suv.x > 0.0 && suv.x < 1.0 && suv.y > 0.0 && suv.y < 1.0) ds = texture2D(uShore, suv).r * ${SHORE_MAX.toFixed(1)};
+
+    // vệt gió: chỗ lặng phẳng lì, chỗ gió gợn lăn tăn; trôi chậm theo gió (sông: theo cả dòng); sát bờ kín gió hơn
+    vec2 wp = p - uWindDir * (uDrift * uTime) - flow;
+#ifdef WARP
+    float w = noise(wp * 0.05) * 0.65 + noise(wp * 0.13 + 7.3) * 0.35;
+#else
+    float w = noise(wp * 0.06); // mức thấp: một lớp nhiễu cho vệt gió
+#endif
+    float gust = smoothstep(uCalm - 0.1, uCalm + 0.2, w);
+    float strength = uWind * mix(0.12, 1.0, gust) * mix(0.45, 1.0, smoothstep(0.0, 3.0, ds));
+
+    // gợn nhỏ: WAVES lớp sóng hướng quanh hướng gió, mỗi lớp ngắn hơn, thấp hơn; lớp nào quá nhỏ so với điểm ảnh
+    // ở khoảng cách này thì tắt (độ dốc mất đi được dồn vào "lost" để vệt nắng loè rộng ra thay cho gợn)
+    vec2 q = p - flow;
+    float warp = 0.0;
+#ifdef WARP
+    warp = noise(q * 0.4 + vec2(uTime * 0.07, 0.0)) * 5.0;
+#endif
+    vec2 g = vec2(0.0);
+    float lost = 0.0;
+    float k = 2.6;
+    float s = 0.17;
+    for (int i = 0; i < WAVES; i++) {
+      float fi = float(i);
+      float off = sin(fi * 2.4 + 0.7) * 1.1;
+      vec2 dir = vec2(uWindDir.x * cos(off) - uWindDir.y * sin(off), uWindDir.x * sin(off) + uWindDir.y * cos(off));
+      float fade = clamp(2.0 - k * dist * dist / 1100.0, 0.0, 1.0);
+      float ph = dot(dir, q) * k - uTime * sqrt(9.81 * k) * 0.6 + warp * (0.5 + fi * 0.3) + fi * 1.7;
+      g += dir * (cos(ph) * s * strength * fade);
+      lost += s * strength * (1.0 - fade);
+      k *= 1.7;
+      s *= 0.8;
+    }
+
+    // vòng gợn quanh phao: vài ngấn sóng quanh bán kính r.z, độ dốc r.w
+    float ringLight = 0.0;
+    for (int i = 0; i < RINGS; i++) {
+      vec4 r = uRings[i];
+      if (r.w > 0.0) {
+        vec2 dv = p - r.xy;
+        float d = length(dv) + 0.0001;
+        float x = d - r.z;
+        float env = exp(-x * x * 14.0);
+        float c = cos(x * 22.0);
+        g += dv / d * (r.w * env * c);
+        ringLight += r.w * env * max(c, 0.0);
+      }
+    }
+
+    vec3 n = normalize(vec3(-(vGrad.x + g.x), 1.0, -(vGrad.y + g.y)));
+    float ndv = clamp(dot(n, v), 0.0, 1.0);
+    float fres = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
+    vec3 rd = reflect(-v, n);
+
+    // bóng cây bờ xa (và doi đất): vệt nước sẫm sát bờ, rõ nhất ở bờ xa có hàng cây
+    float shade = (1.0 - smoothstep(0.4, 4.5, ds)) * mix(0.3, 1.0, smoothstep(-14.0, -24.0, p.y));
+    float depthMix = smoothstep(-2.0, -40.0, p.y);
+    vec3 body = mix(uShallow, uDeep, depthMix) * (1.0 - shade * 0.3);
+    // ổ mồi vừa xả: nước quanh đó đục màu cám, mép loang không đều
+    float murk = 0.0;
+    if (uChum.w > 0.0) {
+      murk = uChum.w * (1.0 - smoothstep(uChum.z * 0.3, uChum.z, length((p - uChum.xy) * vec2(1.0, 1.4))));
+#ifdef WARP
+      murk *= 0.65 + 0.35 * noise(p * 1.7 + vec2(uTime * 0.04, 0.0));
+#endif
+      body = mix(body, vec3(0.2, 0.17, 0.08), murk * 0.6);
+    }
+    // sườn gợn quay về phía người nhìn sáng hơn, sườn khuất tối hơn: gần bờ (nhìn chúc xuống, ít phản chiếu) vẫn thấy gợn
+    body *= 1.0 + clamp(dot(-g, normalize(v.xz + vec2(0.0001))) * 2.0, -0.18, 0.18);
+    vec3 sky = mix(uSky, uZenith, smoothstep(0.03, 0.6, rd.y));
+    sky = mix(sky, body * 0.75, shade * 0.55);
+    vec3 col = mix(body, sky, min(fres * 1.1, 0.88));
+    // nước đục cũng làm mờ ánh phản chiếu (nhìn xa vẫn thấy vệt ổ)
+    col = mix(col, vec3(0.24, 0.21, 0.11) * mix(1.0, 0.5, uNight), murk * 0.3);
+
+    // nắng (đêm: trăng) lấp lánh: mặt gợn như vô số mảnh gương nhỏ, mỗi ô chừng 9 cm một mảnh nghiêng ngẫu nhiên;
+    // mảnh nào đúng góc thì loé một chấm nhỏ, mờ vào rồi tắt dần (không nháy), nên dọc đường phản chiếu mặt trời
+    // là một dải chấm sáng chứ không phải một đốm tròn. Ở xa ô nhỏ hơn điểm ảnh: thay bằng quầng loè theo độ nhám.
+    // Sát chân người câu thì tắt (đốm to ngay sau nút bấm trông như lỗi vẽ); cường độ có trần, không trắng loá.
+    float rough = clamp(lost * 4.0, 0.0, 1.0);
+    vec2 gc = q * 11.0;
+    vec2 gi = floor(gc);
+    vec2 gf = fract(gc) - 0.5;
+    float gph = uTime * 1.3 + hash(gi + 5.7);
+    float seed = floor(gph);
+    vec2 jit = vec2(hash(gi + seed * 0.37), hash(gi.yx + 3.1 + seed * 0.37)) - 0.5;
+    vec3 nf = normalize(n + vec3(jit.x, 0.0, jit.y) * 0.3);
+    float glitMask = exp(-dot(gf, gf) * 36.0) * sin(3.14159 * fract(gph)) * (1.0 - smoothstep(9.0, 18.0, dist));
+    float near = smoothstep(1.5, 4.5, dist);
+    vec3 h = normalize(uSunDir + v);
+    float sun = pow(max(dot(nf, h), 0.0), 700.0) * glitMask * 2.5
+      + pow(max(dot(n, h), 0.0), mix(700.0, 140.0, rough)) * rough * 1.2
+      + pow(max(dot(n, h), 0.0), 60.0) * 0.04;
+    col += uSunCol * min(sun * near, 0.9) * uGlint * (1.0 - uNight);
+    vec3 hm = normalize(uMoonDir + v);
+    float moon = pow(max(dot(nf, hm), 0.0), 600.0) * glitMask * 1.6
+      + pow(max(dot(n, hm), 0.0), mix(600.0, 120.0, rough)) * rough * 1.0
+      + pow(max(dot(n, hm), 0.0), 40.0) * 0.03;
+    col += vec3(0.75, 0.82, 1.0) * min(moon * near, 0.6) * uNight;
+
+    col += vec3(ringLight * 0.16);
+
+    // viền bọt sáng sát bờ (lăn tăn theo thời gian)
+    float foam = 1.0 - smoothstep(0.05, 0.55, ds);
+#ifdef WARP
+    foam *= 0.55 + 0.45 * noise(p * 2.7 + vec2(uTime * 0.25, -uTime * 0.18));
+#endif
+    col = mix(col, mix(vec3(0.85, 0.9, 0.88), vec3(0.3, 0.37, 0.4), uNight), foam * 0.45);
+
     col *= mix(1.0, 0.7, uNight); // đêm: tối đi nhưng còn phân biệt được nước với bờ, phao, cần
     gl_FragColor = vec4(col, 1.0);
   }
 `
 
-function Water({ theme, hour, quality, palette }: { theme: Theme; hour: number; quality: Quality; palette: SkyPalette }) {
+const MOON_LIGHT_DIR = new THREE.Vector3(-40, 60, -80).normalize()
+
+function Water({ theme, hour, quality, palette, weather, seat }: { theme: Theme; hour: number; quality: Quality; palette: SkyPalette; weather: WeatherKind; seat: SeatKind }) {
   const t = THEME[theme]
-  const uniforms = useMemo(
-    () => ({
+  const tier = WATER_TIERS[quality]
+  const night = isNight(hour)
+  const shore = useMemo(() => shoreTexture(theme, seat), [theme, seat])
+  const uniforms = useMemo(() => {
+    const wind = windOf(theme, weather)
+    return {
       uTime: { value: 0 },
       uFlow: { value: theme === 'river' ? 1 : 0 },
       uDeep: { value: new THREE.Color(t.deep) },
       uShallow: { value: new THREE.Color(t.shallow) },
-      // mặt nước phản chiếu chân trời (cùng màu sương, scene3d/backdrop.ts)
-      uSky: { value: new THREE.Color(isNight(hour) ? '#26404c' : palette.horizon) },
+      // mặt nước phản chiếu chân trời (cùng màu sương, scene3d/backdrop.ts) và đỉnh trời khi gợn nghiêng lên
+      uSky: { value: new THREE.Color(night ? '#7090a2' : palette.horizon) },
+      uZenith: { value: new THREE.Color(night ? '#2a4058' : palette.zenith) },
       uSunDir: { value: new THREE.Vector3(...sunPosition(hour)).normalize() },
-      uNight: { value: isNight(hour) ? 1 : 0 },
-    }),
-    [t, theme, hour, palette],
-  )
+      uSunCol: { value: new THREE.Color(palette.sunColour) },
+      uMoonDir: { value: MOON_LIGHT_DIR },
+      uNight: { value: night ? 1 : 0 },
+      // trời âm u: không thấy mặt trời, chỉ còn chút ánh; giảm chuyển động: bớt lấp lánh
+      uGlint: { value: (weather === 'sunny' ? 1 : 0.18) * (prefersReducedMotion() ? 0.5 : 1) },
+      uWindDir: { value: new THREE.Vector2(...wind.dir) },
+      uWind: { value: wind.strength },
+      uCalm: { value: wind.calm },
+      uDrift: { value: wind.drift },
+      uFlowX: { value: wind.flow },
+      uRings: { value: Array.from({ length: tier.rings }, () => new THREE.Vector4()) },
+      uShore: { value: shore },
+      uChum: { value: CHUM_PATCH },
+      uShoreBox: { value: new THREE.Vector4(SHORE_BOX.x0, SHORE_BOX.z0, 1 / (SHORE_BOX.x1 - SHORE_BOX.x0), 1 / (SHORE_BOX.z1 - SHORE_BOX.z0)) },
+    }
+  }, [t, theme, hour, night, palette, weather, tier, shore])
+  const defines = useMemo(() => ({ WAVES: tier.waves, RINGS: tier.rings, ...(tier.warp ? { WARP: 1 } : {}) }), [tier])
+  const ringBuf = useMemo(() => new Float32Array(tier.rings * 4), [tier])
+  useEffect(() => {
+    WATER_RINGS.slots = tier.rings
+  }, [tier])
   // bến sông: sông chảy tiếp ra ngoài khu chơi, uốn đi hai phía (cùng shader, ít đỉnh)
   const reach = useMemo(() => reachGeometry(riverReaches(theme)), [theme])
   useEffect(() => () => reach?.dispose(), [reach])
+  const slow = useMemo(() => (prefersReducedMotion() ? 0.35 : 1), [])
   useFrame(({ clock }) => {
-    uniforms.uTime.value = clock.elapsedTime
+    // giảm chuyển động: nước vẫn gợn nhưng chậm hẳn
+    uniforms.uTime.value = clock.elapsedTime * slow
+    ringUniforms(WATER_RINGS.list, clock.elapsedTime, ringBuf)
+    uniforms.uRings.value.forEach((r, i) => r.fromArray(ringBuf, i * 4))
   })
-  const segs = quality === 'low' ? 24 : quality === 'medium' ? 64 : 128
+  const mat = <shaderMaterial key={quality} vertexShader={waterVert} fragmentShader={waterFrag} uniforms={uniforms} defines={defines} />
   return (
     <>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -25]}>
-        <planeGeometry args={[160, 70, segs, segs / 2]} />
-        <shaderMaterial vertexShader={waterVert} fragmentShader={waterFrag} uniforms={uniforms} />
+        <planeGeometry args={[160, 70, tier.segs, tier.segs / 2]} />
+        {mat}
       </mesh>
       {reach && (
         <mesh rotation={[-Math.PI / 2, 0, 0]} geometry={reach}>
-          <shaderMaterial vertexShader={waterVert} fragmentShader={waterFrag} uniforms={uniforms} />
+          <shaderMaterial key={quality} vertexShader={waterVert} fragmentShader={waterFrag} uniforms={uniforms} defines={defines} />
         </mesh>
       )}
     </>
@@ -347,10 +549,14 @@ function Float({ night }: { night: boolean }) {
     if (last.current.airborne && !airborne && pose.visible) {
       last.current.splashAt = el
       last.current.ringAt = el
+      dropRing(FLOAT_X, -d, el, 1) // vòng gợn trên mặt nước (shader nước)
     }
     last.current.airborne = airborne
-    // phao động mạnh thì nổi một vòng gợn nước
-    if (pose.visible && !airborne && Math.abs(pose.sink - last.current.off) > 0.08 && el - last.current.ringAt > 0.6) last.current.ringAt = el
+    // phao động mạnh (cá rỉa, cá cắn) thì nổi một vòng gợn nước
+    if (pose.visible && !airborne && Math.abs(pose.sink - last.current.off) > 0.08 && el - last.current.ringAt > 0.6) {
+      last.current.ringAt = el
+      dropRing(FLOAT_X, -d, el, 0.55)
+    }
     last.current.off = pose.sink
     const r = ring.current
     if (r) {
@@ -498,6 +704,7 @@ function RodAndLine({ rootRef, night }: { rootRef: RefObject<THREE.Group | null>
   const lastFish = useRef(new THREE.Vector3(0.2, 0, -7))
   const tmp = useMemo(() => ({ start: new THREE.Vector3(), p: new THREE.Vector3() }), [])
   const lineColour = useRef('')
+  const lastFightRing = useRef(-10)
   useFrame(({ clock }, delta) => {
     const { game, now, player } = useGame.getState()
     const colour = lookOf(player).line3d
@@ -621,6 +828,12 @@ function RodAndLine({ rootRef, night }: { rootRef: RefObject<THREE.Group | null>
       w.visible = fighting
       if (fighting) {
         w.position.set(end.x, 0.09, end.z)
+        // cá quẫy: thả vòng gợn lên mặt nước theo nhịp (vùng chạy thì dồn dập hơn)
+        const fr = fightRing(HOOKED.surging && !HOOKED.calm)
+        if (clock.elapsedTime - lastFightRing.current > fr.every) {
+          lastFightRing.current = clock.elapsedTime
+          dropRing(end.x, end.z, clock.elapsedTime, fr.strength)
+        }
         const t = (clock.elapsedTime * 1.4) % 1
         if (wakeRing.current) {
           wakeRing.current.scale.setScalar(0.4 + t * 1.4)
@@ -1298,6 +1511,161 @@ function CameraRig() {
 
 // ---------------------------------------------------------------- cảnh
 
+// ---------------------------------------------------------------- xả mồi mở ổ
+
+/** Vệt nước đục quanh ổ (Chum3D ghi mỗi khung hình, shader nước đọc): x, z, bán kính, độ đục. */
+const CHUM_PATCH = new THREE.Vector4(0, 0, 0, 0)
+/** Tay người câu ném mồi từ đây (bên trái cần, đã vung ra trước người, để viên mồi không bay sát ống kính). */
+const CHUM_HAND: [number, number, number] = [-0.4, 0.75, 0.9]
+/** Số bọt sủi cùng lúc tối đa theo mức đồ hoạ. */
+const CHUM_BUBBLES: Record<Quality, number> = { low: 3, medium: 6, high: 10 }
+
+/**
+ * Xả mồi mở ổ: mỗi lần xả (thấy mốc thời gian của ổ ở địa điểm này đổi), một nắm viên mồi bay theo đường vồng từ
+ * tay người câu ra chỗ ổ (giữa tầm quăng), rơi tõm: bọt trắng, vòng gợn, rồi sủi vài bọt. Ổ còn đậm thì nước quanh
+ * đó đục đi (shader nước, CHUM_PATCH) và thỉnh thoảng sủi bọt, nhạt dần khi ổ tan. Chỉ đọc trạng thái, không đổi gì.
+ */
+function Chum3D({ quality, night }: { quality: Quality; night: boolean }) {
+  const n = CHUM_BALLS[quality]
+  const nb = CHUM_BUBBLES[quality]
+  const balls = useRef<(THREE.Mesh | null)[]>([])
+  const splashes = useRef<(THREE.Mesh | null)[]>([])
+  const bubbles = useRef<(THREE.Mesh | null)[]>([])
+  const st = useRef({
+    init: false,
+    loc: '',
+    at: undefined as number | undefined,
+    thrownAt: -100,
+    list: [] as ChumBall[],
+    landed: [] as boolean[],
+    nextBubble: 0,
+    bubble: [] as { x: number; z: number; t: number }[],
+    slot: 0,
+    shown: 0,
+  })
+  const reduced = useMemo(() => prefersReducedMotion(), [])
+  useFrame(({ clock }, delta) => {
+    const { player, cfg, now } = useGame.getState()
+    const s = st.current
+    const el = clock.elapsedTime
+    const loc = cfg.location
+    const c = player.chum[loc.id]
+    const look = seatLook(loc.castDistanceM)
+    // lần xả mới: mốc thời gian của ổ đổi (lúc vào cảnh hay đổi địa điểm thì chỉ ghi nhận, không vẽ cú ném)
+    if (!s.init || s.loc !== loc.id) {
+      s.init = true
+      s.loc = loc.id
+      s.at = c?.at
+      s.shown = chumLevel(player, loc.id, now)
+    } else if (c && c.at !== s.at) {
+      s.at = c.at
+      s.thrownAt = el
+      s.list = chumBalls(n, [look[0], look[2]], Math.floor(c.at) % 2_147_483_647)
+      s.landed = s.list.map(() => false)
+    }
+    const level = chumLevel(player, loc.id, now)
+    const since = el - s.thrownAt
+    // nước đục dần sau khi mồi rơi xuống (không đục trước lúc mồi tới), rồi nhạt theo ổ
+    const goal = since < CHUM_FLIGHT_S + 0.3 ? s.shown : level
+    s.shown += (goal - s.shown) * Math.min(1, delta * 1.2)
+    const cloud = chumCloud(s.shown)
+    CHUM_PATCH.set(look[0], look[2], cloud.radius, cloud.amount)
+    const spawn = (x: number, z: number, t: number) => {
+      if (!nb) return
+      s.bubble[s.slot % nb] = { x, z, t }
+      s.slot++
+    }
+    s.list.forEach((b, i) => {
+      const p = chumBallAt(CHUM_HAND, b, since)
+      const m = balls.current[i]
+      if (m) {
+        m.visible = p.state === 'air'
+        m.position.set(...p.pos)
+      }
+      if (p.state === 'landed' && !s.landed[i]) {
+        s.landed[i] = true
+        if (p.landedFor < 0.5) {
+          dropRing(p.pos[0], p.pos[2], el, 0.55)
+          spawn(p.pos[0] + 0.05, p.pos[2], el + 0.3 + Math.random() * 0.8)
+        }
+      }
+      const sp = splashes.current[i]
+      if (sp) {
+        const age = p.state === 'landed' ? p.landedFor : -1
+        sp.visible = age >= 0 && age < 0.45
+        if (sp.visible) {
+          sp.position.set(p.pos[0], 0.03, p.pos[2])
+          sp.scale.setScalar(0.5 + age * 2.2)
+          ;(sp.material as THREE.MeshBasicMaterial).opacity = 0.75 * (1 - age / 0.45)
+        }
+      }
+    })
+    // ổ còn đậm: cá xúm vào ăn, thỉnh thoảng sủi bọt (giảm chuyển động: thưa hơn)
+    const every = chumBubbleEvery(level) * (reduced ? 2 : 1)
+    if (el >= s.nextBubble && Number.isFinite(every)) {
+      if (s.nextBubble > 0) {
+        const a = Math.random() * Math.PI * 2
+        const r = Math.sqrt(Math.random()) * cloud.radius * 0.6
+        const x = look[0] + Math.cos(a) * r
+        const z = look[2] + Math.sin(a) * r * 0.7
+        spawn(x, z, el)
+        if (quality !== 'low') dropRing(x, z, el, 0.15)
+      }
+      s.nextBubble = el + every * (0.6 + Math.random() * 0.8)
+    }
+    bubbles.current.forEach((m, i) => {
+      if (!m) return
+      const b = s.bubble[i]
+      const age = b ? el - b.t : -1
+      m.visible = age >= 0 && age < 0.9
+      if (!m.visible || !b) return
+      // bọt nhô lên, phồng dần rồi vỡ
+      m.position.set(b.x, 0.005, b.z)
+      m.scale.setScalar(0.5 + age * 0.9)
+      ;(m.material as THREE.MeshBasicMaterial).opacity = 0.85 * (1 - (age / 0.9) ** 2)
+    })
+  })
+  return (
+    <>
+      {Array.from({ length: n }, (_, i) => (
+        <group key={i}>
+          <mesh
+            ref={(m) => {
+              balls.current[i] = m
+            }}
+            visible={false}
+          >
+            <icosahedronGeometry args={[0.055, 0]} />
+            <meshStandardMaterial color="#8a6a3a" emissive={night ? '#3a2a14' : '#000000'} flatShading />
+          </mesh>
+          <mesh
+            ref={(m) => {
+              splashes.current[i] = m
+            }}
+            rotation={[-Math.PI / 2, 0, 0]}
+            visible={false}
+          >
+            <circleGeometry args={[0.16, 12]} />
+            <meshBasicMaterial color="#ffffff" transparent opacity={0.75} depthWrite={false} />
+          </mesh>
+        </group>
+      ))}
+      {Array.from({ length: nb }, (_, i) => (
+        <mesh
+          key={i}
+          ref={(m) => {
+            bubbles.current[i] = m
+          }}
+          visible={false}
+        >
+          <sphereGeometry args={[0.06, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          <meshBasicMaterial color={night ? '#a8b8c0' : '#f2f6f4'} transparent opacity={0.85} depthWrite={false} />
+        </mesh>
+      ))}
+    </>
+  )
+}
+
 /** Trăng ở sau bờ xa, chếch trái (cùng phía quả trăng trên trời): chiếu vào mặt người câu và cần. */
 const MOON_DIR: [number, number, number] = [-40, 60, -80]
 /** Đèn lồng cắm trên cọc bên trái ghế (đêm): hắt ánh vàng lên chỗ ngồi, cần, mép nước trước mặt. */
@@ -1361,13 +1729,14 @@ export function Scene3D() {
       <directionalLight position={night ? MOON_DIR : sunDir} intensity={night ? 0.5 : grey ? 1.15 : palette.phase === 'dusk' ? 1.3 : 1.6} color={night ? '#c6d4f2' : palette.sunColour} castShadow={quality === 'high'} />
       <ambientLight intensity={night ? 0.22 : grey ? 0.42 : 0.35} />
       <fog attach="fog" args={[palette.horizon, palette.fogNear, palette.fogFar]} />
-      <Water theme={theme} hour={hour} quality={quality} palette={palette} />
+      <Water theme={theme} hour={hour} quality={quality} palette={palette} weather={weather} seat={seatKind} />
       <Scenery theme={theme} quality={quality} night={night} seat={seatKind} />
       <SeatProps kind={seatKind} theme={theme} />
       <Neighbours3D theme={theme} quality={quality} />
       <Stall theme={theme} night={night} />
       <Snack3D theme={theme} />
       <Float night={night} />
+      <Chum3D quality={quality} night={night} />
       <RodAndLine rootRef={rodRoot} night={night} />
       <FightFish3D night={night} />
       <LandedFish3D theme={theme} />
