@@ -18,9 +18,11 @@ import { useCamView } from '../../game/cameraView'
 import { lookOf } from '../../game/cosmetics'
 import { type Quality, useGame } from '../../game/store'
 import { useModel } from './kit'
-import { FAR_BANK_Y, NEAR_BANK_Y, type Theme } from './layout'
+import { NEAR_BANK_Y, type Theme } from './layout'
 import { CHARACTER_MODELS } from './models'
-import { type CharacterLook, npcLook, NPC_SCALE, NPC_WALK_SPEED, PLAYER_SCALE, PLAYER_SPOT, PLAYER_YAW, playerLook, type Spot, walkAlong, walkPath } from './people'
+import { type CharacterLook, npcLook, NPC_SCALE, NPC_WALK_SPEED, PLAYER_SCALE, PLAYER_SPOT, PLAYER_YAW, playerLook, type Spot, walkAlong } from './people'
+import { lakeSurfaceAt } from './terrain'
+import { walkPath } from './walkways'
 import { CharacterRig, geometries, LINE_MATERIAL, material, type Mode, VICTORY_MS } from './rig'
 
 export { CharacterRig, VICTORY_MS }
@@ -107,7 +109,7 @@ function NpcRig({ gltf, look, target, wins, theme, quality }: { gltf: GLTF; look
       parts.rod.dispose()
     }
   }, [parts])
-  const walk = useRef<{ pos: [number, number]; goal: Spot | null; path: Spot[] }>({ pos: [0, 0], goal: null, path: [] })
+  const walk = useRef<{ pos: [number, number]; y: number; goal: Spot | null; path: Spot[] }>({ pos: [0, 0], y: 0, goal: null, path: [] })
   useFrame((_, delta) => {
     const { rig, rod } = parts
     const root = rig.root
@@ -117,12 +119,13 @@ function NpcRig({ gltf, look, target, wins, theme, quality }: { gltf: GLTF; look
       // lần đầu: đã ngồi sẵn ở chỗ (hoặc đang ở ngoài khung hình), không đi vào
       w.goal = target.at
       w.pos = [target.at[0], target.at[1]]
+      w.y = lakeSurfaceAt(theme, w.pos[0], w.pos[1])
       rig.borrowedSeat = !!target.atStall
       rig.setMode(target.seated ? 'sit' : 'walk', true)
       moved = true
     } else if (w.goal[0] !== target.at[0] || w.goal[1] !== target.at[1]) {
       w.goal = target.at
-      w.path = walkPath(w.pos, target.at)
+      w.path = walkPath(theme, w.pos, target.at)
     }
     let walking = false
     if (w.path.length) {
@@ -131,7 +134,10 @@ function NpcRig({ gltf, look, target, wins, theme, quality }: { gltf: GLTF; look
       if (next.heading !== null) root.rotation.y = next.heading
       walking = moved = true
     }
-    root.position.set(w.pos[0], FAR_BANK_Y, w.pos[1])
+    // đứng theo mặt đất (bậc câu thấp hơn bờ): bước lên xuống bậc mượt chứ không giật
+    const ground = lakeSurfaceAt(theme, w.pos[0], w.pos[1])
+    w.y = walking ? w.y + (ground - w.y) * Math.min(1, delta * 10) : ground
+    root.position.set(w.pos[0], w.y, w.pos[1])
     const arrived = !w.path.length
     root.visible = !arrived || target.seated
     if (!root.visible) return

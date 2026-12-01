@@ -65,7 +65,12 @@ export function SkyAndBackdrop({ theme, quality, palette, sunDir, ground, bank }
   const cloudRef = useRef<THREE.Mesh>(null)
   const still = useMemo(() => prefersReducedMotion(), [])
   useFrame(({ camera }, dt) => {
-    domeRef.current?.position.copy(camera.position)
+    // vòm trời theo camera (phông xa nằm trong group của hồ: đổi vị trí camera về hệ của group)
+    const d = domeRef.current
+    if (d) {
+      d.position.copy(camera.position)
+      d.parent?.worldToLocal(d.position)
+    }
     if (cloudRef.current && !still) cloudRef.current.rotation.y += dt * CLOUD_DRIFT
   })
   return (

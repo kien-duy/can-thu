@@ -6,6 +6,10 @@
  * Lúc đứng lại (giữa lượt ghé), con nào cũng nằm trong khung hình của góc ngồi câu (SEAT_EYE nhìn vào seatLook),
  * cả màn ngang lẫn điện thoại cầm dọc, không nằm sau thanh trên, thanh hành động hay khung phao cận cảnh
  * (visitors.test.ts chiếu thử bằng camera thật).
+ *
+ * Mọi tư thế ở hệ nhìn của chỗ đang ngồi (terrain.ts: người câu ở gần (0, 1,5), hồ trải về z âm). Con bay, vịt, ếch
+ * bám theo người câu, phao. Trâu, nai, khỉ ra mép bờ bên kia trước mặt: đường đi vẽ cho mép bờ ở z = FAR_EDGE_DESIGN,
+ * rồi dời theo `VisitorAnchor` của chỗ ngồi (terrain.ts visitorAnchor) cho khớp mép bờ thật ở từng x, đứng đúng mặt đất.
  */
 import type { PlaceClass } from './layout'
 import { FAR_BANK_Y, WATER_Y } from './terrain'
@@ -13,6 +17,16 @@ import { FAR_BANK_Y, WATER_Y } from './terrain'
 export type Walker = 'buffalo' | 'deer' | 'monkey' | 'duck' | 'frog'
 export const WALKERS: readonly Walker[] = ['buffalo', 'deer', 'monkey', 'duck', 'frog']
 export const isWalker = (v: string): v is Walker => (WALKERS as readonly string[]).includes(v)
+
+/** Mép bờ bên kia mà đường đi của trâu, nai, khỉ được vẽ cho (hệ nhìn). */
+export const FAR_EDGE_DESIGN = -28
+
+/**
+ * Neo đường đi vào bờ thật của chỗ đang ngồi: farEdge(x): z của mép bờ bên kia trước mặt tại x; surface(x, z): mặt
+ * đất ở đó (hệ nhìn). Không có thì dùng bờ thiết kế (mép thẳng ở FAR_EDGE_DESIGN, mặt bờ FAR_BANK_Y).
+ */
+export type VisitorAnchor = { farEdge: (x: number) => number; surface: (x: number, z: number) => number }
+export const DESIGN_ANCHOR: VisitorAnchor = { farEdge: () => FAR_EDGE_DESIGN, surface: () => FAR_BANK_Y }
 
 /** y: chỗ chân chạm (mặt đất, mặt nước, hay đáy nông khi lội); ry: hướng mặt (đầu model hướng +z). */
 export type VisitorPose = { x: number; y: number; z: number; ry: number; action: 'Walk' | 'Idle' | 'Eating' }
@@ -66,8 +80,10 @@ function hops(a: P3, b: P3, u: number, n: number, height: number): [number, numb
 }
 
 /** Tư thế ở tiến độ p (0..1). */
-export function visitorPose(kind: Walker, p: number): VisitorPose {
+export function visitorPose(kind: Walker, p: number, anchor: VisitorAnchor = DESIGN_ANCHOR): VisitorPose {
   const { walkIn, walkOut, action } = phases(p)
+  /** dời theo mép bờ thật ở x này */
+  const far = (x: number, z: number) => z + anchor.farEdge(x) - FAR_EDGE_DESIGN
   switch (kind) {
     case 'duck':
       // bơi chậm trên mặt hồ bên trái đường dây (không vào hành lang dây và phao), đủ gần để thấy
@@ -91,18 +107,20 @@ export function visitorPose(kind: Walker, p: number): VisitorPose {
       // từ ngoài khúc sông lội chéo vào gần bờ xa trước mặt, đứng ngập nửa chân, rồi lội ra (luôn ở dưới nước)
       const x = 6 - walkIn * 5 + walkOut * 5
       const z = -27 + walkIn * 2 - walkOut * 2
-      return { x, y: -0.35, z, ry: p > 0.8 ? Math.atan2(5, -2) : Math.atan2(-5, 2), action }
+      return { x, y: -0.35, z: far(x, z), ry: p > 0.8 ? Math.atan2(5, -2) : Math.atan2(-5, 2), action }
     }
     case 'deer': {
       // từ bìa rừng bờ xa đi ra mép bờ trước mặt (giữa hai chỗ ngồi của hàng xóm), cúi uống nước, rồi quay vào rừng
       const x = 4.5 - walkIn * 3 + walkOut * 3
       const z = -30.6 + walkIn * 2.2 - walkOut * 2.2
-      return { x, y: FAR_BANK_Y, z, ry: p > 0.8 ? Math.atan2(3, -2.2) : Math.atan2(-3, 2.2), action }
+      const zz = far(x, z)
+      return { x, y: anchor.surface(x, zz), z: zz, ry: p > 0.8 ? Math.atan2(3, -2.2) : Math.atan2(-3, 2.2), action }
     }
     case 'monkey': {
       // khỉ (hình khối) chạy ra mép bờ xa ngó rồi chạy vào (giữa hai chỗ ngồi hàng xóm x = -6 và -1,5)
       const z = -30.5 + walkIn * 1.7 - walkOut * 1.7
-      return { x: -3.8, y: FAR_BANK_Y, z, ry: 0, action }
+      const zz = far(-3.8, z)
+      return { x: -3.8, y: anchor.surface(-3.8, zz), z: zz, ry: 0, action }
     }
   }
 }

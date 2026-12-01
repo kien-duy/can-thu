@@ -72,7 +72,7 @@ describe('file model', () => {
   })
 
   it('mọi đồ vật Kenney và mọi model cá đều được dùng (quán nước, cạnh ghế, món ở quán, cá vớt lên)', () => {
-    const props = new Set([...stallLayout(1).props, ...playerSeatProps()].map((p) => p.m as string))
+    const props = new Set([...stallLayout().props, ...playerSeatProps()].map((p) => p.m as string))
     for (const s of Object.values(SNACK_MODEL)) props.add(s.m)
     const fish = new Set(SPECIES.map((s) => FISH_MODEL_OF[fishLook(s.id, s.typicalG).shape]))
     for (const url of fish) {

@@ -15,7 +15,7 @@ import type { WeatherKind } from '../../data/types'
 import type { Quality } from '../../game/prefs'
 import { createRng } from '../../sim/rng'
 import type { Theme } from './layout'
-import { landOf, outline, type SeatKind } from './terrain'
+import { lakeLand, outline } from './terrain'
 
 export type WaterTier = {
   /** số ô lưới mặt hồ theo bề ngang (đỉnh nhấp nhô sóng lớn) */
@@ -128,7 +128,7 @@ export function fightRing(surging: boolean): { every: number; strength: number }
 
 // ---------------------------------------------------------------- bờ
 
-/** Vùng bảng khoảng cách tới bờ phủ (trùng mặt hồ chính trong Scene3D: rộng 160 m, sâu 70 m, tâm z = -25). */
+/** Vùng bảng khoảng cách tới bờ phủ, hệ hồ (terrain.ts; trùng mặt hồ chính trong Scene3D: rộng 160 m, sâu 70 m, tâm z = -25). */
 export const SHORE_BOX = { x0: -80, x1: 80, z0: -60, z1: 10 } as const
 /** Khoảng cách xa nhất ghi trong bảng (m); xa hơn coi như giữa hồ. */
 export const SHORE_MAX = 6
@@ -161,15 +161,15 @@ function edt1(f: Float64Array, n: number, d: Float64Array, v: Int32Array, zz: Fl
 const EXACT_NEAR = 2.5
 
 /**
- * Bảng khoảng cách tới mép nước, w × h ô, mỗi ô một byte (0 = sát bờ hay trên bờ, 255 = cách bờ SHORE_MAX m trở
+ * Bảng khoảng cách tới mép nước (hệ hồ: giống nhau ở mọi chỗ ngồi), w × h ô, mỗi ô một byte (0 = sát bờ hay trên bờ, 255 = cách bờ SHORE_MAX m trở
  * lên). Hàng 0 ở z0 (bờ xa), cột 0 ở x0. Tính một lần lúc vào cảnh, vài ms: đánh dấu ô đất, biến đổi khoảng cách
  * Euclid theo ô cho cả bảng, rồi tính đúng từng ô sát bờ (dải viền bọt) theo viền đất.
  */
-export function shoreField(theme: Theme, seat: SeatKind, w: number, h: number): Uint8Array {
+export function shoreField(theme: Theme, w: number, h: number): Uint8Array {
   const { x0, x1, z0, z1 } = SHORE_BOX
   const cw = (x1 - x0) / w
   const ch = (z1 - z0) / h
-  const polys = landOf(theme, seat).map(outline)
+  const polys = lakeLand(theme).map(outline)
   const boxes = polys.map((pts) => [Math.min(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[1]))] as const)
   const inside = (x: number, z: number) => polys.some((pts, k) => x >= boxes[k]![0] && x <= boxes[k]![1] && z >= boxes[k]![2] && z <= boxes[k]![3] && inPolygon(pts, x, z))
   // bình phương khoảng cách (đơn vị: ô) tới ô đất gần nhất; ô vuông nên dùng cạnh ô lớn hơn cho an toàn
