@@ -134,6 +134,13 @@ button:focus-visible {
   white-space: nowrap;
   pointer-events: none;
 }
+/* điện thoại dọc: thông báo nằm ngay trên thanh hành động (xem .toasts) và che mất lời nhắc; lời nhắc lên ngay dưới
+   thanh trên, chỗ đó trống */
+@media (max-width: 640px) and (orientation: portrait) {
+  .walk-skip__hint {
+    top: calc(var(--hud-bottom, 120px) + 8px);
+  }
+}
 /* màn chờ cảnh 3D: phủ chỗ cảnh (thanh trên, thanh hành động vẫn dùng được), mờ dần khi canvas vẽ khung đầu */
 .scene-loader {
   position: absolute;
@@ -190,10 +197,13 @@ button:focus-visible {
   gap: 12px;
   padding: 16px;
 }
+/* một hàng: máy tính bảng dọc (768 px) trước đây đẩy nút "Thêm" xuống hàng riêng; thẻ trạng thái co lại thay
+   (hàng chỉ số của nó tự xuống dòng). Điện thoại dùng lưới năm cột riêng (max-width: 640px). */
 .topbar__actions {
   display: flex;
+  flex: none;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: flex-end;
 }
 .card {
@@ -1025,6 +1035,11 @@ button:focus-visible {
 .dialog__head h2 {
   min-width: 0;
 }
+/* "Cách chơi", "Tiếng Việt" bên phải tiêu đề: không gãy thành hai dòng ở 360 px; tiêu đề (h2) xuống dòng thay */
+.dialog__head > :not(h2) {
+  flex: none;
+  white-space: nowrap;
+}
 .ticket-row {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1042,6 +1057,12 @@ button:focus-visible {
 }
 .ticket strong {
   font-size: 18px;
+}
+/* "(giờ thật)": dòng nhỏ ngay dưới thời lượng, sát lên trên (gap của nút là cho dòng giá) */
+.ticket__real {
+  margin-top: -4px;
+  font-size: 12px;
+  color: var(--text-muted);
 }
 .more {
   position: relative;
@@ -1500,6 +1521,9 @@ button:focus-visible {
     overflow-x: auto;
   }
   .tabs button {
+    /* không co lại: chữ không xuống dòng nên nút co là chữ tràn sang tab bên cạnh ("Nhật ký câuNhịp phao" ở 360 px);
+       hàng tab dài hơn màn thì cuộn ngang */
+    flex: none;
     white-space: nowrap;
   }
   .overlay {
@@ -1668,6 +1692,11 @@ button:focus-visible {
   gap: 12px;
   margin-top: 16px;
 }
+/* nút viên một dòng ("See achievements" gãy hai dòng ở 360 px); dòng chú thích bên trái xuống dòng thay */
+.sheet-foot > button {
+  flex: none;
+  white-space: nowrap;
+}
 .ach-item {
   display: grid;
   gap: 4px;
@@ -1773,6 +1802,8 @@ button:focus-visible {
   position: relative;
   width: 100%;
   aspect-ratio: 100 / 70;
+  /* khoảng cách tới dòng "Chỗ của bạn" hay thẻ chỗ ngồi bên dưới (đoạn chữ trong .stack không còn lề mặc định) */
+  margin-bottom: 12px;
   border-radius: 14px;
   overflow: hidden;
   box-shadow: var(--shadow);
@@ -1998,7 +2029,9 @@ button:focus-visible {
 }
 /* menu Thêm đang mở nằm trên thanh hành động (menu dài hơn từ khi có Sơ đồ hồ); màn thấp thì cuộn trong menu */
 .topbar:has(.more[open]) {
-  z-index: 4;
+  /* trên cả thông báo (.toasts 5) và lời xin bật thông báo (6): trên điện thoại chúng nằm ngay giữa màn, che mất
+     "Tài khoản", "Kết thúc ca"; dưới hộp thoại (.overlay 8) và bảng trượt (10) */
+  z-index: 7;
 }
 .more__menu {
   max-height: calc(100dvh - var(--hud-bottom, 120px) - 12px);
@@ -2461,7 +2494,22 @@ button:focus-visible {
 }
 .ico-table .ico-cell {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  /* cột tên không hẹp hơn từ dài nhất: trước đây ở 360 px "Earthworms" lấn sang nút (i) bên cạnh */
+  grid-template-columns: auto minmax(min-content, 1fr) auto;
+}
+/* Tự trộn trên điện thoại: hai nút −/+ 44 px chiếm gần nửa bảng, nên bớt lề ô để cột tên còn chỗ cho từ dài nhất
+   ("Earthworms") mà bảng vẫn vừa 336 px của bảng trượt ở 360 px */
+@media (max-width: 640px) {
+  .ico-table th,
+  .ico-table td {
+    padding-inline: 2px;
+  }
+  .ico-table .ico-cell {
+    column-gap: 6px;
+  }
+  .ico-table .stepper {
+    gap: 2px;
+  }
 }
 .ico-table .ico-cell .ico-row__note {
   grid-column: 1 / -1;
@@ -3152,7 +3200,9 @@ button:focus-visible {
   display: grid;
   gap: 2px;
 }
-@media (hover: hover) {
+/* rê chuột thì mở phần chi tiết, chỉ khi menu nằm cạnh thẻ (≥ 641 px): cửa sổ hẹp thì menu nằm ngay dưới thẻ, phần
+   chi tiết mở theo chuột che mất hàng nút, rê xuống nút nào cũng vẫn đang "hover" thẻ nên không đóng lại được */
+@media (hover: hover) and (min-width: 641px) {
   .status:hover .status__details,
   .status__toggle:focus-visible ~ .status__details {
     display: grid;

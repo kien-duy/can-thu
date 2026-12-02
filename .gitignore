@@ -18,3 +18,6 @@ replica/screens/
 
 # Ảnh cá Gemini đã tách nền, bản đủ cỡ (22 MB): chỉ giữ trên máy; game dùng bản nén ở public/fish (scripts/fish-webp.py)
 replica/fish-gemini/
+
+# bản lưu sinh ra cho ảnh chụp kiểm bố cục (npx tsx tests/audit/seed.ts tests/audit/seed.json)
+tests/audit/seed.json

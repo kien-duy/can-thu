@@ -380,7 +380,7 @@ function StallPanel({ loc, places }: { loc: Location; places: readonly N.NpcPlac
           {board.map((r, i) => (
             <li key={`${r.who}-${r.at}-${i}`} className={r.mine ? 'is-mine' : ''}>
               <span>{nm(speciesOf(r.speciesId))}</span>
-              <strong>{kg(r.weightG)} kg</strong>
+              <strong>{kg(r.weightG)}&nbsp;kg</strong>
               <span className="muted small">
                 {r.who} · {clockLabel(r.at)}
               </span>

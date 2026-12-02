@@ -507,7 +507,8 @@ export const vi = {
   'bait.confirm': { other: 'Chậu {name} còn {n} lần móc. Trộn chậu mới thì bỏ chậu này.' },
   'bait.confirmMix': 'Trộn mới',
   'bait.confirmKeep': 'Giữ chậu',
-  'pick.ticketHours': '{d} (giờ thật)',
+  // dòng nhỏ dưới thời lượng trên nút vé ("30 phút"): tách riêng để thời lượng không xuống dòng trên điện thoại
+  'pick.ticketReal': '(giờ thật)',
   'pick.realTime': 'Ca tính theo giờ thật. Hết giờ thì cân cá: bán theo kg hoặc thả lại hồ.',
   'pick.broke': 'Không đủ xu mua vé.',
   'pick.credit': 'Chủ hồ cho ghi sổ một ca {d}',

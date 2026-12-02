@@ -77,7 +77,7 @@ function SpeciesList({ caught }: { caught: Map<string, ReturnType<typeof useGame
                   </div>
                   <div>
                     <dt>{t('book.record')}</dt>
-                    <dd>{kg(e.recordWeightG)} kg</dd>
+                    <dd>{kg(e.recordWeightG)}&nbsp;kg</dd>
                   </div>
                   <div>
                     <dt>{t('book.length')}</dt>
@@ -137,7 +137,7 @@ function Journal() {
           <tr key={c.id}>
             <td>{date(c.caughtAt)}</td>
             <td>
-              <strong>{nm(speciesOf(c.speciesId))}</strong> {kg(c.weightG)} kg
+              <strong>{nm(speciesOf(c.speciesId))}</strong> {kg(c.weightG)}&nbsp;kg
               <div className="muted small">{nm(locationOf(c.locationId))}</div>
             </td>
             <td className="small">

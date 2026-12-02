@@ -80,7 +80,7 @@ describe('t(): tham số và số nhiều', () => {
     expect(t('store.shiftPaid', { d: ticketLength(1), loc: 'X' })).toBe('Vào ca 30 phút ở X. Chúc câu tay!')
     setLang('en')
     expect([1, 2, 4].map(ticketLength)).toEqual(['30 min', '1 hour', '2 hours'])
-    expect(t('pick.ticketHours', { d: ticketLength(1) })).toBe('30 min (real time)')
+    expect(`${ticketLength(1)} ${t('pick.ticketReal')}`).toBe('30 min (real time)')
     expect(t('store.shiftPaid', { d: ticketLength(4), loc: 'X' })).toBe('2 hours at X. Tight lines!')
   })
 
