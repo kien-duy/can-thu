@@ -18,12 +18,15 @@ import { useCamView } from '../../game/cameraView'
 import { lookOf } from '../../game/cosmetics'
 import { type Quality, useGame } from '../../game/store'
 import { useModel } from './kit'
-import { NEAR_BANK_Y, type Theme } from './layout'
+import { BAIT_BUCKET, ICE_BOX, NEAR_BANK_Y, type Theme } from './layout'
 import { CHARACTER_MODELS } from './models'
-import { type CharacterLook, npcLook, NPC_SCALE, npcScaleAt, NPC_WALK_SPEED, PLAYER_SCALE, PLAYER_SPOT, PLAYER_YAW, playerLook, type Spot, walkAlong } from './people'
+import { type CharacterLook, npcLook, NPC_SCALE, npcScaleAt, NPC_WALK_SPEED, PLAYER_SCALE, PLAYER_SPOT, PLAYER_YAW, playerLook, sceneColour, type Spot, STOOL_RED, stoolSize, walkAlong } from './people'
+import { strideDrop } from './seatWalk'
+import { WALK_RT } from './seatWalk3d'
 import { lakeSurfaceAt } from './terrain'
 import { walkPath } from './walkways'
 import { CharacterRig, geometries, LINE_MATERIAL, material, type Mode, VICTORY_MS } from './rig'
+import { PROP_LOOKS } from './kit'
 
 export { CharacterRig, VICTORY_MS }
 
@@ -32,7 +35,7 @@ const NPC_ROD = 3.6
 
 // ---------------------------------------------------------------- cần tre, dây của hàng xóm
 
-const ROD_PITCH: Record<Mode, number> = { sit: 1.12, walk: -0.3, victory: 0.4 }
+const ROD_PITCH: Record<Mode, number> = { sit: 1.12, walk: -0.3, victory: 0.4, stand: -0.3 }
 const tmpV = new THREE.Vector3()
 
 /** Cần tre theo nắm tay phải: ngồi thì chĩa ra mặt nước, đi thì rút ngắn (cần rút) vác lên vai; dây rủ từ ngọn xuống nước. */
@@ -166,6 +169,105 @@ function NpcRig({ gltf, look, target, wins, theme, quality }: { gltf: GLTF; look
   return <primitive object={parts.rig.root} />
 }
 
+// ---------------------------------------------------------------- đồ người chơi ôm theo lúc đổi chỗ
+
+/** Cần rút gọn lại lúc đi (m) */
+const CARRY_ROD = 1.35
+const CARRY_ROD_COLOUR = '#a88a4e'
+
+/**
+ * Đồ người chơi ôm theo khi đi đổi chỗ (seatWalk3d.tsx): tay phải cầm cần đã rút gọn chĩa lên sau vai, tay trái xách
+ * thùng xốp đựng đá có xô mồi chồng trên nắp, ghế nhựa đeo sau lưng, ô che (nếu đang dùng đồ trang trí "Ô") cụp lại
+ * đeo chéo sau lưng. Dựng bằng khối (thùng, xô, ô) và hình dùng chung (cần, ghế), mỗi khung hình đặt theo nắm tay và
+ * ngực của hoạt hình, như cần của hàng xóm (NpcRod). Hệ của gốc người (mét, gót chân ở gốc, mặt nhìn +z).
+ */
+class Carry {
+  readonly group = new THREE.Group()
+  private readonly rod = new THREE.Mesh(geometries().rod, material(CARRY_ROD_COLOUR))
+  private readonly box = new THREE.Group()
+  private readonly back = new THREE.Group()
+  private readonly stool: THREE.Mesh
+  private readonly shade = new THREE.Group()
+  private readonly torso: THREE.Object3D | undefined
+  private readonly fistL: THREE.Object3D | undefined
+  private readonly theme: Theme
+  constructor(rig: CharacterRig, theme: Theme) {
+    this.theme = theme
+    const col = (key: string, role: string) => sceneColour(PROP_LOOKS[key]?.[role] ?? '#dddddd', theme)
+    this.rod.scale.set(1.4, CARRY_ROD, 1.4)
+    // thùng xốp (đúng cỡ ICE_BOX), nắp sáng hơn, quai xách; xô mồi xanh chồng trên nắp
+    const body = new THREE.Mesh(new THREE.BoxGeometry(ICE_BOX.w, ICE_BOX.h, ICE_BOX.d), material(col('icebox', 'c_b86746')))
+    body.position.y = -ICE_BOX.h / 2 - 0.04
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(ICE_BOX.w + 0.02, 0.04, ICE_BOX.d + 0.02), material(col('icebox', 'c_e78f65')))
+    lid.position.y = -0.04
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.06, 0.03), material('#3a3a3a'))
+    strap.position.y = -0.01
+    const bucket = new THREE.Mesh(new THREE.CylinderGeometry(BAIT_BUCKET.r, BAIT_BUCKET.r * 0.8, BAIT_BUCKET.h, 8), material(col('bait-bucket', 'c_8a91ad')))
+    bucket.position.set(ICE_BOX.w * 0.18, BAIT_BUCKET.h / 2 - 0.02, 0)
+    this.box.add(body, lid, strap, bucket)
+    // ghế đeo sau lưng: mặt ghế áp vào lưng, chân chĩa ra sau
+    const st = stoolSize(PLAYER_SCALE)
+    this.stool = new THREE.Mesh(geometries().stool, material(STOOL_RED))
+    this.stool.scale.set(st.w, st.h, st.d)
+    this.stool.rotation.x = Math.PI / 2
+    this.stool.position.set(0, -0.05, -0.08 - st.h)
+    this.back.add(this.stool, this.shade)
+    this.group.add(this.rod, this.box, this.back)
+    this.group.visible = false
+    rig.root.add(this.group)
+    this.torso = rig.model.getObjectByName('Torso')
+    this.fistL = rig.model.getObjectByName('FistL')
+  }
+
+  /** màu ghế (đồ trang trí "Ghế"), ô che cụp (đồ trang trí "Ô", null: không có ô) */
+  dress(seat: string | undefined, shade: { colour: string; stripe: string } | null) {
+    this.stool.material = material(sceneColour(seat ?? STOOL_RED, this.theme))
+    this.shade.clear()
+    if (!shade) return
+    // ô cụp: cán, tán cuốn tròn quanh cán, dây buộc; đeo chéo từ hông phải lên qua vai trái
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 1.5, 5), material('#4a4038'))
+    pole.position.y = 0.2
+    const furl = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.75, 8), material(sceneColour(shade.colour, this.theme)))
+    furl.rotation.x = Math.PI
+    furl.position.y = 0.55
+    const tie = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 8), material(sceneColour(shade.stripe, this.theme)))
+    tie.position.y = 0.45
+    this.shade.add(pole, furl, tie)
+    this.shade.position.set(0, 0, -0.16)
+    this.shade.rotation.z = 0.62
+  }
+
+  /** đặt theo tư thế lúc này; `pop` 0..1: đồ hiện dần lúc vừa nhấc lên */
+  place(rig: CharacterRig, on: boolean, pop: number) {
+    this.group.visible = on
+    if (!on) return
+    const root = rig.root
+    root.updateWorldMatrix(true, true)
+    const k = Math.max(0.01, pop)
+    if (rig.fist) {
+      rig.fist.getWorldPosition(tmpV)
+      this.rod.position.copy(root.worldToLocal(tmpV))
+      this.rod.rotation.set(-0.35, 0, 0.12, 'YXZ')
+      this.rod.scale.set(1.4 * k, CARRY_ROD * k, 1.4 * k)
+    }
+    if (this.fistL) {
+      this.fistL.getWorldPosition(tmpV)
+      this.box.position.copy(root.worldToLocal(tmpV))
+      this.box.position.x += 0.06 // thùng lệch ra ngoài, không cắm vào đùi
+      this.box.scale.setScalar(k)
+    }
+    if (this.torso) {
+      this.torso.getWorldPosition(tmpV)
+      this.back.position.copy(root.worldToLocal(tmpV))
+      this.back.scale.setScalar(k)
+    }
+  }
+
+  dispose() {
+    this.group.removeFromParent()
+  }
+}
+
 // ---------------------------------------------------------------- người chơi
 
 /**
@@ -190,6 +292,8 @@ function PlayerRig({ gltf, rodRoot, theme, quality }: { gltf: GLTF; rodRoot: Ref
   const hat = useGame((s) => lookOf(s.player).hat)
   const hatRim = useGame((s) => lookOf(s.player).hatRim)
   const seat = useGame((s) => lookOf(s.player).seat?.colour)
+  const shadeColour = useGame((s) => lookOf(s.player).shade?.colour)
+  const shadeStripe = useGame((s) => lookOf(s.player).shade?.stripe)
   const rig = useMemo(() => {
     const r = new CharacterRig(gltf, playerLook(lookOf(useGame.getState().player)), theme, PLAYER_SCALE)
     r.root.position.copy(PLAYER_AT)
@@ -198,6 +302,10 @@ function PlayerRig({ gltf, rodRoot, theme, quality }: { gltf: GLTF; rodRoot: Ref
     return r
   }, [gltf, theme])
   useEffect(() => rig.recolour(playerLook({ shirt, hat, hatRim }), theme, seat), [rig, shirt, hat, hatRim, seat, theme])
+  const carry = useMemo(() => new Carry(rig, theme), [rig, theme])
+  useEffect(() => () => carry.dispose(), [carry])
+  useEffect(() => carry.dress(seat, shadeColour ? { colour: shadeColour, stripe: shadeStripe ?? shadeColour } : null), [carry, seat, shadeColour, shadeStripe])
+  const walked = useRef(false)
   useEffect(() => {
     rig.revive() // StrictMode: effect chạy lại sau lần dọn thử (xem CharacterRig.revive)
     return () => {
@@ -208,6 +316,36 @@ function PlayerRig({ gltf, rodRoot, theme, quality }: { gltf: GLTF; rodRoot: Ref
   }, [rig])
   const armBase = useRef<THREE.Quaternion | null>(null)
   useFrame(({ camera }, delta) => {
+    const root = rig.root
+    if (WALK_RT.active) {
+      // đổi chỗ ngồi (seatWalk3d.tsx): đứng dậy, ôm đồ đi theo lối quanh hồ, vung chân tay kiểu Minecraft, ngồi xuống
+      walked.current = true
+      root.rotation.y = WALK_RT.yaw
+      root.scale.setScalar(WALK_RT.boost)
+      rig.setMode(WALK_RT.standing ? 'stand' : 'sit')
+      rig.stride = WALK_RT.standing && !WALK_RT.boat ? WALK_RT.swing : 0
+      // chân thẳng vung ra thì bàn chân nhấc lên: hạ người xuống cho chân chạm đất
+      const drop = strideDrop(rig.stride, rig.strider.legLength * PLAYER_SCALE * WALK_RT.boost)
+      root.position.set(WALK_RT.pos.x, WALK_RT.pos.y - drop, WALK_RT.pos.z)
+      // camera còn ở chỗ mắt người câu (vừa đứng dậy) thì chưa vẽ thân
+      root.visible = camera.position.distanceTo(tmpV.copy(root.position).setY(root.position.y + 1.1 * WALK_RT.boost)) > 2.2
+      useCamView.getState().setAnglerVisible(root.visible)
+      useCamView.getState().setAnglerStool(false)
+      rig.update(delta, 0)
+      carry.place(rig, WALK_RT.carrying && root.visible, WALK_RT.pop)
+      armBase.current = null
+      return
+    }
+    if (walked.current) {
+      // xong (hoặc bỏ qua giữa chừng): về ngồi đúng chỗ, đồ bày ra ghế
+      walked.current = false
+      root.position.copy(PLAYER_AT)
+      root.rotation.y = Math.PI + PLAYER_YAW
+      root.scale.setScalar(1)
+      rig.stride = 0
+      if (rig.mode !== 'sit') rig.setMode('sit', true)
+      carry.place(rig, false, 1)
+    }
     // vẽ khi camera thật sự thấy thân: không ở chỗ mắt người câu (góc ngồi câu) và thân nằm trong khung hình
     // (góc rộng, góc "Xem người câu", lúc xoay camera); camera ghé lại gần phao thì thân ở sau lưng camera
     camera.updateMatrixWorld()

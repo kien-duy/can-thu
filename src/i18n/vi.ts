@@ -266,6 +266,7 @@ export const vi = {
   'app.viewAngler': 'Xem người câu',
   'app.viewAnglerTitle': 'Ngoài trận kéo: rê trên cảnh để xoay quanh người câu, lăn chuột hoặc véo hai ngón để lại gần, chạm hai lần để về',
   'app.backToSeat': 'Về góc câu',
+  'walk.skip': 'Chạm để bỏ qua',
   'app.endEarly': 'Kết thúc ca sớm',
   'app.goHome': 'Về (cân cá)',
   'app.achievements': 'Thành tích',

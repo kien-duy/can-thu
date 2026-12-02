@@ -2,9 +2,12 @@ import { useEffect } from 'react'
 import { useGame } from '../game/store'
 import { localHour } from '../sim/world'
 import { noteKeyUse } from '../game/tips'
+import { seatWalkBusy, useSeatWalk } from '../game/seatWalk'
 
 /** Một nút hành động chính, cùng nghĩa cho chuột, chạm và phím Space. */
 export function primaryDown() {
+  // đang ôm đồ đi đổi chỗ (cảnh 3D): nút chính, phím Space chỉ để tới nơi ngay, không quăng
+  if (seatWalkBusy()) return useSeatWalk.getState().skip()
   const { game, dispatch } = useGame.getState()
   const t = Date.now()
   switch (game.phase) {
@@ -58,7 +61,10 @@ export function useKeyboard() {
         primaryDown()
       }
       if (e.code === 'KeyE' && useGame.getState().game.phase === 'landable') primaryDown()
-      if (e.code === 'Escape') useGame.getState().openPanel(null)
+      if (e.code === 'Escape') {
+        useSeatWalk.getState().skip() // đang đi đổi chỗ thì tới nơi ngay
+        useGame.getState().openPanel(null)
+      }
     }
     const up = (e: KeyboardEvent) => {
       if (e.code === 'Space') {

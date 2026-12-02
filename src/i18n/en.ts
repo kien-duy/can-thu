@@ -268,6 +268,7 @@ export const en: Dict = {
   'app.viewAngler': 'Look at your angler',
   'app.viewAnglerTitle': 'Outside a fight: drag the scene to circle your angler, scroll or pinch to zoom, double-tap to go back',
   'app.backToSeat': 'Back to fishing view',
+  'walk.skip': 'Tap to skip',
   'app.endEarly': 'End shift early',
   'app.goHome': 'Head home (weigh in)',
   'app.achievements': 'Achievements',

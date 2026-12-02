@@ -8,7 +8,7 @@
  */
 import { Stars } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { lazy, type ReactNode, type RefObject, Suspense, useEffect, useMemo, useRef } from 'react'
+import { lazy, type ReactNode, type RefObject, Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { Line2 } from 'three/examples/jsm/lines/Line2.js'
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js'
@@ -17,6 +17,7 @@ import { type Creature, CREATURES, locationOf, type Npc, type Seat } from '../co
 import { anglerPreset, approach, clampOrbit, dragOrbit, fovFor, type Orbit, orbitAllowed, orbitFrom, orbitLook, orbitPosition, settled, type Vec3, wideView, zoomOrbit } from '../game/camera'
 import { prefersReducedMotion, useCamView } from '../game/cameraView'
 import { cosmeticOf, DEFAULT_LOOK, lookOf } from '../game/cosmetics'
+import { useSeatWalk } from '../game/seatWalk'
 import { npcCatchesBetween, npcPlaces } from '../game/neighbours'
 import { chumSpotsOf } from '../game/chum'
 import { chumLevels, snackNow } from '../game/player'
@@ -40,6 +41,7 @@ import { AnimalModel, type AnimalAction, isAnimal, ModelBoundary, ModelGroups, M
 import { allSeatModels, BRIDGE, CULVERT, ICE_BOX, type Placement, playerSeatProps, sceneryModels, STAKE_H, STAKE_Y, STAKES, type Theme, umbrellasOf } from './scene3d/layout'
 import type { ModelId, PropId } from './scene3d/models'
 import { NpcCharacter, PlayerAngler, VICTORY_MS } from './scene3d/people3d'
+import { APPLIED, SeatWalkDirector, watchSeatChanges, WALK_RT, WhileSeated } from './scene3d/seatWalk3d'
 import { type PropPlacement, SNACK_MODEL, stallFor, stallLayout, stallPose } from './scene3d/stall'
 import { Stall3D } from './scene3d/stall3d'
 import { FAR_BANK_Y, type Land, LAND_BOTTOM, lakeLand, lakeSurfaceAt, NEAR_BANK_Y, type Pose, type SeatKind, seatKindsOf, seatPose, type Surface, visitorAnchor, WATER_Y } from './scene3d/terrain'
@@ -1549,6 +1551,11 @@ function Wildlife() {
  */
 function LakeWorld({ theme, seat, children }: { theme: Theme; seat: SeatKind; children: ReactNode }) {
   const p = seatPose(theme, seat)
+  // chỗ đang hiện, cho cảnh đổi chỗ (seatWalk3d.tsx) đổi hệ hồ → hệ nhìn đúng với cái đang vẽ
+  useLayoutEffect(() => {
+    APPLIED.theme = theme
+    APPLIED.kind = seat
+  }, [theme, seat])
   return (
     <group rotation={[0, -p.ry, 0]}>
       <group position={[-p.x, 0, -p.z]}>{children}</group>
@@ -1610,7 +1617,7 @@ function CameraRig() {
     let moved = false
     let pinch = 0
     let lastTap = { at: -1e9, x: 0, y: 0 }
-    const allowed = () => orbitAllowed(useGame.getState().game.phase)
+    const allowed = () => orbitAllowed(useGame.getState().game.phase) && !WALK_RT.active
     /** bắt đầu xoay từ đúng chỗ camera đang đứng */
     const grab = () => {
       const o = orbit.current
@@ -1701,7 +1708,7 @@ function CameraRig() {
 
   useFrame(({ size }, dt) => {
     const def = defaultPose(pose)
-    const zoomGoal = useCamView.getState().mode === 'default' ? def.zoom : 1
+    const zoomGoal = useCamView.getState().mode === 'default' && !(WALK_RT.active && WALK_RT.wideZoom) ? def.zoom : 1
     zoom.current = prefersReducedMotion() ? zoomGoal : zoom.current + (zoomGoal - zoom.current) * (1 - Math.exp(-dt * 2.2))
     const fov = fovFor(size.width / size.height) * zoom.current
     if (camera instanceof THREE.PerspectiveCamera && Math.abs(camera.fov - fov) > 0.01) {
@@ -1709,6 +1716,18 @@ function CameraRig() {
       camera.updateProjectionMatrix()
     }
     const o = orbit.current
+    // đổi chỗ ngồi (seatWalk3d.tsx): camera bay lên nhìn từ trên trời rồi hạ về góc ngồi câu ở chỗ mới
+    if (WALK_RT.snap) {
+      WALK_RT.snap = false
+      camera.position.copy(def.pos)
+      look.current.copy(def.look)
+    }
+    if (WALK_RT.active) {
+      camera.position.copy(WALK_RT.cam.pos)
+      look.current.copy(WALK_RT.cam.look)
+      camera.lookAt(look.current)
+      return
+    }
     const cam = useCamView.getState()
     const still = prefersReducedMotion()
     const req = cam.request
@@ -1952,17 +1971,28 @@ function Lantern() {
   const y = NEAR_BANK_Y + LANTERN.h
   return (
     <group>
-      <mesh position={[LANTERN.x, NEAR_BANK_Y + LANTERN.h / 2, LANTERN.z]}>
-        <cylinderGeometry args={[0.015, 0.02, LANTERN.h, 5]} />
-        <meshStandardMaterial color="#6b5434" />
-      </mesh>
-      <mesh position={[LANTERN.x, y + 0.08, LANTERN.z]}>
-        <cylinderGeometry args={[0.07, 0.07, 0.16, 8]} />
-        <meshStandardMaterial color="#ffcf7a" emissive="#ffb24a" emissiveIntensity={2.5} toneMapped={false} />
-      </mesh>
-      <pointLight position={[LANTERN.x, y + 0.1, LANTERN.z - 0.1]} intensity={4} distance={9} decay={1.6} color="#ffbf73" />
+      <WhileSeated>
+        <mesh position={[LANTERN.x, NEAR_BANK_Y + LANTERN.h / 2, LANTERN.z]}>
+          <cylinderGeometry args={[0.015, 0.02, LANTERN.h, 5]} />
+          <meshStandardMaterial color="#6b5434" />
+        </mesh>
+        <mesh position={[LANTERN.x, y + 0.08, LANTERN.z]}>
+          <cylinderGeometry args={[0.07, 0.07, 0.16, 8]} />
+          <meshStandardMaterial color="#ffcf7a" emissive="#ffb24a" emissiveIntensity={2.5} toneMapped={false} />
+        </mesh>
+      </WhileSeated>
+      <LanternLight position={[LANTERN.x, y + 0.1, LANTERN.z - 0.1]} />
     </group>
   )
+}
+
+/** Ánh đèn lồng: lúc người chơi ôm đồ đi đổi chỗ thì tắt (không ẩn đèn: đổi số đèn thì three dựng lại shader, khựng hình). */
+function LanternLight({ position }: { position: [number, number, number] }) {
+  const light = useRef<THREE.PointLight>(null)
+  useFrame(() => {
+    if (light.current) light.current.intensity = WALK_RT.active && WALK_RT.carrying ? 0 : 4
+  })
+  return <pointLight ref={light} position={position} intensity={4} distance={9} decay={1.6} color="#ffbf73" />
 }
 
 export function Scene3D() {
@@ -1970,6 +2000,10 @@ export function Scene3D() {
   const theme = useGame((s) => s.cfg.location.theme)
   const seatKind = useGame((s) => (s.session ? seatOf(locationOf(s.session.locationId), s.player.seats[s.session.locationId]).kind : 'open'))
   const quality = useGame((s) => s.prefs.quality)
+  // vừa đổi chỗ, chưa đóng sơ đồ hồ: cảnh vẫn dựng theo chỗ cũ, đóng sơ đồ thì người chơi mới ôm đồ đi (seatWalk3d.tsx)
+  const walkFrom = useSeatWalk((s) => (s.phase === 'pending' ? s.from : null))
+  const shownSeat = walkFrom ?? seatKind
+  useEffect(() => watchSeatChanges(), [])
   const covered = useGame((s) => s.panel !== null || s.shiftOver || !s.session) // có bảng che: vẽ thưa lại
   const weather = useGame((s) => s.session?.weather.kind ?? 'sunny')
   const night = isNight(hour)
@@ -2000,9 +2034,10 @@ export function Scene3D() {
           <Lantern />
         </>
       )}
-      <LakeWorld theme={theme} seat={seatKind}>
+      <SeatWalkDirector theme={theme} covered={covered} fog={{ near: palette.fogNear, far: palette.fogFar }} defaultCam={defaultPose} />
+      <LakeWorld theme={theme} seat={shownSeat}>
         <SkyAndBackdrop theme={theme} quality={quality} palette={palette} sunDir={sunDir} ground={THEME[theme].ground} bank="#6b5a40" />
-        <Water theme={theme} hour={hour} quality={quality} palette={palette} weather={weather} seat={seatKind} />
+        <Water theme={theme} hour={hour} quality={quality} palette={palette} weather={weather} seat={shownSeat} />
         <Scenery theme={theme} quality={quality} night={night} />
         <SeatProps theme={theme} />
         <Neighbours3D theme={theme} quality={quality} />
@@ -2013,20 +2048,24 @@ export function Scene3D() {
       <directionalLight position={night ? MOON_DIR : sunDir} intensity={night ? 0.5 : grey ? 1.15 : palette.phase === 'dusk' ? 1.3 : 1.6} color={night ? '#c6d4f2' : palette.sunColour} castShadow={quality === 'high'} />
       <ambientLight intensity={night ? 0.22 : grey ? 0.42 : 0.35} />
       <fog attach="fog" args={[palette.horizon, palette.fogNear, palette.fogFar]} />
-      <PlayerSeatProps theme={theme} />
-      <Snack3D theme={theme} />
-      <Float night={night} />
+      <WhileSeated>
+        <PlayerSeatProps theme={theme} />
+        <Snack3D theme={theme} />
+      </WhileSeated>
       <Chum3D quality={quality} night={night} />
-      <RodAndLine rootRef={rodRoot} night={night} />
-      <FightFish3D night={night} />
-      <LandedFish3D theme={theme} />
+      <WhileSeated gear>
+        <Float night={night} />
+        <RodAndLine rootRef={rodRoot} night={night} />
+        <FightFish3D night={night} />
+        <LandedFish3D theme={theme} />
+      </WhileSeated>
       <PlayerAngler rodRoot={rodRoot} theme={theme} quality={quality} />
       {/* sinh vật ghé qua: hệ nhìn (quanh người câu, phao, bờ bên kia trước mặt) */}
       <Wildlife />
       <CameraRig />
       {DEBUG_SCENE && (
         <Suspense fallback={null}>
-          <SceneDebug theme={theme} seat={seatKind} quality={quality} />
+          <SceneDebug theme={theme} seat={shownSeat} quality={quality} />
         </Suspense>
       )}
     </Canvas>

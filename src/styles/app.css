@@ -107,6 +107,33 @@ button:focus-visible {
   font-weight: 600;
   box-shadow: var(--shadow);
 }
+/* đang ôm đồ đi đổi chỗ (cảnh 3D): lớp trong suốt phủ cả màn, chạm đâu cũng tới nơi ngay; lời nhắc nhỏ ngay trên thanh hành động */
+.walk-skip {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.walk-skip__hint {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--action-top, 80vh) - 44px);
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgb(15 26 31 / 0.55);
+  color: #fff;
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+}
 /* màn chờ cảnh 3D: phủ chỗ cảnh (thanh trên, thanh hành động vẫn dùng được), mờ dần khi canvas vẽ khung đầu */
 .scene-loader {
   position: absolute;

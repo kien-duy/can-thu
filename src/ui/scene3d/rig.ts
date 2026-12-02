@@ -9,6 +9,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import type { Theme } from './layout'
 import { type CharacterLook, sceneColour, STOOL_RED, STOOL_Z, stoolSize } from './people'
 import { SeatedPose, seatedWeight } from './seatedPose'
+import { StridePose } from './stridePose'
 
 /** Nón lá gắn vào xương đầu: đáy ngang đỉnh sọ (đơn vị của model, trục y của xương đầu hướng lên). */
 const HAT = { y: 0.82, radius: 1.0, height: 0.55 }
@@ -16,8 +17,10 @@ export const FADE = 0.3
 /** Hàng xóm đứng dậy mừng cá chừng này (ms), rồi ngồi xuống lại. */
 export const VICTORY_MS = 2600
 
-export type Mode = 'sit' | 'walk' | 'victory'
-export const CLIP: Record<Mode, string> = { sit: 'SitDown', walk: 'Walk', victory: 'Victory' }
+/** stand: đứng (clip Idle), người chơi đổi chỗ: chân tay vung kiểu Minecraft chồng lên (StridePose, `stride`) */
+export type Mode = 'sit' | 'walk' | 'victory' | 'stand'
+export const CLIP: Record<Mode, string> = { sit: 'SitDown', walk: 'Walk', victory: 'Victory', stand: 'Idle' }
+const LOOPING = (m: Mode) => m === 'walk' || m === 'stand'
 
 // ---------------------------------------------------------------- vật liệu, hình dùng chung
 
@@ -94,6 +97,10 @@ export class CharacterRig {
   private hat: THREE.Group | null = null
   readonly stool: THREE.Mesh
   private readonly pose: SeatedPose
+  /** chân tay vung kiểu Minecraft lúc đứng đi (người chơi đổi chỗ) */
+  readonly strider: StridePose
+  /** góc vung chân lúc này (rad), áp ở mỗi lần update() khi mode 'stand' */
+  stride = 0
   /** độ của tư thế ngồi câu đang áp (0..1): tăng theo clip SitDown, giảm dần khi đứng dậy đi hay mừng cá */
   private poseW = 0
   mode: Mode | null = null
@@ -122,6 +129,7 @@ export class CharacterRig {
     this.mixer = new THREE.AnimationMixer(this.model)
     for (const clip of this.clips) this.actions.set(clip.name, this.mixer.clipAction(clip))
     this.pose = new SeatedPose(this.model)
+    this.strider = new StridePose(this.model)
     // ghế nhựa thấp dưới hông (ngồi câu), rộng hơn hông
     const size = stoolSize(s)
     this.stool = new THREE.Mesh(geometries().stool, material(STOOL_RED))
@@ -164,19 +172,19 @@ export class CharacterRig {
     if (!next) return
     const prev = this.mode ? this.actions.get(CLIP[this.mode]) : undefined
     next.reset()
-    next.setLoop(mode === 'walk' ? THREE.LoopRepeat : THREE.LoopOnce, mode === 'walk' ? Infinity : 1)
-    next.clampWhenFinished = mode !== 'walk'
+    next.setLoop(LOOPING(mode) ? THREE.LoopRepeat : THREE.LoopOnce, LOOPING(mode) ? Infinity : 1)
+    next.clampWhenFinished = !LOOPING(mode)
     next.play()
     if (prev && prev !== next) {
       if (instant) prev.stop()
       else next.crossFadeFrom(prev, FADE, false)
     }
     const d = next.getClip().duration
-    if (instant && mode !== 'walk') next.time = d
+    if (instant && !LOOPING(mode)) next.time = d
     if (instant) this.poseW = 0
     this.mode = mode
-    this.busyFor = mode === 'walk' ? Infinity : instant ? 0.05 : d + FADE + 0.1
-    this.stool.visible = mode !== 'walk' && !this.borrowedSeat
+    this.busyFor = LOOPING(mode) ? Infinity : instant ? 0.05 : d + FADE + 0.1
+    this.stool.visible = !LOOPING(mode) && !this.borrowedSeat
   }
 
   /** Chạy hoạt hình; ngồi yên rồi thì thôi. hz > 0: cập nhật thưa (đồ hoạ thấp). Trả về true nếu tư thế vừa đổi. */
@@ -190,6 +198,7 @@ export class CharacterRig {
     const sit = this.mode === 'sit' ? this.actions.get(CLIP.sit) : undefined
     this.poseW = sit ? seatedWeight(sit.time / sit.getClip().duration) : Math.max(0, this.poseW - this.acc / FADE)
     this.pose.apply(this.poseW)
+    if (this.mode === 'stand' && this.stride !== 0) this.strider.apply(this.stride)
     this.busyFor -= this.acc
     this.acc = 0
     return true
