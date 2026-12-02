@@ -8,6 +8,7 @@ import type { DB } from './db/client'
 import { catches, fishingSessions, playerState, wildlifeSightings } from './db/schema'
 import { minFightMs, shiftWeightCapG, type SuspectReason } from './plausible'
 import { seatsOf } from '../src/sim/seat'
+import { mustRelease, salePrice } from '../src/game/keepnet'
 
 export class GameError extends Error {
   constructor(
@@ -160,14 +161,32 @@ export async function startSession(db: DB, userId: string, s: z.infer<typeof ses
   })
 }
 
+/**
+ * Đóng ca. Tiền bán ghi lại (`earnedCoins`) không vượt quá giá trị những con đã ghi là bán trong ca (`fate = 'sold'`,
+ * theo hệ số giá của địa điểm; loài Sách Đỏ không bao giờ ở trạng thái bán, xem setCatchFate). Client đổi số phận
+ * từng con trước rồi mới đóng ca (game/store.ts finishShift, hàng đợi offline gửi đúng thứ tự), nên ca vừa bán vừa
+ * thả ('mixed') chỉ được tính tiền phần đã bán.
+ */
 export async function endSession(db: DB, userId: string, id: string, e: z.infer<typeof endSessionBody>, now = Date.now()) {
   const endAt = new Date(Math.min(e.endedAt, now + CLOCK_SKEW_MS))
+  const [s] = await db
+    .select({ locationId: fishingSessions.locationId })
+    .from(fishingSessions)
+    .where(and(eq(fishingSessions.id, id), eq(fishingSessions.userId, userId)))
+  if (!s) throw new GameError('session_not_found', 404)
+  const sold = await db
+    .select({ speciesId: catches.speciesId, weightG: catches.weightG })
+    .from(catches)
+    .where(and(eq(catches.sessionId, id), eq(catches.userId, userId), eq(catches.fate, 'sold')))
+  const factor = locationById.get(s.locationId)?.saleFactor ?? 1
+  const cap = sold.reduce((a, c) => a + (speciesById.has(c.speciesId) && !mustRelease(c.speciesId) ? salePrice(c.speciesId, c.weightG, factor) : 0), 0)
+  const earnedCoins = Math.min(e.earnedCoins, cap)
   const rows = await db
     .update(fishingSessions)
     .set({
       endedAt: sql`coalesce(${fishingSessions.endedAt}, greatest(${fishingSessions.startedAt}, ${endAt}))`,
       outcome: sql`coalesce(${fishingSessions.outcome}, ${e.outcome})`,
-      earnedCoins: sql`case when ${fishingSessions.endedAt} is null then ${e.earnedCoins} else ${fishingSessions.earnedCoins} end`,
+      earnedCoins: sql`case when ${fishingSessions.endedAt} is null then ${earnedCoins} else ${fishingSessions.earnedCoins} end`,
     })
     .where(and(eq(fishingSessions.id, id), eq(fishingSessions.userId, userId)))
     .returning({ id: fishingSessions.id })
@@ -185,6 +204,8 @@ export async function endSession(db: DB, userId: string, id: string, e: z.infer<
  *                 hoặc con cá kế sau (đã ghi trước, hàng đợi offline gửi lệch thứ tự) tới quá sớm sau con này;
  *   shift_weight  tổng cân trong ca vượt 40 kg + 300 kg mỗi giờ đã câu;
  *   unknown_seat  client gửi chỗ ngồi không có ở địa điểm đó (thường là bản client cũ, nên không từ chối).
+ *
+ * Loài Sách Đỏ (mustRelease) gửi lên với fate 'sold' thì ghi thành 'released' (không bán được, xem setCatchFate).
  */
 export async function recordCatch(db: DB, userId: string, c: z.infer<typeof catchBody>, now = Date.now()) {
   const [dup] = await db
@@ -230,7 +251,7 @@ export async function recordCatch(db: DB, userId: string, c: z.infer<typeof catc
       depthCm: c.depthCm ?? null,
       bait: c.bait,
       rig: c.rig,
-      fate: c.fate,
+      fate: c.fate === 'sold' && mustRelease(sp.id) ? 'released' : c.fate,
       seatId: c.seatId ?? null,
       suspect: suspect.length > 0 ? suspect.join(',') : null,
     })
@@ -273,10 +294,23 @@ async function plausibility(db: DB, userId: string, s: SessionRow, c: z.infer<ty
   return out
 }
 
+/**
+ * Đổi số phận một con (bán, thả). Loài Sách Đỏ (mustRelease) không bán được: xin 'sold' thì ghi 'released'.
+ * Không trả lỗi, vì hàng đợi offline của client (src/data/outbox.ts) dừng ở lệnh lỗi và kẹt mãi; tiền bán của ca thì
+ * endSession không tính con này.
+ */
 export async function setCatchFate(db: DB, userId: string, id: string, f: z.infer<typeof fate>) {
+  let next = f
+  if (f === 'sold') {
+    const [row] = await db
+      .select({ speciesId: catches.speciesId })
+      .from(catches)
+      .where(and(eq(catches.id, id), eq(catches.userId, userId)))
+    if (row && mustRelease(row.speciesId)) next = 'released'
+  }
   await db
     .update(catches)
-    .set({ fate: f })
+    .set({ fate: next })
     .where(and(eq(catches.id, id), eq(catches.userId, userId)))
 }
 

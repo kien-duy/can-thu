@@ -10,6 +10,7 @@ import {
   type Sighting,
   type StoredPlayer,
 } from './types'
+import { mustRelease } from '../game/keepnet'
 
 interface LocalData {
   sessions: (SessionRecord & { endedAt?: number; outcome?: SessionOutcome; earnedCoins?: number })[]
@@ -96,7 +97,8 @@ export class LocalRepository implements GameRepository {
   async setCatchFate(id: string, fate: CatchRecord['fate']) {
     this.update((d) => {
       const c = d.catches.find((x) => x.id === id)
-      if (c) c.fate = fate
+      // loài Sách Đỏ không bán được (như server/game.ts setCatchFate)
+      if (c) c.fate = fate === 'sold' && mustRelease(c.speciesId) ? 'released' : fate
     })
   }
 

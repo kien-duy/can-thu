@@ -4,7 +4,7 @@
  * Lưu lên server ở cột jsonb `player_state.state` (xu và xp nằm ở cột riêng).
  */
 import { z } from 'zod'
-import { BAIT, floatOf, GEAR, hookOf, ingredientOf, type Location, lineOf, rigOf, rodOf, speciesOf, STALL, type StallItem } from '../content'
+import { BAIT, floatOf, GEAR, hookOf, ingredientOf, type Location, lineOf, rigOf, rodOf, STALL, type StallItem } from '../content'
 import type { Phase } from '../sim/game'
 import { seatOf, seatsOf } from '../sim/seat'
 import type { ChumLevels, ChumMode } from '../sim/chum'
@@ -13,6 +13,7 @@ import { addChum, chumLevelsAt, ChumSpotSchema, chumSpotLevel, chumSpotsOf, chum
 import { LOW_DURABILITY, repairCost as repairCostOf, wearDown } from '../sim/wear'
 import { kgShort, nm, t as tr, ticketLength } from '../i18n'
 import { matchRecipe, type Quest, type QuestState, rollover } from './quests'
+import { mustRelease, salePrice } from './keepnet'
 
 /**
  * Phiên bản cấu trúc bản lưu (trường `schema` trong blob). 1 = trước thành tích (không có trường này);
@@ -479,17 +480,10 @@ export function buyTicket(p: PlayerState, loc: Location, hours: number): Op {
   return ok({ ...p, coins: p.coins - ticket.priceXu })
 }
 
-/** Giá bán một con. factor < 1 ở sông, hồ tự nhiên (bán cho lái cá ở chợ). */
-export function salePrice(speciesId: string, weightG: number, factor = 1): number {
-  return Math.round((speciesOf(speciesId).priceXuPerKg * weightG * factor) / 1000)
-}
+export { releaseXp, salePrice } from './keepnet'
 
+/** Bán cả rọng. Loài Sách Đỏ (mustRelease) không bán được: không tính xu (game/keepnet.ts). */
 export function sell(p: PlayerState, fish: readonly { speciesId: string; weightG: number }[], factor = 1): { state: PlayerState; earned: number } {
-  const earned = fish.reduce((a, f) => a + salePrice(f.speciesId, f.weightG, factor), 0)
+  const earned = fish.reduce((a, f) => a + (mustRelease(f.speciesId) ? 0 : salePrice(f.speciesId, f.weightG, factor)), 0)
   return { state: { ...p, coins: p.coins + earned }, earned }
-}
-
-/** Thả cá: không có xu, nhưng được thêm chút kinh nghiệm. */
-export function releaseXp(fish: readonly { weightG: number }[]): number {
-  return fish.reduce((a, f) => a + Math.max(1, Math.round(f.weightG / 300)), 0)
 }

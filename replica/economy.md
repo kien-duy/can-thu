@@ -352,3 +352,26 @@ Nhận xét:
 - Chênh giữa hai kiểu người chơi ở sông và hồ núi không do vé: người nửa idle lỡ 52–55 % lượt cắn ở đó (hồ dịch vụ 28 %). Vé chỉ dời cả cột lên xuống. Xem mục 🙋 trong TODO.
 - Tiền sửa cần ở hồ núi (~75 xu/giờ khi chăm, cá 2–3 kg trên cần tre) lớn hơn tiền vé; người có cần carbon thì ít hơn.
 - Người mới: 500 xu khởi đầu mua được 20 vé 1 giờ ở hồ dịch vụ; một vé 1 giờ lãi ~310 xu khi chăm, ~215 xu khi nửa idle. Hết xu (dưới 25 xu) thì chủ hồ dịch vụ cho ghi sổ một ca 30 phút (có từ trước); ở sông và hồ núi không ghi sổ, màn chọn chỉ về hồ dịch vụ.
+
+## Bán hay thả từng con (2026-12-02)
+
+Bảng hết ca cho chọn bán hay thả từng con (`src/game/keepnet.ts`). Mặc định vẫn bán hết, nên các bảng thu nhập ở trên không đổi. Giá bán không đổi.
+
+- Kinh nghiệm khi thả: trước `max(1, round(gam / 300))`; nay `max(1, round(gam / 250))`, × 2 nếu loài hiếm ở hồ đó (trọng số dưới 6 % tổng trọng số loài của hồ), × 2 nếu cá khủng (từ nửa cân lớn nhất của loài). Loài Sách Đỏ (`mustRelease`) luôn phải thả, tính là hiếm.
+- Tỉ giá cho "Tự chọn" (`XP_TO_XU`): số xu bán được cho mỗi điểm kinh nghiệm câu cá ở chính hồ đó. Hồ Đồng Xanh 2, Bến sông làng 2,5, Hồ núi Mây 0,8. Bằng nhau thì bán.
+
+`npm run economy -- --release` (100 ca, vé 2 giờ, mỗi giờ thật; "kn câu" chưa tính +50 mỗi loài mới):
+
+| Cấu hình | Kiểu | bán hết xu/h | kn câu/h | xu/kn | thả hết kn/h (cũ → mới) | Tự chọn: xu/h | kn thả/h | thả | lên cấp 4 (giờ): bán hết → Tự chọn |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | chăm | 772 | 358 | 2,2 | 124 → 202 | 705 | 40 | 3 % | 1,5 → 1,4 |
+| | nửa idle nhanh | 675 | 316 | 2,1 | 109 → 183 | 610 | 41 | 3 % | 1,7 → 1,5 |
+| | nửa idle | 567 | 265 | 2,1 | 91 → 150 | 519 | 30 | 2 % | 2 → 1,8 |
+| Bến sông làng, cấp 2, cám thơm, xả đáy | chăm | 522 | 209 | 2,5 | 82 → 113 | 485 | 36 | 47 % | 2,6 → 2,2 |
+| | nửa idle nhanh | 397 | 159 | 2,5 | 62 → 87 | 369 | 27 | 46 % | 3,4 → 2,9 |
+| | nửa idle | 231 | 93 | 2,5 | 37 → 50 | 215 | 15 | 47 % | 5,8 → 5 |
+| Hồ núi Mây, cấp 4, ngô chua, lửng, lưỡi 8, xả cột | chăm | 888 | 1.138 | 0,8 | 380 → 588 | 775 | 165 | 7 % | 0,5 → 0,4 |
+| | nửa idle nhanh | 661 | 852 | 0,8 | 284 → 441 | 570 | 133 | 7 % | 0,6 → 0,5 |
+| | nửa idle | 377 | 483 | 0,8 | 161 → 250 | 325 | 76 | 7 % | 1,1 → 1 |
+
+Ở sông "Tự chọn" thả gần nửa số cá nhưng chỉ mất ~7 % tiền bán: gần hết là mương con dưới 100 g (bán được 1 xu, thả được 1 xp ≈ 2,5 xu). Một tỉ giá chung 2 xu cho cả ba hồ thì ở hồ núi "Tự chọn" thả 70 % số cá và mất 520 xu/giờ (xem mục 🙋 trong TODO.md).
