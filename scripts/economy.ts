@@ -4,6 +4,7 @@
 //   npm run economy -- --n 40       ít ca hơn cho nhanh
 //   npm run economy -- --free       coi như mọi hồ không mất vé (để so trước/sau khi đặt giá)
 //   npm run economy -- --slow       như trước khi game chạy nhanh gấp đôi (timeScale 1): để so mô hình với số đo cũ
+//   npm run economy -- --release    bán hay thả lúc hết ca (game/keepnet.ts): kinh nghiệm, "Tự chọn", tỉ giá xu/kinh nghiệm
 import { LOCATIONS } from '../src/content'
 import { ECON_SETUPS, econAverage, type PlayStyle } from '../src/game/economy'
 
@@ -26,6 +27,23 @@ const LABEL: Record<string, string> = {
 const f0 = (x: number) => Math.round(x).toLocaleString('vi-VN')
 const f1 = (x: number) => (Math.round(x * 10) / 10).toLocaleString('vi-VN')
 const pct = (x: number) => `${Math.round(x * 100)} %`
+
+if (args.includes('--release')) {
+  // vé 2 giờ, lãi chưa trừ vé, mồi, sửa (những thứ đó như nhau dù bán hay thả)
+  console.log(`${n} ca mỗi cấu hình, vé 2 giờ. Mỗi giờ thật. xu/kn = xu bán được cho mỗi điểm kinh nghiệm câu cá.`)
+  console.log('| Cấu hình | Kiểu | bán hết xu/h | kn câu/h | xu/kn | thả hết kn/h (cũ → mới) | Tự chọn: xu/h | kn thả/h | thả | lên cấp 4 (giờ): bán hết → Tự chọn |')
+  console.log('|---|---|---:|---:|---:|---:|---:|---:|---:|---:|')
+  const toLevel4 = (xpPerHour: number) => f1(540 / xpPerHour)
+  for (const s of ECON_SETUPS) {
+    for (const [style, name] of STYLES) {
+      const a = econAverage({ ...s, hours: 2, style, timeScale }, n)
+      console.log(
+        `| ${LABEL[s.locId] ?? s.locId} | ${name} | ${f0(a.soldPerHour)} | ${f0(a.catchXpPerHour)} | ${f1(a.soldPerHour / a.catchXpPerHour)} | ${f0(a.releaseXpOldPerHour)} → ${f0(a.releaseXpPerHour)} | ${f0(a.autoSoldPerHour)} | ${f0(a.autoXpPerHour)} | ${pct(a.autoReleaseShare)} | ${toLevel4(a.catchXpPerHour)} → ${toLevel4(a.catchXpPerHour + a.autoXpPerHour)} |`,
+      )
+    }
+  }
+  process.exit(0)
+}
 
 console.log(`${n} ca mỗi cấu hình${free ? ', không tính vé' : ''}${timeScale ? ', tốc độ cũ (timeScale 1)' : ''}. Số liệu mỗi giờ thật.`)
 console.log('| Cấu hình | Vé | Kiểu | cá/ca | cá/h | kg/h | bán/h | vé/h | mồi/h | sửa/h | **lãi/h** | lãi/ca | lỡ | lỗ |')

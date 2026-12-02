@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
 import { aggregateHandbook, type CatchRecord } from '../src/data/types'
 import { createApp } from './app'
 import { memoryDb, type DB } from './db/client'
-import { fishingSessions } from './db/schema'
+import { catches, fishingSessions } from './db/schema'
+import { speciesOf } from '../src/content'
 import { browserFor, fakeGoogle } from './testing'
 
 let db: DB
@@ -313,6 +314,81 @@ describe('ca câu và tiến độ', () => {
       { creatureId: 'buom_vang', firstLocation: 'ho_dong_xanh', firstSeenAt: NOW - 1000, lastSeenAt: NOW, timesSeen: 2 },
     ])
     expect((await b.req('POST', '/sightings', { creatureId: 'rong', locationId: 'ho_dong_xanh', seenAt: NOW })).status).toBe(400)
+  })
+})
+
+describe('hết ca: bán con này, thả con kia', () => {
+  const ended = async (id: string) => (await db.select().from(fishingSessions).where(eq(fishingSessions.id, id)))[0]!
+  const fateOf = async (id: string) => (await db.select({ fate: catches.fate }).from(catches).where(eq(catches.id, id)))[0]?.fate
+  /** loài Sách Đỏ giả: chưa loài thật nào có cờ mustRelease trong nhánh này, nên bật tạm cho chép */
+  const redBook = () => ((speciesOf('chep') as { mustRelease?: boolean }).mustRelease = true)
+  afterEach(() => {
+    delete (speciesOf('chep') as { mustRelease?: boolean }).mustRelease
+  })
+
+  it('ca vừa bán vừa thả: ghi đúng số phận từng con, kết quả "mixed", tiền bán của phần đã bán', async () => {
+    const b = browser()
+    await b.req('POST', '/session')
+    const s = shift()
+    await b.req('POST', '/sessions', s)
+    const sold = fish(s.id, { weightG: 1000, caughtAt: NOW - 5 * 60_000 }) // rô phi 18 xu/kg
+    const kept = fish(s.id, { speciesId: 'dieu_hong', weightG: 800, caughtAt: NOW - 3 * 60_000 })
+    for (const c of [sold, kept]) expect((await b.req('POST', '/catches', c)).status).toBe(200)
+    expect((await b.req('PATCH', `/catches/${sold.id}`, { fate: 'sold' })).status).toBe(200)
+    expect((await b.req('PATCH', `/catches/${kept.id}`, { fate: 'released' })).status).toBe(200)
+    expect((await b.req('POST', `/sessions/${s.id}/end`, { endedAt: NOW, outcome: 'mixed', earnedCoins: 18 })).status).toBe(200)
+    expect(await fateOf(sold.id)).toBe('sold')
+    expect(await fateOf(kept.id)).toBe('released')
+    expect(await ended(s.id)).toMatchObject({ outcome: 'mixed', earnedCoins: 18 })
+  })
+
+  it('tiền bán ghi lại không vượt giá trị những con đã bán (con thả không được tính)', async () => {
+    const b = browser()
+    await b.req('POST', '/session')
+    const s = shift()
+    await b.req('POST', '/sessions', s)
+    const a = fish(s.id, { weightG: 1000, caughtAt: NOW - 5 * 60_000 })
+    const c = fish(s.id, { speciesId: 'dieu_hong', weightG: 800, caughtAt: NOW - 3 * 60_000 })
+    for (const x of [a, c]) await b.req('POST', '/catches', x)
+    await b.req('PATCH', `/catches/${a.id}`, { fate: 'sold' })
+    await b.req('PATCH', `/catches/${c.id}`, { fate: 'released' })
+    // client khai cả tiền con đã thả (18 + 20 xu)
+    expect((await b.req('POST', `/sessions/${s.id}/end`, { endedAt: NOW, outcome: 'mixed', earnedCoins: 38 })).status).toBe(200)
+    expect((await ended(s.id)).earnedCoins).toBe(18)
+  })
+
+  it('loài Sách Đỏ: xin bán thì ghi là thả (không trả lỗi, để hàng đợi offline không kẹt), không tính tiền', async () => {
+    redBook()
+    const b = browser()
+    await b.req('POST', '/session')
+    const s = shift()
+    await b.req('POST', '/sessions', s)
+    const red = fish(s.id, { speciesId: 'chep', weightG: 2000, caughtAt: NOW - 5 * 60_000 })
+    const ro = fish(s.id, { weightG: 1000, caughtAt: NOW - 3 * 60_000 })
+    // gửi thẳng fate 'sold' lúc ghi cá cũng không được
+    const direct = fish(s.id, { speciesId: 'chep', weightG: 1500, caughtAt: NOW - 60_000, fate: 'sold' })
+    for (const x of [red, ro, direct]) expect((await b.req('POST', '/catches', x)).status).toBe(200)
+    expect(await fateOf(direct.id)).toBe('released')
+    expect((await b.req('PATCH', `/catches/${red.id}`, { fate: 'sold' })).status).toBe(200)
+    await b.req('PATCH', `/catches/${ro.id}`, { fate: 'sold' })
+    expect(await fateOf(red.id)).toBe('released')
+    expect(await fateOf(ro.id)).toBe('sold')
+    // client cũ tính cả tiền con chép (60 xu): server chỉ ghi phần rô phi
+    await b.req('POST', `/sessions/${s.id}/end`, { endedAt: NOW, outcome: 'sold', earnedCoins: 78 })
+    expect((await ended(s.id)).earnedCoins).toBe(18)
+  })
+
+  it('loài thường vẫn bán được như trước', async () => {
+    const b = browser()
+    await b.req('POST', '/session')
+    const s = shift()
+    await b.req('POST', '/sessions', s)
+    const c = fish(s.id, { speciesId: 'chep', weightG: 2000, caughtAt: NOW - 60_000 })
+    await b.req('POST', '/catches', c)
+    await b.req('PATCH', `/catches/${c.id}`, { fate: 'sold' })
+    await b.req('POST', `/sessions/${s.id}/end`, { endedAt: NOW, outcome: 'sold', earnedCoins: 60 })
+    expect(await fateOf(c.id)).toBe('sold')
+    expect((await ended(s.id)).earnedCoins).toBe(60)
   })
 })
 

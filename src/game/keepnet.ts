@@ -1,0 +1,122 @@
+/**
+ * Hết ca: bán hay thả từng con trong rọng. Toàn hàm thuần, chỉ đọc content/ (server/game.ts cũng dùng để kiểm).
+ *
+ * Giá bán không đổi (`salePrice`). Thả thì không có xu mà được kinh nghiệm (`releaseXpOf`), nhiều hơn với loài hiếm ở
+ * hồ đó và với cá khủng (gần cỡ lớn nhất của loài). Loài Sách Đỏ (`mustRelease` trong content/species.json) luôn
+ * phải thả: không đường nào bán được, kể cả "Bán hết" (xem `fateOf`).
+ *
+ * Nút "Tự chọn" chọn cho từng con thứ đáng giá hơn, đổi kinh nghiệm ra xu theo tỉ giá của hồ (`XP_TO_XU`, cách tính ở dưới);
+ * bằng nhau thì bán.
+ */
+import { LOCATIONS, speciesOf } from '../content'
+
+/**
+ * Tỉ giá cho "Tự chọn": ở hồ này 1 điểm kinh nghiệm coi như đáng ngần này xu. Là số xu người chơi bán được cho mỗi
+ * điểm kinh nghiệm câu cá kiếm được ở chính hồ đó (catchXp, chưa tính thưởng loài mới), đo bằng
+ * `npm run economy -- --release` (người chơi chăm, vé 2 giờ; ba kiểu người chơi ra cùng tỉ lệ): Hồ Đồng Xanh 779 xu
+ * và 363 kinh nghiệm mỗi giờ thật (2,1), Bến sông làng 524 và 207 (2,5), Hồ núi Mây 886 và 1126 (0,8: cá nặng nên
+ * nhiều kinh nghiệm, lái cá trả rẻ). Nghĩa là thả một con bình thường không bao giờ lợi hơn bán; chỉ cá rẻ so với cân
+ * (cá con, loài rẻ) hoặc được thưởng (hiếm, khủng) mới đáng thả. Hồ chưa đo: 2. Xem mục 🙋 trong TODO.md.
+ */
+export const XP_TO_XU: Readonly<Record<string, number>> = { ho_dong_xanh: 2, ben_song_lang: 2.5, ho_nui_may: 0.8 }
+export const xpToXuAt = (locId: string): number => XP_TO_XU[locId] ?? 2
+
+/** Kinh nghiệm khi thả một con (`releaseXpOf`). Trước 2026-12-02: max(1, round(gam / 300)), không thưởng gì thêm. */
+export const RELEASE = {
+  /** gam cho mỗi điểm kinh nghiệm gốc */
+  gPerXp: 250,
+  /** loài hiếm ở hồ: trọng số loài dưới ngần này phần tổng trọng số các loài của hồ (content/locations.json) */
+  rareShare: 0.06,
+  rareMul: 2,
+  /** cá khủng: nặng từ ngần này phần cân lớn nhất của loài */
+  trophyFrac: 0.5,
+  trophyMul: 2,
+} as const
+
+export type Fate = 'sell' | 'release'
+export interface KeptFish {
+  speciesId: string
+  weightG: number
+}
+
+const saleFactorOf = (locId: string) => LOCATIONS.find((l) => l.id === locId)?.saleFactor ?? 1
+
+/** Giá bán một con. factor < 1 ở sông, hồ tự nhiên (bán cho lái cá ở chợ). */
+export function salePrice(speciesId: string, weightG: number, factor = 1): number {
+  return Math.round((speciesOf(speciesId).priceXuPerKg * weightG * factor) / 1000)
+}
+
+/** Loài Sách Đỏ: phải thả, không bán. Loài lạ (không có trong content) thì không. */
+export function mustRelease(speciesId: string): boolean {
+  try {
+    return speciesOf(speciesId).mustRelease === true
+  } catch {
+    return false
+  }
+}
+
+/** Phần trọng số của loài trong số loài của hồ (0 = hồ không có loài này). */
+export function speciesShare(speciesId: string, locId: string): number {
+  const loc = LOCATIONS.find((l) => l.id === locId)
+  if (!loc) return 0
+  const total = loc.species.reduce((a, s) => a + s.weight, 0)
+  return (loc.species.find((s) => s.id === speciesId)?.weight ?? 0) / total
+}
+
+/** Loài hiếm ở hồ này (loài Sách Đỏ luôn tính là hiếm). */
+export function isRare(speciesId: string, locId: string): boolean {
+  if (mustRelease(speciesId)) return true
+  const share = speciesShare(speciesId, locId)
+  return share > 0 && share < RELEASE.rareShare
+}
+
+/** Cá khủng: từ RELEASE.trophyFrac cân lớn nhất của loài trở lên. */
+export function isTrophy(speciesId: string, weightG: number): boolean {
+  return weightG >= RELEASE.trophyFrac * speciesOf(speciesId).weightG[1]
+}
+
+/** Kinh nghiệm khi thả một con ở hồ `locId`: max(1, round(gam / 250)), nhân 2 nếu loài hiếm ở hồ, nhân 2 nếu cá khủng. */
+export function releaseXpOf(f: KeptFish, locId: string): number {
+  const base = Math.max(1, Math.round(f.weightG / RELEASE.gPerXp))
+  return base * (isRare(f.speciesId, locId) ? RELEASE.rareMul : 1) * (isTrophy(f.speciesId, f.weightG) ? RELEASE.trophyMul : 1)
+}
+
+export function releaseXp(fish: readonly KeptFish[], locId: string): number {
+  return fish.reduce((a, f) => a + releaseXpOf(f, locId), 0)
+}
+
+/** Xu nếu bán con này ở hồ `locId` (loài Sách Đỏ: 0, không bán được). */
+export function saleValueAt(f: KeptFish, locId: string): number {
+  return mustRelease(f.speciesId) ? 0 : salePrice(f.speciesId, f.weightG, saleFactorOf(locId))
+}
+
+/** Số phận thật của một con theo lựa chọn: loài Sách Đỏ luôn thả, mọi lựa chọn khác giữ nguyên. */
+export function fateOf(f: KeptFish, choice: Fate | undefined): Fate {
+  return mustRelease(f.speciesId) ? 'release' : (choice ?? 'sell')
+}
+
+/** "Tự chọn": thứ đáng giá hơn, kinh nghiệm đổi ra xu theo tỉ giá của hồ (XP_TO_XU); bằng nhau thì bán. */
+export function autoFate(f: KeptFish, locId: string): Fate {
+  if (mustRelease(f.speciesId)) return 'release'
+  return saleValueAt(f, locId) >= releaseXpOf(f, locId) * xpToXuAt(locId) ? 'sell' : 'release'
+}
+
+/** Lựa chọn cho cả rọng: 'sell' = bán hết, 'release' = thả hết, 'auto' = tự chọn. Loài Sách Đỏ luôn thả. */
+export function pickAll<F extends KeptFish & { id: string }>(fish: readonly F[], how: Fate | 'auto', locId: string): Record<string, Fate> {
+  return Object.fromEntries(fish.map((f) => [f.id, how === 'auto' ? autoFate(f, locId) : fateOf(f, how)]))
+}
+
+export interface Settlement<F> {
+  sold: F[]
+  released: F[]
+  earned: number
+  xp: number
+}
+
+/** Chốt rọng: con nào bán, con nào thả, được bao nhiêu xu và kinh nghiệm. Con không có lựa chọn thì bán (như trước). */
+export function settle<F extends KeptFish & { id: string }>(fish: readonly F[], fates: Readonly<Record<string, Fate>>, locId: string): Settlement<F> {
+  const sold: F[] = []
+  const released: F[] = []
+  for (const f of fish) (fateOf(f, fates[f.id]) === 'sell' ? sold : released).push(f)
+  return { sold, released, earned: sold.reduce((a, f) => a + saleValueAt(f, locId), 0), xp: releaseXp(released, locId) }
+}

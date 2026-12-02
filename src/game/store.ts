@@ -27,6 +27,7 @@ import { cosmeticOf } from './cosmetics'
 import * as N from './neighbours'
 import { type TrayRecipe, type TrayRecipeInput, trayRecipeOf } from './recipes'
 import { advanceQuests, bowlRecipeId, dailyQuests, type Quest, type QuestEvent } from './quests'
+import * as K from './keepnet'
 import * as P from './player'
 import { errorText, isLang, kgNum, nm, setLang, t as tr, tc, ticketLength } from '../i18n'
 import { deviceDefaults, parsePrefs, type Prefs, readDevice } from './prefs'
@@ -167,7 +168,11 @@ interface Store {
   claimQuest(q: Quest): void
   questsNow(): Quest[]
   endShiftEarly(): void
-  finishShift(choice: 'sell' | 'release'): Promise<void>
+  /**
+   * Chốt rọng lúc hết ca: 'sell' = bán hết, 'release' = thả hết, hoặc từng con (id cá → 'sell' | 'release'; con
+   * không có trong bảng thì bán). Loài Sách Đỏ luôn thả.
+   */
+  finishShift(choice: 'sell' | 'release' | Readonly<Record<string, K.Fate>>): Promise<void>
   enableNotifications(): Promise<void>
   dismissNotifyPrompt(): void
   refreshAccount(): Promise<void>
@@ -369,34 +374,32 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
   async finishShift(choice) {
     const { session, keepnet, player, repo } = get()
     if (!session) return
-    let next = player
-    let earned = 0
-    const factor = locationOf(session.locationId).saleFactor
-    if (choice === 'sell') {
-      const r = P.sell(player, keepnet, factor)
-      next = r.state
-      earned = r.earned
-    } else {
-      next = P.addXp(player, P.releaseXp(keepnet))
-    }
-    const fate = choice === 'sell' ? 'sold' : 'released'
-    const outcome = keepnet.length === 0 ? 'abandoned' : choice === 'sell' ? 'sold' : 'released'
-    const profit = session.kind === 'paid_shift' && choice === 'sell' && earned > session.ticketCoins
-    next = A.noteShift(next, { minutes: (Date.now() - session.startedAt) / 60_000, earned, released: choice === 'release' ? keepnet.length : 0, profit })
+    // bán hết / thả hết / từng con; loài Sách Đỏ luôn thả, dù chọn gì (game/keepnet.ts)
+    const fates = typeof choice === 'string' ? K.pickAll(keepnet, choice, session.locationId) : choice
+    const r = K.settle(keepnet, fates, session.locationId)
+    const earned = r.earned
+    const next0 = P.addXp({ ...player, coins: player.coins + earned }, r.xp)
+    const outcome = keepnet.length === 0 ? 'abandoned' : r.released.length === 0 ? 'sold' : r.sold.length === 0 ? 'released' : 'mixed'
+    const profit = session.kind === 'paid_shift' && r.sold.length > 0 && earned > session.ticketCoins
+    const next = A.noteShift(next0, { minutes: (Date.now() - session.startedAt) / 60_000, earned, released: r.released.length, profit })
     set({ player: next, session: undefined, keepnet: [], shiftOver: false, shiftStats: emptyStats(), game: initialState(Date.now()), visitor: undefined, nextVisit: undefined })
     if (profit) questEvent({ type: 'profit_shift' })
     scheduleSave(0)
     const net = earned - session.ticketCoins
+    const n = r.sold.length
     get().toast(
-      choice === 'release'
-        ? tr('store.released', { n: keepnet.length })
-        : session.kind === 'paid_shift'
-          ? tr(net >= 0 ? 'store.weighedProfit' : 'store.weighedLoss', { n: keepnet.length, earned, net: Math.abs(net) })
-          : tr('store.soldDealer', { n: keepnet.length, earned }),
+      outcome === 'mixed'
+        ? tr('store.mixed', { sold: n, earned, released: r.released.length, xp: r.xp })
+        : outcome === 'released'
+          ? tr('store.released', { n: r.released.length, xp: r.xp })
+          : session.kind === 'paid_shift'
+            ? tr(net >= 0 ? 'store.weighedProfit' : 'store.weighedLoss', { n, earned, net: Math.abs(net) })
+            : tr('store.soldDealer', { n, earned }),
     )
     checkAchievements()
     try {
-      for (const c of keepnet) await repo.setCatchFate(c.id, fate)
+      for (const c of r.sold) await repo.setCatchFate(c.id, 'sold')
+      for (const c of r.released) await repo.setCatchFate(c.id, 'released')
       await repo.endSession(session.id, Date.now(), outcome, earned)
     } catch (e) {
       set({ repoError: tr('store.resultSaveFail', { why: errText(e) }) })

@@ -971,6 +971,86 @@ button:focus-visible {
   border-bottom: 1px solid color-mix(in srgb, var(--text-muted) 20%, transparent);
   vertical-align: top;
 }
+/* Hết ca (Shift.tsx ShiftSummary): bảng cá cuộn được, phần tổng và nút chốt luôn ở dưới cùng hộp thoại */
+.dialog.keep {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.keep__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.keep__foot {
+  flex: none;
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--text-muted) 20%, transparent);
+}
+.keep__foot p {
+  margin: 0;
+}
+.seg.keep__presets {
+  display: flex;
+  margin: 4px 0 6px;
+}
+.keep__presets .seg__opt {
+  flex: 1 1 0;
+  padding: 7px 8px;
+}
+.keep__table td {
+  vertical-align: middle;
+}
+.keep__name {
+  font-weight: 600;
+}
+.keep__pick {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+.keep__opt {
+  display: inline-grid;
+  justify-items: center;
+  min-width: 72px;
+  min-height: 44px;
+  padding: 3px 10px;
+  font-size: 13px;
+  line-height: 1.2;
+}
+.keep__verb {
+  font-size: 11px;
+  font-weight: 400;
+}
+.seg__opt:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.keep__go {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+}
+.keep__go > span {
+  white-space: nowrap;
+}
+.keep__go > span[aria-hidden] {
+  margin: 0 0.4em;
+}
+@media (max-width: 640px) {
+  /* hai vế (bán, thả) mỗi vế một dòng, bỏ dấu chấm giữa */
+  .keep__go {
+    flex-direction: column;
+    align-items: center;
+  }
+  .keep__go > span[aria-hidden] {
+    display: none;
+  }
+}
 .stepper {
   display: inline-flex;
   align-items: center;

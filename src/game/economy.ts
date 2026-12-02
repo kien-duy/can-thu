@@ -23,7 +23,8 @@ import { mixAxes } from '../sim/setup'
 import { ticketMs, TIME_SCALE } from '../sim/speed'
 import { fightWear } from '../sim/wear'
 import { weatherFor } from '../sim/world'
-import { chumLevels, newPlayer, type PlayerState, repairCost, salePrice, setupFor, soundBottom, throwChum, useBait, wearRod } from './player'
+import { autoFate, type KeptFish, releaseXp, saleValueAt } from './keepnet'
+import { catchXp, chumLevels, newPlayer, type PlayerState, repairCost, salePrice, setupFor, soundBottom, throwChum, useBait, wearRod } from './player'
 
 export type PlayStyle = 'diligent' | 'idle' | 'idleFast'
 
@@ -55,6 +56,22 @@ export interface EconResult {
   net: number
   bites: number
   missed: number
+  /** kinh nghiệm câu cá (catchXp, chưa tính thưởng loài mới) */
+  catchXp: number
+  /** thả cả rọng: kinh nghiệm theo công thức cũ (max(1, gam / 300)) và công thức đang dùng (game/keepnet.ts) */
+  releaseXpOld: number
+  releaseXp: number
+  /** "Tự chọn" (game/keepnet.ts autoFate): xu bán được, kinh nghiệm thả được, số con thả */
+  autoSold: number
+  autoXp: number
+  autoReleased: number
+}
+
+/** Bán hay thả theo "Tự chọn" cho một rọng. */
+function autoSettle(kept: readonly KeptFish[], locId: string) {
+  const rel = kept.filter((f) => autoFate(f, locId) === 'release')
+  const sold = kept.filter((f) => autoFate(f, locId) === 'sell').reduce((a, f) => a + saleValueAt(f, locId), 0)
+  return { autoSold: sold, autoXp: releaseXp(rel, locId), autoReleased: rel.length }
 }
 
 const STYLE: Record<PlayStyle, { accuracy: number; watchMs: number; reactMs: readonly [number, number]; noticeEmptyMs: readonly [number, number] }> = {
@@ -119,6 +136,7 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
   let bites = 0
   let missed = 0
   let repairs = 0
+  const kept: KeptFish[] = []
   let t = t0
   const hourAt = (x: number) => (startHour + Math.floor((x - t0) / 3_600_000)) % 24
   const refill = () => {
@@ -194,13 +212,29 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
       const f = s.result.fish
       fish++
       grams += f.weightG
+      kept.push({ speciesId: f.speciesId, weightG: f.weightG })
       sold += salePrice(f.speciesId, f.weightG, loc.saleFactor)
     } else missed++
     t += REBAIT_MS
   }
   const bait = (uses * bowlCostXu(c.recipeId)) / BAIT.usesPerBowl
   const repair = repairs + repairCost(p, p.equipped.rod)
-  return { ms: shiftMs, fish, kg: grams / 1000, sold, ticket, bait, repair, net: sold - ticket - bait - repair, bites, missed }
+  return {
+    ms: shiftMs,
+    fish,
+    kg: grams / 1000,
+    sold,
+    ticket,
+    bait,
+    repair,
+    net: sold - ticket - bait - repair,
+    bites,
+    missed,
+    catchXp: kept.reduce((a, f) => a + catchXp(f.weightG, false), 0),
+    releaseXpOld: kept.reduce((a, f) => a + Math.max(1, Math.round(f.weightG / 300)), 0),
+    releaseXp: releaseXp(kept, loc.id),
+    ...autoSettle(kept, loc.id),
+  }
 }
 
 export interface EconAverage {
@@ -220,11 +254,19 @@ export interface EconAverage {
   missRate: number
   /** tỉ lệ số ca bị lỗ */
   lossShare: number
+  /** mỗi giờ thật, xem EconResult */
+  catchXpPerHour: number
+  releaseXpOldPerHour: number
+  releaseXpPerHour: number
+  autoSoldPerHour: number
+  autoXpPerHour: number
+  /** phần số cá "Tự chọn" thả */
+  autoReleaseShare: number
 }
 
 /** Trung bình qua `n` ca (seed 1..n). */
 export function econAverage(c: EconConfig, n = 100): EconAverage {
-  const sum = { ms: 0, fish: 0, kg: 0, sold: 0, ticket: 0, bait: 0, repair: 0, net: 0, bites: 0, missed: 0 }
+  const sum = { ms: 0, fish: 0, kg: 0, sold: 0, ticket: 0, bait: 0, repair: 0, net: 0, bites: 0, missed: 0, catchXp: 0, releaseXpOld: 0, releaseXp: 0, autoSold: 0, autoXp: 0, autoReleased: 0 }
   let losses = 0
   for (let seed = 1; seed <= n; seed++) {
     const r = simulateEconShift(c, seed)
@@ -244,6 +286,12 @@ export function econAverage(c: EconConfig, n = 100): EconAverage {
     fishPerShift: sum.fish / n,
     missRate: sum.bites ? sum.missed / sum.bites : 0,
     lossShare: losses / n,
+    catchXpPerHour: sum.catchXp / h,
+    releaseXpOldPerHour: sum.releaseXpOld / h,
+    releaseXpPerHour: sum.releaseXp / h,
+    autoSoldPerHour: sum.autoSold / h,
+    autoXpPerHour: sum.autoXp / h,
+    autoReleaseShare: sum.fish ? sum.autoReleased / sum.fish : 0,
   }
 }
 

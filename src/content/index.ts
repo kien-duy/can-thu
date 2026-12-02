@@ -54,6 +54,8 @@ export const SpeciesSchema = z.object({
    */
   tempSensitivity: z.number().min(0).max(2).default(1),
   priceXuPerKg: z.number().int().positive(),
+  /** Loài trong Sách Đỏ: câu được thì ghi sổ tay rồi bắt buộc thả, không bán */
+  mustRelease: z.boolean().optional(),
   fight: z.object({
     power: unit,
     stamina: z.number().positive().max(1),

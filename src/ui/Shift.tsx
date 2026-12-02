@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { LOCATIONS, locationOf, speciesOf } from '../content'
-import { canFishAt, levelOf, salePrice } from '../game/player'
+import { canFishAt, levelOf } from '../game/player'
+import { type Fate, fateOf, isRare, isTrophy, mustRelease, pickAll, releaseXpOf, saleValueAt, settle, xpToXuAt } from '../game/keepnet'
 import { HOUR_MS, kg, useGame } from '../game/store'
 import { GAME_HOUR_MS } from '../sim/speed'
 import { weatherNow } from '../game/labels'
@@ -151,70 +152,118 @@ function Blurb({ text, name }: { text: string; name: string }) {
   )
 }
 
-/** Tổng kết cuối ca (S24): rọng có gì, bán được bao nhiêu, lãi lỗ so với vé. */
+/**
+ * Tổng kết cuối ca (S24): rọng có gì, bán hay thả từng con, lãi lỗ so với vé. Mặc định bán hết (như trước): người
+ * chơi nửa idle bấm nút là xong, thu nhập không đổi; "Tự chọn" chọn cho từng con thứ đáng giá hơn (game/keepnet.ts).
+ * Loài Sách Đỏ khoá ở "Thả". Tổng và nút chốt nằm dưới cùng, không cuộn theo bảng.
+ */
 export function ShiftSummary() {
   const keepnet = useGame((s) => s.keepnet)
   const session = useGame((s) => s.session)!
   const finish = useGame((s) => s.finishShift)
   const stats = useGame((s) => s.shiftStats)
+  const locId = session.locationId
+  const [fates, setFates] = useState<Record<string, Fate>>(() => pickAll(keepnet, 'sell', locId))
   const verdict = shiftVerdict(stats, keepnet.length)
-  const factor = locationOf(session.locationId).saleFactor
+  const factor = locationOf(locId).saleFactor
   const paid = session.kind === 'paid_shift'
   const total = keepnet.reduce((a, c) => a + c.weightG, 0)
-  const value = keepnet.reduce((a, c) => a + salePrice(c.speciesId, c.weightG, factor), 0)
-  const net = value - session.ticketCoins
+  const r = settle(keepnet, fates, locId)
+  const net = r.earned - session.ticketCoins
   const t = useT()
+  const presets: [Fate | 'auto', string][] = [
+    ['sell', t('sum.allSell')],
+    ['release', t('sum.allRelease')],
+    ['auto', t('sum.auto')],
+  ]
+  const same = (how: Fate | 'auto') => {
+    const want = pickAll(keepnet, how, locId)
+    return keepnet.every((c) => fateOf(c, fates[c.id]) === want[c.id])
+  }
   return (
     <div className="overlay">
-      <section className="dialog" aria-label={t('sum.aria')}>
-        <h2>{paid ? t('sum.over') : t('sum.home')}</h2>
-        <p>
-          {t('sum.keepnet1')} <strong>{t('sum.fish', { n: keepnet.length })}</strong>, {kg(total)}&nbsp;kg.{keepnet.length > 0 && ` ${t('sum.ask')}`}
-        </p>
-        {keepnet.length > 0 && (
-          <table className="table">
-            <tbody>
-              {keepnet.map((c) => (
-                <tr key={c.id}>
-                  <td>{nm(speciesOf(c.speciesId))}</td>
-                  <td>{kg(c.weightG)}&nbsp;kg</td>
-                  <td>{xu(salePrice(c.speciesId, c.weightG, factor))}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        {keepnet.length > 0 ? (
-          paid ? (
-            <p>
-              {factor < 1 ? t('sum.paidDealer', { value: xu(value), pct: Math.round(factor * 100), ticket: xu(session.ticketCoins) }) : t('sum.paid', { value: xu(value), ticket: xu(session.ticketCoins) })} <strong className={net >= 0 ? 'good' : 'warn'}>{net >= 0 ? t('sum.profit', { v: xu(net) }) : t('sum.loss', { v: xu(-net) })}</strong>
-            </p>
-          ) : (
-            <p>{t('sum.dealer', { value: xu(value), pct: Math.round(factor * 100) })}</p>
-          )
-        ) : null}
-        {verdict && (
-          <p className="muted" data-testid="shift-verdict">
-            {verdict.key === 'sum.blank' ? t('sum.blank') : t(verdict.key, { n: verdict.n })}
+      <section className="dialog keep" aria-label={t('sum.aria')}>
+        <div className="keep__body">
+          <h2>{paid ? t('sum.over') : t('sum.home')}</h2>
+          <p>
+            {t('sum.keepnet1')} <strong>{t('sum.fish', { n: keepnet.length })}</strong>, {kg(total)}&nbsp;kg.{keepnet.length > 0 && ` ${t('sum.ask')}`}
           </p>
-        )}
-        <p className="muted small" data-testid="shift-stats">
-          {t('sum.stats', { bites: stats.bites, hooked: stats.hooked, missed: missedOf(stats) })}
-        </p>
-        {keepnet.length === 0 ? (
-          <button type="button" className="primary" data-testid="sell" onClick={() => void finish('sell')}>
-            {t('sum.tomorrow')}
+          {keepnet.length > 0 && (
+            <>
+              <div className="seg keep__presets" role="group" aria-label={t('sum.presetsAria')}>
+                {presets.map(([how, label]) => (
+                  <button key={how} type="button" className={`seg__opt${same(how) ? ' is-active' : ''}`} aria-pressed={same(how)} data-testid={`keep-${how}`} onClick={() => setFates(pickAll(keepnet, how, locId))}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className="muted small">{t('sum.autoNote', { rate: num(xpToXuAt(locId), { max: 1 }) })}</p>
+              <table className="table keep__table">
+                <tbody>
+                  {keepnet.map((c) => {
+                    const sp = speciesOf(c.speciesId)
+                    const red = mustRelease(c.speciesId)
+                    const fate = fateOf(c, fates[c.id])
+                    const tags = [isRare(c.speciesId, locId) && !red ? t('sum.rare') : '', isTrophy(c.speciesId, c.weightG) ? t('sum.trophy') : ''].filter(Boolean)
+                    const choose = (f: Fate) => setFates((x) => ({ ...x, [c.id]: f }))
+                    return (
+                      <tr key={c.id} data-testid="keep-row" data-fate={fate} data-species={c.speciesId}>
+                        <td>
+                          <div className="keep__name">{nm(sp)}</div>
+                          <div className="muted small">
+                            {kg(c.weightG)}&nbsp;kg{tags.map((x) => ` · ${x}`).join('')}
+                          </div>
+                          {red && <div className="warn small" data-testid="keep-redbook">{t('sum.redBook')}</div>}
+                        </td>
+                        <td className="keep__pick">
+                          <div className="seg" role="group" aria-label={t('sum.pickAria', { name: nm(sp), kg: kg(c.weightG) })}>
+                            <button type="button" className={`seg__opt keep__opt${fate === 'sell' ? ' is-active' : ''}`} aria-pressed={fate === 'sell'} disabled={red} data-testid="row-sell" onClick={() => choose('sell')}>
+                              <span className="keep__verb">{t('sum.optSell')}</span>
+                              <span>{red ? t('sum.noSale') : xu(saleValueAt(c, locId))}</span>
+                            </button>
+                            <button type="button" className={`seg__opt keep__opt${fate === 'release' ? ' is-active' : ''}`} aria-pressed={fate === 'release'} data-testid="row-release" onClick={() => choose('release')}>
+                              <span className="keep__verb">{t('sum.optRelease')}</span>
+                              <span>{t('sum.xp', { n: releaseXpOf(c, locId) })}</span>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </>
+          )}
+          {verdict && (
+            <p className="muted" data-testid="shift-verdict">
+              {verdict.key === 'sum.blank' ? t('sum.blank') : t(verdict.key, { n: verdict.n })}
+            </p>
+          )}
+          <p className="muted small" data-testid="shift-stats">
+            {t('sum.stats', { bites: stats.bites, hooked: stats.hooked, missed: missedOf(stats) })}
+          </p>
+        </div>
+        <div className="keep__foot">
+          {keepnet.length > 0 &&
+            (paid ? (
+              <p>
+                {factor < 1 ? t('sum.paidDealer', { value: xu(r.earned), pct: Math.round(factor * 100), ticket: xu(session.ticketCoins) }) : t('sum.paid', { value: xu(r.earned), ticket: xu(session.ticketCoins) })} <strong className={net >= 0 ? 'good' : 'warn'}>{net >= 0 ? t('sum.profit', { v: xu(net) }) : t('sum.loss', { v: xu(-net) })}</strong>
+              </p>
+            ) : (
+              <p>{t('sum.dealer', { value: xu(r.earned), pct: Math.round(factor * 100) })}</p>
+            ))}
+          <button type="button" className="primary keep__go" data-testid="sell" onClick={() => void finish(fates)}>
+            {keepnet.length === 0 ? (
+              t('sum.tomorrow')
+            ) : (
+              <>
+                {r.sold.length > 0 && <span>{t('sum.confirmSell', { n: r.sold.length, xu: xu(r.earned) })}</span>}
+                {r.sold.length > 0 && r.released.length > 0 && <span aria-hidden="true"> · </span>}
+                {r.released.length > 0 && <span>{t('sum.confirmRelease', { n: r.released.length, xp: r.xp })}</span>}
+              </>
+            )}
           </button>
-        ) : (
-          <div className="row">
-            <button type="button" className="primary" data-testid="sell" onClick={() => void finish('sell')}>
-              {paid && factor >= 1 ? t('sum.sellOwner') : t('sum.sellDealer')}
-            </button>
-            <button type="button" className="ghost" onClick={() => void finish('release')}>
-              {t('sum.release')}
-            </button>
-          </div>
-        )}
+        </div>
       </section>
     </div>
   )
