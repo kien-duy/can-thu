@@ -144,21 +144,29 @@ test('góc rộng vẫn thấy thân người chơi; giảm chuyển động th�
   await page.getByRole('button', { name: 'Góc rộng toàn cảnh' }).click()
   await expect(app(page)).toHaveAttribute('data-angler', 'visible', SLOW)
   await openAnglerView(page)
-  // không lượn: về ngay ở khung hình kế tiếp (lượn thì mất ~1,5 s, cả trăm khung hình). Đếm khung hình trong trang
-  // thay vì chờ 1,5 s thật: máy tải nặng vẽ 3D bằng phần mềm có khi một khung hình đã quá 1,5 s.
-  const frames = await page.getByRole('button', { name: 'Về góc câu' }).evaluate(
+  // không lượn: từ "orbit" về thẳng "default", không qua "returning" (lượn về). Ghi lại các giá trị data-camera
+  // bằng MutationObserver thay vì đếm khung hình: trên CI vẽ 3D bằng phần mềm có lúc cả phút không lên khung hình
+  // nào, requestAnimationFrame không chạy và test treo (run 46805107444).
+  const seen = await page.getByRole('button', { name: 'Về góc câu' }).evaluate(
     (btn) =>
-      new Promise<number>((done) => {
+      new Promise<string[]>((done) => {
         const root = document.querySelector<HTMLElement>('[data-testid=app]')!
-        let n = 0
-        btn.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-        requestAnimationFrame(function f() {
-          if (root.dataset.camera === 'default' || ++n > 60) done(n)
-          else requestAnimationFrame(f)
+        const modes: string[] = []
+        const finish = () => {
+          obs.disconnect()
+          done(modes)
+        }
+        const obs = new MutationObserver(() => {
+          const m = root.dataset.camera ?? ''
+          if (modes[modes.length - 1] !== m) modes.push(m)
+          if (m === 'default') finish()
         })
+        obs.observe(root, { attributes: true, attributeFilter: ['data-camera'] })
+        setTimeout(finish, 20_000)
+        btn.dispatchEvent(new MouseEvent('click', { bubbles: true }))
       }),
   )
-  expect(frames).toBeLessThanOrEqual(3)
+  expect(seen).toEqual(['default'])
   await expect(app(page)).toHaveAttribute('data-camera', 'default')
   await expect(app(page)).toHaveAttribute('data-angler', 'visible', SLOW) // về góc rộng, không phải góc ngồi
 })

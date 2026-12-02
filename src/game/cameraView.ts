@@ -39,7 +39,9 @@ export const useCamView = create<CamView>((set, get) => {
     viewAngler: () => set({ mode: 'orbit', request: ask('angler') }),
     goBack: () => {
       if (get().mode === 'default') return
-      set({ mode: 'returning', request: ask('return') })
+      // giảm chuyển động: về thẳng ngay lúc bấm, không qua "returning" chờ khung hình 3D kế tiếp mới nhảy
+      if (prefersReducedMotion()) set({ mode: 'default', request: ask('snap') })
+      else set({ mode: 'returning', request: ask('return') })
     },
     snapBack: () => {
       if (get().mode === 'default') return
