@@ -41,8 +41,9 @@ export interface KeptFish {
 
 const saleFactorOf = (locId: string) => LOCATIONS.find((l) => l.id === locId)?.saleFactor ?? 1
 
-/** Giá bán một con. factor < 1 ở sông, hồ tự nhiên (bán cho lái cá ở chợ). */
+/** Giá bán một con. factor < 1 ở sông, hồ tự nhiên (bán cho lái cá ở chợ). Loài Sách Đỏ: 0 (không ai được mua). */
 export function salePrice(speciesId: string, weightG: number, factor = 1): number {
+  if (mustRelease(speciesId)) return 0
   return Math.round((speciesOf(speciesId).priceXuPerKg * weightG * factor) / 1000)
 }
 
@@ -75,10 +76,17 @@ export function isTrophy(speciesId: string, weightG: number): boolean {
   return weightG >= RELEASE.trophyFrac * speciesOf(speciesId).weightG[1]
 }
 
-/** Kinh nghiệm khi thả một con ở hồ `locId`: max(1, round(gam / 250)), nhân 2 nếu loài hiếm ở hồ, nhân 2 nếu cá khủng. */
+/** Thả một con cá Sách Đỏ về nước: thưởng thêm ngần này kinh nghiệm (ngoài kinh nghiệm thả thường). */
+export const RED_BOOK_RELEASE_XP = 150
+
+/**
+ * Kinh nghiệm khi thả một con ở hồ `locId`: max(1, round(gam / 250)), nhân 2 nếu loài hiếm ở hồ, nhân 2 nếu cá khủng;
+ * loài Sách Đỏ cộng thêm RED_BOOK_RELEASE_XP.
+ */
 export function releaseXpOf(f: KeptFish, locId: string): number {
   const base = Math.max(1, Math.round(f.weightG / RELEASE.gPerXp))
-  return base * (isRare(f.speciesId, locId) ? RELEASE.rareMul : 1) * (isTrophy(f.speciesId, f.weightG) ? RELEASE.trophyMul : 1)
+  const xp = base * (isRare(f.speciesId, locId) ? RELEASE.rareMul : 1) * (isTrophy(f.speciesId, f.weightG) ? RELEASE.trophyMul : 1)
+  return xp + (mustRelease(f.speciesId) ? RED_BOOK_RELEASE_XP : 0)
 }
 
 export function releaseXp(fish: readonly KeptFish[], locId: string): number {

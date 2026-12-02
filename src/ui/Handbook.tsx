@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { CREATURES, LOCATIONS, locationOf, SPECIES, speciesOf } from '../content'
 import { kg, useGame } from '../game/store'
 import { bowlLabel, dateTimeLabel as date, weatherLabel } from '../game/labels'
-import { nm, num, tc, useLang, useT } from '../i18n'
+import { kgShort, nm, num, tc, useLang, useT } from '../i18n'
 import { skyAt } from '../sim/world'
 import { estimateLengthCm, lengthLabelCm } from '../game/specimen'
 import { FishArt } from './art/FishArt'
 import { SpecimenRuler } from './art/Specimen'
+import { RarityBadge } from './RarityBadge'
 import { RhythmLab } from './RhythmLab'
 import { Sheet, Tabs } from './Sheet'
 
@@ -66,7 +67,7 @@ function SpeciesList({ caught }: { caught: Map<string, ReturnType<typeof useGame
                   {s.nameVi}
                 </span>
               )}{' '}
-              {e && <em className="muted">{lang === 'vi' ? s.scientific : (s.en.scientific ?? s.scientific)}</em>}
+              {e && <em className="muted">{lang === 'vi' ? s.scientific : (s.en.scientific ?? s.scientific)}</em>} <RarityBadge rarity={s.rarity} />
             </h3>
             {e ? (
               <>
@@ -108,9 +109,23 @@ function SpeciesList({ caught }: { caught: Map<string, ReturnType<typeof useGame
                 <p>
                   <strong>{t('book.tell')}</strong> {tc(s, 'floatTell')}
                 </p>
+                {s.trophy && (
+                  <p className="small" data-testid={`trophy-${s.id}`}>
+                    <RarityBadge rarity="legendary" /> {t('book.trophy', { name: nm(s.trophy), kg: kgShort(s.trophy.minG, 0) })}{' '}
+                    {e.recordWeightG >= s.trophy.minG ? t('book.trophyDone') : t('book.hint', { hint: tc(s.trophy.hunt, 'hint') })}
+                  </p>
+                )}
               </>
             ) : (
-              <p className="muted">{t('book.foundAt', { list: where.join(', ') })}</p>
+              <>
+                <p className="muted">{t('book.foundAt', { list: where.join(', ') })}</p>
+                {/* huyền thoại chưa câu: gợi ý điều kiện để săn */}
+                {s.hunt && (
+                  <p className="muted small" data-testid={`hint-${s.id}`}>
+                    {t('book.hint', { hint: tc(s.hunt, 'hint') })}
+                  </p>
+                )}
+              </>
             )}
           </li>
         )

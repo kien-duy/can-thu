@@ -28,8 +28,42 @@ export const AxesSchema = z.object({ fishy: unit, sweet: unit, sour: unit, loose
 export type Axes = z.infer<typeof AxesSchema>
 export const AXES = ['fishy', 'sweet', 'sour', 'loose'] as const
 
+/** Độ hiếm của loài (src/sim/rarity.ts). Thường gặp không ghi; hiếm ~1 %, rất hiếm ~0,1 %, huyền thoại ≤ 0,01 % số lượt cá cắn ở hồ. */
+export const RARITIES = ['common', 'rare', 'very_rare', 'legendary'] as const
+export type Rarity = (typeof RARITIES)[number]
+const weatherKind = z.enum(['sunny', 'cloudy', 'rain', 'storm', 'fog'])
+
+/**
+ * Điều kiện "săn" một con huyền thoại (src/sim/rarity.ts huntMet): phải đủ mọi điều kiện có ghi. Thiếu trường nào
+ * thì trường đó không đòi. hours: giờ trong ngày; seats: id chỗ ngồi; layer: mồi nằm đáy ('bottom') hay treo lửng
+ * ('mid'); minBaitMatch: mồi hợp khẩu vị loài ít nhất ngần này (baitMatch, 0..1); weather: thời tiết của ngày.
+ * hint: gợi ý hiện trong Sổ tay khi chưa câu được.
+ */
+export const HuntSchema = z.object({
+  hours: z.array(z.number().int().min(0).max(23)).min(1).optional(),
+  seats: z.array(id).min(1).optional(),
+  layer: z.enum(['bottom', 'mid']).optional(),
+  minBaitMatch: unit.optional(),
+  weather: z.array(weatherKind).min(1).optional(),
+  hint: text,
+  en: en({ hint: text }),
+})
+export type Hunt = z.infer<typeof HuntSchema>
+
 export const SpeciesSchema = z.object({
   id,
+  rarity: z.enum(RARITIES).default('common'),
+  /** Loài trong Sách Đỏ: câu được thì ghi sổ tay rồi bắt buộc thả, không bán */
+  mustRelease: z.boolean().optional(),
+  /** huyền thoại: đủ điều kiện thì trọng số loài ở hồ nhân `boost` (không đủ thì gần như không bao giờ cắn) */
+  hunt: HuntSchema.extend({ boost: z.number().min(1).max(200) }).optional(),
+  /**
+   * Hạng cỡ huyền thoại của một loài thường (trắm đen khủng): con từ `minG` trở lên chỉ ra khi rút trúng `chance`
+   * (đủ điều kiện `hunt` thì `huntChance`), tính trên các lượt loài này cắn. Cỡ thường bị chặn dưới `minG`.
+   */
+  trophy: z
+    .object({ minG: z.number().int().positive(), nameVi: text, chance: unit, huntChance: unit, hunt: HuntSchema, en: enName })
+    .optional(),
   nameVi: z.string().min(1),
   scientific: z.string().min(1),
   weightG: range,
@@ -54,8 +88,6 @@ export const SpeciesSchema = z.object({
    */
   tempSensitivity: z.number().min(0).max(2).default(1),
   priceXuPerKg: z.number().int().positive(),
-  /** Loài trong Sách Đỏ: câu được thì ghi sổ tay rồi bắt buộc thả, không bán */
-  mustRelease: z.boolean().optional(),
   fight: z.object({
     power: unit,
     stamina: z.number().positive().max(1),
@@ -87,6 +119,10 @@ export const SpeciesSchema = z.object({
     }),
   en: en({ name: text, summary: text, facts: z.array(text).min(1), depth: text, floatTell: text, scientific: text.optional() }),
 })
+  .refine((s) => !s.hunt || s.rarity === 'legendary', { message: 'hunt chỉ dành cho loài huyền thoại' })
+  .refine((s) => !s.trophy || (s.trophy.minG > s.typicalG && s.trophy.minG < s.weightG[1] && s.trophy.huntChance >= s.trophy.chance), {
+    message: 'trophy: minG phải nằm giữa typicalG và cân tối đa; huntChance ≥ chance',
+  })
 
 const hexColour = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 
@@ -265,8 +301,8 @@ const AchievementSchema = z.object({
   nameVi: z.string().min(1),
   /** {n} = mốc của bậc kế tiếp; {kg} = mốc tính bằng kg (chỉ số theo gam); {h} = mốc tính bằng giờ (chỉ số theo phút) */
   textVi: z.string().min(1),
-  metric: z.enum(['catches', 'species', 'species_catches', 'best_at', 'night', 'rain', 'sightings', 'starter_best', 'minutes', 'xu_earned', 'late_round', 'view_2d', 'profit_shifts', 'quests', 'released', 'level', 'locations']),
-  /** loài (species_catches) hoặc địa điểm (best_at) */
+  metric: z.enum(['catches', 'species', 'species_catches', 'best_at', 'night', 'rain', 'sightings', 'starter_best', 'minutes', 'xu_earned', 'late_round', 'view_2d', 'profit_shifts', 'quests', 'released', 'level', 'locations', 'rarity_species', 'species_record']),
+  /** loài (species_catches, species_record: kỷ lục cân nặng, gam), địa điểm (best_at) hoặc độ hiếm (rarity_species: số loài đã câu của bậc đó) */
   param: id.optional(),
   tiers: z
     .array(z.object({ n: z.number().int().positive(), title: z.object({ id, nameVi: z.string().min(1), en: enName }).optional(), cosmetic: id.optional() }))
@@ -339,6 +375,10 @@ for (const loc of LOCATIONS) {
     seatIds.add(seat.id)
     for (const k of Object.keys(seat.tilt)) if (!here.has(k)) throw new Error(`content: chỗ ${seat.id} ở ${loc.id} lệch về loài không có ở hồ: ${k}`)
   }
+  for (const ls of loc.species) {
+    const sp = speciesById.get(ls.id)!
+    for (const h of [sp.hunt, sp.trophy?.hunt]) for (const k of h?.seats ?? []) if (!seatIds.has(k)) throw new Error(`content: điều kiện săn ${sp.id} ở ${loc.id} trỏ tới chỗ ngồi không có: ${k}`)
+  }
   if (loc.seats && loc.npcs && loc.npcs.length >= loc.seats.length) throw new Error(`content: ${loc.id} có nhiều hàng xóm hơn chỗ ngồi trống`)
 }
 for (const r of BAIT.recipes) {
@@ -349,6 +389,8 @@ const locationIds = new Set(LOCATIONS.map((l) => l.id))
 for (const c of CREATURES) for (const l of c.locations) if (!locationIds.has(l)) throw new Error(`content: sinh vật ${c.id} ở địa điểm không có: ${l}`)
 for (const q of QUESTS.templates) {
   if (q.species && !speciesById.has(q.species)) throw new Error(`content: nhiệm vụ ${q.id} trỏ tới loài không có`)
+  // nhiệm vụ ngày không được đòi cá hiếm (chủ dự án chốt 2026-12-02)
+  if (q.species && speciesById.get(q.species)!.rarity !== 'common') throw new Error(`content: nhiệm vụ ${q.id} đòi loài hiếm ${q.species}`)
   if (q.location && !locationIds.has(q.location)) throw new Error(`content: nhiệm vụ ${q.id} trỏ tới địa điểm không có`)
   if (q.kind === 'catch_recipe') {
     const r = BAIT.recipes.find((x) => x.id === q.recipe)
@@ -373,6 +415,8 @@ for (const q of QUESTS.templates) {
     achIds.add(a.id)
     if (a.metric === 'species_catches' && !(a.param && speciesById.has(a.param))) throw new Error(`content: thành tích ${a.id} cần loài`)
     if (a.metric === 'best_at' && !(a.param && locationIds.has(a.param))) throw new Error(`content: thành tích ${a.id} cần địa điểm`)
+    if (a.metric === 'species_record' && !(a.param && speciesById.has(a.param))) throw new Error(`content: thành tích ${a.id} cần loài`)
+    if (a.metric === 'rarity_species' && !(RARITIES as readonly string[]).includes(a.param ?? '')) throw new Error(`content: thành tích ${a.id} cần độ hiếm`)
     for (const t of a.tiers) {
       if (t.title) {
         if (titleIds.has(t.title.id)) throw new Error(`content: danh hiệu ${t.title.id} bị trùng`)

@@ -6,7 +6,7 @@
  * thêm bậc, không bao giờ hạ bậc, gọi lại bao nhiêu lần cũng vậy: gọi xong mà không có gì mới thì trả lại đúng
  * object cũ.
  */
-import { type Achievement, ACHIEVEMENTS, type AchievementMetric, GEAR } from '../content'
+import { type Achievement, ACHIEVEMENTS, type AchievementMetric, GEAR, SPECIES } from '../content'
 import type { HandbookEntry, Sighting, WeatherKind } from '../data/types'
 import { interpolate, kgShort, nm, num, t as tr, tc } from '../i18n'
 import { grantCosmetic } from './cosmetics'
@@ -76,6 +76,11 @@ export function metricValue(a: Achievement, p: PlayerState, ctx: AchContext): nu
       return levelOf(p.xp)
     case 'locations':
       return new Set(ctx.handbook.flatMap((h) => h.locations)).size
+    case 'rarity_species':
+      // số loài đã câu thuộc bậc hiếm này (param = 'rare' | 'very_rare' | 'legendary')
+      return ctx.handbook.filter((h) => SPECIES.some((s) => s.id === h.speciesId && s.rarity === a.param)).length
+    case 'species_record':
+      return ctx.handbook.find((h) => h.speciesId === a.param)?.recordWeightG ?? 0
   }
 }
 
@@ -211,7 +216,7 @@ export function goalText(a: Achievement, tierIndex: number): string {
 
 /** Giá trị chỉ số viết cho người đọc (cùng đơn vị với mốc). */
 export function valueText(a: Achievement, v: number): string {
-  if (a.metric === 'best_at' || a.metric === 'starter_best') return tr('fmt.kg', { v: kgText(v) })
+  if (a.metric === 'best_at' || a.metric === 'starter_best' || a.metric === 'species_record') return tr('fmt.kg', { v: kgText(v) })
   if (a.metric === 'minutes') return tr('ach.hours', { h: num(v / 60, { max: 1 }) })
   return num(v)
 }

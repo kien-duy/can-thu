@@ -120,7 +120,8 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
   const day = Date.UTC(2026, 10, 1) + (seed % 60) * 86_400_000
   const startHour = 8 + (seed % 9)
   const t0 = day + (startHour - 7) * 3_600_000 // giờ Việt Nam = UTC+7
-  const water = weatherFor(t0, loc, TZ).waterTempC
+  const weather = weatherFor(t0, loc, TZ)
+  const water = weather.waterTempC
   const timeScale = c.timeScale ?? TIME_SCALE
   const shiftMs = ticketMs(c.hours) * (timeScale / TIME_SCALE)
   const end = t0 + shiftMs
@@ -157,7 +158,7 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
     const power = powerForDistance(loc.castDistanceM, throwM, rod.castBonusM)
     let s: GameState = reduce(cfg, { ...initialState(t), casts: Math.floor(rng() * 1e6) }, { type: 'charge', t })
     const rel = t + Math.max(0.2, power) * CHARGE_FULL_MS
-    s = reduce(cfg, s, { type: 'release', t: rel, hour: hourAt(rel), setup: setupFor(p, loc, water, rel) })
+    s = reduce(cfg, s, { type: 'release', t: rel, hour: hourAt(rel), setup: setupFor(p, loc, water, rel, weather.kind) })
     p = takeBait(p)
     uses++
     const bite = s.bite!

@@ -3070,6 +3070,40 @@ button:focus-visible {
 .art-catch__tag small {
   font-weight: 400;
 }
+/* bậc hiếm (src/ui/RarityBadge.tsx): chip nền sáng chữ sẫm, đọc được trên cả nền giấy lẫn nền tối */
+.rarity {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  font-style: normal;
+  line-height: 1.5;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.rarity--rare {
+  background: #d8ecd2;
+  color: #23431f;
+}
+.rarity--very_rare {
+  background: #d6e6f3;
+  color: #173a57;
+}
+.rarity--legendary {
+  background: #f7e3a8;
+  border-color: #d9a52b;
+  color: #4a3510;
+}
+/* thẻ "Câu được!" của cá huyền thoại: viền vàng, thêm quầng sáng */
+.art-catch--legend {
+  border-color: #d9a52b;
+  box-shadow: var(--shadow), 0 0 0 6px rgb(247 227 168 / 0.55);
+}
+.art-catch__name .rarity {
+  margin-left: 6px;
+}
 .art-catch__close {
   position: absolute;
   top: 4px;

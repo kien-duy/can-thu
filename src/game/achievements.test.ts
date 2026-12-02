@@ -19,9 +19,9 @@ const ach = (id: string) => ACHIEVEMENTS.find((a) => a.id === id)!
 const fish = { locationId: 'ho_dong_xanh', weightG: 600, localHour: 10, weatherKind: 'sunny' as const, rodId: 'can_tre_36', round: 0, view2d: false }
 
 describe('nội dung thành tích', () => {
-  it('khoảng 15–25 thành tích, mốc tăng dần, có danh hiệu và đồ thưởng', () => {
+  it('khoảng 15–32 thành tích, mốc tăng dần, có danh hiệu và đồ thưởng', () => {
     expect(ACHIEVEMENTS.length).toBeGreaterThanOrEqual(15)
-    expect(ACHIEVEMENTS.length).toBeLessThanOrEqual(25)
+    expect(ACHIEVEMENTS.length).toBeLessThanOrEqual(32)
     expect(allTitles(newPlayer()).length).toBeGreaterThanOrEqual(10)
     const rewards = new Set(ACHIEVEMENTS.flatMap((a) => a.tiers.flatMap((t) => (t.cosmetic ? [t.cosmetic] : []))))
     for (const c of COSMETICS.filter((x) => x.priceXu === undefined)) expect(rewards.has(c.id)).toBe(true)

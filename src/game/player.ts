@@ -5,6 +5,7 @@
  */
 import { z } from 'zod'
 import { BAIT, floatOf, GEAR, hookOf, ingredientOf, type Location, lineOf, rigOf, rodOf, STALL, type StallItem } from '../content'
+import type { WeatherKind } from '../data/types'
 import type { Phase } from '../sim/game'
 import { seatOf, seatsOf } from '../sim/seat'
 import type { ChumLevels, ChumMode } from '../sim/chum'
@@ -449,7 +450,7 @@ export function claimQuest(p: PlayerState, q: Quest): Op {
   return ok({ ...p, coins: p.coins + q.rewardXu, xp: p.xp + q.rewardXp, quests: { ...p.quests, claimed: [...p.quests.claimed, q.id] } })
 }
 
-export function setupFor(p: PlayerState, loc: Location, waterTempC: number, t = 0): Setup {
+export function setupFor(p: PlayerState, loc: Location, waterTempC: number, t = 0, weather?: WeatherKind): Setup {
   const rod = rodOf(p.equipped.rod)
   const line = lineOf(p.equipped.line)
   return {
@@ -468,6 +469,8 @@ export function setupFor(p: PlayerState, loc: Location, waterTempC: number, t = 
     chumLevels: t ? chumLevels(p, loc.id, t) : { bottom: 0, column: 0 },
     chumSpots: chumSpotsOf(p.chum[loc.id]),
     hook: hookOf(p.equipped.hook),
+    seatId: seatIdAt(p, loc),
+    ...(weather ? { weather } : {}),
   }
 }
 
@@ -487,3 +490,4 @@ export function sell(p: PlayerState, fish: readonly { speciesId: string; weightG
   const earned = fish.reduce((a, f) => a + (mustRelease(f.speciesId) ? 0 : salePrice(f.speciesId, f.weightG, factor)), 0)
   return { state: { ...p, coins: p.coins + earned }, earned }
 }
+export { mustRelease, RED_BOOK_RELEASE_XP } from './keepnet'

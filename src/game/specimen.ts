@@ -9,6 +9,12 @@
  * - điêu hồng (Oreochromis sp., rô phi đỏ lai): dùng số của rô phi vằn Oreochromis niloticus
  * - lăng (Hemibagrus sp.): dùng số của lăng nha Hemibagrus wyckioides (FishBase gộp loài với họ phụ cùng dáng)
  * - ngạnh (Cranoglanis henrici): FishBase chưa có số đo của loài, chỉ có số ước theo dáng thân
+ *
+ * Loài hiếm thêm 2026-12-02, cùng nguồn (fishbase.se/summary, đọc 2026-12-02). Số của chính loài: cá lóc
+ * (Channa striata), cá hồi vân (Oncorhynchus mykiss); lăng chấm (Hemibagrus guttatus) và cá tầm (Acipenser baerii) gộp
+ * loài với chi/họ phụ cùng dáng. Chỉ có số ước theo dáng thân của chi hoặc họ phụ: cá trê (Clarias fuscus), cá chình
+ * hoa (Anguilla marmorata), cá bỗng (Spinibarbus denticulatus), cá anh vũ (Semilabeo obscurus), cá chiên (Bagarius
+ * rutilus). Dùng số của loài gốc: chép koi, chép kính (Cyprinus carpio), rô phi bạch tạng (Oreochromis niloticus).
  */
 
 /** Hệ số quan hệ dài–nặng W = a·L^b của một loài (content/species.json). */

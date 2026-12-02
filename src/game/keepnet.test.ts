@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { LOCATIONS, speciesOf } from '../content'
 import { ECON_SETUPS, econAverage } from './economy'
-import { autoFate, fateOf, isRare, isTrophy, mustRelease, pickAll, RELEASE, releaseXp, releaseXpOf, saleValueAt, settle, XP_TO_XU, xpToXuAt } from './keepnet'
+import { autoFate, fateOf, isRare, isTrophy, mustRelease, pickAll, RED_BOOK_RELEASE_XP, RELEASE, releaseXp, releaseXpOf, saleValueAt, settle, XP_TO_XU, xpToXuAt } from './keepnet'
 import { newPlayer, sell } from './player'
 
 const POND = 'ho_dong_xanh'
@@ -140,8 +140,8 @@ describe('loài Sách Đỏ (mustRelease)', () => {
     const r = settle([red, other], { [red.id]: 'sell', [other.id]: 'sell' }, POND)
     expect(r.released).toEqual([red])
     expect(r.earned).toBe(8)
-    // 5 kg: 20 điểm gốc, × 2 vì Sách Đỏ tính là hiếm, × 2 vì cá khủng (chép lớn nhất 6 kg)
-    expect(r.xp).toBe(80)
+    // 5 kg: 20 điểm gốc, × 2 vì Sách Đỏ tính là hiếm, × 2 vì cá khủng (chép lớn nhất 6 kg), + thưởng Sách Đỏ
+    expect(r.xp).toBe(80 + RED_BOOK_RELEASE_XP)
   })
 
   it('player.sell (đường bán thẳng) cũng không trả xu cho loài Sách Đỏ', () => {

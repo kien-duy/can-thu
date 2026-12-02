@@ -34,6 +34,19 @@ const SPEC: Record<string, { shape: FishShape } & FishTint> = {
   nganh: { shape: 'long', back: '#6c6a5e', belly: '#cac6b2', fin: '#7c7a6a' },
   lang: { shape: 'long', back: '#4f5458', belly: '#babebe', fin: '#5a5f62' },
   muong: { shape: 'small', back: '#8a9aa0', belly: '#eef2f0', fin: '#b8c4c8' },
+  // loài hiếm trở lên: chưa có model riêng, dùng model theo dáng thân, tô màu theo loài
+  ro_phi_bach_tang: { shape: 'deep', back: '#f0d2c8', belly: '#faece6', fin: '#eec0b2' },
+  loc: { shape: 'long', back: '#3d4232', belly: '#c6c0a4', fin: '#4c4e3c' },
+  tre: { shape: 'long', back: '#4c4238', belly: '#c8bca8', fin: '#564c42' },
+  chep_koi: { shape: 'long', back: '#e0622e', belly: '#f4ece0', fin: '#ea8a52' },
+  chinh_hoa: { shape: 'long', back: '#5c5a36', belly: '#d6d0a6', fin: '#6c6a42' },
+  bong: { shape: 'long', back: '#5f6c4c', belly: '#e0d8bc', fin: '#8a7a54' },
+  lang_cham: { shape: 'long', back: '#6c7276', belly: '#d4d6d2', fin: '#7c8286' },
+  anh_vu: { shape: 'long', back: '#3f4c48', belly: '#b6beb2', fin: '#505c56' },
+  chien: { shape: 'long', back: '#8c6e3c', belly: '#d6c298', fin: '#705632' },
+  hoi_van: { shape: 'long', back: '#5f7058', belly: '#ece4dc', fin: '#c07a78' },
+  chep_kinh: { shape: 'long', back: '#73663a', belly: '#dccb8a', fin: '#9c7438' },
+  tam: { shape: 'long', back: '#4e565a', belly: '#e0e2dc', fin: '#5e666a' },
 }
 
 /** Hệ số béo theo dáng (W = K·L³/100, gam và cm): cá thân cao nặng hơn cá thon cùng chiều dài. */

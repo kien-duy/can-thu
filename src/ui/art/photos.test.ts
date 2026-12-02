@@ -2,13 +2,27 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { SPECIES } from '../../content'
+import { FISH } from './fish'
 import { FISH_PHOTOS, FISH_SPAN, fishSpan } from './photos'
 
 const PUBLIC = resolve(import.meta.dirname, '../../../public')
 
+/**
+ * Loài mới (cá hiếm, rất hiếm, huyền thoại; chủ dự án chốt 2026-12-02) chưa có ảnh: chủ dự án tạo ảnh bằng Gemini theo
+ * replica/gemini-prompts-new-species.md. Trong lúc chờ, FishArt vẽ hình SVG theo tham số (fish.ts). Có ảnh rồi thì
+ * thêm vào FISH_PHOTOS, ASSETS.md và bỏ khỏi danh sách này. Trắm đen khủng dùng chung ảnh trắm đen.
+ */
+const PENDING_PHOTOS = ['loc', 'tre', 'chep_koi', 'ro_phi_bach_tang', 'chinh_hoa', 'bong', 'lang_cham', 'anh_vu', 'chien', 'hoi_van', 'chep_kinh', 'tam']
+
 describe('ảnh cá thật', () => {
-  it('mọi loài có ảnh, mọi ảnh trên đĩa đều được khai báo (không chở file thừa)', () => {
-    expect(Object.keys(FISH_PHOTOS).sort()).toEqual(SPECIES.map((s) => s.id).sort())
+  it('mọi loài có ảnh (trừ loài đang chờ ảnh), mọi ảnh trên đĩa đều được khai báo (không chở file thừa)', () => {
+    expect(Object.keys(FISH_PHOTOS).sort()).toEqual(SPECIES.map((s) => s.id).filter((id) => !PENDING_PHOTOS.includes(id)).sort())
+    // loài chờ ảnh phải có thật, chưa khai báo ảnh, và có số đo hình SVG riêng để vẽ thay
+    for (const id of PENDING_PHOTOS) {
+      expect(SPECIES.some((s) => s.id === id), id).toBe(true)
+      expect(FISH_PHOTOS[id], id).toBeUndefined()
+      expect(FISH[id], id).toBeDefined()
+    }
     const onDisk = readdirSync(join(PUBLIC, 'fish')).filter((f) => f.endsWith('.webp'))
     expect(onDisk.map((f) => `/fish/${f}`).sort()).toEqual(Object.values(FISH_PHOTOS).sort())
   })

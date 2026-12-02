@@ -18,11 +18,11 @@ describe('chiều dài ước tính', () => {
     expect(estimateLengthCm({ a: 0.01, b: 3 }, Number.NaN)).toBe(0)
   })
 
-  it('con cỡ thường gặp của mỗi loài dài hợp lý (8–110 cm)', () => {
+  it('con cỡ thường gặp của mỗi loài dài hợp lý (8–110 cm; huyền thoại khổng lồ tới 160 cm)', () => {
     for (const s of SPECIES) {
       const l = estimateLengthCm(s.lengthWeight, s.typicalG)
       expect(l, s.id).toBeGreaterThan(8)
-      expect(l, s.id).toBeLessThan(110)
+      expect(l, s.id).toBeLessThan(s.rarity === 'legendary' ? 160 : 110)
     }
   })
 

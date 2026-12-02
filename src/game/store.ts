@@ -1,6 +1,6 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand'
 import { Alerts } from '../alerts/alerts'
-import { CREATURES, type Location, LOCATIONS, locationOf, rodOf, SPECIES } from '../content'
+import { CREATURES, type Location, LOCATIONS, locationOf, rodOf, SPECIES, speciesOf } from '../content'
 import {
   type Account,
   type CatchRecord,
@@ -15,6 +15,7 @@ import { type ChumMode, chumThrowM } from '../sim/chum'
 import { roundAt, roundsOf } from '../sim/bite'
 import type { FightState } from '../sim/fight'
 import { floatSpotM, type GameConfig, type GameEvent, type GameState, initialState, reduce, waitStatus } from '../sim/game'
+import { catchRarity, isTrophy } from '../sim/rarity'
 import { createRng } from '../sim/rng'
 import { fightWear } from '../sim/wear'
 import { nextVisit, type Visit } from '../sim/wildlife'
@@ -257,7 +258,7 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     if (e.type === 'charge' && (!session || get().shiftOver)) return
     // bóng cây ở chỗ ngồi làm nước mát hơn lúc trưa nắng
     const water = session ? seatWaterTempC(seatOf(locationOf(session.locationId), player.seats[session.locationId]), session.weather.waterTempC, e.type === 'release' ? e.hour : 12, session.weather.kind) : 27
-    const ev: GameEvent = e.type === 'release' ? { ...e, setup: P.setupFor(player, cfg.location, water, e.t) } : e
+    const ev: GameEvent = e.type === 'release' ? { ...e, setup: P.setupFor(player, cfg.location, water, e.t, session?.weather.kind) } : e
     const next = reduce(cfg, game, ev)
     if (next === game) return
     set({ game: next, now: e.t })
@@ -901,6 +902,9 @@ async function saveCatch(g: GameState) {
   questEvent({ type: 'catch', speciesId: fish.speciesId, weightG: fish.weightG, locationId: session.locationId, recipeId })
   // cá lên bờ, trang mới, kỷ lục, lên cấp: gộp vào một thẻ "Câu được!" thay cho ba bốn dòng thông báo chồng nhau
   useGame.setState({ catchCard: { id: ++toastId, speciesId: fish.speciesId, weightG: fish.weightG, isNew, isRecord: !isNew && fish.weightG > prevRecord, levelUp: after > before ? after : undefined } })
+  // cá huyền thoại (cả trắm đen khủng): thêm một dòng báo nhỏ cạnh thẻ "Câu được!" viền vàng
+  const sp = speciesOf(fish.speciesId)
+  if (catchRarity(sp, fish.weightG) === 'legendary') st.toast(tr('store.legend', { name: isTrophy(sp, fish.weightG) ? nm(sp.trophy!) : nm(sp) }))
   checkAchievements()
   try {
     await st.repo.recordCatch(record)

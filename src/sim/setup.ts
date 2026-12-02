@@ -6,6 +6,7 @@
  *   độ to của phao = cân phao × loại phao × độ sâu có đúng không
  */
 import { type ChumLevels, chumLevelsOf, chumSpeciesFactor, type ChumSpots } from './chum'
+import type { WeatherKind } from '../data/types'
 import { AXES, type Axes, BAIT, type FloatGear, type Hook, type Line, type Location, type Rig, type Species } from '../content'
 
 /** Tình trạng câu lúc quăng, gom từ túi đồ của người chơi. */
@@ -34,6 +35,10 @@ export interface Setup {
   chumSpots?: ChumSpots
   /** lưỡi câu đang buộc; không có thì coi như lưỡi vừa mọi cỡ cá */
   hook?: Hook
+  /** chỗ ngồi đang câu (id trong locations.json), cho điều kiện săn cá huyền thoại (sim/rarity.ts) */
+  seatId?: string
+  /** thời tiết của ngày, cho điều kiện săn cá huyền thoại */
+  weather?: WeatherKind
 }
 
 /** Mồi trên lưỡi rã sau bao lâu trong nước (ms giờ game, chưa nhân timeScale): mồi càng tơi rã càng nhanh. */

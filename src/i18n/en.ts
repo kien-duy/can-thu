@@ -657,6 +657,13 @@ export const en: Dict = {
   'catch.level': 'Level {n}!',
   'catch.close': 'Close the catch card',
   'catch.length': 'about {n} cm long',
+  'rarity.rare': 'Rare',
+  'rarity.very_rare': 'Very rare',
+  'rarity.legendary': 'Legendary',
+  'book.hint': 'Hint: {hint}',
+  'book.trophy': '{name}: {kg} kg or more.',
+  'book.trophyDone': 'You have landed one.',
+  'store.legend': 'A legendary fish! {name} is now in your handbook.',
   // Nhiệm vụ
   'quest.reset': 'Resets at midnight',
   'quest.progressOf': 'Progress: {name}',

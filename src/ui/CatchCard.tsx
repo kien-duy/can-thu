@@ -5,6 +5,8 @@ import { estimateLengthCm, lengthLabelCm } from '../game/specimen'
 import { nm, num, useLang, useT } from '../i18n'
 import { FishArt } from './art/FishArt'
 import { ScaleDial, SpecimenRuler } from './art/Specimen'
+import { catchRarity, isTrophy } from '../sim/rarity'
+import { RarityBadge } from './RarityBadge'
 
 /** Thẻ hiện bao lâu (ms) rồi tự ẩn. */
 export const CATCH_CARD_MS = 6000
@@ -40,10 +42,13 @@ export function CatchCard() {
   const show = card && hidden !== card.id
   const sp = card ? speciesOf(card.speciesId) : undefined
   const lengthCm = card && sp ? estimateLengthCm(sp.lengthWeight, card.weightG) : 0
+  // trắm đen từ 20 kg: tên hạng khủng, bậc huyền thoại (sim/rarity.ts)
+  const rarity = card && sp ? catchRarity(sp, card.weightG) : 'common'
+  const name = card && sp ? (isTrophy(sp, card.weightG) ? nm(sp.trophy!) : nm(sp)) : ''
   return (
     <div className="art-catch-live" aria-live="polite" aria-atomic="true">
       {show && sp && (
-        <section key={card.id} className={`art-catch spec${card.isNew ? ' art-catch--new' : ''}`} aria-label={t('catch.aria')} data-testid="catch-card" data-species={card.speciesId} data-new={card.isNew ? 'yes' : 'no'} onClick={() => setHidden(card.id)}>
+        <section key={card.id} className={`art-catch spec${card.isNew ? ' art-catch--new' : ''}${rarity === 'legendary' ? ' art-catch--legend' : ''}`} aria-label={t('catch.aria')} data-testid="catch-card" data-species={card.speciesId} data-new={card.isNew ? 'yes' : 'no'} data-rarity={rarity} onClick={() => setHidden(card.id)}>
           <span className="art-catch__burst" aria-hidden="true">
             {Array.from({ length: 14 }, (_, i) => (
               <i key={i} style={{ ['--a' as string]: `${(i * 360) / 14}deg`, ['--d' as string]: `${(i % 3) * 0.06}s` }} />
@@ -57,7 +62,10 @@ export function CatchCard() {
             <FishArt speciesId={card.speciesId} className="art-catch__fish" label={t('book.fishArt', { name: nm(sp) })} />
             <SpecimenRuler speciesId={card.speciesId} lengthCm={lengthCm} />
           </div>
-          <h2 className="art-catch__name">{nm(sp)}</h2>
+          <h2 className="art-catch__name">
+            {name}
+            <RarityBadge rarity={rarity} />
+          </h2>
           <p className="spec__sci">{lang === 'vi' ? sp.scientific : (sp.en.scientific ?? sp.scientific)}</p>
           <div className="spec__measure">
             <ScaleDial weightG={card.weightG} />

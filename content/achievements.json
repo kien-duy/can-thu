@@ -216,6 +216,90 @@
         "name": "Here and There",
         "text": "Catch fish at {n} locations"
       }
+    },
+    {
+      "id": "ca_hiem_dau",
+      "nameVi": "Của hiếm",
+      "textVi": "Câu được {n} loài cá hiếm",
+      "metric": "rarity_species",
+      "param": "rare",
+      "tiers": [{ "n": 1 }, { "n": 2 }, { "n": 4, "title": { "id": "san_ca_hiem", "nameVi": "Thợ săn cá hiếm", "en": { "name": "Rare Fish Hunter" } } }],
+      "en": {
+        "name": "A Rare Find",
+        "text": "Catch {n} rare species"
+      }
+    },
+    {
+      "id": "ca_rat_hiem_dau",
+      "nameVi": "Trăm con mới gặp",
+      "textVi": "Câu được {n} loài cá rất hiếm",
+      "metric": "rarity_species",
+      "param": "very_rare",
+      "tiers": [{ "n": 1 }, { "n": 2 }, { "n": 4, "title": { "id": "may_man", "nameVi": "Cần thủ may mắn", "en": { "name": "Lucky Angler" } } }],
+      "en": {
+        "name": "Once in a Thousand",
+        "text": "Catch {n} very rare species"
+      }
+    },
+    {
+      "id": "huyen_thoai_bach_tang",
+      "nameVi": "Bóng trắng bãi lau",
+      "textVi": "Câu được rô phi trắng bạch tạng",
+      "metric": "species_catches",
+      "param": "ro_phi_bach_tang",
+      "tiers": [{ "n": 1 }],
+      "en": {
+        "name": "White Ghost of the Reeds",
+        "text": "Catch the albino Nile tilapia"
+      }
+    },
+    {
+      "id": "huyen_thoai_anh_vu",
+      "nameVi": "Cá tiến vua",
+      "textVi": "Câu được cá anh vũ, ghi sổ rồi thả về sông",
+      "metric": "species_catches",
+      "param": "anh_vu",
+      "tiers": [{ "n": 1, "title": { "id": "tien_vua", "nameVi": "Người thả cá tiến vua", "en": { "name": "Keeper of the King's Fish" } } }],
+      "en": {
+        "name": "Fish for the King",
+        "text": "Catch an anh vu, record it and release it"
+      }
+    },
+    {
+      "id": "huyen_thoai_chien",
+      "nameVi": "Thuỷ quái vực xoáy",
+      "textVi": "Câu được cá chiên, ghi sổ rồi thả về vực",
+      "metric": "species_catches",
+      "param": "chien",
+      "tiers": [{ "n": 1, "title": { "id": "thuy_quai", "nameVi": "Người gặp thuỷ quái", "en": { "name": "Monster Meeter" } } }],
+      "en": {
+        "name": "Monster of the Eddy",
+        "text": "Catch a giant devil catfish, record it and release it"
+      }
+    },
+    {
+      "id": "huyen_thoai_tam",
+      "nameVi": "Cá thời khủng long",
+      "textVi": "Câu được cá tầm",
+      "metric": "species_catches",
+      "param": "tam",
+      "tiers": [{ "n": 1 }],
+      "en": {
+        "name": "Older than Dinosaurs",
+        "text": "Catch a sturgeon"
+      }
+    },
+    {
+      "id": "huyen_thoai_tram_den",
+      "nameVi": "Trắm đen khủng",
+      "textVi": "Câu được một con trắm đen từ {kg} kg",
+      "metric": "species_record",
+      "param": "tram_den",
+      "tiers": [{ "n": 20000, "title": { "id": "vua_tram", "nameVi": "Vua trắm đen", "en": { "name": "Black Carp King" } } }],
+      "en": {
+        "name": "Monster Black Carp",
+        "text": "Land a black carp of {kg} kg or more"
+      }
     }
   ]
 }
