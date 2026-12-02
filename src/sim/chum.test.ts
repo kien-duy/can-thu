@@ -8,7 +8,10 @@ import {
   chumDecay,
   chumFit,
   chumLevelsOf,
+  chumHit,
   chumReach,
+  chumReachRadiusM,
+  CHUM_HIT_REACH,
   chumSpeciesFactor,
   chumSpotAfterThrow,
   chumTarget,
@@ -198,4 +201,25 @@ describe('hai kiểu xả mồi: cân bằng một ca', () => {
       expect(r / k.before).toBeLessThan(1.15)
     })
   }
+})
+
+describe('ngưỡng "trúng ổ"', () => {
+  it('bán kính trúng ổ là chỗ chumReach còn đúng 90 %, khoảng 1,59 m', () => {
+    const r = chumReachRadiusM()
+    expect(r).toBeCloseTo(1.587, 2)
+    expect(chumReach(r)).toBeCloseTo(CHUM_HIT_REACH, 6)
+    expect(chumReach(-r)).toBeCloseTo(CHUM_HIT_REACH, 6)
+  })
+
+  it('ngược đúng chumReach ở mọi mức', () => {
+    for (const reach of [0.05, 0.25, 0.5, 0.75, 0.99]) expect(chumReach(chumReachRadiusM(reach))).toBeCloseTo(reach, 6)
+    expect(chumReachRadiusM(1)).toBe(1)
+    expect(chumReachRadiusM(0)).toBe(4)
+  })
+
+  it('chumHit khớp ngưỡng 90 % ở cả hai phía ổ', () => {
+    for (let d = -4; d <= 4; d += 0.01) expect(chumHit(d)).toBe(chumReach(d) >= CHUM_HIT_REACH - 1e-9)
+    expect(chumHit(1.5)).toBe(true)
+    expect(chumHit(-1.7)).toBe(false)
+  })
 })

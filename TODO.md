@@ -180,9 +180,10 @@ Tính năng mới (chủ dự án yêu cầu):
 - [x] Nhiệm vụ bài mồi: nhiệm vụ ngày kiểu "Trộn bài tỉ lệ X : Y : Z rồi câu được N con <loài> ở <hồ>", bài lấy theo loài có ở hồ (`content/bait.json` `for`, `content/locations.json`), có nút "Trộn bài này" mở Chuẩn bị với đúng tỉ lệ, thưởng xu/xp (xong 2026-12-02: 8 mẫu `catch_recipe` trong `content/quests.json`, mỗi ngày 1 nhiệm vụ; "đúng bài" = đúng bộ nguyên liệu, mỗi thứ lệch ≤ 5 điểm %; nút "Trộn bài này" mở Chuẩn bị tab Mồi chọn sẵn bài)
 
 Còn lại sau đợt 2026-12-02:
-- [ ] Chip "Trúng ổ" hiện khi hưởng ≥ 90 % (lệch dưới ~1,6 m) trong khi đoạn ổ trên thanh lực là ±1 m: xem có cần cho khớp
-- [ ] Sau "Câu tiếp" game quên chỗ phao cũ, xả mồi lúc đó rơi ra giữa tầm quăng
-- [ ] Hàng xóm ở gần (≤ 12 m) chưa được chụp ảnh kiểm bằng mắt, chỉ có unit test
+- [x] Chip "Trúng ổ" hiện khi hưởng ≥ 90 % (lệch dưới ~1,6 m) trong khi đoạn ổ trên thanh lực là ±1 m: xem có cần cho khớp (xong 2026-12-02: đoạn ổ trên thanh lực giờ vẽ đúng vùng chip báo "Trúng ổ", ±1,59 m, cùng một ngưỡng chumHit/chumReachRadiusM trong sim/chum.ts; không đổi 1 m trọn ổ, 4 m hết ổ)
+- [x] Sau "Câu tiếp" game quên chỗ phao cũ, xả mồi lúc đó rơi ra giữa tầm quăng (xong 2026-12-02: 'reset' giữ chỗ phao ở GameState.lastCastM, xả mồi và hình ném mồi dùng floatSpotM; đổi chỗ ngồi thì quên, vì chỗ cũ ở chỗ ngồi khác)
+- [x] Hàng xóm ở gần (≤ 12 m) chưa được chụp ảnh kiểm bằng mắt, chỉ có unit test (xong 2026-12-02: không chỗ ngồi nào của hàng xóm cách người chơi ≤ 12 m, gần nhất ~18 m; chỉ lúc đi lối sau lưng mới tới gần, sát nhất ~3,6 m. Chụp góc "Xem người câu" xoay camera, máy tính 1280×800 và điện thoại 375×812, lúc có người đi ngang cách 4–12 m: chân chạm đất, không xuyên ghế hay thùng đá, cỡ ngang người chơi. Không thấy lỗi đặt chỗ)
+- [ ] 🙋 Điện thoại dọc (375×812), "Xem người câu": camera mặc định đứng sát sau lưng người chơi, nón và lưng chiếm gần nửa màn hình, không thấy ghế, cần hay người đi ngang; phải rê/lăn ra xa mới thấy. Máy tính thì thấy cả người ngồi ghế. Có muốn lùi camera ra trên màn dọc không?
 
 ## Ghi chú cho lần làm tiếp
 

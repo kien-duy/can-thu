@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { LOCATIONS, SPECIES, speciesOf } from '../content'
 import { floatOffset, lastRound, signalDir } from './bite'
 import { advanceFight, initFight, outcomeOf } from './fight'
-import { castDistance, CHARGE_FULL_MS, type GameConfig, type GameState, initialState, powerForDistance, reduce, waitStatus } from './game'
+import { castDistance, CHARGE_FULL_MS, floatSpotM, type GameConfig, type GameState, initialState, powerForDistance, reduce, waitStatus } from './game'
 import { newPlayer, setupFor } from '../game/player'
-import type { ChumSpots } from './chum'
+import { chumThrowM, type ChumSpots } from './chum'
 
 const loc = LOCATIONS[0]!
 const cfg = (seed: number, timeScale = 1): GameConfig => ({ location: loc, species: SPECIES, seed, timeScale })
@@ -220,5 +220,44 @@ describe('đồng hồ', () => {
     const t = Date.UTC(2026, 10, 26, 7, 40) // 07:40 UTC
     expect(localHour(t, 'Asia/Ho_Chi_Minh')).toBe(14)
     expect(localHour(t, 'Asia/Tokyo')).toBe(16)
+  })
+})
+
+describe('chỗ phao sau "Câu tiếp"', () => {
+  it('reset giữ chỗ phao lần quăng trước, nên xả mồi giữa hai lần quăng ra đúng chỗ đó chứ không ra giữa tầm', () => {
+    const c = cfg(5)
+    expect(floatSpotM(initialState(0))).toBeUndefined()
+    let s = castAt(c)
+    const d = s.cast!.distanceM
+    const mid = (loc.castDistanceM[0] + loc.castDistanceM[1]) / 2
+    expect(Math.abs(d - mid)).toBeGreaterThan(0.5)
+    s = reduce(c, s, { type: 'strike', t: s.cast!.at + 1 })
+    expect(s.phase).toBe('result')
+    expect(chumThrowM(loc.castDistanceM, floatSpotM(s))).toBe(d)
+    s = reduce(c, s, { type: 'reset', t: s.cast!.at + 2 })
+    expect(s.phase).toBe('ready')
+    expect(s.cast).toBeUndefined()
+    expect(floatSpotM(s)).toBe(d)
+    expect(chumThrowM(loc.castDistanceM, floatSpotM(s))).toBe(d)
+  })
+
+  it('quăng hụt (lực quá yếu) không xoá chỗ phao cũ; quăng mới thì chỗ mới', () => {
+    const c = cfg(6)
+    let s = castAt(c)
+    const d = s.cast!.distanceM
+    s = reduce(c, s, { type: 'strike', t: s.cast!.at + 1 })
+    s = reduce(c, s, { type: 'reset', t: s.cast!.at + 2 })
+    s = reduce(c, s, { type: 'charge', t: 2_000_000 })
+    s = reduce(c, s, { type: 'release', t: 2_000_010, hour: 7 })
+    expect(s.result?.kind).toBe('short_cast')
+    s = reduce(c, s, { type: 'reset', t: 2_000_020 })
+    expect(floatSpotM(s)).toBe(d)
+    s = reduce(c, s, { type: 'charge', t: 3_000_000 })
+    s = reduce(c, s, { type: 'release', t: 3_000_000 + CHARGE_FULL_MS, hour: 7 })
+    const d2 = s.cast!.distanceM
+    expect(d2).not.toBe(d)
+    s = reduce(c, s, { type: 'strike', t: 3_000_000 + CHARGE_FULL_MS + 1 })
+    s = reduce(c, s, { type: 'reset', t: 3_000_000 + CHARGE_FULL_MS + 2 })
+    expect(floatSpotM(s)).toBe(d2)
   })
 })
