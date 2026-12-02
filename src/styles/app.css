@@ -31,6 +31,10 @@ button:focus-visible {
   outline: 3px solid var(--primary);
   outline-offset: 2px;
 }
+/* tiêu đề hộp thoại nhận focus bằng code lúc mở (useDialogFocus) chỉ để Tab bắt đầu từ trong hộp: không cần viền */
+h2[tabindex='-1']:focus {
+  outline: none;
+}
 .ghost {
   background: color-mix(in srgb, var(--surface) 88%, transparent);
   color: var(--text);
@@ -1040,8 +1044,18 @@ body {
   opacity: 0.45;
   cursor: not-allowed;
 }
+/* "Câu tiếp" (nút phụ, chỉ khi vé còn giờ) bên trái nút chốt; nút chốt lấy hết phần còn lại */
+.keep__actions {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.keep__resume {
+  flex: none;
+}
 .keep__go {
   display: flex;
+  flex: 1 1 auto;
   flex-wrap: wrap;
   justify-content: center;
   width: 100%;
@@ -1532,6 +1546,12 @@ body {
     background: var(--primary);
     color: var(--on-primary);
     animation: pulse 0.6s ease-in-out infinite alternate;
+  }
+  /* giảm chuyển động: chỉ đổi màu, không đập (đặt sau luật trên để thắng) */
+  @media (prefers-reduced-motion: reduce) {
+    .float-frame.is-collapsed[data-alert='on'] .float-frame__toggle {
+      animation: none;
+    }
   }
   .float-frame--full {
     height: min(56dvh, 100%);
@@ -3002,6 +3022,14 @@ body {
   transform: translateX(-50%);
   width: min(300px, calc(100% - 32px));
   pointer-events: none;
+}
+/* điện thoại, bước "Cá vào rọng" của hướng dẫn: thẻ hướng dẫn đã nói cùng ý; thẻ "Câu được!" cộng thẻ hướng dẫn thì
+   che mất nút "Câu tiếp" mà hướng dẫn bảo bấm, nên ẩn thẻ cá trong lúc bước đó đang hiện (thu thẻ hướng dẫn lại thì
+   thẻ cá hiện lại) */
+@media (max-width: 640px) {
+  .app:has(.coach[data-step='catch']) .art-catch {
+    display: none;
+  }
 }
 .art-catch {
   position: relative;

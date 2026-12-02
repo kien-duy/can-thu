@@ -41,6 +41,14 @@ async function follow(page: Page, until: string): Promise<string[]> {
     await expect(page.getByTestId('coach-say')).toContainText(/\S/)
     switch (step) {
       case 'catch':
+        // thẻ nói bấm "Câu tiếp": trên điện thoại thẻ "Câu được!" ẩn đi để nút đó không bị che
+        if (page.viewportSize()!.width <= 640) {
+          await expect(page.getByTestId('catch-card')).toBeHidden()
+          await page.waitForTimeout(400) // thẻ hướng dẫn đặt lại chỗ sau khi thẻ cá ẩn
+          const p = (await page.getByTestId('primary').boundingBox())!
+          const c = (await coach(page).boundingBox())!
+          expect(c.y + c.height <= p.y || c.y >= p.y + p.height, 'thẻ hướng dẫn che nút "Câu tiếp"').toBe(true)
+        }
         await page.getByTestId('coach-next').click()
         break
       case 'mix':

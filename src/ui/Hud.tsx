@@ -278,7 +278,7 @@ export function ActionBar() {
         disabled={!canChum}
         onClick={() => useGame.getState().throwChum(mode)}
         title={title}
-        aria-label={label}
+        aria-label={fits ? t('hud.chumFitsAria', { label }) : label}
         aria-describedby={chumInfo ? 'chum-note' : undefined}
       >
         {mode === 'bottom' ? <ChumBottomIcon /> : <ChumColumnIcon />}

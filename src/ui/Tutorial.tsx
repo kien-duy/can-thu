@@ -16,7 +16,7 @@ import '../styles/tutorial.css'
  * Hướng dẫn từng bước (máy trạng thái ở src/game/tutorial.ts): vòng sáng quanh đúng nút cần bấm (tìm theo
  * data-testid) và một thẻ ngắn nói làm gì, vì sao. Thẻ không chặn game: chỉ các nút trên thẻ nhận chuột/chạm, phần
  * còn lại để xuyên qua (rê kéo cá, bấm nút chính vẫn được dù thẻ nằm đè). Trình đọc màn hình nghe mỗi bước qua một
- * vùng aria-live (đặt trong bảng đang mở nếu có, vì bảng là hộp thoại aria-modal). Esc khi không có bảng nào mở:
+ * vùng aria-live (đặt trong bảng hay màn chọn chỗ đang mở nếu có, vì chúng là hộp thoại aria-modal). Esc khi không có bảng nào mở:
  * tắt hướng dẫn.
  */
 
@@ -295,10 +295,10 @@ export function Tutorial() {
     }
   }, [])
 
-  // Esc khi không có bảng nào mở (Esc trong bảng chỉ đóng bảng như cũ): tắt hướng dẫn
+  // Esc khi không có bảng nào mở (Esc trong bảng chỉ đóng bảng như cũ, ở tờ "Hết ca" là câu tiếp): tắt hướng dẫn
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || useTutorial.getState().t.status !== 'on' || useGame.getState().panel !== null) return
+      if (e.key !== 'Escape' || useTutorial.getState().t.status !== 'on' || useGame.getState().panel !== null || useGame.getState().shiftOver) return
       if (document.querySelector('details.more[open]')) return
       quit()
     }
@@ -364,7 +364,8 @@ function Coach({ step, view, panelOpen, t }: { step: StepId; view: View; panelOp
       setRing((old) => (tb && old && Math.abs(old.x - tb.x) + Math.abs(old.y - tb.y) + Math.abs(old.w - tb.w) + Math.abs(old.h - tb.h) < 1 ? old : tb))
       setHow(r?.how)
       setTargetId(r?.id)
-      setSheet(document.querySelector('.sheet'))
+      // bảng đang mở, hoặc màn chọn chỗ (cũng là hộp thoại aria-modal)
+      setSheet(document.querySelector('.sheet') ?? document.querySelector('.overlay [role=dialog]'))
       const card = cardRef.current
       if (!card) return
       const keep: Box[] = []

@@ -208,7 +208,9 @@ describe('lỗi server dịch theo mã, không dùng câu server gửi', () => {
   it('mã đã biết, mã lạ, lỗi HTTP, mất mạng, lỗi bản trên máy', () => {
     setLang('en')
     expect(errorText(new ApiError(429, 'slow_down', 'Bạn thử quá nhiều lần. Đợi ít phút rồi thử lại.'))).toBe('Too many tries. Wait a few minutes and try again.')
-    expect(errorText(new ApiError(418, 'teapot', 'Ấm trà'))).toBe('Something went wrong: teapot')
+    expect(errorText(new ApiError(418, 'teapot', 'Ấm trà'))).toBe('Something unexpected went wrong. Try again in a few minutes; your fish and progress are still saved on this device. (code teapot)')
+    expect(errorText(new SyntaxError('Unexpected token < in JSON at position 0'))).toMatch(/Try again in a few minutes.*\(code SyntaxError\)$/)
+    expect(errorText(new DOMException('full', 'QuotaExceededError'))).toMatch(/^The browser's storage is full/)
     expect(errorText(new ApiError(502, 'http_502', 'HTTP 502'))).toBe('The server replied with error 502.')
     expect(errorText(new TypeError('Failed to fetch'))).toBe("Can't reach the server.")
     expect(errorText(new NeedsServerError())).toMatch(/^Leaderboards need the server/)

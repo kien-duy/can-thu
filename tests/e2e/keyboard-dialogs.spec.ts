@@ -1,0 +1,137 @@
+import { expect, type Page, test } from '@playwright/test'
+import { app, enterShift } from './helpers'
+
+/**
+ * Bàn phím và hộp thoại: Space chỉ là phím game khi focus không nằm trên một nút khác và không có hộp thoại nào mở;
+ * "Kết thúc ca sớm" quay lại được khi vé còn giờ; hộp thoại giữ focus (Tab không lọt ra phía sau).
+ */
+
+/** Bỏ vài con cá vào rọng qua móc test (?fast=1), khỏi phải câu thật. */
+async function fillKeepnet(page: Page) {
+  await page.evaluate(() => {
+    type St = { getState(): { session: { id: string; locationId: string } }; setState(p: object): void }
+    const st = (globalThis as unknown as { __canThu: St }).__canThu
+    const s = st.getState().session
+    const mk = (id: string, speciesId: string, weightG: number) => ({ id, sessionId: s.id, speciesId, locationId: s.locationId, weightG, caughtAt: Date.now(), localHour: 10, weatherKind: 'sunny', bait: {}, rig: {}, fate: 'kept' })
+    st.setState({ keepnet: [mk('k1', 'chep', 1680), mk('k2', 'ro_phi_den', 420)] })
+  })
+}
+
+async function endEarly(page: Page) {
+  await page.getByTestId('more').click()
+  await page.getByTestId('end-shift').click()
+  await expect(app(page)).toHaveAttribute('data-shift', 'over')
+}
+
+const focusInDialog = (page: Page) => page.evaluate(() => !!document.activeElement?.closest('[role=dialog]'))
+
+test('Space trên nút "Sổ tay" đang có focus: mở sổ tay, không quăng câu', async ({ page }) => {
+  await enterShift(page)
+  await page.getByTestId('open-handbook').focus()
+  await page.keyboard.press('Space')
+  await expect(page.getByRole('dialog', { name: 'Sổ tay' })).toBeVisible()
+  await expect(app(page)).toHaveAttribute('data-phase', 'ready')
+  // bảng đang mở: Space không quăng câu phía sau
+  await page.keyboard.press('Space')
+  await expect(app(page)).toHaveAttribute('data-phase', 'ready')
+  // Esc đóng bảng như cũ; focus về lại nút đã mở bảng
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: 'Sổ tay' })).toHaveCount(0)
+  await expect(page.getByTestId('open-handbook')).toBeFocused()
+})
+
+test('không có focus ở nút nào: giữ Space quăng câu như cũ', async ({ page }) => {
+  await enterShift(page)
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.down('Space')
+  await expect(app(page)).toHaveAttribute('data-phase', 'charging')
+  await page.waitForTimeout(900)
+  await page.keyboard.up('Space')
+  await expect(app(page)).toHaveAttribute('data-phase', /sinking|waiting/)
+})
+
+test('Hết ca: Space trên nút "Thả" của một con chuyển con đó sang thả', async ({ page }) => {
+  await enterShift(page)
+  await fillKeepnet(page)
+  await endEarly(page)
+  const row = page.getByTestId('keep-row').first()
+  await expect(row).toHaveAttribute('data-fate', 'sell')
+  await row.getByTestId('row-release').focus()
+  await page.keyboard.press('Space')
+  await expect(row).toHaveAttribute('data-fate', 'release')
+  await expect(app(page)).toHaveAttribute('data-shift', 'over')
+})
+
+test('lỡ kết thúc ca sớm: "Câu tiếp" và Esc quay lại câu, rọng và giờ vé giữ nguyên', async ({ page }) => {
+  await enterShift(page)
+  await fillKeepnet(page)
+  const left0 = await page.getByTestId('shift-left').textContent()
+  await endEarly(page)
+  await expect(page.getByTestId('keep-row')).toHaveCount(2)
+  await page.getByTestId('resume-shift').click()
+  await expect(app(page)).toHaveAttribute('data-shift', 'on')
+  await expect(page.getByTestId('hud-keepnet')).toHaveText('2')
+  // giờ vé vẫn chạy tiếp (?fast=1: một giờ vé là 60 s, chữ đổi mỗi vài giây)
+  await expect(page.getByTestId('shift-left')).not.toHaveText(left0!, { timeout: 10_000 })
+  // chưa con nào bị ghi bán hay thả: mở lại tờ tổng kết vẫn đủ hai con, xu chưa đổi
+  const coins = await page.evaluate(() => (globalThis as unknown as { __canThu: { getState(): { player: { coins: number } } } }).__canThu.getState().player.coins)
+  await endEarly(page)
+  await expect(page.getByTestId('keep-row')).toHaveCount(2)
+  await page.keyboard.press('Escape')
+  await expect(app(page)).toHaveAttribute('data-shift', 'on')
+  await expect(page.getByTestId('hud-keepnet')).toHaveText('2')
+  expect(await page.evaluate(() => (globalThis as unknown as { __canThu: { getState(): { player: { coins: number } } } }).__canThu.getState().player.coins)).toBe(coins)
+  // quay lại rồi vẫn quăng câu được
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.down('Space')
+  await expect(app(page)).toHaveAttribute('data-phase', 'charging')
+  await page.keyboard.up('Space')
+})
+
+test('hết vé thật: không có nút "Câu tiếp", Esc không làm gì', async ({ page }) => {
+  await enterShift(page)
+  await fillKeepnet(page)
+  // cho vé hết giờ ngay (móc test)
+  await page.evaluate(() => {
+    type St = { getState(): { session: object }; setState(p: object): void }
+    const st = (globalThis as unknown as { __canThu: St }).__canThu
+    st.setState({ session: { ...st.getState().session, plannedEndAt: Date.now() - 1 } })
+  })
+  await expect(app(page)).toHaveAttribute('data-shift', 'over')
+  await expect(page.getByTestId('sell')).toBeVisible()
+  await expect(page.getByTestId('resume-shift')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(300)
+  await expect(app(page)).toHaveAttribute('data-shift', 'over')
+})
+
+test('hộp thoại giữ focus: Tab đầu tiên nằm trong màn chọn chỗ và trong tờ "Hết ca" (1280)', async ({ page, browserName }) => {
+  // Safari mặc định chỉ Tab qua ô nhập; Option+Tab mới đi qua cả nút
+  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab'
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/?fast=1&seed=3&store=local')
+  const picker = page.getByRole('dialog', { name: 'Hôm nay câu ở đâu?' })
+  await expect(picker).toBeVisible()
+  await page.keyboard.press(tab)
+  expect(await focusInDialog(page)).toBe(true)
+  // thẻ chỗ câu là nhóm radio: một điểm dừng Tab, mũi tên đổi chỗ
+  await page.getByTestId('loc-ho_dong_xanh').focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByTestId('loc-ho_dong_xanh')).toHaveAttribute('aria-checked', 'false')
+  const second = page.locator('[role=radio][aria-checked=true]')
+  await expect(second).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.getByTestId('loc-ho_dong_xanh')).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByTestId('loc-ho_dong_xanh')).toBeFocused()
+  // phía sau là inert
+  await expect(page.locator('.topbar')).toHaveAttribute('inert', '')
+
+  await page.getByTestId('ticket-1').click()
+  await expect(app(page)).toHaveAttribute('data-shift', 'on')
+  await expect(page.locator('.topbar')).not.toHaveAttribute('inert', '')
+  await endEarly(page)
+  await expect(page.getByRole('dialog', { name: 'Hết ca' })).toBeVisible()
+  await page.keyboard.press(tab)
+  expect(await focusInDialog(page)).toBe(true)
+  await expect(page.locator('.action')).toHaveAttribute('inert', '')
+})
