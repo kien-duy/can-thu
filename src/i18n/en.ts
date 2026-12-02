@@ -566,6 +566,8 @@ export const en: Dict = {
   'set.on': 'On',
   'set.off': 'Off',
   'set.soundOffNote': 'Tab title and notifications still work',
+  'set.awake': 'Keep screen on',
+  'set.awakeHint': "While a shift is on, the screen won't turn itself off, so you don't miss a bite. When the shift ends or you switch apps, the phone turns the screen off as usual. Uses more battery: for long waits, office mode or 2D helps.",
   'set.xray': 'X-ray water',
   'set.xrayNote': 'See shot, bait and fish in the float view',
   'set.xrayHint': 'Learning mode: see what the float is telling you.',

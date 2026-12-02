@@ -55,9 +55,11 @@ button:focus-visible {
 }
 
 .app {
-  position: relative;
-  height: 100%;
-  height: 100dvh; /* điện thoại: thanh địa chỉ co giãn, 100% có thể cao hơn phần nhìn thấy */
+  /* Bám bốn cạnh khung nhìn thay vì đặt chiều cao: iPhone cài lên màn hình chính (thanh trạng thái black-translucent,
+     viewport-fit=cover) tính 100dvh trừ đi phần tai thỏ (~59 pt), nên khung game ngắn hơn màn hình và lộ một dải nền
+     trống ở dưới cùng. position: fixed + inset: 0 luôn phủ đúng phần nhìn thấy, cả khi thanh địa chỉ Safari co giãn. */
+  position: fixed;
+  inset: 0;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   /* chặn chạm hai lần để phóng to trên nút, vẫn cho véo hai ngón để phóng to cả trang */

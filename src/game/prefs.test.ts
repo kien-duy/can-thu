@@ -12,7 +12,7 @@ describe('cài đặt kiểu kéo cá', () => {
 
   it('bản lưu cũ chưa có kiểu kéo: giữ nguyên các mục khác, kiểu kéo lấy mặc định', () => {
     const p = parsePrefs({ quality: 'low', floatSize: 'l', sound: false, wide: true, xray: true })
-    expect(p).toEqual({ quality: 'low', floatSize: 'l', sound: false, wide: true, xray: true, fightStyle: 'keys', scene: '3d', lang: 'vi' })
+    expect(p).toEqual({ quality: 'low', floatSize: 'l', sound: false, wide: true, xray: true, fightStyle: 'keys', scene: '3d', lang: 'vi', keepAwake: false })
   })
 
   it('giữ kiểu rê đã chọn; giá trị lạ thì về mặc định', () => {
@@ -72,7 +72,7 @@ describe('mặc định theo máy (điện thoại, máy tính bảng)', () => {
     expect(isWeakTouchDevice({ coarse: true })).toBe(false) // không biết cấu hình thì không đoán là yếu
     expect(isWeakTouchDevice({ coarse: true, cores: 8, memoryGb: 3 })).toBe(true)
     const p = parsePrefs(undefined, deviceDefaults(weakPhone))
-    expect(p).toEqual({ ...DEFAULT_PREFS, fightStyle: 'drag', scene: '2d', quality: 'low' })
+    expect(p).toEqual({ ...DEFAULT_PREFS, fightStyle: 'drag', scene: '2d', quality: 'low', keepAwake: true })
     expect(deviceNote(weakPhone)).toContain('4 nhân, 2 GB RAM')
     expect(deviceNote(weakPhone)).toContain('mặt cắt 2D')
   })

@@ -20,9 +20,11 @@ export interface Prefs {
   scene: SceneKind
   /** ngôn ngữ giao diện; chưa lưu thì theo navigator.language (vi* → vi, còn lại → en) */
   lang: Lang
+  /** giữ màn hình sáng trong lúc đang có ca câu (Screen Wake Lock); mặc định bật trên điện thoại */
+  keepAwake: boolean
 }
 
-export const DEFAULT_PREFS: Prefs = { quality: 'medium', floatSize: 'm', sound: true, wide: false, xray: false, fightStyle: 'keys', scene: '3d', lang: 'vi' }
+export const DEFAULT_PREFS: Prefs = { quality: 'medium', floatSize: 'm', sound: true, wide: false, xray: false, fightStyle: 'keys', scene: '3d', lang: 'vi', keepAwake: false }
 
 const pick = <T>(v: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(v as T) ? (v as T) : fallback)
 
@@ -51,7 +53,10 @@ export function isWeakTouchDevice(d: DeviceInfo): boolean {
  */
 export function deviceDefaults(d: DeviceInfo): Prefs {
   const p: Prefs = { ...DEFAULT_PREFS, lang: detectLang(d.language) }
-  if (d.coarse) p.fightStyle = 'drag'
+  if (d.coarse) {
+    p.fightStyle = 'drag'
+    p.keepAwake = true // điện thoại: màn hình tự tắt sau 30 s – 1 phút, lỡ cá cắn
+  }
   if (isWeakTouchDevice(d)) {
     p.scene = '2d'
     p.quality = 'low'
@@ -100,5 +105,6 @@ export function parsePrefs(raw: unknown, defaults: Prefs = DEFAULT_PREFS): Prefs
     fightStyle: pick(r.fightStyle, ['keys', 'drag'] as const, d.fightStyle),
     scene: pick(r.scene, ['3d', '2d'] as const, d.scene),
     lang: pick(r.lang, LANGS, d.lang),
+    keepAwake: pick(r.keepAwake, [true, false], d.keepAwake),
   }
 }

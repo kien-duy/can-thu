@@ -565,6 +565,8 @@ export const vi = {
   'set.on': 'Bật',
   'set.off': 'Tắt',
   'set.soundOffNote': 'Vẫn đổi tiêu đề tab và thông báo',
+  'set.awake': 'Giữ màn hình sáng',
+  'set.awakeHint': 'Trong lúc đang có ca câu, màn hình không tự tắt để không lỡ lúc cá cắn. Hết ca hoặc chuyển sang ứng dụng khác thì máy tắt màn hình như thường. Tốn pin hơn: chờ lâu thì nên dùng chế độ văn phòng hoặc 2D.',
   'set.xray': 'Nhìn xuyên nước',
   'set.xrayNote': 'Thấy chì, mồi, bóng cá trong khung phao',
   'set.xrayHint': 'Chế độ học: để hiểu phao đang báo gì.',

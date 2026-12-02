@@ -4,6 +4,7 @@ import { type Prefs, useGame } from '../game/store'
 import { type Lang, LANGS, useT } from '../i18n'
 import { IconInfo } from './icons/Icon'
 import { Sheet } from './Sheet'
+import { wakeLockSupported } from '../game/wakeLock'
 
 type Opt<K extends keyof Prefs> = { v: Prefs[K]; label: string; note?: string }
 
@@ -182,6 +183,18 @@ export function SettingsPanel() {
             { v: false, label: t('set.off'), note: t('set.soundOffNote') },
           ]}
         />
+        {wakeLockSupported() && (
+          <Choice
+            label={t('set.awake')}
+            hint={t('set.awakeHint')}
+            k="keepAwake"
+            testId="set-awake"
+            options={[
+              { v: true, label: t('set.on') },
+              { v: false, label: t('set.off') },
+            ]}
+          />
+        )}
         <Choice
           label={t('set.xray')}
           hint={t('set.xrayHint')}

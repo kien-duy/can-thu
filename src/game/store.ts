@@ -32,6 +32,7 @@ import { errorText, isLang, kgNum, nm, setLang, t as tr, tc, ticketLength } from
 import { deviceDefaults, parsePrefs, type Prefs, readDevice } from './prefs'
 import { noteFightStart, noteShiftStart } from './tips'
 import { type VisitorWhere, whereOf } from './visitorWhere'
+import { ScreenAwake, wantAwake } from './wakeLock'
 
 const params = new URLSearchParams(location.search)
 /** `?fast=1`: thu nhỏ thời gian (để test, để thử nhanh): 1 "giờ" vé = 60 giây. `?seed=n`: lượt câu tái hiện được. */
@@ -574,6 +575,18 @@ function tickNeighbours(t: number) {
 
 // Chế độ test (?fast=1): cho e2e đọc mốc thời gian của lượt câu, để không phụ thuộc tốc độ vẽ của máy test.
 if (FAST) (globalThis as unknown as { __canThu?: typeof useGame }).__canThu = useGame
+
+// Giữ màn hình sáng trong lúc đang có ca câu (Cài đặt → Giữ màn hình sáng). Trình duyệt tự nhả khi trang ẩn nên mỗi
+// lần trang hiện lại thì xin lại.
+if (typeof document !== 'undefined') {
+  const awake = new ScreenAwake()
+  const sync = () => {
+    const s = useGame.getState()
+    awake.set(wantAwake({ keepAwake: s.prefs.keepAwake, shiftOn: !!s.session && !s.shiftOver, visible: !document.hidden }))
+  }
+  useGame.subscribe(sync)
+  document.addEventListener('visibilitychange', sync)
+}
 
 // ---------------------------------------------------------------- side effects
 
