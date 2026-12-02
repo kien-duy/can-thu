@@ -91,7 +91,9 @@ export function ShiftPicker() {
             <div className="ticket-row">
               {loc.tickets.map((x) => (
                 <button key={x.hours} type="button" className="ticket" data-testid={`ticket-${x.hours}`} disabled={player.coins < x.priceXu} onClick={() => void start(loc.id, x.hours)}>
-                  <strong>{t('pick.ticketHours', { d: ticketLength(x.hours) })}</strong>
+                  {/* "(giờ thật)" một dòng nhỏ riêng: trên điện thoại ba nút vé hẹp, gộp chung thì thời lượng xuống dòng */}
+                  <strong>{ticketLength(x.hours)}</strong>{' '}
+                  <span className="ticket__real">{t('pick.ticketReal')}</span>{' '}
                   <span>{xu(x.priceXu)}</span>
                 </button>
               ))}
@@ -160,7 +162,7 @@ export function ShiftSummary() {
       <section className="dialog" aria-label={t('sum.aria')}>
         <h2>{paid ? t('sum.over') : t('sum.home')}</h2>
         <p>
-          {t('sum.keepnet1')} <strong>{t('sum.fish', { n: keepnet.length })}</strong>, {kg(total)} kg.{keepnet.length > 0 && ` ${t('sum.ask')}`}
+          {t('sum.keepnet1')} <strong>{t('sum.fish', { n: keepnet.length })}</strong>, {kg(total)}&nbsp;kg.{keepnet.length > 0 && ` ${t('sum.ask')}`}
         </p>
         {keepnet.length > 0 && (
           <table className="table">
@@ -168,7 +170,7 @@ export function ShiftSummary() {
               {keepnet.map((c) => (
                 <tr key={c.id}>
                   <td>{nm(speciesOf(c.speciesId))}</td>
-                  <td>{kg(c.weightG)} kg</td>
+                  <td>{kg(c.weightG)}&nbsp;kg</td>
                   <td>{xu(salePrice(c.speciesId, c.weightG, factor))}</td>
                 </tr>
               ))}

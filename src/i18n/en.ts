@@ -508,7 +508,7 @@ export const en: Dict = {
   'bait.confirm': { one: 'Your {name} bowl still has {n} hookful. Mixing a new one throws this one away.', other: 'Your {name} bowl still has {n} hookfuls. Mixing a new one throws this one away.' },
   'bait.confirmMix': 'Mix new',
   'bait.confirmKeep': 'Keep bowl',
-  'pick.ticketHours': '{d} (real time)',
+  'pick.ticketReal': '(real time)',
   'pick.realTime': 'Shifts run in real time. When time\'s up, weigh in: sell by the kilo or let them go.',
   'pick.broke': 'Not enough xu for a ticket.',
   'pick.credit': 'The owner puts a {d} shift on your tab',
