@@ -14,7 +14,7 @@ import {
 import { type ChumMode, chumThrowM } from '../sim/chum'
 import { roundAt, roundsOf } from '../sim/bite'
 import type { FightState } from '../sim/fight'
-import { type GameConfig, type GameEvent, type GameState, initialState, reduce, waitStatus } from '../sim/game'
+import { floatSpotM, type GameConfig, type GameEvent, type GameState, initialState, reduce, waitStatus } from '../sim/game'
 import { createRng } from '../sim/rng'
 import { fightWear } from '../sim/wear'
 import { nextVisit, type Visit } from '../sim/wildlife'
@@ -401,8 +401,8 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
   throwChum(mode = 'bottom') {
     const { cfg, game } = get()
     if (game.phase !== 'ready' && game.phase !== 'result') return void get().toast(tr('store.chumLift'), 'error')
-    // ổ nằm ở chỗ phao lần quăng gần nhất (đang nằm trên nước hay vừa nhấc lên); chưa quăng thì giữa tầm quăng
-    const at = chumThrowM(cfg.location.castDistanceM, game.cast?.distanceM)
+    // ổ nằm ở chỗ phao lần quăng gần nhất (đang nằm trên nước, vừa nhấc lên hay đã "Câu tiếp"); chưa quăng thì giữa tầm quăng
+    const at = chumThrowM(cfg.location.castDistanceM, floatSpotM(game))
     if (get().apply((p) => P.throwChum(p, cfg.location.id, Date.now(), mode, at))) get().toast(tr(mode === 'column' ? 'store.chummedColumn' : 'store.chummed'))
   },
 
@@ -465,7 +465,8 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     const taken = N.seatTakenBy(N.npcPlaces(base, t, P.seatIdAt(player, base), worldClock(cfg)), seatId)
     if (!get().apply((p) => P.changeSeat(p, base, seatId, game.phase, taken ? nm(taken.npc) : null))) return false
     const seat = seatOf(base, seatId)
-    set({ cfg: { ...get().cfg, location: seatedFor(get().player, base.id) } })
+    // chỗ phao cũ là ở chỗ ngồi cũ: sang chỗ mới thì xả mồi trước lần quăng đầu lại ra giữa tầm
+    set({ cfg: { ...get().cfg, location: seatedFor(get().player, base.id) }, game: { ...get().game, lastCastM: undefined } })
     get().toast(tr('store.moved', { seat: nm(seat) }))
     return true
   },

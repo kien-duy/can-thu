@@ -57,7 +57,7 @@ import { stallSideFor } from './sceneryPalette'
 import { DiveSplash, Fireflies2D, LilyPad2D, VisitorShape } from './Visitor2D'
 import { anglerColours } from './anglerColours'
 import { nm, useLang } from '../i18n'
-import type { GameState, Result } from '../sim/game'
+import { floatSpotM, type GameState, type Result } from '../sim/game'
 import { isSurging } from '../sim/fight'
 import { seatOf } from '../sim/seat'
 import { CHUM, type ChumMode, chumThrowM } from '../sim/chum'
@@ -82,7 +82,7 @@ useGame.subscribe((s, prev) => {
   const id = s.cfg.location.id
   const c = s.player.chum[id]
   if (c && c.at !== prev.player.chum[id]?.at && c.level > (prev.player.chum[id] ? chumLevel(prev.player, id, c.at) : 0)) {
-    chumSeen = { locId: id, at: c.at, mode: c.mode ?? 'bottom', throwM: chumThrowM(s.cfg.location.castDistanceM, s.game.cast?.distanceM) }
+    chumSeen = { locId: id, at: c.at, mode: c.mode ?? 'bottom', throwM: chumThrowM(s.cfg.location.castDistanceM, floatSpotM(s.game)) }
   }
 })
 

@@ -24,7 +24,7 @@ import { floatPose } from '../game/pose'
 import { type Quality, SNACK_MS, useGame, worldClock } from '../game/store'
 import { type ChumMode, chumThrowM } from '../sim/chum'
 import { isSurging } from '../sim/fight'
-import { type GameState, waitStatus } from '../sim/game'
+import { floatSpotM, type GameState, waitStatus } from '../sim/game'
 import { createRng } from '../sim/rng'
 import { seatOf } from '../sim/seat'
 import { localHour } from '../sim/world'
@@ -1822,7 +1822,7 @@ function Chum3D({ quality, night }: { quality: Quality; night: boolean }) {
       s.at = c.at
       s.thrownAt = el
       s.mode = c.mode ?? 'bottom'
-      const z = -chumThrowM(loc.castDistanceM, game.cast?.distanceM)
+      const z = -chumThrowM(loc.castDistanceM, floatSpotM(game))
       // xả cột: một nắm bọc lưỡi, bay theo đường quăng (castFlight từ ngọn cần), vẽ bằng viên đầu
       s.list = s.mode === 'bottom' ? chumBalls(n, [FLOAT_X, z], Math.floor(c.at) % 2_147_483_647) : [{ delay: 0, land: [FLOAT_X, z], arc: 0 }]
       s.landed = s.list.map(() => false)

@@ -94,6 +94,26 @@ export function chumReach(offM: number): number {
   return 1 - u * u * (3 - 2 * u)
 }
 
+/**
+ * Báo "trúng ổ" khi còn hưởng ít nhất ngần này phần ổ. Chỉ là ngưỡng hiển thị (chip "Trúng ổ", đoạn ổ trên thanh lực),
+ * không đổi cân bằng: dưới ngưỡng thì số mét báo lệch là chỗ đã thiệt thật.
+ */
+export const CHUM_HIT_REACH = 0.9
+
+/**
+ * Lệch ổ tới ngần này mét (hai phía) thì chumReach còn đúng `reach` (mặc định CHUM_HIT_REACH, ra ~1,59 m). Ngược của
+ * smoothstep trong chumReach: u = 1/2 − sin(asin(1 − 2y)/3) với y = 1 − reach.
+ */
+export function chumReachRadiusM(reach = CHUM_HIT_REACH): number {
+  if (reach >= 1) return CHUM_REACH_FULL_M
+  if (reach <= 0) return CHUM_REACH_ZERO_M
+  const u = 0.5 - Math.sin(Math.asin(1 - 2 * (1 - reach)) / 3)
+  return CHUM_REACH_FULL_M + u * (CHUM_REACH_ZERO_M - CHUM_REACH_FULL_M)
+}
+
+/** Phao rơi lệch ổ `offM` mét thì có tính là "trúng ổ" không (cùng một ngưỡng cho chip và đoạn ổ trên thanh lực). */
+export const chumHit = (offM: number) => Math.abs(offM) <= chumReachRadiusM()
+
 /** Mức ổ hưởng được ở chỗ phao rơi `distanceM`: mỗi kiểu nhân với chumReach theo khoảng lệch tới ổ của kiểu đó. */
 export function chumAtCast(l: ChumLevels, spots: ChumSpots | undefined, distanceM: number): ChumLevels {
   const at = (mode: ChumMode) => (spots?.[mode] === undefined ? l[mode] : l[mode] * chumReach(distanceM - spots[mode]))

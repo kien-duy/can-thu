@@ -64,6 +64,8 @@ export interface GameState {
   result?: Result
   lastTick: number
   landableSince?: number
+  /** chỗ phao lần quăng gần nhất (m từ bờ), giữ lại sau 'reset' ("Câu tiếp") để xả mồi giữa hai lần quăng vẫn ra đó */
+  lastCastM?: number
 }
 
 export type GameEvent =
@@ -175,8 +177,13 @@ export function reduce(cfg: GameConfig, s: GameState, e: GameEvent): GameState {
 
     case 'reset':
       if (s.phase !== 'result') return s
-      return { ...s, phase: 'ready', result: undefined, bite: undefined, fight: undefined, cast: undefined }
+      return { ...s, phase: 'ready', result: undefined, bite: undefined, fight: undefined, cast: undefined, lastCastM: s.cast?.distanceM ?? s.lastCastM }
   }
+}
+
+/** Chỗ phao lần quăng gần nhất (đang nằm trên nước, vừa nhấc lên, hay đã "Câu tiếp"); chưa quăng lần nào thì thiếu. */
+export function floatSpotM(s: GameState): number | undefined {
+  return s.cast?.distanceM ?? s.lastCastM
 }
 
 function tick(_cfg: GameConfig, s: GameState, t: number, paused: boolean): GameState {
