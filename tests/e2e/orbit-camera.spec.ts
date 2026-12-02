@@ -137,7 +137,8 @@ test('"Xem người câu" thấy thân người chơi, "Về góc câu" quay v�
 })
 
 test('góc rộng vẫn thấy thân người chơi; giảm chuyển động thì camera nhảy thẳng về, không lượn', async ({ page }) => {
-  test.setTimeout(60_000)
+  // CI vẽ 3D bằng phần mềm: mở game, đổi góc rộng, xem người câu có lúc quá 60 s
+  test.setTimeout(120_000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await enter(page)
   await page.locator('summary', { hasText: 'Thêm' }).click()

@@ -30,11 +30,14 @@ const moveSeat = (page: Page, not: string[] = []) =>
   }, not)
 
 const SLOW = { timeout: 45_000 }
+/** Màn chờ cảnh 3D xong: hoặc đã "done", hoặc đã tháo khỏi trang (hết hiệu ứng mờ dần thì SceneLoader trả về null;
+ *  máy nhanh như CI có khi tháo trước khi test kịp đọc, nên không chờ thuộc tính trên một phần tử đã mất). */
+const sceneReady = (page: Page) => expect(page.locator('[data-testid=scene-loader]:not([data-state=done])')).toHaveCount(0, SLOW)
 
 test('đổi chỗ: ôm đồ đi sang chỗ mới, chặn quăng lúc đi, tới nơi thì câu được', async ({ page }) => {
   test.setTimeout(150_000)
   await enterShift(page, '/?fast=1&seed=3&store=local', '3d', 4)
-  await expect(page.getByTestId('scene-loader')).toHaveAttribute('data-state', 'done', SLOW)
+  await sceneReady(page)
   await expect(app(page)).toHaveAttribute('data-seat-walk', 'idle')
 
   // đổi chỗ qua sơ đồ hồ: lúc sơ đồ còn mở thì chờ, đóng sơ đồ thì đi
@@ -72,7 +75,7 @@ test('đổi chỗ: ôm đồ đi sang chỗ mới, chặn quăng lúc đi, tớ
 test('chạm để bỏ qua; giảm chuyển động thì nhảy thẳng sang chỗ mới', async ({ page }) => {
   test.setTimeout(150_000)
   await enterShift(page, '/?fast=1&seed=3&store=local', '3d', 4)
-  await expect(page.getByTestId('scene-loader')).toHaveAttribute('data-state', 'done', SLOW)
+  await sceneReady(page)
   // đứng hình giữa lần đi (chỉ dùng cho test, ảnh kiểm): chạm thì vẫn tới nơi ngay
   await page.evaluate(() => ((globalThis as unknown as { __canThuWalkHold: number }).__canThuWalkHold = 2))
   expect(await moveSeat(page, ['bo_dap'])).toBeTruthy()
