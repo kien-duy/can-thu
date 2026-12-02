@@ -267,6 +267,12 @@ Báo cáo: `.unslop-anything/visits/2026-12-02-1806-first-run-shift.md` (không 
 - [ ] 🙋 Khung phao mặc định chỉ ~120 px ở mép phải màn 1920×1080, trong khi HUD dàn ra bốn góc. Đề xuất: cỡ khung mặc định tăng theo bề rộng trên ~1600 px, ví dụ `clamp(120px, 9vw, 200px)`; cài đặt "cỡ khung phao" vẫn giữ. Đổi bố cục nên chủ dự án quyết
 - [ ] 🙋 Space giờ bấm nút đang có focus. Trên Chromium bấm chuột vào một nút cũng đưa focus vào nút đó, nên người vừa bấm chuột "Xả đáy" rồi nhấn Space sẽ bấm lại "Xả đáy" chứ không quăng câu (Safari không focus nút khi bấm chuột nên không bị). Đúng chuẩn web và đúng yêu cầu, nhưng nếu thấy vướng thì có thể chỉ coi nút là "của nó" khi focus tới bằng bàn phím (`:focus-visible`)
 
+## 12. Bảng giá cá ở màn chọn hồ, thanh dưới tràn trên iPhone (2026-12-02)
+
+- [x] Màn chọn chỗ câu có bảng "Giá cá ở đây" cho hồ đang chọn (chủ dự án yêu cầu 2026-12-02; xong 2026-12-02): mỗi loài một dòng, ảnh nhỏ + tên + chip hiếm, giá bán mỗi kg ở hồ đó (đã nhân giá lái cá ở sông, hồ núi), kinh nghiệm thả mỗi kg (đã nhân 2 với loài hiếm ở hồ; loài Sách Đỏ ghi "Phải thả" và +150). Loài chưa có trong Sổ tay chỉ có tên và bóng đen trên nền sáng, giá và kinh nghiệm là "?". Số tính bằng `priceList` (`src/game/keepnet.ts`, cùng công thức với lúc bán, lúc thả, có unit test); e2e `tests/e2e/price-list.spec.ts`
+- [x] Thanh dưới (nút "Câu tiếp" / "Giữ để quăng", hàng mồi, ổ) tràn khỏi đáy màn iPhone cài lên màn hình chính (ảnh chủ dự án 2026-12-02; xong 2026-12-02): bỏ cách kéo khung xuống theo `screen.height − innerHeight` (f02366d). Trên máy thật khung `position: fixed; inset: 0` đã phủ tới đáy, phần kéo thêm làm thanh dưới lòi ra ngoài đúng phần tai thỏ. Dải trống báo trước đó nhiều khả năng là bản cũ service worker còn giữ
+- [ ] 🙋 Mở lại app trên iPhone (vuốt tắt hẳn rồi mở, bấm "Có bản mới, tải lại" nếu hiện) và xem đáy màn: thanh dưới phải nằm gọn, không lộ dải nền màu kem. Còn dải trống thì gửi ảnh, kèm cho biết đang mở từ màn hình chính hay Safari
+
 ## Ghi chú cho lần làm tiếp
 
 - Chạy trước mỗi lần push: `npm run typecheck && npm run lint && npm test && npm run build && npx playwright test --project=chromium --project=webkit`. Firefox không mở được trong Playwright trên máy này (lỗi môi trường); CI có chạy Firefox.

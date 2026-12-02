@@ -1,14 +1,16 @@
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
 import { LOCATIONS, locationOf, speciesOf } from '../content'
 import { canFishAt, levelOf } from '../game/player'
-import { type Fate, fateOf, isRare, isTrophy, mustRelease, pickAll, releaseXpOf, saleValueAt, settle, xpToXuAt } from '../game/keepnet'
+import { type Fate, fateOf, isRare, isTrophy, mustRelease, pickAll, priceList, releaseXpOf, saleValueAt, settle, xpToXuAt } from '../game/keepnet'
 import { canResumeShift, HOUR_MS, kg, useGame } from '../game/store'
 import { GAME_HOUR_MS } from '../sim/speed'
 import { weatherNow } from '../game/labels'
 import { missedOf, shiftVerdict } from '../game/shiftStats'
 import { nm, num, tc, ticketLength, useT, xu } from '../i18n'
 import { localHour, weatherFor } from '../sim/world'
+import { FishArt } from './art/FishArt'
 import { LocationArt, LockBadge } from './art/LocationArt'
+import { RarityBadge } from './RarityBadge'
 import { useGoogleEnabled } from './AccountPanel'
 import { useDialogFocus } from './dialog'
 import { LangSwitch } from './SettingsPanel'
@@ -145,8 +147,67 @@ export function ShiftPicker() {
             {t('pick.go', { loc: nm(loc) })}
           </button>
         )}
+        <PriceTable key={loc.id} locId={loc.id} />
       </section>
     </div>
+  )
+}
+
+/**
+ * Bảng giá cá của hồ đang chọn: giá bán mỗi kg và kinh nghiệm thả mỗi kg (game/keepnet.ts priceList). Loài chưa có
+ * trong Sổ tay chỉ có tên và bóng đen, không lộ giá.
+ */
+function PriceTable({ locId }: { locId: string }) {
+  const t = useT()
+  const caught = useGame((s) => s.handbook)
+  const known = new Set(caught.map((e) => e.speciesId))
+  const rows = priceList(locId)
+  return (
+    <section className="price-list" aria-labelledby={`${locId}-prices`} data-testid="price-list">
+      <h3 id={`${locId}-prices`}>{t('pick.prices')}</h3>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">{t('pick.priceFish')}</th>
+            <th scope="col">{t('pick.priceSell')}</th>
+            <th scope="col">{t('pick.priceRelease')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const s = speciesOf(r.speciesId)
+            const seen = known.has(r.speciesId)
+            return (
+              <tr key={r.speciesId} data-testid={`price-${r.speciesId}`} data-known={seen ? 'yes' : 'no'}>
+                <th scope="row">
+                  <span className={`price-list__pic${seen ? '' : ' price-list__pic--shadow'}`}>
+                    <FishArt speciesId={r.speciesId} silhouette={!seen} />
+                  </span>
+                  <span className="price-list__name">
+                    {nm(s)} {seen && <RarityBadge rarity={s.rarity} />}
+                  </span>
+                </th>
+                {seen ? (
+                  <>
+                    <td>{r.xuPerKg === null ? <span className="muted">{t('pick.priceNoSale')}</span> : t('pick.perKg', { v: xu(r.xuPerKg) })}</td>
+                    <td>
+                      {t('pick.perKg', { v: t('sum.xp', { n: num(r.xpPerKg) }) })}
+                      {r.bonusXp > 0 && <span className="muted small"> {t('sum.xp', { n: r.bonusXp })}</span>}
+                    </td>
+                  </>
+                ) : (
+                  <>
+                    <td aria-label={t('book.unknown')}>?</td>
+                    <td aria-label={t('book.unknown')}>?</td>
+                  </>
+                )}
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      <p className="muted small">{t('pick.priceNote')}</p>
+    </section>
   )
 }
 

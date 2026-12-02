@@ -128,3 +128,32 @@ export function settle<F extends KeptFish & { id: string }>(fish: readonly F[], 
   for (const f of fish) (fateOf(f, fates[f.id]) === 'sell' ? sold : released).push(f)
   return { sold, released, earned: sold.reduce((a, f) => a + saleValueAt(f, locId), 0), xp: releaseXp(released, locId) }
 }
+
+/** Một dòng bảng giá cá ở màn chọn chỗ câu: giá bán mỗi kg ở hồ đó và kinh nghiệm thả mỗi kg. */
+export interface PriceRow {
+  speciesId: string
+  /** xu mỗi kg ở hồ này (đã nhân giá lái cá); null = loài Sách Đỏ, không bán được */
+  xuPerKg: number | null
+  /** kinh nghiệm thả mỗi kg, cá thường (cá khủng gấp đôi), đã tính thưởng loài hiếm ở hồ */
+  xpPerKg: number
+  /** kinh nghiệm cộng thêm mỗi con khi thả (loài Sách Đỏ) */
+  bonusXp: number
+}
+
+/** Bảng giá cá của hồ `locId`, cùng công thức với `salePrice` và `releaseXpOf`; loài nhiều trước, loài hiếm sau. */
+export function priceList(locId: string): PriceRow[] {
+  const loc = LOCATIONS.find((l) => l.id === locId)
+  if (!loc) return []
+  const factor = saleFactorOf(locId)
+  return [...loc.species]
+    .sort((a, b) => b.weight - a.weight)
+    .map(({ id }) => {
+      const red = mustRelease(id)
+      return {
+        speciesId: id,
+        xuPerKg: red ? null : Math.round(speciesOf(id).priceXuPerKg * factor),
+        xpPerKg: (1000 / RELEASE.gPerXp) * (isRare(id, locId) ? RELEASE.rareMul : 1),
+        bonusXp: red ? RED_BOOK_RELEASE_XP : 0,
+      }
+    })
+}

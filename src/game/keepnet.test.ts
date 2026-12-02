@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { LOCATIONS, speciesOf } from '../content'
 import { ECON_SETUPS, econAverage } from './economy'
-import { autoFate, fateOf, isRare, isTrophy, mustRelease, pickAll, RED_BOOK_RELEASE_XP, RELEASE, releaseXp, releaseXpOf, saleValueAt, settle, XP_TO_XU, xpToXuAt } from './keepnet'
+import { autoFate, fateOf, isRare, isTrophy, mustRelease, pickAll, priceList, RED_BOOK_RELEASE_XP, RELEASE, releaseXp, releaseXpOf, saleValueAt, settle, XP_TO_XU, xpToXuAt } from './keepnet'
 import { newPlayer, sell } from './player'
 
 const POND = 'ho_dong_xanh'
@@ -150,3 +150,30 @@ describe('loài Sách Đỏ (mustRelease)', () => {
   })
 })
 
+
+describe('bảng giá cá ở màn chọn chỗ câu (priceList)', () => {
+  it('mỗi hồ đủ loài, giá và kinh nghiệm khớp đúng lúc bán, lúc thả một con 1 kg', () => {
+    for (const loc of LOCATIONS) {
+      const rows = priceList(loc.id)
+      expect(rows.map((r) => r.speciesId).sort()).toEqual(loc.species.map((s) => s.id).sort())
+      for (const r of rows) {
+        const fish = { speciesId: r.speciesId, weightG: 1000 }
+        if (r.xuPerKg === null) {
+          expect(mustRelease(r.speciesId)).toBe(true)
+          expect(r.bonusXp).toBe(RED_BOOK_RELEASE_XP)
+        } else {
+          expect(Math.abs(r.xuPerKg - saleValueAt(fish, loc.id))).toBeLessThanOrEqual(1)
+          expect(r.bonusXp).toBe(0)
+        }
+        if (!isTrophy(r.speciesId, 1000)) expect(r.xpPerKg + r.bonusXp).toBe(releaseXpOf(fish, loc.id))
+      }
+    }
+  })
+
+  it('loài nhiều đứng trước, hồ không có thì rỗng', () => {
+    const loc = LOCATIONS[0]!
+    const w = priceList(loc.id).map((r) => loc.species.find((s) => s.id === r.speciesId)!.weight)
+    expect(w).toEqual([...w].sort((a, b) => b - a))
+    expect(priceList('khong_co')).toEqual([])
+  })
+})
