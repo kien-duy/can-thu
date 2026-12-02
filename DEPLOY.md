@@ -123,6 +123,51 @@ Làm sau lần deploy đầu (cần địa chỉ site). Không phải chạy l�
 - **Repo đổi chủ hoặc đổi tên:** job `deploy` báo `The given credential is rejected by the attribute condition`:
   chạy lại script bước 3 với `REPO=<chủ mới>/can-thu`.
 
+## Tài khoản test mở khoá hết
+
+Biến một tài khoản có sẵn thành tài khoản test: mọi địa điểm (cấp 4), mọi cần, dây, phao, lưỡi trong
+`content/gear.json` (bền nguyên), mọi đồ trang trí, 999 muỗng mỗi nguyên liệu mồi, 1.000.000 xu; lời nhắc lần đầu
+(xin bật thông báo, gợi ý lưỡi to) coi như đã hiện. **Giữ nguyên** sổ tay, cá đã câu, sinh vật đã gặp, thành tích,
+danh hiệu, nhiệm vụ, để vẫn thử được việc câu và mở thành tích. Trên site không có nút, đường dẫn hay tham số nào làm
+việc này: chỉ có lệnh chạy trên máy của bạn. Lệnh in ra những gì sẽ đổi rồi hỏi `y/N` (thêm `--yes` để khỏi hỏi),
+và chỉ đổi đúng một người chơi.
+
+Đích là email Google đã liên kết, id người chơi, hoặc tên hiện (bảng Tài khoản → "Tên trên bảng xếp hạng", ví dụ
+`Cần thủ 4821`; game không hiện id ở đâu). Không ghi đích thì lệnh in 10 người chơi mở game gần nhất (id, email,
+tên hiện, số cá, ngày tạo, lần mở gần nhất) để chọn.
+
+**Trên máy** (PGlite ở `.data/pglite`; dừng `npm run dev` trước, vì PGlite chỉ mở được ở một tiến trình):
+
+```bash
+npm run unlock                          # liệt kê người chơi
+npm run unlock -- Cần thủ 4821          # hoặc email, hoặc id
+npm run unlock -- <id> --db /tmp/thu-db # một thư mục PGlite khác (cũng đọc PGLITE_DIR)
+```
+
+**Trên site (Neon)**, chạy từ máy của bạn, đặt `DATABASE_URL` cho riêng một lệnh đó (chuỗi kết nối ở bước 1, không
+`-pooler`):
+
+```bash
+DATABASE_URL='postgresql://…' npm run unlock -- email@gmail.com
+```
+
+Đừng commit chuỗi đó, đừng dán vào chat hay vào file `.env` trong repo. Gõ một khoảng trắng ở đầu lệnh để zsh/bash
+không lưu vào lịch sử (cần `setopt HIST_IGNORE_SPACE` với zsh). Lệnh chạy migration trước như server.
+
+Sau đó **tải lại trang game** là thấy. Bản lưu tiến độ chỉ nằm trên server (trình duyệt không giữ bản sao, service
+worker không đụng tới `/api`); lệnh tăng `version` của bản lưu, nên tab còn mở với bản cũ mà lưu lên thì server từ
+chối, game tự tải bản mới và báo "Tiến độ vừa được cập nhật từ máy khác.". Cho chắc thì đóng tab game trước khi chạy lệnh: nếu game vừa
+lưu đúng lúc lệnh đang chạy thì lệnh không ghi gì và báo chạy lại. Hai thứ riêng từng máy, lệnh không đổi được:
+hướng dẫn từng bước (không tự mở cho người đã có xp; đang chạy dở thì bấm "Tắt hướng dẫn") và các mẹo nhỏ trong
+`localStorage` (dòng phím tắt, chữ trên nút Chuẩn bị). Chế độ `?store=local` lưu trên trình duyệt nên không bị ảnh
+hưởng.
+
+Bảng xếp hạng chỉ tính cá trong bảng `catches` đã qua kiểm tra của server, không tính xu, xp hay đồ nghề, nên mở khoá
+không tự thêm hạng nào. Nhưng cá câu sau đó bằng đồ tốt nhất là cá thật trên bảng, nên lệnh bật luôn "Ẩn tôi khỏi bảng
+xếp hạng" (tắt lại trong bảng Tài khoản; `--keep-boards` để lệnh không đụng tới). Nhiệm vụ ngày chọn theo cấp nên sẽ
+có cả nhiệm vụ ở sông và hồ núi. Lần tải đầu tiên game chấm lại thành tích: "Lên tay" bậc đồng (cấp 3) mở ngay vì
+đã lên cấp 4; bậc bạc (cấp 5) và vàng (cấp 8) vẫn còn để thử.
+
 ## Khi có lỗi
 
 | thấy gì | vì sao, làm gì |
