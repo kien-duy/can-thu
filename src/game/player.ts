@@ -5,6 +5,7 @@
  */
 import { z } from 'zod'
 import { BAIT, floatOf, GEAR, hookOf, ingredientOf, type Location, lineOf, rigOf, rodOf, speciesOf, STALL, type StallItem } from '../content'
+import type { WeatherKind } from '../data/types'
 import type { Phase } from '../sim/game'
 import { seatOf, seatsOf } from '../sim/seat'
 import type { ChumLevels, ChumMode } from '../sim/chum'
@@ -448,7 +449,7 @@ export function claimQuest(p: PlayerState, q: Quest): Op {
   return ok({ ...p, coins: p.coins + q.rewardXu, xp: p.xp + q.rewardXp, quests: { ...p.quests, claimed: [...p.quests.claimed, q.id] } })
 }
 
-export function setupFor(p: PlayerState, loc: Location, waterTempC: number, t = 0): Setup {
+export function setupFor(p: PlayerState, loc: Location, waterTempC: number, t = 0, weather?: WeatherKind): Setup {
   const rod = rodOf(p.equipped.rod)
   const line = lineOf(p.equipped.line)
   return {
@@ -467,6 +468,8 @@ export function setupFor(p: PlayerState, loc: Location, waterTempC: number, t = 
     chumLevels: t ? chumLevels(p, loc.id, t) : { bottom: 0, column: 0 },
     chumSpots: chumSpotsOf(p.chum[loc.id]),
     hook: hookOf(p.equipped.hook),
+    seatId: seatIdAt(p, loc),
+    ...(weather ? { weather } : {}),
   }
 }
 
@@ -479,17 +482,25 @@ export function buyTicket(p: PlayerState, loc: Location, hours: number): Op {
   return ok({ ...p, coins: p.coins - ticket.priceXu })
 }
 
-/** Giá bán một con. factor < 1 ở sông, hồ tự nhiên (bán cho lái cá ở chợ). */
+/** Loài Sách Đỏ (cá anh vũ, cá chiên): ghi sổ tay rồi bắt buộc thả, không bao giờ bán được. */
+export const mustRelease = (speciesId: string): boolean => speciesOf(speciesId).mustRelease === true
+
+/** Giá bán một con. factor < 1 ở sông, hồ tự nhiên (bán cho lái cá ở chợ). Loài Sách Đỏ: 0 (không ai được mua). */
 export function salePrice(speciesId: string, weightG: number, factor = 1): number {
+  if (mustRelease(speciesId)) return 0
   return Math.round((speciesOf(speciesId).priceXuPerKg * weightG * factor) / 1000)
 }
 
+/** Bán cá trong rọng. Loài Sách Đỏ không bao giờ tính tiền, kể cả khi lọt vào danh sách bán. */
 export function sell(p: PlayerState, fish: readonly { speciesId: string; weightG: number }[], factor = 1): { state: PlayerState; earned: number } {
-  const earned = fish.reduce((a, f) => a + salePrice(f.speciesId, f.weightG, factor), 0)
+  const earned = fish.filter((f) => !mustRelease(f.speciesId)).reduce((a, f) => a + salePrice(f.speciesId, f.weightG, factor), 0)
   return { state: { ...p, coins: p.coins + earned }, earned }
 }
 
-/** Thả cá: không có xu, nhưng được thêm chút kinh nghiệm. */
-export function releaseXp(fish: readonly { weightG: number }[]): number {
-  return fish.reduce((a, f) => a + Math.max(1, Math.round(f.weightG / 300)), 0)
+/** Thả một con cá Sách Đỏ về nước: thưởng thêm ngần này kinh nghiệm. */
+export const RED_BOOK_RELEASE_XP = 150
+
+/** Thả cá: không có xu, nhưng được thêm chút kinh nghiệm; thả cá Sách Đỏ được thưởng thêm RED_BOOK_RELEASE_XP. */
+export function releaseXp(fish: readonly { weightG: number; speciesId?: string }[]): number {
+  return fish.reduce((a, f) => a + Math.max(1, Math.round(f.weightG / 300)) + (f.speciesId && mustRelease(f.speciesId) ? RED_BOOK_RELEASE_XP : 0), 0)
 }

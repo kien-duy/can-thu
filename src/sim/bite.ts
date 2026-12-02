@@ -2,6 +2,7 @@ import type { Location, Species } from '../content'
 import { between, createRng, type Rng, weighted } from './rng'
 import { chumFit, chumLevelsOf, DROP_BITE_SEC, dropBiteChance, NO_CHUM } from './chum'
 import { baitOffsetCm, dissolveMs, type Setup, signalScale, speciesWeight, waitFactor } from './setup'
+import { huntFactor, normalMaxG, rollTrophy } from './rarity'
 
 /**
  * Kế hoạch một lượt cá cắn câu, tính ngay lúc quăng.
@@ -99,7 +100,9 @@ export function hourFactor(s: Species, hour: number): number {
 
 /** Cân nặng lệch về phía cỡ thường gặp, thỉnh thoảng mới có con lớn. */
 export function sampleWeight(rng: Rng, s: Species): number {
-  const [min, max] = s.weightG
+  // loài có hạng cỡ khủng (trắm đen): cỡ thường chặn dưới mốc khủng, con khủng rút riêng (sim/rarity.ts rollTrophy)
+  const [min] = s.weightG
+  const max = normalMaxG(s)
   const u = rng()
   const skewed = u < 0.85 ? (u / 0.85) * (s.typicalG - min) * 1.4 + min : s.typicalG + ((u - 0.85) / 0.15) * (max - s.typicalG)
   return Math.round(Math.min(max, Math.max(min, skewed)))
@@ -116,6 +119,28 @@ export interface PlanOptions {
   setup?: Setup
 }
 
+/**
+ * Trọng số từng loài của hồ ở lượt quăng này: `base` = trọng số hồ × giờ ăn (× điều kiện săn), `weight` = base sau khi
+ * tính mồi, tầng, nhiệt độ, dây, lưỡi, ổ mồi. Xác suất loài cắn = weight / tổng weight.
+ */
+export function speciesWeights(loc: Location, speciesList: readonly Species[], hour: number, setup?: Setup): { item: Species; base: number; weight: number }[] {
+  const byId = new Map(speciesList.map((s) => [s.id, s]))
+  return loc.species.map((ls) => {
+    const s = byId.get(ls.id)!
+    // cá huyền thoại: đủ điều kiện săn thì nhân trọng số ở hồ (tính cả vào base, để không làm cá tới nhanh hơn)
+    const lakeW = ls.weight * huntFactor(s, hour, loc, setup)
+    const base = lakeW * hourFactor(s, hour)
+    return { item: s, base, weight: setup ? speciesWeight(s, lakeW, hourFactor(s, hour), loc, setup) : base }
+  })
+}
+
+/** Xác suất từng loài cắn ở lượt quăng này (tổng = 1). */
+export function biteOdds(loc: Location, speciesList: readonly Species[], hour: number, setup?: Setup): Map<string, number> {
+  const ws = speciesWeights(loc, speciesList, hour, setup)
+  const total = ws.reduce((a, w) => a + w.weight, 0)
+  return new Map(ws.map((w) => [w.item.id, w.weight / total]))
+}
+
 export function planSpeciesBite(
   rng: Rng,
   loc: Location,
@@ -123,12 +148,7 @@ export function planSpeciesBite(
   o: PlanOptions,
 ): SpeciesBitePlan {
   const scale = o.timeScale ?? 1
-  const byId = new Map(speciesList.map((s) => [s.id, s]))
-  const weights = loc.species.map((ls) => {
-    const s = byId.get(ls.id)!
-    const base = ls.weight * hourFactor(s, o.hour)
-    return { item: s, base, weight: o.setup ? speciesWeight(s, ls.weight, hourFactor(s, o.hour), loc, o.setup) : base }
-  })
+  const weights = speciesWeights(loc, speciesList, o.hour, o.setup)
   const species = weighted(rng, weights)
   const attract = weights.reduce((a, w) => a + w.weight, 0) / weights.reduce((a, w) => a + w.base, 0)
   const offsetCm = o.setup ? baitOffsetCm(loc, o.setup) : 0
@@ -187,7 +207,9 @@ export function planSpeciesBite(
   const dissolveAt = o.settledAt + (o.setup ? dissolveMs(o.setup.bait) : 600_000) * Math.max(scale, 0.25)
   const empty = nibbleStart >= dissolveAt
   // cân nặng rút trước các đợt rỉa lại, để cùng seed vẫn ra đúng con cá như trước khi có nhiều đợt
-  const weightG = sampleWeight(rng, species)
+  const normalG = sampleWeight(rng, species)
+  // chỉ loài có hạng cỡ khủng mới rút thêm một số: cùng seed, các loài khác ra y như trước
+  const weightG = rollTrophy(rng, species, o.hour, loc, o.setup) ?? normalG
   const rounds: BiteRound[] = [{ nibbleStart, strikeOpen, strikeClose: strikeOpen + windowMs }]
   while (!empty && rounds.length < REBITE.maxRounds) {
     if (rng() < REBITE.spookChance) break

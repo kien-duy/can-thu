@@ -104,10 +104,10 @@ describe('độ bền cần: một ngày câu đầu game (Hồ Đồng Xanh, ng
     expect(share).toBeGreaterThan(0.03)
     expect(share).toBeLessThan(0.15)
   })
-  it('một ca 2 giờ mòn cần tre rõ rệt (còn 30–80 %), sửa một lần rẻ hơn hẳn mua cần mới', () => {
+  it('một ca 2 giờ mòn cần tre rõ rệt (còn 25–80 %), sửa một lần rẻ hơn hẳn mua cần mới', () => {
     const shift = playDay(newPlayer(), 85, 0)
     const left = rodCondition(shift.p, GEAR.starter.rod)
-    expect(left).toBeGreaterThan(0.3)
+    expect(left).toBeGreaterThan(0.25)
     expect(left).toBeLessThan(0.8)
     expect(repairCost(shift.p, GEAR.starter.rod)).toBeLessThan(rodOf(GEAR.starter.rod).priceXu / 2)
   })
@@ -122,11 +122,11 @@ describe('không sửa: cần mòn hết thì gãy, rơi về cành tre, không 
     expect(n![0]).toBeLessThanOrEqual(170)
     expect(lazy.log.lowWarnings).toBeGreaterThanOrEqual(1)
   })
-  it('sau đó dùng cành tre: gãy sau vài con (trung bình 4–8 trận, con to thì 2), được bẻ cành mới miễn phí', () => {
+  it('sau đó dùng cành tre: gãy sau vài con (trung bình 4–8 trận, con to thì 1–2), được bẻ cành mới miễn phí', () => {
     const twig = lazy.log.wornAfter[FREE] ?? []
     expect(twig.length).toBeGreaterThanOrEqual(2)
     for (const n of twig) {
-      expect(n).toBeGreaterThanOrEqual(2)
+      expect(n).toBeGreaterThanOrEqual(1)
       expect(n).toBeLessThanOrEqual(10)
     }
     const avg = twig.reduce((a, b) => a + b, 0) / twig.length

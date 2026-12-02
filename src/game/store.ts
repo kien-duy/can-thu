@@ -1,6 +1,6 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand'
 import { Alerts } from '../alerts/alerts'
-import { CREATURES, type Location, LOCATIONS, locationOf, rodOf, SPECIES } from '../content'
+import { CREATURES, type Location, LOCATIONS, locationOf, rodOf, SPECIES, speciesOf } from '../content'
 import {
   type Account,
   type CatchRecord,
@@ -15,6 +15,7 @@ import { type ChumMode, chumThrowM } from '../sim/chum'
 import { roundAt, roundsOf } from '../sim/bite'
 import type { FightState } from '../sim/fight'
 import { floatSpotM, type GameConfig, type GameEvent, type GameState, initialState, reduce, waitStatus } from '../sim/game'
+import { catchRarity, isTrophy } from '../sim/rarity'
 import { createRng } from '../sim/rng'
 import { fightWear } from '../sim/wear'
 import { nextVisit, type Visit } from '../sim/wildlife'
@@ -251,7 +252,7 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     if (e.type === 'charge' && (!session || get().shiftOver)) return
     // bóng cây ở chỗ ngồi làm nước mát hơn lúc trưa nắng
     const water = session ? seatWaterTempC(seatOf(locationOf(session.locationId), player.seats[session.locationId]), session.weather.waterTempC, e.type === 'release' ? e.hour : 12, session.weather.kind) : 27
-    const ev: GameEvent = e.type === 'release' ? { ...e, setup: P.setupFor(player, cfg.location, water, e.t) } : e
+    const ev: GameEvent = e.type === 'release' ? { ...e, setup: P.setupFor(player, cfg.location, water, e.t, session?.weather.kind) } : e
     const next = reduce(cfg, game, ev)
     if (next === game) return
     set({ game: next, now: e.t })
@@ -373,7 +374,8 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     const factor = locationOf(session.locationId).saleFactor
     if (choice === 'sell') {
       const r = P.sell(player, keepnet, factor)
-      next = r.state
+      // cá Sách Đỏ không bán được: luôn thả về nước (được kinh nghiệm thả cá)
+      next = P.addXp(r.state, P.releaseXp(keepnet.filter((c) => P.mustRelease(c.speciesId))))
       earned = r.earned
     } else {
       next = P.addXp(player, P.releaseXp(keepnet))
@@ -395,7 +397,7 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     )
     checkAchievements()
     try {
-      for (const c of keepnet) await repo.setCatchFate(c.id, fate)
+      for (const c of keepnet) await repo.setCatchFate(c.id, P.mustRelease(c.speciesId) ? 'released' : fate)
       await repo.endSession(session.id, Date.now(), outcome, earned)
     } catch (e) {
       set({ repoError: tr('store.resultSaveFail', { why: errText(e) }) })
@@ -885,6 +887,9 @@ async function saveCatch(g: GameState) {
   questEvent({ type: 'catch', speciesId: fish.speciesId, weightG: fish.weightG, locationId: session.locationId, recipeId })
   // cá lên bờ, trang mới, kỷ lục, lên cấp: gộp vào một thẻ "Câu được!" thay cho ba bốn dòng thông báo chồng nhau
   useGame.setState({ catchCard: { id: ++toastId, speciesId: fish.speciesId, weightG: fish.weightG, isNew, isRecord: !isNew && fish.weightG > prevRecord, levelUp: after > before ? after : undefined } })
+  // cá huyền thoại (cả trắm đen khủng): thêm một dòng báo nhỏ cạnh thẻ "Câu được!" viền vàng
+  const sp = speciesOf(fish.speciesId)
+  if (catchRarity(sp, fish.weightG) === 'legendary') st.toast(tr('store.legend', { name: isTrophy(sp, fish.weightG) ? nm(sp.trophy!) : nm(sp) }))
   checkAchievements()
   try {
     await st.repo.recordCatch(record)

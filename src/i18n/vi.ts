@@ -641,6 +641,13 @@ export const vi = {
   'catch.level': 'Lên cấp {n}',
   'catch.close': 'Đóng thẻ câu được cá',
   'catch.length': 'dài khoảng {n} cm',
+  'rarity.rare': 'Hiếm',
+  'rarity.very_rare': 'Rất hiếm',
+  'rarity.legendary': 'Huyền thoại',
+  'book.hint': 'Gợi ý: {hint}',
+  'book.trophy': '{name}: con từ {kg} kg.',
+  'book.trophyDone': 'Bạn đã câu được một con.',
+  'store.legend': 'Cá huyền thoại! {name} đã vào sổ tay.',
   // Nhiệm vụ
   'quest.reset': 'Làm mới lúc 0 giờ',
   'quest.progressOf': 'Tiến độ: {name}',

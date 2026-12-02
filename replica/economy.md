@@ -352,3 +352,59 @@ Nhận xét:
 - Chênh giữa hai kiểu người chơi ở sông và hồ núi không do vé: người nửa idle lỡ 52–55 % lượt cắn ở đó (hồ dịch vụ 28 %). Vé chỉ dời cả cột lên xuống. Xem mục 🙋 trong TODO.
 - Tiền sửa cần ở hồ núi (~75 xu/giờ khi chăm, cá 2–3 kg trên cần tre) lớn hơn tiền vé; người có cần carbon thì ít hơn.
 - Người mới: 500 xu khởi đầu mua được 20 vé 1 giờ ở hồ dịch vụ; một vé 1 giờ lãi ~310 xu khi chăm, ~215 xu khi nửa idle. Hết xu (dưới 25 xu) thì chủ hồ dịch vụ cho ghi sổ một ca 30 phút (có từ trước); ở sông và hồ núi không ghi sổ, màn chọn chỉ về hồ dịch vụ.
+
+## Cá hiếm, rất hiếm, huyền thoại (2026-12-02)
+
+Chủ dự án chốt 2026-12-02: thêm 12 loài cá nước ngọt Việt Nam thật, chia ba bậc hiếm, cộng hạng cỡ "trắm đen khủng".
+Cá hiếm để thêm hồi hộp, không được thành nguồn thu chính. Code: `src/sim/rarity.ts`, test và số đo: `src/sim/rarity.test.ts`.
+
+### Tỉ lệ
+
+Tỉ lệ = phần số lượt cá cắn ở hồ, trung bình đều 24 giờ, chỗ ngồi mặc định, đồ trung tính (trọng số hồ × giờ ăn,
+`tierShares`). Trọng số trong `content/locations.json` chọn để mỗi loài đúng mức:
+
+| Bậc | mỗi loài | trọng số ở hồ (tổng loài thường mỗi hồ 11–15) |
+|---|---:|---|
+| hiếm | ~1 % (đo 0,98–1,03 %) | 0,13–0,16 |
+| rất hiếm | ~0,1 % (đo 0,097–0,103 %) | 0,011–0,016 |
+| huyền thoại | ≤ 0,01 % (đo 0,000–0,005 %) | 0,00007–0,0008 |
+
+Ở hồ dịch vụ ~60 cá cắn mỗi giờ thật khi chăm, nên mỗi loài hiếm chừng 1 con mỗi 1,5–2 giờ (nhưng cá trê, cá chình,
+lăng chấm ăn đêm, cá hồi chỉ ăn khi nước mát: ban ngày ít hơn nhiều).
+
+Huyền thoại: trọng số rất nhỏ, đủ mọi điều kiện (`hunt` trong species.json: giờ, chỗ ngồi, mồi nằm đáy, mồi hợp, thời
+tiết) thì nhân `boost` (100; rô phi bạch tạng 60). Trắm đen khủng: cỡ thường của trắm đen chặn dưới 20 kg (trước: tới
+25 kg), con 20–35 kg chỉ ra khi rút trúng 0,04 % lượt trắm đen cắn, đủ điều kiện thì 1,2 %. Đo bằng sim (đúng cách
+gợi ý trong Sổ tay; trong ngoặc là thiếu một điều kiện):
+
+| Huyền thoại | đủ điều kiện | thiếu một điều kiện |
+|---|---:|---|
+| Rô phi bạch tạng (bãi lau, 5–7 h, nắng, mồi rô phi) | 0,36 % | 0,004–0,007 % |
+| Cá anh vũ (cửa lạch, 5–7 h, âm u/mưa/sương, cám thơm) | 0,34 % | 0,001–0,004 % |
+| Cá chiên (vực xoáy, 21–3 h, giun/ốc) | 0,36 % | 0,001–0,004 % |
+| Cá tầm (chỗ suối đổ vào, 4–6 h, ốc) | 0,35 % | 0,001–0,003 % |
+| Trắm đen khủng (mỏm đá, 18–20 h, ốc) | 0,37 % | 0,008–0,009 %; cả ngày mồi ngô chua 0,002 % |
+
+0,35 % là chừng một con mỗi 5 giờ ngồi đúng chỗ đúng giờ; ngoài giờ đó gần như không bao giờ.
+
+### Giá
+
+Giá mỗi kg chọn sao cho thu nhập mỗi giờ lệch dưới ~5 % (giá đời thật cao hơn nhiều so với rô phi; trong game kéo
+lại cho cân): cá lóc 35, cá trê 35, chép koi 70, rô phi bạch tạng 150, cá chình hoa 70, cá bỗng 50, lăng chấm 100,
+cá hồi vân 80, chép kính 45, cá tầm 60 xu/kg. Cá anh vũ và cá chiên (Sách Đỏ, `mustRelease`) không bán được:
+`salePrice` trả 0, `sell` bỏ qua, hết ca chọn bán thì hai loài này vẫn được thả (kinh nghiệm thả cá + 150 xp mỗi con).
+
+### Trước và sau
+
+`npx tsx scripts/economy.ts --n 300` (300 ca mỗi cấu hình cho đỡ nhiễu; trước = HEAD 614ce05). Lãi mỗi giờ thật, ca 2 giờ game:
+
+| Hồ | chăm | nửa idle nhanh | nửa idle |
+|---|---:|---:|---:|
+| Hồ Đồng Xanh | 652 → 663 (+1,7 %) | 549 → 557 (+1,5 %) | 451 → 458 (+1,6 %) |
+| Bến sông làng | 446 → 461 (+3,4 %) | 307 → 311 (+1,3 %) | 163 → 166 (+1,8 %) |
+| Hồ núi Mây | 698 → 695 (−0,4 %) | 490 → 483 (−1,4 %) | 237 → 226 (−4,6 %) |
+
+Cả bảng (vé 1, 2, 4 giờ): hồ dịch vụ +1,5…+3,0 %, sông 0…+4,2 %, hồ núi −0,3…−6,6 % (nửa idle vé 1 giờ, chỉ ~10 cá
+mỗi ca nên nhiễu lớn). Phần thêm ở sông chủ yếu từ cá chình hoa và cá bỗng; phần bớt ở hồ núi là do chặn cỡ thường
+của trắm đen dưới 20 kg (con 20–25 kg trước đây ra ~4 % lượt trắm đen cắn, nay thành huyền thoại). Đo riêng bằng
+cách tắt hết loài mới: hồ dịch vụ +1,7 %, sông +3,4 %, hồ núi 0 % là phần của cá mới.

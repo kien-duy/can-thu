@@ -1041,7 +1041,7 @@
     "scientific": "Mylopharyngodon piceus",
     "weightG": [
       1500,
-      25000
+      35000
     ],
     "typicalG": 6000,
     "lengthWeight": {
@@ -1112,6 +1112,31 @@
       ],
       "depth": "On the bottom, in deep water.",
       "floatTell": "The float sits still for ages, tilts a few times, then drops down decisively and holds: strike now, don't wait for it to vanish."
+    },
+    "trophy": {
+      "minG": 20000,
+      "nameVi": "Trắm đen khủng",
+      "chance": 0.0004,
+      "huntChance": 0.012,
+      "hunt": {
+        "hours": [
+          18,
+          19,
+          20
+        ],
+        "seats": [
+          "mom_da"
+        ],
+        "layer": "bottom",
+        "minBaitMatch": 0.78,
+        "hint": "Chập tối (18–20 giờ) ở Mỏm đá nhô, mồi ốc xay nằm sát đáy, lưỡi to và dây khoẻ.",
+        "en": {
+          "hint": "At dusk (6–8 pm) on the Rocky point, a ground-snail bait on the bottom, a big hook and strong line."
+        }
+      },
+      "en": {
+        "name": "Monster black carp"
+      }
     }
   },
   {
@@ -1193,6 +1218,1053 @@
       ],
       "depth": "Surface and mid-water.",
       "floatTell": "The float bobs softly, then rises slowly about one mark and holds: no need to rush."
+    }
+  },
+  {
+    "id": "loc",
+    "rarity": "rare",
+    "nameVi": "Cá lóc",
+    "scientific": "Channa striata",
+    "weightG": [
+      300,
+      5000
+    ],
+    "typicalG": 1200,
+    "lengthWeight": {
+      "a": 0.00912,
+      "b": 2.98
+    },
+    "summary": "Cá quả (miền Bắc gọi), cá lóc (miền Nam gọi): cá dữ săn mồi sống, thả lẫn trong hồ dịch vụ; mắc câu là giật mạnh, lao vào đám cỏ.",
+    "facts": [
+      "Thở được khí trời nhờ cơ quan hô hấp phụ trên mang, nên sống được cả ở ao tù ít ôxy.",
+      "Săn kiểu rình: nằm im trong đám cỏ, lao ra đớp cá con, tôm, ếch nhái.",
+      "Ưa mồi tanh, chắc, nằm yên trên lưỡi như con mồi sống (giun, tôm); mồi bột ngọt gần như không đụng tới.",
+      "Cá bố mẹ canh đàn con (ròng ròng) rất hung dữ."
+    ],
+    "depth": "Tầng giữa, quanh đám cỏ và bờ lau.",
+    "layer": "mid",
+    "floatTell": "Ít rỉa: phao nháy một hai cái rồi bị kéo vụt xuống và chạy ngang. Giật ngay lúc phao vụt, chậm là cá nhả.",
+    "activeHours": [
+      5,
+      6,
+      7,
+      17,
+      18,
+      19
+    ],
+    "waterTempC": [
+      23,
+      33
+    ],
+    "prefs": {
+      "fishy": 1.0,
+      "sweet": 0.0,
+      "sour": 0.1,
+      "loose": 0.1
+    },
+    "tempSensitivity": 0.4,
+    "priceXuPerKg": 35,
+    "fight": {
+      "power": 0.62,
+      "stamina": 0.75,
+      "surge": 0.8
+    },
+    "bite": {
+      "nibbleSec": [
+        10,
+        24
+      ],
+      "windowSec": 0.8,
+      "decoy": {
+        "amp": 0.3,
+        "everySec": [
+          2.5,
+          5.0
+        ]
+      },
+      "signal": {
+        "kind": "dart",
+        "amp": 3.0
+      }
+    },
+    "en": {
+      "name": "Striped snakehead",
+      "summary": "A fierce predator that takes live prey, stocked in among the pond fish; once hooked it lunges hard for the weeds.",
+      "facts": [
+        "Breathes air through an extra organ above the gills, so it survives in still, low-oxygen ponds.",
+        "An ambush hunter: it lies still in the weeds and darts out at small fish, shrimp and frogs.",
+        "Wants fishy, firm bait that sits on the hook like live prey (worms, shrimp); sweet doughs it hardly touches.",
+        "The parents guard their cloud of fry fiercely."
+      ],
+      "depth": "Mid-water, around weed beds and reeds.",
+      "floatTell": "Little picking: one or two twitches, then the float shoots under and runs sideways. Strike on the dart; late and it lets go."
+    }
+  },
+  {
+    "id": "tre",
+    "rarity": "rare",
+    "nameVi": "Cá trê",
+    "scientific": "Clarias fuscus",
+    "weightG": [
+      150,
+      1500
+    ],
+    "typicalG": 450,
+    "lengthWeight": {
+      "a": 0.00776,
+      "b": 2.96
+    },
+    "summary": "Cá da trơn có bốn đôi râu, rúc bùn ban ngày, đêm mới ra kiếm ăn ở đáy. Ở hồ dịch vụ thường là trê trắng hoặc trê lai.",
+    "facts": [
+      "Da trơn không vảy, bốn đôi râu dài dò mồi ở đáy.",
+      "Có cơ quan hô hấp phụ, sống được ở ao bùn ít ôxy.",
+      "Ăn mạnh ban đêm; ban ngày rúc trong hang, dưới bùn.",
+      "Gai vây ngực cứng và sắc: gỡ cá phải cầm chắc, kẻo bị đâm rất đau."
+    ],
+    "depth": "Sát đáy bùn.",
+    "layer": "bottom",
+    "floatTell": "Phao nhúc nhích lác đác rồi lún dần, chìm hẳn: giật khi phao đã chìm quá nửa.",
+    "activeHours": [
+      19,
+      20,
+      21,
+      22,
+      23,
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "waterTempC": [
+      20,
+      32
+    ],
+    "prefs": {
+      "fishy": 1.0,
+      "sweet": 0.1,
+      "sour": 0.1,
+      "loose": 0.3
+    },
+    "tempSensitivity": 0.3,
+    "priceXuPerKg": 35,
+    "fight": {
+      "power": 0.5,
+      "stamina": 0.65,
+      "surge": 0.45
+    },
+    "bite": {
+      "nibbleSec": [
+        12,
+        32
+      ],
+      "windowSec": 1.5,
+      "decoy": {
+        "amp": 0.3,
+        "everySec": [
+          1.5,
+          3.0
+        ]
+      },
+      "signal": {
+        "kind": "slow_sink",
+        "amp": 2.0
+      }
+    },
+    "en": {
+      "name": "Whitespotted clarias catfish",
+      "summary": "A whiskered catfish that hides in the mud by day and forages on the bottom at night. In fee ponds it is often a hybrid walking catfish.",
+      "facts": [
+        "Smooth, scaleless skin and four pairs of long barbels for feeling out food on the bottom.",
+        "An extra breathing organ lets it live in muddy, low-oxygen ponds.",
+        "Feeds hardest at night; by day it hides in burrows and mud.",
+        "The pectoral spines are hard and sharp: hold it firmly when unhooking or it will stab you."
+      ],
+      "depth": "Right on the muddy bottom.",
+      "floatTell": "A few scattered nudges, then the float sinks slowly and goes right under: strike once it is more than halfway down."
+    }
+  },
+  {
+    "id": "chep_koi",
+    "rarity": "very_rare",
+    "nameVi": "Chép koi",
+    "scientific": "Cyprinus carpio (dòng chép cảnh koi, chép vàng)",
+    "weightG": [
+      800,
+      8000
+    ],
+    "typicalG": 2500,
+    "lengthWeight": {
+      "a": 0.01778,
+      "b": 2.95
+    },
+    "summary": "Chép cảnh nhiều màu (hay chép vàng một màu) chủ hồ thả vài con cho đẹp. Câu được là may, lái cá trả giá cao.",
+    "facts": [
+      "Dòng chép được lai chọn lấy màu ở Nhật Bản từ thế kỷ 19; chép vàng là dòng một màu.",
+      "Tính nết như chép thường: ưa mồi ngọt thơm, ăn từ tốn ở đáy.",
+      "Sống rất lâu, có con vài chục năm.",
+      "Quen người cho ăn nên hay lượn sát bờ, nhưng mồi câu lại ăn rất dè dặt."
+    ],
+    "depth": "Sát đáy, trời ấm lên tầng giữa.",
+    "layer": "bottom",
+    "floatTell": "Như chép: phao chớp nhẹ, rồi lún dần từng nấc. Đợi phao lún hẳn mới giật.",
+    "activeHours": [
+      6,
+      7,
+      8,
+      16,
+      17,
+      18
+    ],
+    "waterTempC": [
+      16,
+      28
+    ],
+    "prefs": {
+      "fishy": 0.2,
+      "sweet": 0.9,
+      "sour": 0.2,
+      "loose": 0.4
+    },
+    "priceXuPerKg": 70,
+    "fight": {
+      "power": 0.6,
+      "stamina": 0.8,
+      "surge": 0.55
+    },
+    "bite": {
+      "nibbleSec": [
+        16,
+        40
+      ],
+      "windowSec": 1.4,
+      "decoy": {
+        "amp": 0.35,
+        "everySec": [
+          2.2,
+          4.0
+        ]
+      },
+      "signal": {
+        "kind": "slow_sink",
+        "amp": 1.5
+      }
+    },
+    "en": {
+      "name": "Koi",
+      "scientific": "Cyprinus carpio (koi / golden ornamental strain)",
+      "summary": "A colourful ornamental carp (or a plain golden one) the owner stocks a few of for looks. Catching one is luck, and the dealer pays well.",
+      "facts": [
+        "Bred for colour in Japan since the 19th century; golden carp are the single-colour strain.",
+        "Behaves like a common carp: likes sweet, fragrant bait and feeds slowly on the bottom.",
+        "Very long-lived; some reach several decades.",
+        "Used to being fed, it cruises near the bank, yet it takes a hook bait very cautiously."
+      ],
+      "depth": "On the bottom; up to mid-water when it is warm.",
+      "floatTell": "Like carp: a light flick, then the float sinks slowly, mark by mark. Wait until it is properly down before striking."
+    }
+  },
+  {
+    "id": "ro_phi_bach_tang",
+    "rarity": "legendary",
+    "nameVi": "Rô phi trắng bạch tạng",
+    "scientific": "Oreochromis niloticus (dạng bạch tạng)",
+    "weightG": [
+      200,
+      2000
+    ],
+    "typicalG": 600,
+    "lengthWeight": {
+      "a": 0.01778,
+      "b": 2.99
+    },
+    "summary": "Con rô phi sinh ra thiếu sắc tố: thân trắng hồng, mắt đỏ. Cả hồ chỉ có vài con, dân câu săn để khoe.",
+    "facts": [
+      "Bạch tạng là do bẩm sinh không tạo được sắc tố melanin: vảy trắng hồng, mắt đỏ.",
+      "Ngoài tự nhiên rất hiếm sống tới lớn: thân trắng nổi bật, dễ bị chim, cá dữ bắt.",
+      "Tập tính như rô phi: làm tổ ở chỗ nước nông, ăn mạnh sáng sớm ngày nắng ấm.",
+      "Thích mồi tanh như rô phi đen."
+    ],
+    "depth": "Sát đáy ở chỗ nước nông.",
+    "layer": "bottom",
+    "floatTell": "Như rô phi: phao nhấp nhô vì cá rỉa, ăn thật thì chìm hẳn hai, ba nấc và nằm dưới.",
+    "activeHours": [
+      5,
+      6,
+      7,
+      8
+    ],
+    "waterTempC": [
+      24,
+      32
+    ],
+    "prefs": {
+      "fishy": 0.8,
+      "sweet": 0.3,
+      "sour": 0.5,
+      "loose": 0.4
+    },
+    "priceXuPerKg": 150,
+    "fight": {
+      "power": 0.36,
+      "stamina": 0.6,
+      "surge": 0.35
+    },
+    "bite": {
+      "nibbleSec": [
+        10,
+        30
+      ],
+      "windowSec": 1.0,
+      "decoy": {
+        "amp": 0.6,
+        "everySec": [
+          0.45,
+          1.1
+        ],
+        "style": "bob"
+      },
+      "signal": {
+        "kind": "sink",
+        "amp": 3.0
+      }
+    },
+    "hunt": {
+      "hours": [
+        5,
+        6,
+        7
+      ],
+      "seats": [
+        "bai_lau"
+      ],
+      "layer": "bottom",
+      "minBaitMatch": 0.65,
+      "weather": [
+        "sunny"
+      ],
+      "boost": 60,
+      "hint": "Sáng sớm (5–7 giờ) ngày nắng, ở bãi lau nước nông, mồi tanh kiểu rô phi nằm sát đáy.",
+      "en": {
+        "hint": "Early morning (5–7 am) on a sunny day, in the Shallow reed bed, a fishy tilapia-style bait on the bottom."
+      }
+    },
+    "en": {
+      "name": "Albino Nile tilapia",
+      "scientific": "Oreochromis niloticus (albino form)",
+      "summary": "A tilapia born without pigment: pinkish-white body, red eyes. The whole pond holds only a few, and anglers hunt them to show off.",
+      "facts": [
+        "Albinism is an inborn inability to make melanin: pinkish-white scales and red eyes.",
+        "In the wild few survive to adulthood: a white fish stands out to birds and predators.",
+        "Behaves like any tilapia: nests in shallow water and feeds hard early on warm, sunny mornings.",
+        "Likes fishy bait, like the Mozambique tilapia."
+      ],
+      "depth": "On the bottom in shallow water.",
+      "floatTell": "Like tilapia: the float bobs as it picks; the real bite pulls it two or three marks under and it stays down."
+    }
+  },
+  {
+    "id": "chinh_hoa",
+    "rarity": "rare",
+    "nameVi": "Cá chình hoa",
+    "scientific": "Anguilla marmorata",
+    "weightG": [
+      300,
+      6000
+    ],
+    "typicalG": 1000,
+    "lengthWeight": {
+      "a": 0.00076,
+      "b": 3.17
+    },
+    "summary": "Cá chình thân dài như rắn, da hoa vằn vện. Đêm mới ra khỏi hang; mắc câu là quẫy xoắn, quấn vào đá.",
+    "facts": [
+      "Sinh ra ngoài biển sâu; cá con ngược sông lên sống nhiều năm, trưởng thành lại xuôi ra biển đẻ.",
+      "Vảy rất nhỏ chìm dưới lớp da nhớt, thân có hoa văn vằn như đá hoa.",
+      "Ban ngày rúc hang hốc, rễ cây; đêm ra kiếm tôm, cua, cá nhỏ.",
+      "Mắc câu thì quẫy xoắn cả thân, cố quấn vào đá, rễ cây để giằng đứt dây."
+    ],
+    "depth": "Sát đáy, quanh hang đá và rễ cây.",
+    "layer": "bottom",
+    "floatTell": "Phao run khẽ một lúc, rồi lún dần và kéo hẳn xuống: giật khi phao đã chìm quá nửa.",
+    "activeHours": [
+      20,
+      21,
+      22,
+      23,
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "waterTempC": [
+      18,
+      30
+    ],
+    "prefs": {
+      "fishy": 1.0,
+      "sweet": 0.0,
+      "sour": 0.0,
+      "loose": 0.1
+    },
+    "tempSensitivity": 0.3,
+    "priceXuPerKg": 70,
+    "fight": {
+      "power": 0.7,
+      "stamina": 0.85,
+      "surge": 0.9
+    },
+    "bite": {
+      "nibbleSec": [
+        14,
+        34
+      ],
+      "windowSec": 1.6,
+      "decoy": {
+        "amp": 0.25,
+        "everySec": [
+          1.2,
+          2.5
+        ]
+      },
+      "signal": {
+        "kind": "slow_sink",
+        "amp": 2.4
+      }
+    },
+    "en": {
+      "name": "Giant mottled eel",
+      "summary": "A snake-long eel with marbled skin. It leaves its hole only at night; once hooked it twists and wraps itself round the rocks.",
+      "facts": [
+        "Born far out at sea; the young swim up rivers and live there for years, then go back down to the sea to spawn.",
+        "Tiny scales sit under the slimy skin, which is marbled like patterned stone.",
+        "Hides in holes and tree roots by day; at night it hunts shrimp, crabs and small fish.",
+        "Hooked, it twists its whole body and tries to wrap round rocks or roots to snap the line."
+      ],
+      "depth": "On the bottom, around rocky holes and roots.",
+      "floatTell": "The float trembles a while, then sinks slowly and is pulled right under: strike once it is more than halfway down."
+    }
+  },
+  {
+    "id": "bong",
+    "rarity": "very_rare",
+    "nameVi": "Cá bỗng",
+    "scientific": "Spinibarbus denticulatus",
+    "weightG": [
+      400,
+      6000
+    ],
+    "typicalG": 1500,
+    "lengthWeight": {
+      "a": 0.00661,
+      "b": 3.1
+    },
+    "summary": "Cá sông miền núi phía Bắc, khoẻ và kéo rất dai; một trong những loài cá sông quý, xưa đem làm quà biếu.",
+    "facts": [
+      "Sống ở sông suối miền núi phía Bắc: sông Đà, sông Lô, sông Gâm.",
+      "Ăn tạp: rêu đá, quả cây rụng xuống nước, ốc, côn trùng.",
+      "Tia gai cứng ở vây lưng có răng cưa nhỏ (tên giống Spinibarbus là \"cá râu có gai\").",
+      "Khoẻ, đã cắn là kéo một mạch về chỗ nước chảy."
+    ],
+    "depth": "Tầng đáy, chỗ nước chảy có đá.",
+    "layer": "bottom",
+    "floatTell": "Phao nháy thưa, rồi bị đè chìm gọn hai nấc và nằm yên: giật ngay lúc phao đứng dưới.",
+    "activeHours": [
+      5,
+      6,
+      7,
+      16,
+      17,
+      18
+    ],
+    "waterTempC": [
+      18,
+      28
+    ],
+    "prefs": {
+      "fishy": 0.4,
+      "sweet": 0.7,
+      "sour": 0.2,
+      "loose": 0.4
+    },
+    "priceXuPerKg": 50,
+    "fight": {
+      "power": 0.8,
+      "stamina": 0.85,
+      "surge": 0.75
+    },
+    "bite": {
+      "nibbleSec": [
+        12,
+        30
+      ],
+      "windowSec": 1.0,
+      "decoy": {
+        "amp": 0.35,
+        "everySec": [
+          2.0,
+          4.0
+        ]
+      },
+      "signal": {
+        "kind": "sink",
+        "amp": 2.2
+      }
+    },
+    "en": {
+      "name": "Spinibarbus",
+      "summary": "A strong river fish of the northern uplands that fights long and hard; one of the prized river fish, once given as a gift.",
+      "facts": [
+        "Lives in the upland rivers of the north: the Da, Lo and Gam.",
+        "Eats a bit of everything: algae on rocks, fruit dropping into the water, snails, insects.",
+        "The hard dorsal spine has small teeth (\"Spinibarbus\" means spiny barbel).",
+        "Strong: once it takes, it runs straight for the current."
+      ],
+      "depth": "On the bottom, in flowing water over rocks.",
+      "floatTell": "Sparse flicks, then the float is pushed neatly two marks under and stays: strike as soon as it holds down."
+    }
+  },
+  {
+    "id": "lang_cham",
+    "rarity": "very_rare",
+    "nameVi": "Cá lăng chấm",
+    "scientific": "Hemibagrus guttatus",
+    "weightG": [
+      800,
+      12000
+    ],
+    "typicalG": 2500,
+    "lengthWeight": {
+      "a": 0.01072,
+      "b": 2.92
+    },
+    "summary": "Cá lăng lớn thân xám có chấm đen, ở đáy sâu sông lớn. Thịt chắc, không xương dăm, giá cao nhất chợ cá sông.",
+    "facts": [
+      "Da trơn không vảy, thân xám có nhiều chấm đen nhỏ (tên \"chấm\" từ đó).",
+      "Ăn đêm ở đáy sâu chỗ nước chảy: tôm, cá nhỏ, giun.",
+      "Được kể trong \"ngũ quý\" cá sông miền Bắc cùng cá anh vũ, cá chiên, cá bỗng, cá rầm xanh.",
+      "Nay đã nuôi được trong lồng bè, nhưng cá sông tự nhiên vẫn hiếm và đắt."
+    ],
+    "depth": "Sát đáy, chỗ sâu nước chảy.",
+    "layer": "bottom",
+    "floatTell": "Lâu lâu phao mới nháy, rồi bị đè chìm hẳn và kéo đi: giật khi phao chìm hẳn.",
+    "activeHours": [
+      19,
+      20,
+      21,
+      22,
+      23,
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "waterTempC": [
+      18,
+      30
+    ],
+    "prefs": {
+      "fishy": 1.0,
+      "sweet": 0.1,
+      "sour": 0.0,
+      "loose": 0.1
+    },
+    "tempSensitivity": 0.3,
+    "priceXuPerKg": 100,
+    "fight": {
+      "power": 0.8,
+      "stamina": 0.9,
+      "surge": 0.5
+    },
+    "bite": {
+      "nibbleSec": [
+        12,
+        30
+      ],
+      "windowSec": 1.3,
+      "decoy": {
+        "amp": 0.35,
+        "everySec": [
+          5.0,
+          9.0
+        ]
+      },
+      "signal": {
+        "kind": "sink",
+        "amp": 3.0
+      }
+    },
+    "en": {
+      "name": "Spotted longbarbel catfish",
+      "summary": "A big grey bagrid catfish with dark spots, living on the bottom of deep big rivers. Firm, boneless flesh; the top price at the river fish market.",
+      "facts": [
+        "Smooth, scaleless skin, grey with many small dark spots (its Vietnamese name means \"spotted\").",
+        "Feeds at night on the deep bottom where the water runs: shrimp, small fish, worms.",
+        "Counted among the \"five treasures\" of northern river fish, with the anh vu, giant devil catfish, spinibarbus and a green bangana carp.",
+        "Now farmed in river cages, but wild river fish are still rare and dear."
+      ],
+      "depth": "On the bottom, in deep, flowing water.",
+      "floatTell": "The float flicks only now and then, then is pushed right under and dragged away: strike when it is fully down."
+    }
+  },
+  {
+    "id": "anh_vu",
+    "rarity": "legendary",
+    "mustRelease": true,
+    "nameVi": "Cá anh vũ",
+    "scientific": "Semilabeo obscurus",
+    "weightG": [
+      300,
+      4000
+    ],
+    "typicalG": 1000,
+    "lengthWeight": {
+      "a": 0.00813,
+      "b": 3.05
+    },
+    "summary": "\"Cá tiến vua\" của sông Lô, sông Đà: xưa bắt được phải dâng lên vua. Nay có tên trong Sách Đỏ: câu được thì ghi sổ rồi thả.",
+    "facts": [
+      "Xưa dân vùng sông Lô, sông Đà bắt được cá anh vũ phải đem tiến vua, nên gọi là \"cá tiến vua\".",
+      "Miệng ở dưới mõm, môi dày thành đĩa bám: cá bám đá giữa dòng xiết để gặm rêu và sinh vật bám.",
+      "Sống ở khúc sông đáy đá, nước chảy mạnh; ăn mạnh lúc sáng sớm khi nước đục sau mưa.",
+      "Có tên trong Sách Đỏ Việt Nam: câu được thì chụp ảnh, ghi sổ tay rồi thả lại sông."
+    ],
+    "depth": "Sát đáy đá, chỗ nước chảy xiết.",
+    "layer": "bottom",
+    "floatTell": "Cá gặm mồi nên phao run lăn tăn rất lâu, rồi được nâng lên gọn một nấc và đứng: giật lúc phao đứng.",
+    "activeHours": [
+      5,
+      6,
+      7
+    ],
+    "waterTempC": [
+      16,
+      26
+    ],
+    "prefs": {
+      "fishy": 0.2,
+      "sweet": 0.7,
+      "sour": 0.3,
+      "loose": 0.6
+    },
+    "tempSensitivity": 0.5,
+    "priceXuPerKg": 300,
+    "fight": {
+      "power": 0.7,
+      "stamina": 0.8,
+      "surge": 0.7
+    },
+    "bite": {
+      "nibbleSec": [
+        16,
+        36
+      ],
+      "windowSec": 1.0,
+      "decoy": {
+        "amp": 0.2,
+        "everySec": [
+          1.2,
+          2.6
+        ]
+      },
+      "signal": {
+        "kind": "rise",
+        "amp": 1.4
+      }
+    },
+    "hunt": {
+      "hours": [
+        5,
+        6,
+        7
+      ],
+      "seats": [
+        "cua_lach"
+      ],
+      "layer": "bottom",
+      "minBaitMatch": 0.8,
+      "weather": [
+        "cloudy",
+        "rain",
+        "fog"
+      ],
+      "boost": 100,
+      "hint": "Sáng sớm (5–7 giờ) ngày trời âm u, mưa hay sương, ở cửa lạch nước chảy, mồi cám thơm nằm sát đáy.",
+      "en": {
+        "hint": "Early morning (5–7 am) on an overcast, rainy or foggy day, at the Creek mouth where the water runs, a fragrant bran bait on the bottom."
+      }
+    },
+    "en": {
+      "name": "Anh vu",
+      "summary": "The \"fish for the king\" of the Lo and Da rivers: once, whoever caught one had to offer it to the king. Now on the Red Book: catch it, record it, let it go.",
+      "facts": [
+        "People along the Lo and Da had to offer any anh vu they caught to the king, hence \"the fish for the king\".",
+        "The mouth sits under the snout and the thick lips form a sucking disc: it clings to rocks in fast water and grazes algae.",
+        "Lives in rocky stretches with strong current; feeds hardest early in the morning when rain has clouded the water.",
+        "Listed in the Vietnam Red Book: if you catch one, photograph it, record it and put it back."
+      ],
+      "depth": "On the rocky bottom, in fast water.",
+      "floatTell": "It grazes the bait, so the float shivers for a long time, then lifts neatly one mark and holds: strike while it holds."
+    }
+  },
+  {
+    "id": "chien",
+    "rarity": "legendary",
+    "mustRelease": true,
+    "nameVi": "Cá chiên",
+    "scientific": "Bagarius rutilus",
+    "weightG": [
+      2000,
+      40000
+    ],
+    "typicalG": 9000,
+    "lengthWeight": {
+      "a": 0.00692,
+      "b": 3.03
+    },
+    "summary": "\"Thuỷ quái\" sông Đà, sông Lô: cá da trơn khổng lồ ở vực sâu nước xoáy, con lớn vài chục kg. Có tên trong Sách Đỏ: ghi sổ rồi thả.",
+    "facts": [
+      "Cá da trơn lớn nhất ở các sông miền núi phía Bắc: sông Đà, sông Lô, sông Gâm; con lớn nặng vài chục kg.",
+      "Ở vực sâu, hang đá chỗ nước xoáy; đêm mới ra săn cá.",
+      "Da sần, vàng nâu loang vằn sẫm, đầu dẹt bè, miệng rộng, vây ngực có gai to.",
+      "Có tên trong Sách Đỏ Việt Nam: câu được thì ghi sổ tay rồi thả về vực."
+    ],
+    "depth": "Đáy vực sâu, quanh hang đá nước xoáy.",
+    "layer": "bottom",
+    "floatTell": "Rất lâu không có gì, phao nháy một cái nặng, rồi bị kéo chìm hẳn và lôi đi: giật mạnh khi phao chìm hẳn.",
+    "activeHours": [
+      21,
+      22,
+      23,
+      0,
+      1,
+      2,
+      3
+    ],
+    "waterTempC": [
+      18,
+      28
+    ],
+    "prefs": {
+      "fishy": 1.0,
+      "sweet": 0.0,
+      "sour": 0.0,
+      "loose": 0.1
+    },
+    "tempSensitivity": 0.3,
+    "priceXuPerKg": 200,
+    "fight": {
+      "power": 0.95,
+      "stamina": 1.0,
+      "surge": 0.7
+    },
+    "bite": {
+      "nibbleSec": [
+        15,
+        35
+      ],
+      "windowSec": 1.4,
+      "decoy": {
+        "amp": 0.3,
+        "everySec": [
+          6.0,
+          10.0
+        ]
+      },
+      "signal": {
+        "kind": "sink",
+        "amp": 3.0
+      }
+    },
+    "hunt": {
+      "hours": [
+        21,
+        22,
+        23,
+        0,
+        1,
+        2,
+        3
+      ],
+      "seats": [
+        "vuc_xoay"
+      ],
+      "layer": "bottom",
+      "minBaitMatch": 0.85,
+      "boost": 100,
+      "hint": "Đêm khuya (21–3 giờ), chỉ ở Vực nước xoáy, mồi giun hay ốc thật tanh nằm sát đáy, cần dây khoẻ.",
+      "en": {
+        "hint": "Late at night (9 pm–3 am), only at the Deep eddy, a very fishy worm or snail bait on the bottom, and strong tackle."
+      }
+    },
+    "en": {
+      "name": "Giant devil catfish",
+      "summary": "The \"river monster\" of the Da and Lo: a giant catfish of deep whirlpools, the big ones tens of kilos. On the Red Book: record it and let it go.",
+      "facts": [
+        "The largest catfish of the northern upland rivers (Da, Lo, Gam); big ones weigh tens of kilos.",
+        "Lives in deep pools and rocky holes where the water swirls; comes out to hunt fish at night.",
+        "Rough skin, yellow-brown mottled with dark bands, a flat broad head, a wide mouth and big pectoral spines.",
+        "Listed in the Vietnam Red Book: if you catch one, record it and release it back into the deep."
+      ],
+      "depth": "On the bottom of deep pools, around rocky holes in the swirl.",
+      "floatTell": "Nothing for a long time, one heavy flick, then the float is pulled right under and dragged off: strike hard when it is fully down."
+    }
+  },
+  {
+    "id": "hoi_van",
+    "rarity": "rare",
+    "nameVi": "Cá hồi vân",
+    "scientific": "Oncorhynchus mykiss",
+    "weightG": [
+      300,
+      4000
+    ],
+    "typicalG": 900,
+    "lengthWeight": {
+      "a": 0.00933,
+      "b": 3.03
+    },
+    "summary": "Cá nước lạnh thả nuôi ở hồ núi; chỉ chịu ăn khi nước mát, mắc câu là nhảy vọt khỏi mặt nước.",
+    "facts": [
+      "Gốc ở Bắc Mỹ; được đưa về nuôi ở Sa Pa từ giữa những năm 2000, sau đó ở Lâm Đồng, Lai Châu.",
+      "Cần nước sạch, nhiều ôxy, mát dưới chừng 20 °C; nước ấm là bỏ ăn.",
+      "Hai bên thân có dải hồng ánh cầu vồng, khắp lưng có chấm đen nhỏ.",
+      "Ăn mồi động vật: côn trùng, tôm, cá nhỏ; mắc câu hay nhảy lên khỏi mặt nước."
+    ],
+    "depth": "Tầng giữa, chỗ nước mát.",
+    "layer": "mid",
+    "floatTell": "Phao nháy nhanh vài cái rồi bị giật chìm vụt: giật ngay, cá nhả rất nhanh.",
+    "activeHours": [
+      5,
+      6,
+      7,
+      8,
+      17,
+      18
+    ],
+    "waterTempC": [
+      10,
+      20
+    ],
+    "prefs": {
+      "fishy": 0.9,
+      "sweet": 0.2,
+      "sour": 0.1,
+      "loose": 0.3
+    },
+    "tempSensitivity": 0.5,
+    "priceXuPerKg": 80,
+    "fight": {
+      "power": 0.6,
+      "stamina": 0.7,
+      "surge": 0.9
+    },
+    "bite": {
+      "nibbleSec": [
+        10,
+        22
+      ],
+      "windowSec": 0.7,
+      "decoy": {
+        "amp": 0.35,
+        "everySec": [
+          1.0,
+          2.2
+        ]
+      },
+      "signal": {
+        "kind": "dart",
+        "amp": 2.6
+      }
+    },
+    "en": {
+      "name": "Rainbow trout",
+      "summary": "A cold-water fish stocked in the mountain lake; it only feeds when the water is cool, and once hooked it leaps clear of the surface.",
+      "facts": [
+        "Native to North America; farmed in Sa Pa since the mid-2000s, then in Lam Dong and Lai Chau.",
+        "Needs clean, oxygen-rich water below about 20 °C; in warm water it stops feeding.",
+        "A pink, rainbow-sheened band along each flank and small black spots over the back.",
+        "Takes animal baits: insects, shrimp, small fish; hooked, it often jumps."
+      ],
+      "depth": "Mid-water, where the water is cool.",
+      "floatTell": "A few quick flicks, then the float darts under: strike at once, it lets go fast."
+    }
+  },
+  {
+    "id": "chep_kinh",
+    "rarity": "very_rare",
+    "nameVi": "Chép kính",
+    "scientific": "Cyprinus carpio (dòng chép kính)",
+    "weightG": [
+      1500,
+      20000
+    ],
+    "typicalG": 5000,
+    "lengthWeight": {
+      "a": 0.01778,
+      "b": 2.95
+    },
+    "summary": "Dòng chép châu Âu chỉ có vài hàng vảy to lấp lánh như gương; lớn nhanh, con to cả chục kg.",
+    "facts": [
+      "Thân phần lớn trơn, chỉ có vài hàng vảy to, sáng như mảnh gương (tên \"kính\" từ đó).",
+      "Lai chọn ở châu Âu để nuôi lấy thịt; lớn nhanh hơn chép ta, con lớn hơn 10 kg.",
+      "Ăn như chép thường: mồi ngọt thơm, đớp từ tốn ở đáy.",
+      "Hay đi kiếm ăn lúc sáng sớm và chập tối, ủi bùn tìm ấu trùng."
+    ],
+    "depth": "Sát đáy.",
+    "layer": "bottom",
+    "floatTell": "Phao chớp nhẹ rồi lún dần từng nấc như chép thường; con to thì lún nặng hơn. Đợi phao lún hẳn mới giật.",
+    "activeHours": [
+      4,
+      5,
+      6,
+      7,
+      19,
+      20,
+      21
+    ],
+    "waterTempC": [
+      14,
+      27
+    ],
+    "prefs": {
+      "fishy": 0.2,
+      "sweet": 0.9,
+      "sour": 0.2,
+      "loose": 0.3
+    },
+    "priceXuPerKg": 45,
+    "fight": {
+      "power": 0.7,
+      "stamina": 0.9,
+      "surge": 0.6
+    },
+    "bite": {
+      "nibbleSec": [
+        16,
+        40
+      ],
+      "windowSec": 1.4,
+      "decoy": {
+        "amp": 0.35,
+        "everySec": [
+          2.2,
+          4.0
+        ]
+      },
+      "signal": {
+        "kind": "slow_sink",
+        "amp": 1.6
+      }
+    },
+    "en": {
+      "name": "Mirror carp",
+      "scientific": "Cyprinus carpio (mirror strain)",
+      "summary": "A European carp strain with just a few rows of big scales that shine like mirrors; fast-growing, the big ones over ten kilos.",
+      "facts": [
+        "The body is mostly bare, with only a few rows of large scales shining like bits of mirror.",
+        "Bred in Europe for the table; grows faster than the local carp, the big ones over 10 kg.",
+        "Eats like a common carp: sweet, fragrant bait, taken slowly on the bottom.",
+        "Feeds early in the morning and at dusk, rooting in the mud for larvae."
+      ],
+      "depth": "On the bottom.",
+      "floatTell": "A light flick, then the float sinks slowly mark by mark like any carp; big ones sink it heavier. Wait until it is properly down."
+    }
+  },
+  {
+    "id": "tam",
+    "rarity": "legendary",
+    "nameVi": "Cá tầm",
+    "scientific": "Acipenser baerii",
+    "weightG": [
+      10000,
+      30000
+    ],
+    "typicalG": 14000,
+    "lengthWeight": {
+      "a": 0.00257,
+      "b": 3.28
+    },
+    "summary": "Cá tầm Siberia thả nuôi ở hồ núi lạnh: không vảy, lưng có hàng tấm xương, nặng 10–30 kg. Chỉ ra ăn lúc rạng sáng ở chỗ suối lạnh đổ vào.",
+    "facts": [
+      "Họ cá tầm có từ thời khủng long; cá tầm Siberia ngoài tự nhiên đang cực kỳ nguy cấp (IUCN), cá ở đây là cá nuôi.",
+      "Được nuôi ở vùng núi lạnh như Sa Pa, Lâm Đồng từ giữa những năm 2000.",
+      "Không có vảy; năm hàng tấm xương cứng chạy dọc lưng và hai bên thân.",
+      "Miệng ở dưới mõm, bốn râu trước miệng dò mồi ở đáy: giun, ốc, ấu trùng."
+    ],
+    "depth": "Sát đáy, chỗ nước lạnh.",
+    "layer": "bottom",
+    "floatTell": "Phao nằm im rất lâu, run khẽ vài lần, rồi lún dần và chìm hẳn: giật khi phao đã chìm sâu.",
+    "activeHours": [
+      4,
+      5,
+      6
+    ],
+    "waterTempC": [
+      10,
+      22
+    ],
+    "prefs": {
+      "fishy": 0.9,
+      "sweet": 0.2,
+      "sour": 0.0,
+      "loose": 0.2
+    },
+    "tempSensitivity": 0.3,
+    "priceXuPerKg": 60,
+    "fight": {
+      "power": 0.9,
+      "stamina": 1.0,
+      "surge": 0.5
+    },
+    "bite": {
+      "nibbleSec": [
+        16,
+        36
+      ],
+      "windowSec": 1.8,
+      "decoy": {
+        "amp": 0.2,
+        "everySec": [
+          4.0,
+          8.0
+        ]
+      },
+      "signal": {
+        "kind": "slow_sink",
+        "amp": 2.0
+      }
+    },
+    "hunt": {
+      "hours": [
+        4,
+        5,
+        6
+      ],
+      "seats": [
+        "suoi_do"
+      ],
+      "layer": "bottom",
+      "minBaitMatch": 0.8,
+      "boost": 100,
+      "hint": "Rạng sáng (4–6 giờ), ở chỗ suối đổ vào, mồi tanh (ốc, giun) nằm sát đáy, cần dây khoẻ.",
+      "en": {
+        "hint": "At first light (4–6 am), at the Stream inflow, a fishy bait (snail, worm) on the bottom, and strong tackle."
+      }
+    },
+    "en": {
+      "name": "Siberian sturgeon",
+      "summary": "A Siberian sturgeon stocked in the cold mountain lake: no scales, rows of bony plates along the back, 10–30 kg. It only feeds at dawn where the cold stream flows in.",
+      "facts": [
+        "Sturgeons date back to the age of dinosaurs; the Siberian sturgeon is critically endangered in the wild (IUCN). These are farmed fish.",
+        "Farmed in cold uplands such as Sa Pa and Lam Dong since the mid-2000s.",
+        "No scales; five rows of hard bony plates run along the back and sides.",
+        "The mouth is under the snout, with four barbels in front for finding food on the bottom: worms, snails, larvae."
+      ],
+      "depth": "On the bottom, in cold water.",
+      "floatTell": "The float lies still for a long time, trembles a few times, then sinks slowly right under: strike once it is well down."
     }
   }
 ]
