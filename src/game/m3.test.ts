@@ -3,7 +3,7 @@ import { BAIT, LOCATIONS, rigOf, floatOf, lineOf, SPECIES } from '../content'
 import { planSpeciesBite } from '../sim/bite'
 import { type GameConfig, initialState, reduce } from '../sim/game'
 import { createRng } from '../sim/rng'
-import { CHUM } from '../sim/chum'
+import { CHUM, chumHalfLifeMs } from '../sim/chum'
 import { mixAxes, type Setup } from '../sim/setup'
 import { eligible, nextVisit } from '../sim/wildlife'
 import { buyGear, canFishAt, chumLevel, claimQuest, newPlayer, salePrice, throwChum } from './player'
@@ -61,7 +61,7 @@ describe('mồi xả, ổ', () => {
     if (!r.ok) return
     expect(r.state.bowl!.uses).toBe(BAIT.usesPerBowl - 3)
     expect(chumLevel(r.state, pond.id, 1000)).toBeCloseTo(CHUM.bottom.perThrow)
-    expect(chumLevel(r.state, pond.id, 1000 + CHUM.bottom.halfLifeMs)).toBeCloseTo(CHUM.bottom.perThrow / 2)
+    expect(chumLevel(r.state, pond.id, 1000 + chumHalfLifeMs('bottom'))).toBeCloseTo(CHUM.bottom.perThrow / 2)
   })
   it('ổ đậm làm cá tới nhanh hơn', () => {
     const mean = (chum: number) => {

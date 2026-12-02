@@ -10,7 +10,7 @@ Một script tạm (không nằm trong repo) chạy đúng `reduce` của `src/s
 - **nửa idle**: đang làm việc. Quăng xong nhìn phao thêm 30 s; sau đó chỉ quay lại khi có báo rỉa, chậm 20–60 s, giật đúng 85 %. Mồi rã mà không có cá thì 0–5 phút sau mới để ý;
 - **nửa idle nhanh**: như trên nhưng quay lại sau 5–25 s.
 
-Cột "lỗ" = tỉ lệ số ca bị lỗ. Lãi = tiền bán − vé − mồi. Số liệu là trung bình **mỗi giờ thật**.
+Cột "lỗ" = tỉ lệ số ca bị lỗ. Lãi = tiền bán − vé − mồi. Số liệu là trung bình **mỗi giờ thật**, đo trước khi game chạy nhanh gấp đôi (2026-12-02, `src/sim/speed.ts`); nay một giờ ở đây là một giờ game, bằng 30 phút thật.
 
 ## Trước khi chỉnh
 

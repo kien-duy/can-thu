@@ -36,7 +36,7 @@ export interface Setup {
   hook?: Hook
 }
 
-/** Mồi trên lưỡi rã sau bao lâu trong nước (ms, chưa nhân timeScale): mồi càng tơi rã càng nhanh. */
+/** Mồi trên lưỡi rã sau bao lâu trong nước (ms giờ game, chưa nhân timeScale): mồi càng tơi rã càng nhanh. */
 export function dissolveMs(bait: Axes | null): number {
   if (!bait) return 60_000
   return (240 - 120 * bait.loose) * 1000

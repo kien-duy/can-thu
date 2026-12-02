@@ -1,4 +1,5 @@
 /** Định dạng số, xu, kg, giờ theo ngôn ngữ đang dùng (Intl). Tiếng Việt dấu phẩy thập phân, tiếng Anh dấu chấm. */
+import { ticketMs } from '../sim/speed'
 import { getLang, localeTag, num, t } from './core'
 
 /** "1.234 xu" / "1,234 xu" */
@@ -10,6 +11,14 @@ export const kgNum = (g: number, digits = 2): string => num(g / 1000, { min: dig
 export const kgShort = (g: number, max = 1): string => num(g / 1000, { max })
 /** "1,25 kg" / "1.25 kg" */
 export const kg = (g: number, digits = 2): string => t('fmt.kg', { v: kgNum(g, digits) })
+/** Độ dài thời gian thật (ms, làm tròn tới phút): "30 phút" / "30 min", "2 tiếng" / "2 hours", "1,5 tiếng". */
+export function duration(ms: number): string {
+  const m = Math.max(0, Math.round(ms / 60_000))
+  if (m < 60) return t('fmt.minutes', { n: m })
+  return t('fmt.hours', { n: Math.round(m / 6) / 10 })
+}
+/** Vé `hours` giờ kéo dài bao lâu ngoài đời (game nhanh gấp GAME_SPEED, sim/speed.ts): vé 1 giờ = "30 phút". */
+export const ticketLength = (hours: number): string => duration(ticketMs(hours))
 /** Độ sâu (cm) ra mét, không kèm đơn vị: "1,8" / "1.8". */
 export const metres = (cm: number): string => num(cm / 100, { max: 2 })
 

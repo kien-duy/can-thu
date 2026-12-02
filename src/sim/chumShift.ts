@@ -50,8 +50,9 @@ export function simulateShift(c: ShiftConfig, seed: number, opts: { startThrows?
   let levels: ChumLevels = NO_CHUM
   let levelsAt = 0
   const now = (t: number): ChumLevels => ({
-    bottom: chumDecay('bottom', levels.bottom, levelsAt, t),
-    column: chumDecay('column', levels.column, levelsAt, t),
+    // cả ca tính theo giờ game (planSpeciesBite dưới đây cũng timeScale 1), để số đo cân bằng không đổi theo GAME_SPEED
+    bottom: chumDecay('bottom', levels.bottom, levelsAt, t, 1),
+    column: chumDecay('column', levels.column, levelsAt, t, 1),
   })
   let t = 0
   let fish = 0

@@ -11,7 +11,7 @@ import type { ChumLevels, ChumMode } from '../sim/chum'
 import { mixAxes, type Setup } from '../sim/setup'
 import { addChum, chumLevelsAt, ChumSpotSchema, chumSpotLevel, chumSpotsOf, chumUses } from './chum'
 import { LOW_DURABILITY, repairCost as repairCostOf, wearDown } from '../sim/wear'
-import { kgShort, nm, t as tr } from '../i18n'
+import { kgShort, nm, t as tr, ticketLength } from '../i18n'
 import { matchRecipe, type Quest, type QuestState, rollover } from './quests'
 
 /**
@@ -475,7 +475,7 @@ export function setupFor(p: PlayerState, loc: Location, waterTempC: number, t = 
 export function buyTicket(p: PlayerState, loc: Location, hours: number): Op {
   const ticket = loc.tickets.find((x) => x.hours === hours)
   if (!ticket) return fail(tr('err.noTicket'))
-  if (p.coins < ticket.priceXu) return fail(tr('err.ticketShort', { n: ticket.priceXu - p.coins, h: hours }))
+  if (p.coins < ticket.priceXu) return fail(tr('err.ticketShort', { n: ticket.priceXu - p.coins, h: ticketLength(hours) }))
   return ok({ ...p, coins: p.coins - ticket.priceXu })
 }
 
