@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest'
 import { CHARACTER_MODELS } from './models'
 import { PLAYER_SCALE, playerLook } from './people'
 import { CharacterRig } from './rig'
+import { SEAT_WALK } from './seatWalk'
 
 async function load(url: string): Promise<GLTF> {
   const b = readFileSync(resolve(import.meta.dirname, '../../../public', url.slice(1)))
@@ -54,5 +55,26 @@ describe('CharacterRig và StrictMode', () => {
     rig.revive()
     rig.update(1 / 60)
     expect(rig.mode).toBe('sit')
+  })
+
+  it('đứng đi đổi chỗ (stand): chân vung kiểu Minecraft, bàn chân theo cẳng chân; dài chân khớp SEAT_WALK.legM', async () => {
+    const rig = new CharacterRig(await load(CHARACTER_MODELS.male), look, 'fee_pond', PLAYER_SCALE)
+    // nhịp bước (seatWalk.ts strideLength) tính theo dài chân này: lệch nhiều thì chân trượt
+    expect(rig.strider.legLength * PLAYER_SCALE).toBeGreaterThan(SEAT_WALK.legM * 0.85)
+    expect(rig.strider.legLength * PLAYER_SCALE).toBeLessThan(SEAT_WALK.legM * 1.15)
+    rig.setMode('stand', true)
+    const feet = () => {
+      rig.root.updateMatrixWorld(true)
+      return (['FootL', 'FootR'] as const).map((n) => rig.model.getObjectByName(n)!.getWorldPosition(new THREE.Vector3()))
+    }
+    rig.stride = 0
+    rig.update(1 / 60)
+    const still = feet()
+    rig.stride = 0.6
+    rig.update(1 / 60)
+    const swung = feet()
+    // chân trái ra trước một hướng, chân phải hướng kia (mặt nhìn +z)
+    expect(Math.sign(swung[0]!.z - still[0]!.z)).toBe(-Math.sign(swung[1]!.z - still[1]!.z))
+    expect(Math.abs(swung[0]!.z - still[0]!.z)).toBeGreaterThan(0.1)
   })
 })

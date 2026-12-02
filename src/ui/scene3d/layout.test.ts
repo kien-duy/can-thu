@@ -88,3 +88,16 @@ describe('file model', () => {
     expect(total).toBeLessThan(3.2 * 1024 * 1024)
   })
 })
+
+describe('ô dù của người chơi', () => {
+  it('cắm trên đất ở mọi chỗ ngồi của mọi hồ, sau camera góc ngồi câu, ngoài hành lang dây', async () => {
+    const { PLAYER_UMBRELLA: u } = await import('./layout')
+    const { groundAt, seatKindsOf } = await import('./terrain')
+    const { SEAT_EYE } = await import('./cast')
+    for (const th of ['fee_pond', 'river', 'mountain'] as const)
+      for (const k of seatKindsOf(th)) expect(groundAt(th, u.x, u.z, k).kind, `${th} ${k}`).toBe('land')
+    // tán ô (bán kính r) nằm sau camera góc ngồi câu hoặc lệch hẳn sang trái, không lấn hành lang dây và phao
+    expect(u.z - u.r).toBeGreaterThan(SEAT_EYE[2] - 0.5)
+    expect(u.x + u.r).toBeLessThan(CORRIDOR.x - CORRIDOR.half)
+  })
+})

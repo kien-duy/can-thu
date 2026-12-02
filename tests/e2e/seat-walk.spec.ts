@@ -29,7 +29,7 @@ const moveSeat = (page: Page, not: string[] = []) =>
     return null
   }, not)
 
-const SLOW = { timeout: 30_000 }
+const SLOW = { timeout: 45_000 }
 
 test('đổi chỗ: ôm đồ đi sang chỗ mới, chặn quăng lúc đi, tới nơi thì câu được', async ({ page }) => {
   test.setTimeout(150_000)
@@ -55,7 +55,7 @@ test('đổi chỗ: ôm đồ đi sang chỗ mới, chặn quăng lúc đi, tớ
   await expect(app(page)).toHaveAttribute('data-seat-walk', 'idle', SLOW)
   await expect(page.getByTestId('seat-walk-skip')).toHaveCount(0)
 
-  // đổi lần nữa, để tự đi hết (≤ 6 s cảnh; máy test vẽ chậm nên chờ lâu hơn), rồi câu ở chỗ mới
+  // đổi lần nữa, để tự đi hết (8–15 s cảnh; máy test vẽ chậm nên chờ lâu hơn), rồi câu ở chỗ mới
   const again = await moveSeat(page, [to!])
   expect(again).toBeTruthy()
   await expect(app(page)).toHaveAttribute('data-seat-walk', 'walking', SLOW)
