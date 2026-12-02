@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
 import { LOCATIONS, locationOf, speciesOf } from '../content'
 import { canFishAt, levelOf } from '../game/player'
 import { type Fate, fateOf, isRare, isTrophy, mustRelease, pickAll, releaseXpOf, saleValueAt, settle, xpToXuAt } from '../game/keepnet'
-import { HOUR_MS, kg, useGame } from '../game/store'
+import { canResumeShift, HOUR_MS, kg, useGame } from '../game/store'
 import { GAME_HOUR_MS } from '../sim/speed'
 import { weatherNow } from '../game/labels'
 import { missedOf, shiftVerdict } from '../game/shiftStats'
@@ -10,6 +10,7 @@ import { nm, num, tc, ticketLength, useT, xu } from '../i18n'
 import { localHour, weatherFor } from '../sim/world'
 import { LocationArt, LockBadge } from './art/LocationArt'
 import { useGoogleEnabled } from './AccountPanel'
+import { useDialogFocus } from './dialog'
 import { LangSwitch } from './SettingsPanel'
 
 /** Chọn chỗ câu (S03 làm lại): mỗi địa điểm một thẻ, vé theo giờ ở cả ba chỗ (chỗ nào không bán vé thì câu tự do). */
@@ -27,11 +28,29 @@ export function ShiftPicker() {
   const open = canFishAt(player, loc)
   const cheapest = Math.min(...loc.tickets.map((x) => x.priceXu))
   const t = useT()
+  // bảng mở từ đây (Cách chơi) nằm đè lên: màn chọn chỗ phía sau thôi nhận Tab, chạm
+  const covered = useGame((s) => s.panel !== null)
+  const id = useId()
+  const head = useRef<HTMLHeadingElement>(null)
+  useDialogFocus(head)
+  const cards = useRef<(HTMLButtonElement | null)[]>([])
+  // nhóm radio: Tab vào thẻ đang chọn, mũi tên đổi thẻ (như radio thật), Home/End về thẻ đầu, cuối
+  const onCardKey = (e: KeyboardEvent, i: number) => {
+    const n = LOCATIONS.length
+    const to = ({ ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: n - 1 } as Record<string, number>)[e.key]
+    if (to === undefined) return
+    e.preventDefault()
+    const j = (to + n) % n
+    setPick(LOCATIONS[j]!.id)
+    cards.current[j]?.focus()
+  }
   return (
-    <div className="overlay">
-      <section className="dialog dialog--wide" aria-label={t('pick.aria')}>
+    <div className="overlay" inert={covered}>
+      <section className="dialog dialog--wide" role="dialog" aria-modal="true" aria-labelledby={id}>
         <div className="dialog__head">
-          <h2>{t('pick.title')}</h2>
+          <h2 id={id} ref={head} tabIndex={-1}>
+            {t('pick.title')}
+          </h2>
           <button type="button" className="link" data-testid="picker-help" onClick={() => useGame.getState().openPanel('help')}>
             {t('help.open')}
           </button>
@@ -54,14 +73,19 @@ export function ShiftPicker() {
           )}
         </p>
         <div className="loc-row" role="radiogroup" aria-label={t('pick.locations')}>
-          {LOCATIONS.map((l) => {
+          {LOCATIONS.map((l, i) => {
             const locked = !canFishAt(player, l)
             return (
               <button
                 key={l.id}
+                ref={(el) => {
+                  cards.current[i] = el
+                }}
                 type="button"
                 role="radio"
                 aria-checked={pick === l.id}
+                tabIndex={pick === l.id ? 0 : -1}
+                onKeyDown={(e) => onCardKey(e, i)}
                 className={`loc-card loc-card--${l.theme} art-loc${pick === l.id ? ' is-active' : ''}${locked ? ' is-locked' : ''}`}
                 data-testid={`loc-${l.id}`}
                 onClick={() => setPick(l.id)}
@@ -162,6 +186,20 @@ export function ShiftSummary() {
   const session = useGame((s) => s.session)!
   const finish = useGame((s) => s.finishShift)
   const stats = useGame((s) => s.shiftStats)
+  // lỡ bấm "Kết thúc ca sớm": vé còn giờ thì quay lại câu được (nút "Câu tiếp", phím Esc); hết vé thật thì không
+  const resumable = useGame((s) => canResumeShift(s.session, s.now))
+  const resume = useGame((s) => s.resumeShift)
+  const id = useId()
+  const head = useRef<HTMLHeadingElement>(null)
+  useDialogFocus(head)
+  useEffect(() => {
+    if (!resumable) return
+    const down = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape' && useGame.getState().panel === null) resume()
+    }
+    addEventListener('keydown', down)
+    return () => removeEventListener('keydown', down)
+  }, [resumable, resume])
   const locId = session.locationId
   const [fates, setFates] = useState<Record<string, Fate>>(() => pickAll(keepnet, 'sell', locId))
   const verdict = shiftVerdict(stats, keepnet.length)
@@ -182,9 +220,11 @@ export function ShiftSummary() {
   }
   return (
     <div className="overlay">
-      <section className="dialog keep" aria-label={t('sum.aria')}>
+      <section className="dialog keep" role="dialog" aria-modal="true" aria-labelledby={id}>
         <div className="keep__body">
-          <h2>{paid ? t('sum.over') : t('sum.home')}</h2>
+          <h2 id={id} ref={head} tabIndex={-1}>
+            {paid ? t('sum.over') : t('sum.home')}
+          </h2>
           <p>
             {t('sum.keepnet1')} <strong>{t('sum.fish', { n: keepnet.length })}</strong>, {kg(total)}&nbsp;kg.{keepnet.length > 0 && ` ${t('sum.ask')}`}
           </p>
@@ -252,17 +292,24 @@ export function ShiftSummary() {
             ) : (
               <p>{t('sum.dealer', { value: xu(r.earned), pct: Math.round(factor * 100) })}</p>
             ))}
-          <button type="button" className="primary keep__go" data-testid="sell" onClick={() => void finish(fates)}>
-            {keepnet.length === 0 ? (
-              t('sum.tomorrow')
-            ) : (
-              <>
-                {r.sold.length > 0 && <span>{t('sum.confirmSell', { n: r.sold.length, xu: xu(r.earned) })}</span>}
-                {r.sold.length > 0 && r.released.length > 0 && <span aria-hidden="true"> · </span>}
-                {r.released.length > 0 && <span>{t('sum.confirmRelease', { n: r.released.length, xp: r.xp })}</span>}
-              </>
+          <div className="keep__actions">
+            {resumable && (
+              <button type="button" className="ghost keep__resume" data-testid="resume-shift" onClick={resume}>
+                {t('sum.resume')}
+              </button>
             )}
-          </button>
+            <button type="button" className="primary keep__go" data-testid="sell" onClick={() => void finish(fates)}>
+              {keepnet.length === 0 ? (
+                t('sum.tomorrow')
+              ) : (
+                <>
+                  {r.sold.length > 0 && <span>{t('sum.confirmSell', { n: r.sold.length, xu: xu(r.earned) })}</span>}
+                  {r.sold.length > 0 && r.released.length > 0 && <span aria-hidden="true"> · </span>}
+                  {r.released.length > 0 && <span>{t('sum.confirmRelease', { n: r.released.length, xp: r.xp })}</span>}
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </section>
     </div>

@@ -39,35 +39,72 @@ export function steer(side: -1 | 0 | 1) {
 
 const STEER_KEYS: Record<string, -1 | 1> = { KeyA: -1, ArrowLeft: -1, KeyD: 1, ArrowRight: 1 }
 
+/** Phần tử tự xử lý Space (bấm nút, mở menu, chọn ô): Space ở đó là của phần tử, không phải phím game. */
+const INTERACTIVE = 'button, a[href], summary, select, input, textarea, [role=button], [role=radio], [role=checkbox], [role=tab], [role=switch], [contenteditable]:not([contenteditable=false])'
+
+/**
+ * Phím game (Space, E, A/D) chỉ có tác dụng khi không có bảng, tờ "Hết ca" hay màn chọn chỗ nào đang mở: phím bấm
+ * trong một bảng là của bảng, không được quăng hay giật cần ở phía sau.
+ */
+export function overlayOpen(s = useGame.getState()): boolean {
+  return !s.booted || !s.session || s.shiftOver || s.panel !== null
+}
+
+/**
+ * Space là phím game khi focus không nằm trên một nút hay ô nhập (body, cảnh 3D, thẻ hướng dẫn...), hoặc nằm đúng
+ * trên nút chính của game. Focus trên nút khác (vd. "Sổ tay") thì Space bấm nút đó như mọi trang web.
+ */
+export function spaceIsGameKey(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return true
+  if (target.closest('[data-testid=primary]')) return true
+  return !target.closest(INTERACTIVE)
+}
+
 export function useKeyboard() {
   useEffect(() => {
     const isTyping = (e: KeyboardEvent) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement
     // các phím dòng đang giữ, phím bấm sau cùng thắng; nhả ra thì quay về phím còn giữ, hoặc về thẳng
     const held: (-1 | 1)[] = []
     const steerHeld = () => steer(held[held.length - 1] ?? 0)
+    // lần bấm Space đang giữ có phải phím game không: nhả Space chỉ thả cần khi lúc bấm là phím game (bấm trên nút
+    // "Sổ tay" rồi nhả thì không thả cần; giữ Space quăng rồi focus chuyển sang nút khác thì vẫn thả cần như thường)
+    let spaceGame = false
     const down = (e: KeyboardEvent) => {
-      if (isTyping(e) || e.repeat) return
+      if (isTyping(e)) return
+      if (e.code === 'Escape') {
+        useSeatWalk.getState().skip() // đang đi đổi chỗ thì tới nơi ngay
+        useGame.getState().openPanel(null)
+        return
+      }
+      if (e.repeat) {
+        // giữ Space để quăng: chặn cuộn trang ở các lần lặp phím
+        if (e.code === 'Space' && spaceGame) e.preventDefault()
+        return
+      }
+      if (overlayOpen()) return
       // đếm phím tắt đã dùng: quen tay rồi thì dòng phím tắt dưới nút chính tự ẩn
-      if (e.code === 'Space' || e.code === 'KeyE' || STEER_KEYS[e.code]) noteKeyUse()
       const side = STEER_KEYS[e.code]
       if (side) {
+        noteKeyUse()
         const phase = useGame.getState().game.phase
         if (phase === 'fighting' || phase === 'landable') e.preventDefault()
         held.push(side)
         steerHeld()
       }
-      if (e.code === 'Space') {
-        e.preventDefault()
+      if (e.code === 'Space' && spaceIsGameKey(e.target)) {
+        noteKeyUse()
+        e.preventDefault() // kể cả trên nút chính: trình duyệt không bấm thêm nút một lần nữa
+        spaceGame = true
         primaryDown()
       }
-      if (e.code === 'KeyE' && useGame.getState().game.phase === 'landable') primaryDown()
-      if (e.code === 'Escape') {
-        useSeatWalk.getState().skip() // đang đi đổi chỗ thì tới nơi ngay
-        useGame.getState().openPanel(null)
+      if (e.code === 'KeyE') {
+        noteKeyUse()
+        if (useGame.getState().game.phase === 'landable') primaryDown()
       }
     }
     const up = (e: KeyboardEvent) => {
-      if (e.code === 'Space') {
+      if (e.code === 'Space' && spaceGame) {
+        spaceGame = false
         e.preventDefault()
         primaryUp()
       }

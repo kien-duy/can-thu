@@ -131,7 +131,7 @@ test('"Thả hết": không xu, chỉ kinh nghiệm; lời báo thả', async ({
   await page.locator('.keep__presets [data-testid=keep-release]').click()
   await expect(page.locator('[data-testid=keep-row][data-fate=release]')).toHaveCount(FISH.length)
   await expect(page.getByTestId('sell')).toHaveText(/^Thả 20 con \(\+\d+ kinh nghiệm\)$/)
-  await expect(page.getByRole('region', { name: 'Hết ca' })).toContainText('Bán được 0 xu, vé 25 xu: lỗ 25 xu')
+  await expect(page.getByRole('dialog', { name: 'Hết ca' })).toContainText('Bán được 0 xu, vé 25 xu: lỗ 25 xu')
   await page.getByTestId('sell').click()
   await expect(page.getByText(/Thả 20 con về hồ, được [\d.]+ kinh nghiệm\./)).toBeVisible()
   await expect(page.getByTestId('coins')).toHaveText('500 xu')

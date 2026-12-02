@@ -29,6 +29,12 @@ import { Shop } from './ui/Shop'
 import { Tray } from './ui/Tray'
 import { Tutorial } from './ui/Tutorial'
 
+/**
+ * Phần trang nằm sau hộp thoại (màn chọn chỗ, tờ "Hết ca", các bảng): đặt `inert` khi có hộp thoại mở, để Tab, chạm
+ * và trình đọc màn hình không lọt ra phía sau. Thẻ hướng dẫn, thẻ "Câu được!" và thông báo không nằm trong danh sách.
+ */
+const BEHIND = [':scope > .topbar', ':scope > .action', ':scope > .float-slot', ':scope > .scene', ':scope > .fight-pad', ':scope > .cam-back'].join(', ')
+
 const Scene3D = lazy(() => import('./ui/Scene3D').then((m) => ({ default: m.Scene3D })))
 
 class SceneBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -114,6 +120,22 @@ export function App() {
       removeEventListener('resize', sync)
     }
   }, [])
+
+  const blocked = booted && (!inShift || shiftOver || panel !== null)
+  // layout effect: chạy trước khi hộp thoại vừa đóng trả focus về nút đã mở nó (useDialogFocus), lúc đó nút phải hết inert
+  useLayoutEffect(() => {
+    const root = appRef.current
+    if (!root) return
+    const apply = () => {
+      for (const el of root.querySelectorAll<HTMLElement>(BEHIND)) el.inert = blocked
+    }
+    apply()
+    if (!blocked) return
+    // cảnh 3D tải lười: hiện ra sau khi hộp thoại đã mở thì cũng phải inert
+    const mo = new MutationObserver(apply)
+    mo.observe(root, { childList: true })
+    return () => mo.disconnect()
+  }, [blocked])
 
   return (
     <div

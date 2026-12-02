@@ -170,6 +170,11 @@ interface Store {
   questsNow(): Quest[]
   endShiftEarly(): void
   /**
+   * Quay lại câu từ tờ "Hết ca" (lỡ bấm "Kết thúc ca sớm"): chỉ khi vé còn giờ, hoặc ca không có giờ hết (ca tự do).
+   * Rọng, số liệu ca giữ nguyên: mở tờ tổng kết chưa ghi bán hay thả con nào (finishShift mới ghi).
+   */
+  resumeShift(): void
+  /**
    * Chốt rọng lúc hết ca: 'sell' = bán hết, 'release' = thả hết, hoặc từng con (id cá → 'sell' | 'release'; con
    * không có trong bảng thì bán). Loài Sách Đỏ luôn thả.
    */
@@ -370,6 +375,22 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     if (busy) return void get().toast(tr('store.busyLeave'), 'error')
     set({ shiftOver: true })
     get().alerts.clear()
+  },
+
+  resumeShift() {
+    const { session, shiftOver, game, alerts } = get()
+    const now = Date.now()
+    if (!session || !shiftOver || !canResumeShift(session, now)) return
+    set({ shiftOver: false })
+    // lượt câu còn dưới nước: hẹn lại báo động đã huỷ lúc kết thúc ca (chỉ các mốc chưa tới). Giữ màn hình sáng tự bật
+    // lại (subscription ở cuối file đọc shiftOver); cá ghé, hàng xóm chạy lại trong tick.
+    if ((game.phase === 'sinking' || game.phase === 'waiting') && game.bite) {
+      const events = roundsOf(game.bite).flatMap((r) => [
+        { at: r.nibbleStart, kind: 'nibble' as const },
+        { at: r.strikeOpen, kind: 'window' as const },
+      ])
+      alerts.schedule(events.filter((e) => e.at > now))
+    }
   },
 
   async finishShift(choice) {
@@ -575,6 +596,12 @@ function tickNeighbours(t: number) {
   const line = N.npcLine(chatContext(t), ev.seed)
   lastHint = line.kind
   st.sayNpc(nm(who.npc), line.text)
+}
+
+/** Ca còn quay lại câu được không: vé còn giờ, hoặc ca không có giờ hết (ca tự do, ca cũ chưa ghi giờ hết). */
+export function canResumeShift(session: Pick<SessionRecord, 'plannedEndAt'> | undefined, now: number): boolean {
+  if (!session) return false
+  return !session.plannedEndAt || session.plannedEndAt > now
 }
 
 // Chế độ test (?fast=1): cho e2e đọc mốc thời gian của lượt câu, để không phụ thuộc tốc độ vẽ của máy test.

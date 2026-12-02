@@ -32,7 +32,7 @@ for (const viewport of SIZES)
 
   test('màn chọn hồ: mỗi hồ có ảnh bìa riêng, hồ khoá có ổ khoá, mô tả rút gọn', async ({ page }) => {
     await page.goto('/?fast=1&seed=3&store=local')
-    const picker = page.getByRole('region', { name: 'Chọn chỗ câu' })
+    const picker = page.getByRole('dialog', { name: 'Hôm nay câu ở đâu?' })
     await expect(picker).toBeVisible()
     for (const [id, art] of [
       ['ho_dong_xanh', 'fee_pond'],
