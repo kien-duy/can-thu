@@ -123,6 +123,16 @@ test.describe('chính bộ kiểm', () => {
     await page.addStyleTag({ content: '.axes{grid-template-columns:none;gap:4px;font-size:inherit}.axes .meter{display:grid}.axes .meter>span:first-child{white-space:normal}' })
     const found = (await layoutProblems(page, { lines: { '.axes .meter > span:first-child': 1 }, apart: ['.axes', '.axes .meter'] })).join('\n')
     expect(found).toContain('"Thơm ngọt" xuống 2 dòng')
-    expect(found).toMatch(/"Thơm ngọt" đè lên span\.meter__track/)
+    // Chữ có tràn khỏi cột 22 px sang thanh hay không tuỳ phông: trên máy Mac (ảnh chủ dự án gửi) chữ dài nhất tràn và
+    // đè thanh; phông trên CI hẹp hơn nên chỉ xuống dòng, không đè (run 46830717200, cả ba trình duyệt). Chỉ đòi bộ
+    // kiểm báo đè khi chữ thật sự tràn ra ngoài cột.
+    const spills = await page.evaluate(() => {
+      const label = Array.from(document.querySelectorAll<HTMLElement>('.axes .meter > span:first-child')).find((e) => e.textContent === 'Thơm ngọt')!
+      const track = label.nextElementSibling!.getBoundingClientRect()
+      const r = document.createRange()
+      r.selectNodeContents(label)
+      return Math.max(...Array.from(r.getClientRects()).map((b) => b.right)) > track.left + 0.5
+    })
+    if (spills) expect(found).toMatch(/"Thơm ngọt" đè lên span\.meter__track/)
   })
 })
