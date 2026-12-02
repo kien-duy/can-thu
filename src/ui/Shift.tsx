@@ -11,7 +11,7 @@ import { LocationArt, LockBadge } from './art/LocationArt'
 import { useGoogleEnabled } from './AccountPanel'
 import { LangSwitch } from './SettingsPanel'
 
-/** Chọn chỗ câu (S03 làm lại): mỗi địa điểm một thẻ, vé cho hồ dịch vụ, câu tự do cho sông, hồ núi. */
+/** Chọn chỗ câu (S03 làm lại): mỗi địa điểm một thẻ, vé theo giờ ở cả ba chỗ (chỗ nào không bán vé thì câu tự do). */
 export function ShiftPicker() {
   const player = useGame((s) => s.player)
   const now = useGame((s) => Math.floor(s.now / 60_000) * 60_000)
@@ -100,9 +100,16 @@ export function ShiftPicker() {
             {player.coins < cheapest && (
               <div className="stack">
                 <p className="warn">{t('pick.broke')}</p>
-                <button type="button" className="ghost" data-testid="ticket-credit" onClick={() => void start(loc.id, 1, true)}>
-                  {t('pick.credit', { d: ticketLength(1) })}
-                </button>
+                {/* chỉ chủ hồ dịch vụ cho ghi sổ; ở sông, hồ núi thì chỉ về hồ dịch vụ */}
+                {loc.kind === 'fee_pond' ? (
+                  <button type="button" className="ghost" data-testid="ticket-credit" onClick={() => void start(loc.id, 1, true)}>
+                    {t('pick.credit', { d: ticketLength(1) })}
+                  </button>
+                ) : (
+                  <p className="muted small" data-testid="credit-elsewhere">
+                    {t('pick.creditElsewhere', { loc: nm(LOCATIONS.find((l) => l.kind === 'fee_pond') ?? LOCATIONS[0]!) })}
+                  </p>
+                )}
               </div>
             )}
           </>
@@ -178,7 +185,7 @@ export function ShiftSummary() {
         {keepnet.length > 0 ? (
           paid ? (
             <p>
-              {t('sum.paid', { value: xu(value), ticket: xu(session.ticketCoins) })} <strong className={net >= 0 ? 'good' : 'warn'}>{net >= 0 ? t('sum.profit', { v: xu(net) }) : t('sum.loss', { v: xu(-net) })}</strong>
+              {factor < 1 ? t('sum.paidDealer', { value: xu(value), pct: Math.round(factor * 100), ticket: xu(session.ticketCoins) }) : t('sum.paid', { value: xu(value), ticket: xu(session.ticketCoins) })} <strong className={net >= 0 ? 'good' : 'warn'}>{net >= 0 ? t('sum.profit', { v: xu(net) }) : t('sum.loss', { v: xu(-net) })}</strong>
             </p>
           ) : (
             <p>{t('sum.dealer', { value: xu(value), pct: Math.round(factor * 100) })}</p>
@@ -199,7 +206,7 @@ export function ShiftSummary() {
         ) : (
           <div className="row">
             <button type="button" className="primary" data-testid="sell" onClick={() => void finish('sell')}>
-              {paid ? t('sum.sellOwner') : t('sum.sellDealer')}
+              {paid && factor >= 1 ? t('sum.sellOwner') : t('sum.sellDealer')}
             </button>
             <button type="button" className="ghost" onClick={() => void finish('release')}>
               {t('sum.release')}

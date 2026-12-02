@@ -331,6 +331,8 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     const { player, repo } = get()
     const loc = locationOf(locationId)
     if (!P.canFishAt(player, loc)) return void get().toast(tr('store.locLocked', { loc: nm(loc), n: loc.minLevel }), 'error')
+    // chỗ nào có bán vé cũng phải có vé (sông, hồ núi từ 2026-12-02); ca tự do mở từ trước vẫn chơi tiếp bình thường
+    if (loc.tickets.length > 0 && hours === null) return void get().toast(tr('apierr.ticket_required'), 'error')
     const paid = hours !== null && loc.tickets.length > 0
     const r: P.Op = !paid || free ? { ok: true, state: player } : P.buyTicket(player, loc, hours)
     if (!r.ok) return void get().toast(r.error, 'error')

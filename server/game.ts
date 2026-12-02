@@ -130,6 +130,9 @@ export async function startSession(db: DB, userId: string, s: z.infer<typeof ses
     throw new GameError('bad_shift_length')
   }
   if (s.plannedEndAt !== undefined && s.plannedEndAt <= s.startedAt) throw new GameError('bad_shift_length')
+  // chỗ có bán vé thì phải vào ca có vé (chủ dự án chốt 2026-12-02: cả sông và hồ núi). Ca 'free' mở từ trước vẫn
+  // ghi cá và đóng được bình thường: chỉ chặn mở ca mới.
+  if (s.kind !== 'paid_shift' && locationById.get(s.locationId)!.tickets.length > 0) throw new GameError('ticket_required')
   await db.transaction(async (tx) => {
     // ca cũ còn mở (đóng tab giữa chừng) thì tự đóng thành 'abandoned'
     await tx

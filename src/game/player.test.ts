@@ -81,7 +81,7 @@ describe('cân phao', () => {
 
 describe('ca câu và bán cá', () => {
   it('vé trừ xu; không đủ thì không vào được', () => {
-    expect(buyTicket(newPlayer(), loc, 2)).toMatchObject({ ok: true, state: { coins: 450 } }) // vé 2 tiếng 50 xu
+    expect(buyTicket(newPlayer(), loc, 2)).toMatchObject({ ok: true, state: { coins: 460 } }) // vé 2 giờ 40 xu
     expect(buyTicket({ ...newPlayer(), coins: 10 }, loc, 1).ok).toBe(false)
   })
   it('bán cá theo kg', () => {

@@ -13,19 +13,23 @@ test('địa điểm khoá theo cấp: mới chơi chỉ vào được hồ dị
   await page.goto('/?fast=1&seed=3&store=local')
   await page.getByTestId('loc-ben_song_lang').click()
   await expect(page.getByText(/Lên cấp 2 để mở chỗ này/)).toBeVisible()
-  await expect(page.getByTestId('go-free')).toHaveCount(0)
+  await expect(page.getByTestId('ticket-1')).toHaveCount(0)
 })
 
-test('câu tự do ở bến sông: không mất vé, sinh vật ghé qua được ghi vào sổ tay', async ({ page }, info) => {
+test('bến sông bán vé rẻ hơn hồ dịch vụ: trừ xu, đếm giờ; sinh vật ghé qua được ghi vào sổ tay', async ({ page }, info) => {
   test.setTimeout(90_000)
   await seedPlayer(page, 1000)
   await page.goto('/?fast=1&seed=5&store=local')
+  await expect(page.getByTestId('loc-ho_dong_xanh')).toContainText('Vé từ 25 xu')
+  await expect(page.getByTestId('loc-ben_song_lang')).toContainText('Vé từ 15 xu')
+  await expect(page.getByTestId('loc-ho_nui_may')).toContainText('Vé từ 40 xu')
   await page.getByTestId('loc-ben_song_lang').click()
-  await page.getByTestId('go-free').click()
+  await expect(page.getByTestId('go-free')).toHaveCount(0)
+  await page.getByTestId('ticket-1').click()
   await expect(app(page)).toHaveAttribute('data-shift', 'on')
-  await expect(page.getByTestId('hud-coins')).toHaveText('500 xu')
-  await expect(page.getByTestId('status-details')).toContainText('câu tự do') // trong phần chi tiết của thẻ trạng thái
-  await expect(page.getByTestId('shift-left')).toHaveCount(0)
+  await expect(page.getByTestId('hud-coins')).toHaveText('485 xu')
+  await expect(page.getByTestId('status-details')).not.toContainText('câu tự do')
+  await expect(page.getByTestId('shift-left')).toBeVisible()
   // ở chế độ nhanh, sinh vật ghé sau vài giây (nếu giờ hiện tại có loài phù hợp)
   await page.waitForTimeout(16_000)
   await page.screenshot({ path: info.outputPath('river.png') })
@@ -34,6 +38,44 @@ test('câu tự do ở bến sông: không mất vé, sinh vật ghé qua đư�
   await expect(page.getByTestId('creatures')).toBeVisible()
   const seen = await page.locator('[data-seen="yes"]').count()
   info.annotations.push({ type: 'sinh vật đã gặp', description: String(seen) })
+})
+
+test('ca tự do ở sông mở từ trước khi sông bán vé: chơi tiếp, giữ cá trong rọng, về bán cho lái cá; ca sau phải mua vé', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('can-thu:v1')) return
+    const now = Date.now()
+    const weather = { kind: 'sunny', tempC: 28, windMs: 1, waterTempC: 27 }
+    localStorage.setItem(
+      'can-thu:v1',
+      JSON.stringify({
+        // bản lưu cũ: ca 'free' không có giờ hết vé, đã câu được một con chép 2 kg
+        sessions: [{ id: 'legacy-river', locationId: 'ben_song_lang', kind: 'free', ticketCoins: 0, startedAt: now - 40 * 60_000, weather }],
+        catches: [{ id: 'legacy-fish', sessionId: 'legacy-river', speciesId: 'chep', locationId: 'ben_song_lang', weightG: 2000, caughtAt: now - 10 * 60_000, localHour: 9, weatherKind: 'sunny', bait: {}, rig: {}, fate: 'kept' }],
+        player: { version: 1, coins: 500, xp: 1000, state: {} },
+      }),
+    )
+  })
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(String(e)))
+  await page.goto('/?fast=1&seed=3&store=local')
+  await expect(app(page)).toHaveAttribute('data-shift', 'on')
+  await expect(page.getByTestId('hud-loc')).toContainText('Bến sông làng')
+  await expect(page.getByTestId('hud-keepnet')).toHaveText('1')
+  await expect(page.getByTestId('status-details')).toContainText('câu tự do')
+  await expect(page.getByTestId('shift-left')).toHaveCount(0)
+  // vẫn câu được như trước
+  await castLine(page)
+  await page.getByTestId('more').click()
+  await page.getByTestId('end-shift').click()
+  await expect(app(page)).toHaveAttribute('data-shift', 'over')
+  await expect(page.getByRole('region', { name: 'Hết ca' })).toContainText('Lái cá ở chợ trả')
+  await page.getByTestId('sell').click()
+  await expect(page.getByTestId('hud-coins')).toHaveText('551 xu') // chép 30 xu/kg × 2 kg × 0,85
+  // ca mới ở sông: chỉ có vé
+  await page.getByTestId('loc-ben_song_lang').click()
+  await expect(page.getByTestId('go-free')).toHaveCount(0)
+  await expect(page.getByTestId('ticket-1')).toContainText('15 xu')
+  expect(errors).toEqual([])
 })
 
 test('xả đáy tốn 3 lần móc; nhiệm vụ đếm cá', async ({ page }) => {
@@ -102,7 +144,7 @@ test.describe('cảnh 3D có model', () => {
       await page.goto('/?store=local')
       expect(models).toEqual([]) // chưa vào cảnh 3D thì chưa tải model
       await page.getByTestId(`loc-${id}`).click()
-      await (id === 'ho_dong_xanh' ? page.getByTestId('ticket-1') : page.getByTestId('go-free')).click()
+      await page.getByTestId('ticket-1').click()
       await page.waitForTimeout(1500)
       await expect.poll(() => models.length).toBeGreaterThan(0)
       expect(models).toContain('/models/kenney/tree_oak.glb')
@@ -125,7 +167,7 @@ test.describe('cảnh 3D có model', () => {
     await seedPlayer(page, 1000)
     await page.goto('/?fast=1&seed=3&store=local')
     await page.getByTestId('loc-ben_song_lang').click()
-    await page.getByTestId('go-free').click()
+    await page.getByTestId('ticket-1').click()
     await expect(app(page)).toHaveAttribute('data-shift', 'on')
     // gọi trâu ghé qua để thử cả đường lùi của thú có hoạt hình
     await page.evaluate(() => {

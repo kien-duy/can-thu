@@ -127,7 +127,8 @@ export const LocationSchema = z.object({
   bottomDepthCm: z.number().int().positive(),
   castDistanceM: range,
   waitSec: range,
-  tickets: z.array(z.object({ hours: z.number().positive().max(8), priceXu: z.number().int().nonnegative() })),
+  /** vé theo giờ game (chủ dự án chốt 2026-12-02: hồ nào cũng mất vé, hết vé là hết ca) */
+  tickets: z.array(z.object({ hours: z.number().positive().max(8), priceXu: z.number().int().nonnegative() })).min(1),
   /** cấp tối thiểu để mở địa điểm */
   minLevel: z.number().int().positive(),
   /** hệ số giá bán so với giá thu của hồ dịch vụ (sông, hồ tự nhiên bán cho lái cá rẻ hơn) */
