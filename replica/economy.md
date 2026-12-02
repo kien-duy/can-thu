@@ -10,7 +10,7 @@ Một script tạm (không nằm trong repo) chạy đúng `reduce` của `src/s
 - **nửa idle**: đang làm việc. Quăng xong nhìn phao thêm 30 s; sau đó chỉ quay lại khi có báo rỉa, chậm 20–60 s, giật đúng 85 %. Mồi rã mà không có cá thì 0–5 phút sau mới để ý;
 - **nửa idle nhanh**: như trên nhưng quay lại sau 5–25 s.
 
-Cột "lỗ" = tỉ lệ số ca bị lỗ. Lãi = tiền bán − vé − mồi. Số liệu là trung bình **mỗi giờ thật**, đo trước khi game chạy nhanh gấp đôi (2026-12-02, `src/sim/speed.ts`); nay một giờ ở đây là một giờ game, bằng 30 phút thật.
+Cột "lỗ" = tỉ lệ số ca bị lỗ. Lãi = tiền bán − vé − mồi. Số liệu là trung bình **mỗi giờ thật**, đo trước khi game chạy nhanh gấp đôi (2026-12-02, `src/sim/speed.ts`); nay một giờ ở đây là một giờ game, bằng 30 phút thật. Số đo sau x2, khi cả ba hồ đều bán vé, ở mục cuối "Vé ở cả ba hồ"; mô hình đo nay nằm trong repo (`src/game/economy.ts`, `npm run economy`).
 
 ## Trước khi chỉnh
 
@@ -38,8 +38,8 @@ Nhận xét: người chơi chăm lãi khoảng 850 xu/giờ ở hồ dịch v�
 1. Hồ Đồng Xanh, cấp 1, vé 1 giờ: chăm lãi rõ (vài trăm xu). Nửa idle: ban đầu đặt "lãi nhỏ, vài chục xu, thỉnh thoảng lỗ"; từ 2026-11-27 đổi thành "khoảng một phần ba tới một nửa người chơi chăm" (chênh 2–3 lần), vì người chơi nửa idle là đối tượng chính của game.
 2. Món nâng cấp đáng kể đầu tiên (lưỡi số 5 + cần carbon, 950 xu, có sẵn 500 xu khởi đầu): người chơi chăm mua được sau 1 ca 2 giờ; nửa idle nhanh trong 1–2 ca.
 3. Cả bộ đồ nghề: khoảng 10 giờ chơi chăm, không phải 5.
-4. Sông (cấp 2, miễn phí): khoảng 0,6–0,7 lần hồ dịch vụ. Đổi lại không mất vé, không giới hạn giờ, có loài riêng.
-5. Hồ núi Mây (cấp 4, miễn phí): ngang hoặc hơn hồ dịch vụ một chút (khoảng 1,1 lần), không gấp đôi.
+4. Sông (cấp 2, miễn phí; từ 2026-12-02 có vé, xem mục cuối): khoảng 0,6–0,7 lần hồ dịch vụ. Đổi lại không mất vé, không giới hạn giờ, có loài riêng.
+5. Hồ núi Mây (cấp 4, miễn phí; từ 2026-12-02 có vé): ngang hoặc hơn hồ dịch vụ một chút (khoảng 1,1 lần), không gấp đôi.
 6. Cấp 2 và cấp 4: không chỉnh lần này (công thức xp nằm trong code, `catchXp`/`levelOf`). Theo số đo: cấp 2 (60 xp) đến ngay sau 1–2 con cá loài mới (+50 xp mỗi loài mới). Cấp 4 (540 xp) đến sau khoảng 1–1,5 giờ chơi chăm, tính cả thưởng loài mới ở Hồ Đồng Xanh; nửa idle (39 xp/giờ) cần khoảng 5 giờ, tức 2–3 ngày.
 
 Giới hạn (cập nhật 2026-11-27, sau khi đổi nhịp cá cắn): trước đây nửa idle chậm 20–60 s thì bỏ lỡ gần 80 % lượt cắn câu ở hồ dịch vụ và 95 % ở sông, vì cá rỉa chỉ 10–30 s (mương 10–16 s) rồi bỏ đi; tỉ lệ giữa người chơi chăm và nửa idle (khoảng 5 lần ở hồ, 30 lần ở sông, tính theo cá) do nhịp cá cắn quyết định, giá cả không đổi được. Nay cá không giật kịp thì rỉa lại nhiều đợt (xem "Sau khi đổi nhịp cá cắn" bên dưới): nửa idle lỡ khoảng 36 % ở hồ và 46 % ở sông, chăm câu nhiều gấp khoảng 1,9 lần ở hồ và 2,2 lần ở sông, lãi gấp 2–2,4 lần. Phần chênh còn lại là thời gian quay lại và cú giật đúng nhịp, vẫn là kỹ năng. Vì thế mục tiêu 1 (nửa idle chỉ lãi vài chục xu) không còn đúng: với nhịp mới nửa idle lãi khoảng một nửa người chơi chăm. Giá không chỉnh lại (xem lý do ở dưới). Thưởng nhiệm vụ ngày (khoảng 150 xu/ngày, không phụ thuộc số cá) giữ nguyên.
@@ -260,3 +260,95 @@ Thay một kiểu xả bằng hai (`src/sim/chum.ts`): ổ đáy (+0,30 mỗi l�
 | Hồ núi Mây, lửng 10 cm, mè trắng | 13,9 | 20,0 | 22,0 (cột) | 10,9 (đáy) | 2,02 |
 
 Người chơi xả đúng kiểu câu được ngang trước (Hồ núi Mây hơn 10 %), tốn ít lần móc cho xả hơn (~18–20 so với ~22 mỗi giờ), nên lãi/giờ ở các bảng trên gần như không đổi.
+
+## Vé ở cả ba hồ, sau x2 (2026-12-02)
+
+Chủ dự án chốt 2026-12-02: Bến sông làng và Hồ núi Mây cũng bán vé theo giờ như Hồ Đồng Xanh (1/2/4 giờ game = 30 phút/1 tiếng/2 tiếng thật), hết vé là hết ca; giá theo thu nhập từng chỗ (sông rẻ hơn hồ dịch vụ, hồ núi đắt hơn) để lãi mỗi giờ thật gần nhau; đặt lại giá vé hồ dịch vụ sau x2 cùng lượt.
+
+### Cách đo
+
+Script tạm cũ không còn, nên viết lại mô hình theo đúng mô tả ở đầu trang, lần này để trong repo: `src/game/economy.ts` (unit test `economy.test.ts`), in bảng bằng `npm run economy` (`--free`: coi như không mất vé, `--slow`: tốc độ cũ, `--n`: số ca). Chạy `reduce` của `src/sim/game.ts` với `timeScale` của game (0,5), theo giờ thật; kéo cá như `fightUntilLandable`; hết vé là hết ca (con đang kéo dở được kéo nốt, lượt đang chờ thì mất); bán cả rọng theo `saleFactor`. 100 ca mỗi cấu hình, mỗi ca một seed, một ngày thời tiết, giờ bắt đầu 8–16 h, chỗ ngồi mặc định. Ba cấu hình như các bảng trên: hồ dịch vụ đồ cấp 1, mồi rô phi, xả đáy; sông cám thơm, xả đáy; hồ núi ngô chua, câu lửng, lưỡi số 8, xả cột (cần tre, dây 1.0). Khác số đo cũ ở hai chỗ:
+
+- có cột **sửa/h**: tiền sửa cần mòn trong ca (`src/sim/wear.ts`, có từ 2026-12-01). Người chơi sửa ngay khi game báo cần sắp gãy, cuối ca sửa nốt. Lãi = bán − vé − mồi − sửa;
+- xả đúng kiểu cho từng hồ (hai kiểu xả có từ 2026-12-01).
+
+Kiểm mô hình với số đo cũ (`--slow`, tốc độ cũ, vé 2 giờ, lãi chưa trừ sửa để so được): hồ dịch vụ chăm 38 cá/h (cũ 39,7), bán 471 xu/h (490), nửa idle 22,5 cá/h (21,5), nửa idle nhanh 32 (33,2); sông chăm 34,4 (36,2), nửa idle 16,2 (16,1); hồ núi chăm 28 (25,4), bán 538 (474), nửa idle 15,8 (12,1). Khớp trong 5 % ở hồ dịch vụ và sông; ở hồ núi mô hình mới được hơn 10–30 %, chủ yếu nhờ xả cột (số cũ đo trước khi có hai kiểu xả).
+
+Theo mô hình này, sau x2 một vé "1 giờ" (30 phút thật) ở hồ dịch vụ được ~31 con với người chơi chăm (ghi chú trong TODO đo bằng `chumShift.ts` ra ~26: script đó tính trận kéo 15 s + 20 s mỗi kg, chậm hơn trận kéo thật trong sim).
+
+### Trước khi đặt giá (sau x2; hồ dịch vụ 30/50/90 xu, sông và núi không mất vé)
+
+Lãi mỗi giờ thật, ca 2 giờ game (1 tiếng thật):
+
+| Hồ | chăm | nửa idle nhanh | nửa idle |
+|---|---:|---:|---:|
+| Hồ Đồng Xanh (vé 50 xu) | 636 | 544 | 443 |
+| Bến sông làng (không vé) | 462 (0,73×) | 345 (0,63×) | 190 (0,43×) |
+| Hồ núi Mây (không vé) | 776 (1,22×) | 569 (1,05×) | 311 (0,70×) |
+
+Không tính vé thì ba hồ được (chăm / nhanh / nửa idle): hồ dịch vụ 686 / 594 / 493, sông 462 / 345 / 190, hồ núi 776 / 569 / 311. Hồ núi hơn hồ dịch vụ ~90 xu/giờ với người chơi chăm nhưng kém hẳn với người nửa idle (lỡ 55 % lượt cắn, cá tới chậm); sông kém ở mọi kiểu người chơi, nhất là nửa idle (cá nhỏ, 7 kg/giờ, lỡ 52 %).
+
+### Giá chọn
+
+| Hồ | 1 giờ (30 phút thật) | 2 giờ (1 tiếng thật) | 4 giờ (2 tiếng thật) | trước |
+|---|---:|---:|---:|---|
+| Bến sông làng | 15 | 25 | 45 | không vé |
+| Hồ Đồng Xanh | 25 | 40 | 75 | 30 / 50 / 90 |
+| Hồ núi Mây | 40 | 70 | 120 | không vé |
+
+Cách chọn:
+
+- **Hồ dịch vụ**: giữ tỉ lệ vé / tiền bán của người chơi chăm như trước x2. Trước x2 một vé 1 giờ bán được ~470 xu, nay ~385 xu (vé ngắn đi một nửa, cá không tới nhanh gấp đôi vì trận kéo theo giờ thật), tức ×0,82: 30 → 25, 50 → 40, 90 → 75. Lãi mỗi giờ thật tăng ~10 xu.
+- **Sông**: cùng tỉ lệ vé / tiền bán như hồ dịch vụ (~5 % khi chăm), nên rẻ hơn theo đúng phần sông kiếm ít hơn: 0,6 lần giá hồ dịch vụ. Sông chăm còn 0,68 lần hồ dịch vụ, nằm trong mục tiêu 4 (0,6–0,7).
+- **Hồ núi**: vé lấy lại phần lớn chỗ hơn hồ dịch vụ của người chơi chăm, để còn ~1,1 lần (mục tiêu 5), không đẩy xa hơn nữa vì người nửa idle ở hồ núi đã kém hồ dịch vụ: 1,6–1,75 lần giá hồ dịch vụ.
+- Cả ba cùng một khung: vé 4 giờ mỗi giờ bằng 0,75 lần vé 1 giờ (trước đây hồ dịch vụ cũng vậy), giá chia hết cho 5.
+
+### Sau khi đặt giá
+
+Lãi mỗi giờ thật, ca 2 giờ game (trong ngoặc: so với hồ dịch vụ cùng kiểu người chơi; số trước khi đặt giá ở bảng trên):
+
+| Hồ | chăm | nửa idle nhanh | nửa idle |
+|---|---:|---:|---:|
+| Hồ Đồng Xanh (vé 40 xu) | 646 (trước 636) | 554 (544) | 453 (443) |
+| Bến sông làng (vé 25 xu) | 437 (0,68×) | 320 (0,58×) | 165 (0,36×) |
+| Hồ núi Mây (vé 70 xu) | 706 (1,09×) | 499 (0,90×) | 241 (0,53×) |
+
+Bảng đầy đủ (`npm run economy`):
+
+| Cấu hình | Vé | Kiểu | cá/ca | cá/h | kg/h | bán/h | vé/h | mồi/h | sửa/h | **lãi/h** | lãi/ca | lỡ | lỗ |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 1 h (25 xu) | chăm | 31,4 | 62,7 | 35,3 | 767 | 50 | 52 | 38 | **626** | 313 | 11 % | 0 % |
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 1 h (25 xu) | nửa idle nhanh | 27,3 | 54,6 | 32 | 692 | 50 | 51 | 34 | **557** | 278 | 21 % | 0 % |
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 1 h (25 xu) | nửa idle | 23,5 | 46,9 | 26,1 | 564 | 50 | 50 | 29 | **435** | 217 | 28 % | 4 % |
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 2 h (40 xu) | chăm | 62,5 | 62,5 | 35,6 | 772 | 40 | 49 | 38 | **646** | 646 | 10 % | 0 % |
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 2 h (40 xu) | nửa idle nhanh | 54,2 | 54,2 | 31,3 | 675 | 40 | 48 | 33 | **554** | 554 | 20 % | 0 % |
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 2 h (40 xu) | nửa idle | 46,1 | 46,1 | 26,3 | 567 | 40 | 46 | 28 | **453** | 453 | 28 % | 4 % |
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 4 h (75 xu) | chăm | 126 | 63 | 36 | 780 | 38 | 47 | 38 | **658** | 1.316 | 9 % | 0 % |
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 4 h (75 xu) | nửa idle nhanh | 108,4 | 54,2 | 31,2 | 672 | 38 | 46 | 33 | **556** | 1.112 | 19 % | 0 % |
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 4 h (75 xu) | nửa idle | 92,4 | 46,2 | 26,6 | 576 | 38 | 44 | 28 | **466** | 932 | 27 % | 3 % |
+| Bến sông làng, cấp 2, cám thơm, xả đáy | 1 h (15 xu) | chăm | 29,3 | 58,6 | 16,5 | 517 | 30 | 36 | 27 | **424** | 212 | 11 % | 0 % |
+| Bến sông làng, cấp 2, cám thơm, xả đáy | 1 h (15 xu) | nửa idle nhanh | 21,6 | 43,1 | 12,6 | 389 | 30 | 35 | 21 | **304** | 152 | 30 % | 2 % |
+| Bến sông làng, cấp 2, cám thơm, xả đáy | 1 h (15 xu) | nửa idle | 13,6 | 27,2 | 8 | 249 | 30 | 32 | 14 | **173** | 87 | 50 % | 6 % |
+| Bến sông làng, cấp 2, cám thơm, xả đáy | 2 h (25 xu) | chăm | 58,8 | 58,8 | 16,5 | 522 | 25 | 34 | 27 | **437** | 437 | 10 % | 0 % |
+| Bến sông làng, cấp 2, cám thơm, xả đáy | 2 h (25 xu) | nửa idle nhanh | 43 | 43 | 12,8 | 397 | 25 | 32 | 20 | **320** | 320 | 29 % | 0 % |
+| Bến sông làng, cấp 2, cám thơm, xả đáy | 2 h (25 xu) | nửa idle | 25,6 | 25,6 | 7,4 | 231 | 25 | 29 | 12 | **165** | 165 | 52 % | 3 % |
+| Bến sông làng, cấp 2, cám thơm, xả đáy | 4 h (45 xu) | chăm | 117,9 | 58,9 | 16,9 | 528 | 23 | 32 | 27 | **446** | 893 | 9 % | 0 % |
+| Bến sông làng, cấp 2, cám thơm, xả đáy | 4 h (45 xu) | nửa idle nhanh | 85,9 | 43 | 12,8 | 397 | 23 | 31 | 20 | **324** | 648 | 28 % | 0 % |
+| Bến sông làng, cấp 2, cám thơm, xả đáy | 4 h (45 xu) | nửa idle | 50,7 | 25,4 | 7,4 | 230 | 23 | 28 | 12 | **168** | 335 | 52 % | 1 % |
+| Hồ núi Mây, cấp 4, ngô chua, lửng, lưỡi 8, xả cột | 1 h (40 xu) | chăm | 23,1 | 46,1 | 110 | 862 | 80 | 39 | 73 | **670** | 335 | 11 % | 0 % |
+| Hồ núi Mây, cấp 4, ngô chua, lửng, lưỡi 8, xả cột | 1 h (40 xu) | nửa idle nhanh | 17,6 | 35,1 | 85 | 653 | 80 | 38 | 56 | **479** | 239 | 29 % | 0 % |
+| Hồ núi Mây, cấp 4, ngô chua, lửng, lưỡi 8, xả cột | 1 h (40 xu) | nửa idle | 10,1 | 20,1 | 50,1 | 396 | 80 | 35 | 33 | **247** | 124 | 55 % | 4 % |
+| Hồ núi Mây, cấp 4, ngô chua, lửng, lưỡi 8, xả cột | 2 h (70 xu) | chăm | 46,4 | 46,4 | 113,7 | 888 | 70 | 38 | 74 | **706** | 706 | 10 % | 0 % |
+| Hồ núi Mây, cấp 4, ngô chua, lửng, lưỡi 8, xả cột | 2 h (70 xu) | nửa idle nhanh | 34,9 | 34,9 | 85,2 | 661 | 70 | 37 | 55 | **499** | 499 | 29 % | 0 % |
+| Hồ núi Mây, cấp 4, ngô chua, lửng, lưỡi 8, xả cột | 2 h (70 xu) | nửa idle | 19,6 | 19,6 | 48,3 | 377 | 70 | 34 | 31 | **241** | 241 | 55 % | 1 % |
+| Hồ núi Mây, cấp 4, ngô chua, lửng, lưỡi 8, xả cột | 4 h (120 xu) | chăm | 93,5 | 46,7 | 114,3 | 890 | 60 | 37 | 75 | **718** | 1.436 | 9 % | 0 % |
+| Hồ núi Mây, cấp 4, ngô chua, lửng, lưỡi 8, xả cột | 4 h (120 xu) | nửa idle nhanh | 69,8 | 34,9 | 84,2 | 657 | 60 | 36 | 55 | **506** | 1.011 | 28 % | 0 % |
+| Hồ núi Mây, cấp 4, ngô chua, lửng, lưỡi 8, xả cột | 4 h (120 xu) | nửa idle | 39,1 | 19,5 | 48,1 | 373 | 60 | 34 | 31 | **248** | 497 | 55 % | 0 % |
+
+Nhận xét:
+
+- Vé chỉ là 4–9 % tiền bán của người chơi chăm, 7–20 % của người nửa idle (cao nhất ở hồ núi). Ca lỗ: gần như chỉ người nửa idle, vé 1 giờ: 4–6 % số ca ở cả ba hồ; vé dài hơn thì ≤ 4 %.
+- Vé dài rẻ hơn mỗi giờ nhưng khác biệt nhỏ (hồ dịch vụ chăm 626 → 646 → 658 xu/giờ), vì vé chỉ là phần nhỏ của chi phí.
+- Chênh giữa hai kiểu người chơi ở sông và hồ núi không do vé: người nửa idle lỡ 52–55 % lượt cắn ở đó (hồ dịch vụ 28 %). Vé chỉ dời cả cột lên xuống. Xem mục 🙋 trong TODO.
+- Tiền sửa cần ở hồ núi (~75 xu/giờ khi chăm, cá 2–3 kg trên cần tre) lớn hơn tiền vé; người có cần carbon thì ít hơn.
+- Người mới: 500 xu khởi đầu mua được 20 vé 1 giờ ở hồ dịch vụ; một vé 1 giờ lãi ~310 xu khi chăm, ~215 xu khi nửa idle. Hết xu (dưới 25 xu) thì chủ hồ dịch vụ cho ghi sổ một ca 30 phút (có từ trước); ở sông và hồ núi không ghi sổ, màn chọn chỉ về hồ dịch vụ.

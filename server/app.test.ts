@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { eq } from 'drizzle-orm'
 import { aggregateHandbook, type CatchRecord } from '../src/data/types'
 import { createApp } from './app'
 import { memoryDb, type DB } from './db/client'
+import { fishingSessions } from './db/schema'
 import { browserFor, fakeGoogle } from './testing'
 
 let db: DB
@@ -257,6 +259,41 @@ describe('ca câu và tiến độ', () => {
     await b.req('POST', '/session')
     const s = { ...shift(), plannedEndAt: NOW + 9 * 3_600_000 }
     expect((await b.req('POST', '/sessions', s)).json.error?.code).toBe('bad_shift_length')
+  })
+
+  it.each(['ben_song_lang', 'ho_nui_may', 'ho_dong_xanh'])('%s: ca không vé thì từ chối, ca có vé thì nhận', async (locationId) => {
+    const b = browser()
+    await b.req('POST', '/session')
+    const { plannedEndAt: _end, ...rest } = shift()
+    void _end
+    const free = { ...rest, locationId, kind: 'free', ticketCoins: 0 }
+    expect((await b.req('POST', '/sessions', free)).json.error?.code).toBe('ticket_required')
+    expect((await b.req('GET', '/sessions/open')).json).toBeNull()
+    const paid = { ...shift(), locationId, ticketCoins: 25 }
+    expect((await b.req('POST', '/sessions', paid)).status).toBe(200)
+    expect(((await b.req('GET', '/sessions/open')).json as { id: string; kind: string }).kind).toBe('paid_shift')
+  })
+
+  it('ca tự do ở sông mở từ trước khi sông bán vé: vẫn ghi cá và về được, ca sau phải có vé', async () => {
+    const b = browser()
+    await b.req('POST', '/session')
+    // tìm người chơi qua một ca có vé đã đóng
+    const first = shift(randomUUID(), NOW - 3 * 3_600_000)
+    await b.req('POST', '/sessions', first)
+    await b.req('POST', `/sessions/${first.id}/end`, { endedAt: NOW - 2 * 3_600_000, outcome: 'abandoned', earnedCoins: 0 })
+    const [{ userId } = { userId: '' }] = await db.select({ userId: fishingSessions.userId }).from(fishingSessions).where(eq(fishingSessions.id, first.id))
+    const legacy = randomUUID()
+    // ca 'free' không có giờ hết vé, như bản lưu cũ (thêm thẳng vào cơ sở dữ liệu: server mới không mở ca như vậy nữa)
+    await db.insert(fishingSessions).values({ id: legacy, userId, locationId: 'ben_song_lang', kind: 'free', startedAt: new Date(NOW - 90 * 60_000), weather })
+    expect(((await b.req('GET', '/sessions/open')).json as { id: string }).id).toBe(legacy)
+    const c = fish(legacy, { speciesId: 'muong', locationId: 'ben_song_lang', weightG: 60, caughtAt: NOW - 60_000 })
+    expect((await b.req('POST', '/catches', c)).status).toBe(200)
+    expect((await b.req('POST', `/sessions/${legacy}/end`, { endedAt: NOW, outcome: 'sold', earnedCoins: 1 })).status).toBe(200)
+    expect((await b.req('GET', '/sessions/open')).json).toBeNull()
+    expect(((await b.req('GET', '/catches?limit=10')).json as unknown as { id: string }[]).map((x) => x.id)).toContain(c.id)
+    const { plannedEndAt: _end, ...rest } = shift()
+    void _end
+    expect((await b.req('POST', '/sessions', { ...rest, locationId: 'ben_song_lang', kind: 'free', ticketCoins: 0 })).json.error?.code).toBe('ticket_required')
   })
 
   it('lưu tiến độ theo version: máy khác đã lưu bản mới hơn thì trả -1', async () => {

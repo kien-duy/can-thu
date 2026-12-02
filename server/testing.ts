@@ -69,15 +69,15 @@ export function fakeGoogle(clientId = 'test-client') {
 
 export const weather = { kind: 'sunny' as const, tempC: 28, windMs: 1, waterTempC: 27 }
 
+/** Ca có vé (địa điểm nào cũng bán vé, từ 2026-12-02). */
 export function shiftAt(startedAt: number, locationId = 'ho_dong_xanh', over: Record<string, unknown> = {}) {
-  const paid = locationId === 'ho_dong_xanh'
   return {
     id: randomUUID(),
     locationId,
-    kind: paid ? 'paid_shift' : 'free',
-    ticketCoins: paid ? 60 : 0,
+    kind: 'paid_shift',
+    ticketCoins: 60,
     startedAt,
-    ...(paid ? { plannedEndAt: startedAt + 4 * 3_600_000 } : {}),
+    plannedEndAt: startedAt + 4 * 3_600_000,
     weather,
     ...over,
   }

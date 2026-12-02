@@ -20,7 +20,8 @@
     "start": "NODE_ENV=production node --import tsx server/index.ts",
     "db:generate": "drizzle-kit generate",
     "icons": "tsx scripts/icons.ts",
-    "unlock": "tsx scripts/unlock.ts"
+    "unlock": "tsx scripts/unlock.ts",
+    "economy": "tsx scripts/economy.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.17",
