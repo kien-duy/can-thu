@@ -844,6 +844,14 @@ button:focus-visible {
   display: grid;
   gap: 12px;
 }
+/* trong lưới, lề không gộp với gap: tiêu đề và đoạn chữ mặc định (h3 16/8 px, p 1em) làm khoảng trống gấp đôi */
+.stack > h3,
+.sheet .stack > h3 {
+  margin: 8px 0 -4px;
+}
+.stack > p {
+  margin: 0;
+}
 .row {
   display: flex;
   flex-wrap: wrap;
@@ -968,9 +976,21 @@ button:focus-visible {
   min-width: 18px;
   text-align: center;
 }
+/* Bảng vị mồi (Tray.tsx Axes): nhãn chữ, không phải icon như thanh đo trên HUD (.meter cột 22 px), nên một lưới
+   chung cho cả bốn hàng: cột nhãn rộng bằng nhãn dài nhất ("Thơm ngọt", "Looseness"), không xuống dòng, thanh thẳng
+   hàng với nhau. */
 .axes {
   display: grid;
-  gap: 4px;
+  grid-template-columns: max-content 1fr;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 14px;
+}
+.axes .meter {
+  display: contents;
+}
+.axes .meter > span:first-child {
+  white-space: nowrap;
 }
 .overlay {
   position: fixed;
