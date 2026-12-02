@@ -6,6 +6,7 @@ import {
   camFrom,
   camLift,
   camPos,
+  camUp,
   groundAtRoute,
   headingAt,
   mixCam,
@@ -17,10 +18,13 @@ import {
   seatRoute,
   stageAt,
   strideAngle,
+  strideLength,
   strideDrop,
   topView,
   walkDistance,
   walkerAt,
+  walkerScale,
+  HAT_D,
   walkTimeline,
 } from './seatWalk'
 import { lakeGroundAt, seatKindsOf, type Theme } from './terrain'
@@ -81,16 +85,28 @@ describe('seatRoute: lối đổi chỗ', () => {
 })
 
 describe('thời gian', () => {
-  it('lâu theo độ dài lối, có trần: cả lần đổi chỗ không quá 6 s', () => {
+  it('lâu theo độ dài lối, có sàn và trần: cả lần đổi chỗ 8–15 s ở mọi hồ (cả đi đò qua sông)', () => {
     const short = walkTimeline(5)
-    const mid = walkTimeline(27)
+    const mid = walkTimeline(40)
     const long = walkTimeline(160)
     expect(short.walk).toBe(SEAT_WALK.minWalkS)
     expect(mid.walk).toBeGreaterThan(short.walk)
     expect(long.walk).toBe(SEAT_WALK.maxWalkS)
-    expect(long.total).toBeLessThanOrEqual(6 + 1e-9)
-    expect(short.total).toBeGreaterThanOrEqual(3.5)
-    for (const th of THEMES) for (const [a, b] of pairs(th)) expect(walkTimeline(seatRoute(th, a, b).len).total).toBeLessThanOrEqual(6 + 1e-9)
+    expect(long.total).toBeLessThanOrEqual(15 + 1e-9)
+    expect(short.total).toBeGreaterThanOrEqual(8 - 1e-9)
+    for (const th of THEMES)
+      for (const [a, b] of pairs(th)) {
+        const r = seatRoute(th, a, b)
+        const tl = walkTimeline(r.len)
+        expect(tl.total).toBeGreaterThanOrEqual(8 - 1e-9)
+        expect(tl.total).toBeLessThanOrEqual(15 + 1e-9)
+        // tốc độ đi đều 4–7 m/s (lối ngắn chậm hơn một chút, lối dài nhất nhanh hơn để khỏi quá 15 s)
+        const v = r.len / tl.walk
+        expect(v, `${th} ${a}→${b}`).toBeGreaterThan(3)
+        expect(v, `${th} ${a}→${b}`).toBeLessThan(7)
+      }
+    // lối ở Hồ Đồng Xanh (27–86 m) đi đúng 5 m/s khi không chạm sàn, trần
+    expect(walkTimeline(40).walk).toBeCloseTo(40 / SEAT_WALK.mps, 9)
   })
 
   it('chặng: đứng dậy, đi, ngồi xuống, xong', () => {
@@ -118,25 +134,38 @@ describe('thời gian', () => {
 
 describe('vung chân kiểu Minecraft', () => {
   it('vung tới lui quanh 0, không quá biên độ, khép chân lúc đứng lại', () => {
-    const walk = 3
+    const walk = 8
+    const v = 5
     let min = 0
     let max = 0
     for (let t = 0; t <= walk; t += 0.01) {
-      const a = strideAngle(t, walk)
+      const a = strideAngle(v * t, t, walk)
       expect(Math.abs(a)).toBeLessThanOrEqual(SEAT_WALK.legAmp + 1e-9)
       min = Math.min(min, a)
       max = Math.max(max, a)
     }
     expect(max).toBeGreaterThan(SEAT_WALK.legAmp * 0.9)
     expect(min).toBeLessThan(-SEAT_WALK.legAmp * 0.9)
-    expect(strideAngle(0, walk)).toBe(0)
-    expect(strideAngle(walk, walk)).toBe(0)
-    expect(Math.abs(strideAngle(walk - 0.02, walk))).toBeLessThan(0.1)
-    // nhịp: mỗi giây đổi chiều ~2 × cadenceHz lần
-    let flips = 0
-    for (let t = 0.5; t < 1.5; t += 0.005) if (Math.sign(strideAngle(t, walk)) !== Math.sign(strideAngle(t + 0.005, walk))) flips++
-    expect(flips).toBeGreaterThanOrEqual(Math.floor(2 * SEAT_WALK.cadenceHz) - 1)
-    expect(flips).toBeLessThanOrEqual(Math.ceil(2 * SEAT_WALK.cadenceHz) + 1)
+    expect(strideAngle(0, 0, walk)).toBe(0)
+    expect(strideAngle(v * walk, walk, walk)).toBe(0)
+    expect(Math.abs(strideAngle(v * (walk - 0.02), walk - 0.02, walk))).toBeLessThan(0.1)
+  })
+
+  it('nhịp bước theo quãng đi: mỗi chu kỳ đi đúng một sải (chân không trượt), đi nhanh thì bước nhanh', () => {
+    const L = strideLength(SEAT_WALK.boost)
+    // sải = 4 × dài chân × sin(biên độ): hai bước, mỗi bước chân trước và chân sau cách nhau 2 × dài chân × sin(góc)
+    expect(L).toBeCloseTo(4 * SEAT_WALK.legM * SEAT_WALK.boost * Math.sin(SEAT_WALK.legAmp), 9)
+    // một sải: góc vung về đúng chỗ cũ
+    expect(strideAngle(3 + L, 3, 10)).toBeCloseTo(strideAngle(3, 3, 10), 9)
+    const flipsPerSecond = (mps: number) => {
+      let flips = 0
+      for (let t = 2; t < 4; t += 0.002) if (Math.sign(strideAngle(mps * t, t, 10)) !== Math.sign(strideAngle(mps * (t + 0.002), t + 0.002, 10))) flips++
+      return flips / 2
+    }
+    // 5 m/s với chân ngắn (model đầu to): ~3 chu kỳ mỗi giây, như nhân vật Minecraft chạy; 2,5 m/s thì chậm còn một nửa
+    expect(flipsPerSecond(5)).toBeGreaterThan(3)
+    expect(flipsPerSecond(5)).toBeLessThan(8)
+    expect(flipsPerSecond(2.5)).toBeCloseTo(flipsPerSecond(5) / 2, 0)
   })
 
   it('hạ người theo góc vung để chân chạm đất', () => {
@@ -212,11 +241,9 @@ function project(cam: ReturnType<typeof topView>, aspect: number, vfovDeg: numbe
   const f = [cam.target[0] - pos[0], cam.target[1] - pos[1], cam.target[2] - pos[2]]
   const fl = Math.hypot(f[0]!, f[1]!, f[2]!)
   const F = f.map((v) => v / fl) as [number, number, number]
-  // phải = F × lên(0,1,0); lên màn hình = phải × F
-  const R = [-F[2], 0, F[0]]
-  const rl = Math.hypot(R[0]!, R[2]!)
-  const Rn = [R[0]! / rl, 0, R[2]! / rl]
-  const U = [Rn[1]! * F[2] - Rn[2]! * F[1], Rn[2]! * F[0] - Rn[0]! * F[2], Rn[0]! * F[1] - Rn[1]! * F[0]]
+  // lên màn hình: camUp (nhìn thẳng xuống thì trục y không dùng được); phải = F × lên
+  const U = camUp(cam)
+  const Rn = [F[1] * U[2] - F[2] * U[1], F[2] * U[0] - F[0] * U[2], F[0] * U[1] - F[1] * U[0]]
   const d = [p[0] - pos[0], p[1] - pos[1], p[2] - pos[2]]
   const dot = (a: number[], b: number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!
   const zc = dot(d, F)
@@ -247,13 +274,17 @@ describe('camera nhìn từ trên trời', () => {
         }
   })
 
-  it('nhìn từ trên cao xuống (nghiêng ~56° để còn thấy chân tay vung), trục chỗ cũ → chỗ mới theo cạnh dài của khung hình', () => {
+  it('nhìn thẳng từ trên xuống (90°), trục chỗ cũ → chỗ mới theo cạnh dài của khung hình', () => {
     const r = seatRoute('fee_pond', 'open', 'inlet')
     const s = r.pts[0]!
     const e = r.pts.at(-1)!
     const axis = Math.atan2(e.x - s.x, e.z - s.z)
     const wide = topView(r, 1.6, 50, 0)
-    expect(wide.pitch).toBeGreaterThan(0.9)
+    expect(wide.pitch).toBeCloseTo(Math.PI / 2, 9)
+    // hướng lên của khung hình nằm ngang (nhìn thẳng xuống) và vuông góc với trục chỗ cũ → chỗ mới trên máy tính
+    const up = camUp(wide)
+    expect(up[1]).toBeCloseTo(0, 9)
+    expect(Math.abs(up[0] * Math.sin(axis) + up[2] * Math.cos(axis))).toBeLessThan(0.01)
     expect(Math.abs(Math.abs(angleDelta(axis, wide.yaw)) - Math.PI / 2)).toBeLessThan(0.01)
     const tall = topView(r, 0.46, 66, 0)
     expect(Math.abs(Math.sin(angleDelta(axis, tall.yaw)))).toBeLessThan(0.01)
@@ -296,5 +327,19 @@ describe('camera nhìn từ trên trời', () => {
       expect(y).toBeGreaterThanOrEqual(prev - 1e-6)
       prev = y
     }
+  })
+})
+
+describe('cỡ người chơi lúc đi', () => {
+  it('nón lá đủ to để dõi theo từ trên trời: ít nhất boost, camera cao thì to thêm, có trần', () => {
+    const hatPx = (h: number, fov: number, hh: number) => (HAT_D * walkerScale(h, fov, hh) * hh) / (2 * h * Math.tan((fov * Math.PI) / 360))
+    // máy tính, lối vừa (camera ~35 m): giữ cỡ boost
+    expect(walkerScale(35, 50, 800)).toBe(SEAT_WALK.boost)
+    // điện thoại dọc, lối dài (camera ~50 m): to thêm, nón ≥ hatMinPx
+    const phone = walkerScale(50, 66, 812)
+    expect(phone).toBeGreaterThan(SEAT_WALK.boost)
+    expect(phone).toBeLessThanOrEqual(SEAT_WALK.maxBoost)
+    expect(hatPx(50, 66, 812)).toBeGreaterThanOrEqual(SEAT_WALK.hatMinPx - 1e-6)
+    expect(walkerScale(400, 66, 812)).toBe(SEAT_WALK.maxBoost)
   })
 })

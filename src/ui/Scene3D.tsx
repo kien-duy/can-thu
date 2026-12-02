@@ -38,8 +38,9 @@ import { rodLook, type RodLook, shownRodId, TWIG_LEAVES } from './scene3d/rodLoo
 import { LandedFish3D, LIFT } from './scene3d/fish3d'
 import { liftedFish } from './scene3d/fish'
 import { AnimalModel, type AnimalAction, isAnimal, ModelBoundary, ModelGroups, ModelSet, PropGroups } from './scene3d/kit'
-import { allSeatModels, BRIDGE, CULVERT, ICE_BOX, type Placement, playerSeatProps, sceneryModels, STAKE_H, STAKE_Y, STAKES, type Theme, umbrellasOf } from './scene3d/layout'
+import { allSeatModels, BRIDGE, CULVERT, ICE_BOX, type Placement, PLAYER_UMBRELLA, playerSeatProps, sceneryModels, STAKE_H, STAKE_Y, STAKES, type Theme, umbrellasOf } from './scene3d/layout'
 import type { ModelId, PropId } from './scene3d/models'
+import { sceneColour } from './scene3d/people'
 import { NpcCharacter, PlayerAngler, VICTORY_MS } from './scene3d/people3d'
 import { APPLIED, SeatWalkDirector, watchSeatChanges, WALK_RT, WhileSeated } from './scene3d/seatWalk3d'
 import { type PropPlacement, SNACK_MODEL, stallFor, stallLayout, stallPose } from './scene3d/stall'
@@ -478,6 +479,39 @@ function seatPropFallback(id: PropId): ReactNode {
 /** Đồ cạnh ghế người chơi (hệ nhìn): thùng xốp đựng đá và xô mồi (model Kenney); tải hỏng thì thùng về khối hộp cũ, xô thì bỏ. */
 function PlayerSeatProps({ theme }: { theme: Theme }) {
   return <PropGroups items={SEAT_PROPS} theme={theme} fallback={seatPropFallback} />
+}
+
+/** Ô dù mặc định của người chơi (không dùng đồ trang trí "Ô"): xanh ngọc như ô của hàng xóm, viền trắng. */
+const UMBRELLA_DEFAULT = { colour: '#2f7a8a', stripe: '#eef3f3' } as const
+
+/**
+ * Ô dù cắm cạnh ghế người chơi (hệ nhìn, PLAYER_UMBRELLA trong layout.ts): cán, tán nón mở, viền và chóp màu sọc,
+ * nghiêng nhẹ về phía ghế. Dựng bằng khối như ô của hàng xóm; màu theo đồ trang trí "Ô" nếu đang dùng.
+ */
+function PlayerUmbrella({ theme }: { theme: Theme }) {
+  const colour = useGame((s) => lookOf(s.player).shade?.colour) ?? UMBRELLA_DEFAULT.colour
+  const stripe = useGame((s) => lookOf(s.player).shade?.stripe) ?? UMBRELLA_DEFAULT.stripe
+  const u = PLAYER_UMBRELLA
+  return (
+    <group position={[u.x, NEAR_BANK_Y, u.z]} rotation={[0, 0, -u.tilt]}>
+      <mesh position={[0, u.h / 2, 0]}>
+        <cylinderGeometry args={[0.022, 0.022, u.h, 5]} />
+        <meshStandardMaterial color="#4a4038" />
+      </mesh>
+      <mesh position={[0, u.h - 0.05, 0]}>
+        <coneGeometry args={[u.r, 0.45, 8]} />
+        <meshStandardMaterial color={sceneColour(colour, theme)} flatShading />
+      </mesh>
+      <mesh position={[0, u.h - 0.27, 0]} rotation={[Math.PI / 2, 0, Math.PI / 8]}>
+        <torusGeometry args={[u.r * 0.98, 0.03, 4, 8]} />
+        <meshStandardMaterial color={sceneColour(stripe, theme)} flatShading />
+      </mesh>
+      <mesh position={[0, u.h + 0.2, 0]}>
+        <sphereGeometry args={[0.05, 6, 4]} />
+        <meshStandardMaterial color={sceneColour(stripe, theme)} />
+      </mesh>
+    </group>
+  )
 }
 
 /** Vật đặt theo hệ nhìn của một chỗ ngồi, vẽ trong hệ hồ (group đặt đúng chỗ ngồi đó). */
@@ -1725,7 +1759,10 @@ function CameraRig() {
     if (WALK_RT.active) {
       camera.position.copy(WALK_RT.cam.pos)
       look.current.copy(WALK_RT.cam.look)
+      // nhìn thẳng từ trên xuống: hướng lên của khung hình do cảnh đổi chỗ cho (trục y thì lookAt không xác định)
+      camera.up.copy(WALK_RT.cam.up)
       camera.lookAt(look.current)
+      camera.up.set(0, 1, 0)
       return
     }
     const cam = useCamView.getState()
@@ -2051,6 +2088,7 @@ export function Scene3D() {
       <WhileSeated>
         <PlayerSeatProps theme={theme} />
         <Snack3D theme={theme} />
+        <PlayerUmbrella theme={theme} />
       </WhileSeated>
       <Chum3D quality={quality} night={night} />
       <WhileSeated gear>

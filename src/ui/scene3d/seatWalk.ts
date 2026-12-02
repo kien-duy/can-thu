@@ -22,22 +22,33 @@ export const SEAT_WALK = {
   riseS: 0.9,
   /** ngồi xuống (clip SitDown 0,96 s), đặt đồ (s) */
   settleS: 1.2,
-  /** đi bộ: tốc độ "tua nhanh" (m/s); lối ở hồ dài 18–86 m nên đi thật 1,3 m/s thì mất cả phút */
-  mps: 9,
-  minWalkS: 1.6,
-  maxWalkS: 3.9,
+  /**
+   * đi bộ: tốc độ (m/s), nhanh hơn đi thật (1,3 m/s) vì lối ở hồ dài 18–86 m; chặng đi có sàn và trần để cả lần đổi
+   * chỗ mất 8–15 s (chủ dự án chốt 2026-12-02). Lối dài nhất (86 m) thì đi ~6,7 m/s cho khỏi quá 15 s.
+   */
+  mps: 5,
+  minWalkS: 5.9,
+  maxWalkS: 12.9,
   /** camera bay lên, hạ xuống tối đa bao lâu (s), chồng lên quãng đầu và cuối của chặng đi */
-  camUpS: 1.6,
-  camDownS: 1.7,
-  /** vung chân tay kiểu Minecraft: nhịp (chu kỳ/s), biên độ chân và tay (rad), lên/xuống biên độ trong (s) */
-  cadenceHz: 2.2,
-  legAmp: 0.75,
-  armAmp: 0.6,
+  camUpS: 2.2,
+  camDownS: 2.4,
+  /** vung chân tay kiểu Minecraft: biên độ chân và tay (rad), lên/xuống biên độ trong (s); nhịp theo quãng đã đi */
+  legAmp: 1,
+  /** dài chân người chơi (hông → gót, m; model đầu to chân ngắn) ở cỡ thật: một chu kỳ vung đi được 4 × dài chân × sin(biên độ), chân không trượt */
+  legM: 0.36,
+  armAmp: 0.8,
   swingRampS: 0.25,
-  /** lúc đi người phóng to chừng này lần cho dễ thấy từ trên cao (hàng xóm ở xa cũng phóng to, npcScaleAt) */
-  boost: 2,
-  /** góc cúi của camera nhìn từ trên xuống (rad so với phương ngang; π/2 là thẳng đứng): ~56°, nghiêng đủ để thấy chân tay vung */
-  topPitch: 0.98,
+  /**
+   * lúc đi người phóng to chừng này lần cho dễ thấy từ trên cao (hàng xóm ở xa cũng phóng to, npcScaleAt). Chỉ 1,6:
+   * camera phải ôm trọn hai chỗ ngồi (cách nhau 18–52 m) nên không hạ thấp hơn được; không phóng thì người chỉ còn
+   * cái nón ~25 px trên máy tính
+   */
+  boost: 1.6,
+  /** phóng to thêm khi camera phải lên cao (điện thoại dọc, lối dài) để nón vẫn rộng ≥ hatMinPx điểm ảnh CSS; tối đa maxBoost */
+  hatMinPx: 30,
+  maxBoost: 3,
+  /** góc cúi của camera trên trời (rad so với phương ngang): π/2, nhìn thẳng từ trên xuống (chủ dự án chốt 2026-12-02) */
+  topPitch: Math.PI / 2,
   /** góc lượn qua đầu người chơi ở chỗ cũ (lúc bay lên) và ở chỗ mới (lúc hạ xuống): cách người (m), góc cúi (rad) */
   overDist: 7,
   overPitch: 0.8,
@@ -182,7 +193,20 @@ export function groundAtRoute(r: Route, s: number): number {
 
 export type Timeline = { rise: number; walk: number; settle: number; total: number }
 
-/** Thời lượng theo độ dài lối: đi "tua nhanh" SEAT_WALK.mps, có sàn và trần. Tổng ≤ 6 s. */
+/** Nón lá người chơi nhìn từ trên xuống: đường kính (m) ở cỡ thật (rig.ts HAT.radius 1 đơn vị × PLAYER_SCALE 0,45) */
+export const HAT_D = 0.9
+
+/**
+ * Cỡ phóng to người chơi lúc đi, theo độ cao camera trên trời: ít nhất SEAT_WALK.boost; camera lên cao (điện thoại dọc,
+ * lối dài) thì to thêm để nón lá vẫn rộng ≥ hatMinPx điểm ảnh, dễ dõi theo; không quá maxBoost.
+ */
+export function walkerScale(heightM: number, vfovDeg: number, heightPx: number): number {
+  const pxPerM = heightPx / (2 * heightM * Math.tan((vfovDeg * Math.PI) / 360))
+  const want = SEAT_WALK.hatMinPx / (HAT_D * pxPerM)
+  return Math.min(SEAT_WALK.maxBoost, Math.max(SEAT_WALK.boost, want))
+}
+
+/** Thời lượng theo độ dài lối: đi SEAT_WALK.mps, có sàn và trần. Tổng 8–15 s. */
 export function walkTimeline(lenM: number): Timeline {
   const walk = Math.min(SEAT_WALK.maxWalkS, Math.max(SEAT_WALK.minWalkS, lenM / SEAT_WALK.mps))
   return { rise: SEAT_WALK.riseS, walk, settle: SEAT_WALK.settleS, total: SEAT_WALK.riseS + walk + SEAT_WALK.settleS }
@@ -214,14 +238,18 @@ const smooth = (u: number) => {
   return t * t * (3 - 2 * t)
 }
 
+/** Một chu kỳ vung chân (hai bước) đi được bao nhiêu mét, với người ở cỡ `scale`: bàn chân không trượt trên đất. */
+export const strideLength = (scale: number) => 4 * SEAT_WALK.legM * scale * Math.sin(SEAT_WALK.legAmp)
+
 /**
- * Góc vung chân kiểu Minecraft (rad, quanh hông; chân kia và tay ngược dấu): dao động đều theo thời gian đi tWalk,
- * biên độ tăng dần lúc khởi hành và về 0 lúc tới nơi (hai chân khép lại khi dừng). Tay vung theo armAmp/legAmp.
+ * Góc vung chân kiểu Minecraft (rad, quanh hông; chân kia và tay ngược dấu): theo quãng đã đi `s` (m), mỗi
+ * strideLength(scale) mét một chu kỳ, nên đi nhanh thì bước nhanh, đi chậm (lúc khởi hành, lúc tới) thì bước chậm.
+ * Biên độ tăng dần lúc khởi hành và về 0 lúc tới nơi (hai chân khép lại khi dừng). Tay vung theo armAmp/legAmp.
  */
-export function strideAngle(tWalk: number, walkS: number): number {
+export function strideAngle(s: number, tWalk: number, walkS: number, scale: number = SEAT_WALK.boost): number {
   if (tWalk <= 0 || tWalk >= walkS) return 0
   const env = Math.min(1, tWalk / SEAT_WALK.swingRampS, (walkS - tWalk) / SEAT_WALK.swingRampS)
-  return SEAT_WALK.legAmp * env * Math.sin(2 * Math.PI * SEAT_WALK.cadenceHz * tWalk)
+  return SEAT_WALK.legAmp * env * Math.sin((2 * Math.PI * s) / strideLength(scale))
 }
 
 /** Chân thẳng đơ dài legLen vung góc a thì bàn chân nhấc lên chừng này: hạ người xuống bấy nhiêu để chân luôn chạm đất. */
@@ -263,13 +291,12 @@ export type Walker = {
 /**
  * Người chơi lúc t (s từ lúc bắt đầu). Đứng dậy: ôm đồ ngay, quay người dần từ hướng ngồi sang hướng đi. Đi: theo
  * lối, nhanh dần rồi chậm dần, vung chân tay. Tới nơi: ngồi xuống quay ra hồ, đồ bày ra ghế mới.
- * Phóng to lên SEAT_WALK.boost trong lúc đứng dậy (camera đang bay lên), thu về cỡ thật trước khi ngồi.
+ * Phóng to lên B (walkerScale) trong lúc đứng dậy (camera đang bay lên), thu về cỡ thật trước khi ngồi.
  */
-export function walkerAt(r: Route, tl: Timeline, t: number): Walker {
+export function walkerAt(r: Route, tl: Timeline, t: number, B: number = SEAT_WALK.boost): Walker {
   const { stage, u } = stageAt(tl, t)
   const seatYawFrom = playerSeatYaw(r.theme, r.from)
   const seatYawTo = playerSeatYaw(r.theme, r.to)
-  const B = SEAT_WALK.boost
   // phóng to theo camera: camera còn gần thì cỡ thật, lên cao thì to dần
   const lift = camLift(tl, t)
   const high = lift.phase === 'top' ? 1 : lift.phase === 'up' ? lift.u : lift.phase === 'down' ? 1 - lift.u : 0
@@ -287,7 +314,7 @@ export function walkerAt(r: Route, tl: Timeline, t: number): Walker {
     const boost = 1 + (B - 1) * Math.min(high, smooth(left / 0.6))
     const yaw = lerpAngle(headingAt(r, s), seatYawTo, smooth(1 - left / 0.35))
     const boat = onBoat(r, s)
-    return { x: p.x, z: p.z, y: groundAtRoute(r, s), yaw, stage, standing: true, carrying: true, swing: boat ? 0 : strideAngle(tWalk, tl.walk), boost, boat, s }
+    return { x: p.x, z: p.z, y: groundAtRoute(r, s), yaw, stage, standing: true, carrying: true, swing: boat ? 0 : strideAngle(s, tWalk, tl.walk, B), boost, boat, s }
   }
   const p = r.pts.at(-1)!
   return { x: p.x, z: p.z, y: groundAtRoute(r, r.len), yaw: seatYawTo, stage, standing: false, carrying: false, swing: 0, boost: 1, boat: false, s: r.len }
@@ -314,6 +341,15 @@ export function camPos(c: CamParams): [number, number, number] {
   return [c.target[0] - c.dist * h * Math.sin(c.yaw), c.target[1] + c.dist * Math.sin(c.pitch), c.target[2] - c.dist * h * Math.cos(c.yaw)]
 }
 
+/**
+ * Hướng "lên" của khung hình (hệ hồ): vuông góc với hướng nhìn, nghiêng về phía yaw. Nhìn thẳng xuống (pitch π/2) thì
+ * lookAt với trục y làm hướng lên không xác định được màn hình quay về đâu, nên camera dùng hướng này.
+ */
+export function camUp(c: CamParams): [number, number, number] {
+  const s = Math.sin(c.pitch)
+  return [s * Math.sin(c.yaw), Math.cos(c.pitch), s * Math.cos(c.yaw)]
+}
+
 /** Trộn hai góc camera: điểm nhìn đi thẳng, khoảng cách theo tỉ lệ (bay lên đều mắt), góc cúi và yaw theo đường ngắn. */
 export function mixCam(a: CamParams, b: CamParams, u: number): CamParams {
   const k = Math.min(1, Math.max(0, u))
@@ -326,7 +362,7 @@ export function mixCam(a: CamParams, b: CamParams, u: number): CamParams {
 }
 
 /** Lề quanh lối đi: dọc, ngang (×), cộng thêm PAD m. */
-const MARGIN = { v: 1.12, h: 1.15, pad: 3 } as const
+const MARGIN = { v: 1.08, h: 1.1, pad: 2.5 } as const
 
 /** Phần khung hình bị thanh trên (`top`) và thanh hành động (`bottom`) che, tính theo chiều cao màn hình (0..1). */
 export type HudBands = { top: number; bottom: number }

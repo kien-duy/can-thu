@@ -41,6 +41,13 @@ export const ICE_BOX = { x: 0.9, z: 1.4, w: 0.45, h: 0.3, d: 0.35 } as const
 /** Xô mồi bên trái ghế người chơi (cần ở bên phải): tâm, cao, bán kính miệng xô (m). */
 export const BAIT_BUCKET = { x: -0.6, z: 1.62, h: 0.24, r: 0.11 } as const
 
+/**
+ * Ô dù của người chơi (hệ nhìn): cắm sau lưng, lệch trái ghế, tán mở. Lùi ra sau camera góc ngồi câu (z = 2,05) và
+ * lệch trái đủ xa để không che phao, cần ở góc ngồi câu, không che người câu ở góc rộng (camera ở x = 0 sau lưng).
+ * Mọi người chơi đều có; đồ trang trí "Ô" chỉ đổi màu. Tâm cán, cao tán, bán kính tán (m).
+ */
+export const PLAYER_UMBRELLA = { x: -1.85, z: 2.85, h: 2.05, r: 1.05, tilt: 0.12 } as const
+
 /** Đồ cạnh ghế người chơi bằng model: thùng xốp đựng đá (đúng khối ICE_BOX) và xô mồi. */
 export function playerSeatProps(): PropPlacement[] {
   return [

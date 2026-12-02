@@ -171,14 +171,15 @@ function NpcRig({ gltf, look, target, wins, theme, quality }: { gltf: GLTF; look
 
 // ---------------------------------------------------------------- đồ người chơi ôm theo lúc đổi chỗ
 
-/** Cần rút gọn lại lúc đi (m) */
-const CARRY_ROD = 1.35
+/** Cần rút gọn lại lúc đi (m): ngắn, dựng gần thẳng đứng, nhìn từ trên xuống thì nằm gọn dưới nón */
+const CARRY_ROD = 1.0
 const CARRY_ROD_COLOUR = '#a88a4e'
 
 /**
- * Đồ người chơi ôm theo khi đi đổi chỗ (seatWalk3d.tsx): tay phải cầm cần đã rút gọn chĩa lên sau vai, tay trái xách
- * thùng xốp đựng đá có xô mồi chồng trên nắp, ghế nhựa đeo sau lưng, ô che (nếu đang dùng đồ trang trí "Ô") cụp lại
- * đeo chéo sau lưng. Dựng bằng khối (thùng, xô, ô) và hình dùng chung (cần, ghế), mỗi khung hình đặt theo nắm tay và
+ * Đồ người chơi ôm theo khi đi đổi chỗ (seatWalk3d.tsx): tay phải cầm cần đã rút gọn dựng gần thẳng, tay trái xách
+ * thùng xốp đựng đá có xô mồi chồng trên nắp, ghế nhựa đeo sau lưng. Ô dù không mang theo: cắm sẵn ở mỗi chỗ ngồi
+ * (Scene3D PlayerUmbrella), rời ghế cũ và hiện ở ghế mới cùng các đồ khác. Dựng bằng khối (thùng, xô) và hình dùng
+ * chung (cần, ghế), mỗi khung hình đặt theo nắm tay và
  * ngực của hoạt hình, như cần của hàng xóm (NpcRod). Hệ của gốc người (mét, gót chân ở gốc, mặt nhìn +z).
  */
 class Carry {
@@ -187,7 +188,6 @@ class Carry {
   private readonly box = new THREE.Group()
   private readonly back = new THREE.Group()
   private readonly stool: THREE.Mesh
-  private readonly shade = new THREE.Group()
   private readonly torso: THREE.Object3D | undefined
   private readonly fistL: THREE.Object3D | undefined
   private readonly theme: Theme
@@ -211,7 +211,7 @@ class Carry {
     this.stool.scale.set(st.w, st.h, st.d)
     this.stool.rotation.x = Math.PI / 2
     this.stool.position.set(0, -0.05, -0.08 - st.h)
-    this.back.add(this.stool, this.shade)
+    this.back.add(this.stool)
     this.group.add(this.rod, this.box, this.back)
     this.group.visible = false
     rig.root.add(this.group)
@@ -219,22 +219,9 @@ class Carry {
     this.fistL = rig.model.getObjectByName('FistL')
   }
 
-  /** màu ghế (đồ trang trí "Ghế"), ô che cụp (đồ trang trí "Ô", null: không có ô) */
-  dress(seat: string | undefined, shade: { colour: string; stripe: string } | null) {
+  /** màu ghế (đồ trang trí "Ghế") */
+  dress(seat: string | undefined) {
     this.stool.material = material(sceneColour(seat ?? STOOL_RED, this.theme))
-    this.shade.clear()
-    if (!shade) return
-    // ô cụp: cán, tán cuốn tròn quanh cán, dây buộc; đeo chéo từ hông phải lên qua vai trái
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 1.5, 5), material('#4a4038'))
-    pole.position.y = 0.2
-    const furl = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.75, 8), material(sceneColour(shade.colour, this.theme)))
-    furl.rotation.x = Math.PI
-    furl.position.y = 0.55
-    const tie = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 8), material(sceneColour(shade.stripe, this.theme)))
-    tie.position.y = 0.45
-    this.shade.add(pole, furl, tie)
-    this.shade.position.set(0, 0, -0.16)
-    this.shade.rotation.z = 0.62
   }
 
   /** đặt theo tư thế lúc này; `pop` 0..1: đồ hiện dần lúc vừa nhấc lên */
@@ -247,7 +234,7 @@ class Carry {
     if (rig.fist) {
       rig.fist.getWorldPosition(tmpV)
       this.rod.position.copy(root.worldToLocal(tmpV))
-      this.rod.rotation.set(-0.35, 0, 0.12, 'YXZ')
+      this.rod.rotation.set(-0.12, 0, 0.06, 'YXZ')
       this.rod.scale.set(1.4 * k, CARRY_ROD * k, 1.4 * k)
     }
     if (this.fistL) {
@@ -292,8 +279,6 @@ function PlayerRig({ gltf, rodRoot, theme, quality }: { gltf: GLTF; rodRoot: Ref
   const hat = useGame((s) => lookOf(s.player).hat)
   const hatRim = useGame((s) => lookOf(s.player).hatRim)
   const seat = useGame((s) => lookOf(s.player).seat?.colour)
-  const shadeColour = useGame((s) => lookOf(s.player).shade?.colour)
-  const shadeStripe = useGame((s) => lookOf(s.player).shade?.stripe)
   const rig = useMemo(() => {
     const r = new CharacterRig(gltf, playerLook(lookOf(useGame.getState().player)), theme, PLAYER_SCALE)
     r.root.position.copy(PLAYER_AT)
@@ -304,7 +289,7 @@ function PlayerRig({ gltf, rodRoot, theme, quality }: { gltf: GLTF; rodRoot: Ref
   useEffect(() => rig.recolour(playerLook({ shirt, hat, hatRim }), theme, seat), [rig, shirt, hat, hatRim, seat, theme])
   const carry = useMemo(() => new Carry(rig, theme), [rig, theme])
   useEffect(() => () => carry.dispose(), [carry])
-  useEffect(() => carry.dress(seat, shadeColour ? { colour: shadeColour, stripe: shadeStripe ?? shadeColour } : null), [carry, seat, shadeColour, shadeStripe])
+  useEffect(() => carry.dress(seat), [carry, seat])
   const walked = useRef(false)
   useEffect(() => {
     rig.revive() // StrictMode: effect chạy lại sau lần dọn thử (xem CharacterRig.revive)
