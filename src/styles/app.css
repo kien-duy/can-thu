@@ -65,6 +65,17 @@ button:focus-visible {
   /* chặn chạm hai lần để phóng to trên nút, vẫn cho véo hai ngón để phóng to cả trang */
   touch-action: manipulation;
 }
+/* iPhone chạy bản cài lên màn hình chính (standalone, thanh trạng thái black-translucent): trang vẽ từ mép trên dưới
+   tai thỏ nhưng khung nhìn iOS báo có thể ngắn hơn màn hình đúng phần tai thỏ, nên "đáy" (bottom: 0) dừng sớm và lộ
+   một dải nền ở dưới (ảnh chủ dự án 2026-12-02, cả sau khi đã đổi sang inset: 0). --viewport-gap do
+   src/pwa/viewportGap.ts đo trên máy (cao màn hình − cao khung nhìn, chỉ ở standalone); máy không lỗi thì bằng 0. */
+html,
+body {
+  min-height: calc(100% + var(--viewport-gap, 0px));
+}
+.app {
+  bottom: calc(-1 * var(--viewport-gap, 0px));
+}
 .app--office {
   background: var(--bg);
 }
