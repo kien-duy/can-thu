@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { LOCATIONS, locationOf, speciesOf } from '../content'
 import { canFishAt, levelOf, salePrice } from '../game/player'
 import { HOUR_MS, kg, useGame } from '../game/store'
+import { GAME_HOUR_MS } from '../sim/speed'
 import { weatherNow } from '../game/labels'
 import { missedOf, shiftVerdict } from '../game/shiftStats'
-import { nm, num, tc, useT, xu } from '../i18n'
+import { nm, num, tc, ticketLength, useT, xu } from '../i18n'
 import { localHour, weatherFor } from '../sim/world'
 import { LocationArt, LockBadge } from './art/LocationArt'
 import { useGoogleEnabled } from './AccountPanel'
@@ -90,7 +91,7 @@ export function ShiftPicker() {
             <div className="ticket-row">
               {loc.tickets.map((x) => (
                 <button key={x.hours} type="button" className="ticket" data-testid={`ticket-${x.hours}`} disabled={player.coins < x.priceXu} onClick={() => void start(loc.id, x.hours)}>
-                  <strong>{t('pick.ticketHours', { n: x.hours })}</strong>
+                  <strong>{t('pick.ticketHours', { d: ticketLength(x.hours) })}</strong>
                   <span>{xu(x.priceXu)}</span>
                 </button>
               ))}
@@ -100,7 +101,7 @@ export function ShiftPicker() {
               <div className="stack">
                 <p className="warn">{t('pick.broke')}</p>
                 <button type="button" className="ghost" data-testid="ticket-credit" onClick={() => void start(loc.id, 1, true)}>
-                  {t('pick.credit')}
+                  {t('pick.credit', { d: ticketLength(1) })}
                 </button>
               </div>
             )}
@@ -210,10 +211,14 @@ export function ShiftSummary() {
   )
 }
 
+/**
+ * Ca còn bao lâu, giờ:phút thật (vé 1 giờ lúc mới vào ca: "0:30", vì game nhanh gấp GAME_SPEED). Ở ?fast=1 (một giờ
+ * vé chỉ 60 s) thì hiện như ở tốc độ thường, để chữ trên màn hình giống bản thật.
+ */
 export function shiftRemaining(plannedEndAt: number | undefined, now: number): string {
   if (!plannedEndAt) return ''
-  const ms = Math.max(0, plannedEndAt - now)
-  const h = Math.floor(ms / HOUR_MS)
-  const m = Math.floor((ms % HOUR_MS) / (HOUR_MS / 60))
+  const ms = (Math.max(0, plannedEndAt - now) * GAME_HOUR_MS) / HOUR_MS
+  const h = Math.floor(ms / 3_600_000)
+  const m = Math.floor((ms % 3_600_000) / 60_000)
   return `${h}:${String(m).padStart(2, '0')}`
 }

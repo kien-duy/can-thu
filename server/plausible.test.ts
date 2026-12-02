@@ -3,6 +3,7 @@ import { LOCATIONS, SPECIES, speciesOf } from '../src/content'
 import { advanceFight, type FightState, initFight, outcomeOf, STEP_MS } from '../src/sim/fight'
 import { createRng } from '../src/sim/rng'
 import { fightFloorMs, minFightMs, shiftWeightCapG } from './plausible'
+import { GAME_SPEED, ticketMs } from '../src/sim/speed'
 
 /**
  * Sàn thời gian kéo cá phải đúng với sim thật: kéo bằng nhiều kiểu (kể cả kiểu máy kéo nhanh nhất có thể),
@@ -77,9 +78,13 @@ describe('thời gian kéo cá tối thiểu (chống gian lận)', () => {
     expect(minFightMs(speciesOf('muong'), 30)).toBeGreaterThan(500)
   })
 
-  it('trần cân nặng mỗi ca: 40 kg đầu ca, thêm 300 kg mỗi giờ', () => {
+  it('trần cân nặng mỗi ca: 40 kg đầu ca, thêm 300 kg mỗi giờ game (game x2: 30 phút thật)', () => {
+    expect(GAME_SPEED).toBe(2)
     expect(shiftWeightCapG(0)).toBe(40_000)
-    expect(shiftWeightCapG(30 * 60_000)).toBe(190_000)
+    expect(shiftWeightCapG(30 * 60_000)).toBe(340_000)
+    expect(shiftWeightCapG(15 * 60_000)).toBe(190_000)
+    // vé 4 giờ (2 giờ thật): người chơi chăm ở hồ núi (60 kg/giờ game, x2 tốc độ) còn cách trần rất xa
+    expect(shiftWeightCapG(ticketMs(4))).toBeGreaterThan(4 * 60_000 * 2)
     expect(shiftWeightCapG(-5)).toBe(40_000)
   })
 })

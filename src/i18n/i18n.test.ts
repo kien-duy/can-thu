@@ -5,7 +5,7 @@ import { ACHIEVEMENTS, BAIT, COSMETICS, CREATURES, GEAR, LOCATIONS, QUESTS, SPEC
 import { ApiError } from '../data/api'
 import { LocalOnlyError, NeedsServerError } from '../data/types'
 import { DEFAULT_PREFS, deviceDefaults, parsePrefs } from '../game/prefs'
-import { DICTS, detectLang, errorText, interpolate, kg, type Leaf, nm, num, setLang, t, tc, tIn, xu } from '.'
+import { DICTS, detectLang, duration, errorText, interpolate, kg, type Leaf, nm, num, setLang, t, tc, ticketLength, tIn, xu } from '.'
 import { en } from './en'
 import { vi } from './vi'
 
@@ -68,10 +68,20 @@ describe('t(): tham số và số nhiều', () => {
     expect(tIn('en', 'pick.hours', { n: 2 })).toBe('2 hours')
     expect(tIn('en', 'book.times', { n: 1 })).toBe('once')
     expect(tIn('en', 'book.times', { n: 3 })).toBe('3 times')
-    expect(tIn('en', 'store.shiftPaid', { n: 1, loc: 'X' })).toBe('One hour at X. Tight lines!')
-    expect(tIn('en', 'store.shiftPaid', { n: 4, loc: 'X' })).toBe('4 hours at X. Tight lines!')
+    expect(tIn('en', 'fmt.hours', { n: 1 })).toBe('1 hour')
+    expect(tIn('en', 'fmt.hours', { n: 1.5 })).toBe('1.5 hours')
     expect(tIn('vi', 'pick.hours', { n: 1 })).toBe('1 tiếng')
     expect(tIn('vi', 'pick.hours', { n: 4 })).toBe('4 tiếng')
+  })
+
+  it('vé ghi thời gian thật: game nhanh gấp đôi nên vé 1 giờ = 30 phút', () => {
+    expect([1, 2, 4].map(ticketLength)).toEqual(['30 phút', '1 tiếng', '2 tiếng'])
+    expect(duration(90 * 60_000)).toBe('1,5 tiếng')
+    expect(t('store.shiftPaid', { d: ticketLength(1), loc: 'X' })).toBe('Vào ca 30 phút ở X. Chúc câu tay!')
+    setLang('en')
+    expect([1, 2, 4].map(ticketLength)).toEqual(['30 min', '1 hour', '2 hours'])
+    expect(t('pick.ticketHours', { d: ticketLength(1) })).toBe('30 min (real time)')
+    expect(t('store.shiftPaid', { d: ticketLength(4), loc: 'X' })).toBe('2 hours at X. Tight lines!')
   })
 
   it('đổi ngôn ngữ thì t() đổi theo', () => {

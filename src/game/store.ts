@@ -20,6 +20,7 @@ import { fightWear } from '../sim/wear'
 import { nextVisit, type Visit } from '../sim/wildlife'
 import { seatedLocation, seatOf, seatWaterTempC } from '../sim/seat'
 import { localHour, weatherFor } from '../sim/world'
+import { GAME_HOUR_MS, TIME_SCALE } from '../sim/speed'
 import { countResult, emptyStats, parseStats, type ShiftStats } from './shiftStats'
 import * as A from './achievements'
 import { cosmeticOf } from './cosmetics'
@@ -27,7 +28,7 @@ import * as N from './neighbours'
 import { type TrayRecipe, type TrayRecipeInput, trayRecipeOf } from './recipes'
 import { advanceQuests, bowlRecipeId, dailyQuests, type Quest, type QuestEvent } from './quests'
 import * as P from './player'
-import { errorText, isLang, kgNum, nm, setLang, t as tr, tc } from '../i18n'
+import { errorText, isLang, kgNum, nm, setLang, t as tr, tc, ticketLength } from '../i18n'
 import { deviceDefaults, parsePrefs, type Prefs, readDevice } from './prefs'
 import { noteFightStart, noteShiftStart } from './tips'
 import { type VisitorWhere, whereOf } from './visitorWhere'
@@ -36,7 +37,8 @@ const params = new URLSearchParams(location.search)
 /** `?fast=1`: thu nhỏ thời gian (để test, để thử nhanh): 1 "giờ" vé = 60 giây. `?seed=n`: lượt câu tái hiện được. */
 const FAST = params.get('fast') === '1'
 const SEED = Number(params.get('seed') ?? Math.floor(Math.random() * 2 ** 31))
-const HOUR_MS = FAST ? 60_000 : 3_600_000
+/** Một giờ vé dài bao lâu (ms thật): bình thường GAME_HOUR_MS (game nhanh gấp GAME_SPEED, sim/speed.ts). */
+const HOUR_MS = FAST ? 60_000 : GAME_HOUR_MS
 /** `?lang=vi|en`: ép ngôn ngữ cho lần mở này (e2e, chụp ảnh), không ghi đè lựa chọn đã lưu. */
 const URL_LANG = params.get('lang')
 
@@ -184,7 +186,7 @@ let trayRecipeId = 0
 let saveTimer: ReturnType<typeof setTimeout> | undefined
 
 export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) => ({
-  cfg: { location: location0, species: SPECIES, seed: SEED, timeScale: FAST ? 0.08 : 1 },
+  cfg: { location: location0, species: SPECIES, seed: SEED, timeScale: FAST ? 0.08 : TIME_SCALE },
   game: initialState(Date.now()),
   now: Date.now(),
   view: (readPref('can-thu:view') as ViewMode | null) ?? '3d',
@@ -351,7 +353,7 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     } catch (e) {
       set({ repoError: tr('store.shiftSaveFail', { why: errText(e) }) })
     }
-    get().toast(paid ? tr('store.shiftPaid', { n: hours ?? 0, loc: nm(loc) }) : tr('store.shiftFree', { loc: nm(loc) }))
+    get().toast(paid ? tr('store.shiftPaid', { d: ticketLength(hours ?? 0), loc: nm(loc) }) : tr('store.shiftFree', { loc: nm(loc) }))
   },
 
   endShiftEarly() {
@@ -512,8 +514,9 @@ function seatedFor(p: P.PlayerState, locId: string): Location {
   return seatedLocation(base, seatOf(base, p.seats[locId]))
 }
 
+/** Hàng xóm theo giờ thật (không theo GAME_SPEED); chỉ chế độ test ?fast=1 mới thu nhỏ. */
 export function worldClock(cfg: GameConfig): N.WorldClock {
-  return { hourAt: (t) => localHour(t), scale: cfg.timeScale < 1 ? cfg.timeScale : 1 }
+  return { hourAt: (t) => localHour(t), scale: FAST ? cfg.timeScale : 1 }
 }
 
 let lastHint: N.HintKind | undefined
@@ -605,7 +608,7 @@ function tickWildlife(t: number) {
   if (next === undefined || (next === null && t >= wildlifeRetryAt)) {
     wildlifeRetryAt = t + 60_000
     const rng = createRng(hashStr(session.id) + visits * 7919)
-    next = nextVisit(rng, cfg.location.id, localHour(t), session.weather.kind, t, cfg.timeScale < 1 ? 0.05 : 1)
+    next = nextVisit(rng, cfg.location.id, localHour(t), session.weather.kind, t, FAST ? 0.05 : cfg.timeScale)
     useGame.setState({ nextVisit: next })
   }
   if (next && t >= next.at && !visitor) {

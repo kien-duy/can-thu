@@ -11,6 +11,7 @@
 // giữa hai con cá luôn ≥ thời gian trong sim. Sàn còn được nhân FIGHT_LENIENCY (0,5) cho thoáng.
 import type { Species } from '../src/content'
 import { LANDABLE_DISTANCE_M, LANDABLE_STAMINA, STEER_BAD_TENSION, STEER_GOOD_STAMINA } from '../src/sim/fight'
+import { GAME_HOUR_MS } from '../src/sim/speed'
 
 /** Chỉ đòi một nửa sàn lý thuyết: lệch đồng hồ, làm tròn, sửa sim về sau cũng không gắn cờ nhầm người thật. */
 export const FIGHT_LENIENCY = 0.5
@@ -38,15 +39,18 @@ export function minFightMs(sp: Species, weightG: number, castMinM = 0): number {
 }
 
 /**
- * Tổng cân nặng một ca: tối đa SHIFT_KG_FLOOR kg + SHIFT_KG_PER_HOUR kg cho mỗi giờ đã câu.
- * Người chơi chăm ở hồ núi Mây (cá nặng nhất) trung bình 60 kg/giờ (replica/economy.md); sàn 40 kg
+ * Tổng cân nặng một ca: tối đa SHIFT_KG_FLOOR kg + SHIFT_KG_PER_HOUR kg cho mỗi giờ game đã câu.
+ * Người chơi chăm ở hồ núi Mây (cá nặng nhất) trung bình 60 kg/giờ game (replica/economy.md); sàn 40 kg
  * cho phép ca ngắn may mắn dính liền hai con trắm đen gần tối đa (25 kg).
+ * Game nhanh gấp GAME_SPEED (src/sim/speed.ts): cá tới rỉa nhanh gấp đôi, nên một giờ thật được tới
+ * SHIFT_KG_PER_HOUR × GAME_SPEED kg (trận kéo vẫn theo giờ thật, nên thực tế ít hơn; trần tính rộng cho chắc).
+ * Thời gian kéo cá tối thiểu (minFightMs) không đổi theo GAME_SPEED: trận kéo không nhanh lên.
  */
 export const SHIFT_KG_FLOOR = 40
 export const SHIFT_KG_PER_HOUR = 300
 
 export function shiftWeightCapG(elapsedMs: number): number {
-  return Math.round((SHIFT_KG_FLOOR + (SHIFT_KG_PER_HOUR * Math.max(0, elapsedMs)) / 3_600_000) * 1000)
+  return Math.round((SHIFT_KG_FLOOR + (SHIFT_KG_PER_HOUR * Math.max(0, elapsedMs)) / GAME_HOUR_MS) * 1000)
 }
 
 export type SuspectReason = 'too_fast' | 'shift_weight' | 'unknown_seat'

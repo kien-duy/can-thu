@@ -14,6 +14,7 @@
  */
 import type { Species } from '../content'
 import type { Setup } from './setup'
+import { TIME_SCALE } from './speed'
 
 export type ChumMode = 'bottom' | 'column'
 export const CHUM_MODES: readonly ChumMode[] = ['bottom', 'column']
@@ -21,7 +22,7 @@ export const CHUM_MODES: readonly ChumMode[] = ['bottom', 'column']
 export interface ChumSpec {
   /** mỗi lần xả làm ổ đậm thêm ngần này (tối đa 1) */
   perThrow: number
-  /** sau ngần này thời gian ổ còn một nửa (ms) */
+  /** sau ngần này thời gian ổ còn một nửa (ms giờ game; ms thật xem chumHalfLifeMs) */
   halfLifeMs: number
   /** số lần móc lấy từ chậu mồi trộn mỗi lần xả */
   uses: number
@@ -42,7 +43,7 @@ export const CHUM_REACH_ZERO_M = 4
 export const SPECIES_PULL = 0.15
 /** Cột đậm hết cỡ, mồi treo lửng: ngần này phần cá tầng giữa đớp ngay lúc mồi rơi tới, không phải chờ. */
 export const DROP_BITE_MAX = 0.15
-/** Cá đớp mồi rơi: bắt đầu rỉa trong ngần này giây sau khi mồi tới tầng (chưa nhân timeScale). */
+/** Cá đớp mồi rơi: bắt đầu rỉa trong ngần này giây sau khi mồi tới tầng (giờ game, chưa nhân timeScale). */
 export const DROP_BITE_SEC: readonly [number, number] = [0, 2]
 
 export interface ChumLevels {
@@ -51,9 +52,15 @@ export interface ChumLevels {
 }
 export const NO_CHUM: ChumLevels = { bottom: 0, column: 0 }
 
-/** Ổ nhạt dần theo nửa đời của kiểu xả. */
-export function chumDecay(mode: ChumMode, level: number, at: number, t: number): number {
-  return level * 0.5 ** (Math.max(0, t - at) / CHUM[mode].halfLifeMs)
+/**
+ * Nửa đời của kiểu xả tính bằng ms thật: game nhanh gấp GAME_SPEED (sim/speed.ts) nên ổ cũng tan nhanh gấp ngần ấy.
+ * `timeScale` như cfg.timeScale của sim (1 = tính theo giờ game, như mô phỏng cân bằng chumShift.ts).
+ */
+export const chumHalfLifeMs = (mode: ChumMode, timeScale = TIME_SCALE): number => CHUM[mode].halfLifeMs * timeScale
+
+/** Ổ nhạt dần theo nửa đời của kiểu xả (`at`, `t`: giờ thật, trừ khi `timeScale` = 1). */
+export function chumDecay(mode: ChumMode, level: number, at: number, t: number, timeScale = TIME_SCALE): number {
+  return level * 0.5 ** (Math.max(0, t - at) / chumHalfLifeMs(mode, timeScale))
 }
 
 /** Độ đậm sau một lần xả kiểu `mode` lúc ổ đang đậm `now`. */

@@ -12,7 +12,7 @@ export interface Visit {
   untilMs: number
 }
 
-/** Bao lâu một lần có sinh vật ghé (giây, chưa nhân timeScale). */
+/** Bao lâu một lần có sinh vật ghé (giây giờ game, chưa nhân timeScale). */
 export const VISIT_GAP_SEC: readonly [number, number] = [90, 300]
 /** Một lượt ghé kéo dài bao lâu (giây). */
 export const VISIT_LEN_SEC: readonly [number, number] = [12, 25]
