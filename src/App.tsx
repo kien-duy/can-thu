@@ -2,6 +2,7 @@ import { Component, lazy, type ReactNode, Suspense, useEffect, useLayoutEffect, 
 import { locationOf } from './content'
 import { orbitAllowed } from './game/camera'
 import { useCamView } from './game/cameraView'
+import { useSeatWalk } from './game/seatWalk'
 import { seatIdAt } from './game/player'
 import { useGame } from './game/store'
 import { showPrepLabel, useTips } from './game/tips'
@@ -60,6 +61,7 @@ export function App() {
   const camMode = useCamView((s) => s.mode)
   const anglerVisible = useCamView((s) => s.anglerVisible)
   const anglerStool = useCamView((s) => s.anglerStool)
+  const seatWalk = useSeatWalk((s) => s.phase)
   const scene3d = view === '3d' && scene === '3d'
   // nhắc dò đáy đang hiện (lúc chờ quăng): chấm sáng trên nút Chuẩn bị chỉ chỗ cần bấm
   const soundTip = useSoundTip() && (phase === 'ready' || phase === 'result')
@@ -130,6 +132,7 @@ export function App() {
       data-camera={scene3d ? camMode : 'default'}
       data-angler={scene3d && anglerVisible ? 'visible' : 'hidden'}
       data-angler-stool={scene3d && anglerVisible && anglerStool ? 'visible' : 'hidden'}
+      data-seat-walk={scene3d ? seatWalk : 'idle'}
     >
       {/* Mặt cắt 2D: chỉ SVG, không tải và không gắn Scene3D (đỡ cho máy văn phòng yếu) */}
       {view === '3d' && scene === '2d' && <CrossSection />}
@@ -254,6 +257,12 @@ export function App() {
         </button>
       )}
       <ActionBar />
+      {/* đang ôm đồ đi đổi chỗ: phủ cả màn (chặn quăng câu), chạm hay bấm đâu cũng tới nơi ngay */}
+      {scene3d && seatWalk === 'walking' && (
+        <button type="button" className="walk-skip" data-testid="seat-walk-skip" onPointerDown={() => useSeatWalk.getState().skip()} onClick={() => useSeatWalk.getState().skip()}>
+          <span className="walk-skip__hint">{t('walk.skip')}</span>
+        </button>
+      )}
       <NotifyPrompt />
       <Toasts />
       <CatchCard />
