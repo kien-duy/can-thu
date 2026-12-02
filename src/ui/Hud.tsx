@@ -9,7 +9,7 @@ import { bowlLabel, clockLabel, dayPart, weatherNow } from '../game/labels'
 import { kg, useGame } from '../game/store'
 import { setTips, showFightText, showKeys, soundTipDue, useTips } from '../game/tips'
 import { nm, num, t as tr, useT } from '../i18n'
-import { CHUM, CHUM_REACH_FULL_M, type ChumMode, chumReach, chumTarget, isHanging } from '../sim/chum'
+import { CHUM, type ChumMode, chumHit, chumReachRadiusM, chumTarget, isHanging } from '../sim/chum'
 import { CHARGE_FULL_MS, chargePower, MIN_POWER, powerForDistance } from '../sim/game'
 import { localHour, type SkyLook, skyAt } from '../sim/world'
 import { primaryDown, primaryUp, steer } from './controls'
@@ -199,8 +199,9 @@ export function StatusCard() {
 /** Phao vừa rơi trúng ổ hay lệch ổ bao xa (dương = xa hơn ổ). */
 function ChumHit({ offM }: { offM: number }) {
   const t = useT()
-  // "trúng" khi còn hưởng ≥ 90 % ổ (lệch dưới chừng 1,5 m), để số mét báo lệch luôn là chỗ đã thiệt thật
-  const hit = chumReach(offM) >= 0.9
+  // "trúng" khi còn hưởng ≥ 90 % ổ (lệch dưới chừng 1,6 m), để số mét báo lệch luôn là chỗ đã thiệt thật;
+  // cùng ngưỡng với đoạn ổ trên thanh lực (chumReachRadiusM)
+  const hit = chumHit(offM)
   const text = hit ? t('hud.chumHit') : t(offM > 0 ? 'hud.chumMissFar' : 'hud.chumMissNear', { m: num(Math.abs(offM), { max: 1 }) })
   return (
     <span className={`chip chip--chum-hit${hit ? ' is-hit' : ''}`} data-testid="chum-hit" data-hit={hit ? 'yes' : 'no'} role="status">
@@ -229,7 +230,8 @@ export function ActionBar() {
     const loc = s.cfg.location
     return isHanging((s.player.depthCm[loc.id] ?? loc.bottomDepthCm - 30) - loc.bottomDepthCm) ? 'column' : 'bottom'
   })
-  // vạch ổ trên thanh lực: lực để phao rơi giữa ổ, và đoạn ±1 m quanh đó (hưởng trọn ổ); chuỗi để selector ổn định
+  // vạch ổ trên thanh lực: lực để phao rơi giữa ổ, và đoạn quanh đó mà phao rơi vào thì chip báo "Trúng ổ"
+  // (hưởng ≥ 90 % ổ, ±~1,6 m); chuỗi để selector ổn định
   const chumBand = useGame((s) => {
     const loc = s.cfg.location
     const off = (s.player.depthCm[loc.id] ?? loc.bottomDepthCm - 30) - loc.bottomDepthCm
@@ -237,7 +239,8 @@ export function ActionBar() {
     if (!target) return ''
     const bonus = rodOf(s.player.equipped.rod).castBonusM
     const at = (m: number) => powerForDistance(loc.castDistanceM, m, bonus).toFixed(3)
-    return `${at(target.atM)} ${at(target.atM - CHUM_REACH_FULL_M)} ${at(target.atM + CHUM_REACH_FULL_M)}`
+    const r = chumReachRadiusM()
+    return `${at(target.atM)} ${at(target.atM - r)} ${at(target.atM + r)}`
   })
   const [chumP, chumLo, chumHi] = chumBand ? chumBand.split(' ').map(Number) : []
   const [chumInfo, setChumInfo] = useState(false)

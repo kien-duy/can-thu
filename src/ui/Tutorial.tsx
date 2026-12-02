@@ -6,7 +6,7 @@ import { useGame } from '../game/store'
 import { useTips } from '../game/tips'
 import { bowlFit, COUNTED, likelySpecies, mainSpecies, type Snapshot, type StepId, rememberOff, sendTutorial, shouldAutoStart, stepNo, suggestRecipe, useTutorial } from '../game/tutorial'
 import { bowlLabel } from '../game/labels'
-import { type Key, nm, num, t as tr, tc, useT, xu } from '../i18n'
+import { type Key, nm, num, t as tr, tc, ticketLength, useT, xu } from '../i18n'
 import { waitStatus } from '../sim/game'
 import { seatOf, seatWaterTempC } from '../sim/seat'
 import { localHour, weatherFor } from '../sim/world'
@@ -70,7 +70,7 @@ function viewFor(step: StepId, c: ReturnType<typeof useCtx>): View {
       const tk = first.tickets[0]
       return {
         title: tr('tut.ticket.title'),
-        lines: [tr('tut.ticket.why'), tk ? tr('tut.ticket.body', { loc: nm(first), n: tk.hours, price: xu(tk.priceXu) }) : tr('tut.ticket.free', { loc: nm(first) })],
+        lines: [tr('tut.ticket.why'), tk ? tr('tut.ticket.body', { loc: nm(first), d: ticketLength(tk.hours), price: xu(tk.priceXu) }) : tr('tut.ticket.free', { loc: nm(first) })],
         targets: [{ ids: tk ? [`ticket-${tk.hours}`] : ['go-free'] }, { ids: [`loc-${first.id}`], how: tr('tut.ticket.pickLoc', { loc: nm(first) }) }],
         actions: [],
         avoid: [`loc-${first.id}`, 'loc-blurb'],

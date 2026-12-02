@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BAIT, LOCATIONS } from '../content'
-import { CHUM } from '../sim/chum'
+import { CHUM, chumHalfLifeMs } from '../sim/chum'
 import { addChum, chumLevelsAt, chumSpotLevel, chumSpotsOf } from './chum'
 import { chumLevel, chumLevels, newPlayer, parsePlayer, setupFor, throwChum } from './player'
 
@@ -10,7 +10,7 @@ describe('ổ mồi trong bản lưu', () => {
   it('bản lưu cũ { level, at } được đọc là ổ đáy', () => {
     const p = parsePlayer({ ...newPlayer(), chum: { [pond.id]: { level: 0.7, at: 1000 } } })
     expect(chumLevels(p, pond.id, 1000)).toEqual({ bottom: 0.7, column: 0 })
-    expect(chumLevels(p, pond.id, 1000 + CHUM.bottom.halfLifeMs).bottom).toBeCloseTo(0.35)
+    expect(chumLevels(p, pond.id, 1000 + chumHalfLifeMs('bottom')).bottom).toBeCloseTo(0.35)
     expect(chumLevel(p, pond.id, 1000)).toBeCloseTo(0.7)
   })
 
@@ -25,7 +25,7 @@ describe('ổ mồi trong bản lưu', () => {
     expect(c.level).toBeGreaterThan(before)
     const l = chumLevelsAt(c, 60_000)
     expect(l.column).toBeCloseTo(CHUM.column.perThrow)
-    expect(l.bottom).toBeCloseTo(2 * CHUM.bottom.perThrow * 0.5 ** (60_000 / CHUM.bottom.halfLifeMs))
+    expect(l.bottom).toBeCloseTo(2 * CHUM.bottom.perThrow * 0.5 ** (60_000 / chumHalfLifeMs('bottom')))
     // cột tan nhanh hơn ổ đáy
     const later = chumLevelsAt(c, 60_000 + 10 * 60_000)
     expect(later.column / l.column).toBeLessThan(later.bottom / l.bottom)

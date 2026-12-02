@@ -2,11 +2,13 @@
 
 Game câu đài 3D trên web cho người vừa làm việc vừa muốn câu. Bạn thả câu rồi quay lại làm việc; khi cá bắt đầu rỉa mồi, game báo cho bạn quay lại.
 
-Trạng thái: **M3**. Có 3 nơi câu: Hồ Đồng Xanh (hồ dịch vụ, vé theo giờ thật), Bến sông làng (mở ở cấp 2) và Hồ núi Mây (mở ở cấp 4). Sông và hồ núi câu tự do, cá bán cho lái cá với giá thấp hơn. 15 loài cá có đặc tính đời thật. Mồi rã dần trong nước; có thể xả mồi mở ổ để gom cá. Cảnh 3D low-poly riêng cho từng nơi: nước dùng shader, trời và trăng sao theo giờ thật, camera tự lại gần phao khi cá rỉa, có góc rộng toàn cảnh. 10 loài sinh vật ghé bờ nước theo địa điểm, giờ và thời tiết. Sổ tay gồm các loài, nhật ký câu, kho nhịp phao để tập giật, và sinh vật đã gặp. Có nhiệm vụ ngày, chế độ nhìn xuyên nước, cài đặt chất lượng đồ hoạ, cỡ khung phao và âm thanh. Người mới có hướng dẫn từng bước (chỉ đúng nút cần bấm, tới con cá đầu tiên); nút ⋯ → "Cách chơi" tóm tắt cả vòng một ca và mở lại hướng dẫn.
+Trạng thái: **M3**. Có 3 nơi câu: Hồ Đồng Xanh (hồ dịch vụ, vé tính theo giờ thật), Bến sông làng (mở ở cấp 2) và Hồ núi Mây (mở ở cấp 4). Sông và hồ núi câu tự do, cá bán cho lái cá với giá thấp hơn. 15 loài cá có đặc tính đời thật. Mồi rã dần trong nước; có thể xả mồi mở ổ để gom cá. Cảnh 3D low-poly riêng cho từng nơi: nước dùng shader, trời và trăng sao theo giờ thật, camera tự lại gần phao khi cá rỉa, có góc rộng toàn cảnh. 10 loài sinh vật ghé bờ nước theo địa điểm, giờ và thời tiết. Sổ tay gồm các loài, nhật ký câu, kho nhịp phao để tập giật, và sinh vật đã gặp. Có nhiệm vụ ngày, chế độ nhìn xuyên nước, cài đặt chất lượng đồ hoạ, cỡ khung phao và âm thanh. Người mới có hướng dẫn từng bước (chỉ đúng nút cần bấm, tới con cá đầu tiên); nút ⋯ → "Cách chơi" tóm tắt cả vòng một ca và mở lại hướng dẫn.
 
 Mồi, độ sâu, kiểu cân, nhiệt độ nước, giờ trong ngày, dây và phao đều ảnh hưởng loài nào cắn, bao lâu cá tới và phao báo to hay nhỏ (`src/sim/setup.ts`).
 
-- `?fast=1`: thu nhỏ thời gian chờ, và 1 "giờ" vé = 60 giây, để thử nhanh.
+Game chạy nhanh gấp đôi giờ thật (`GAME_SPEED = 2` trong `src/sim/speed.ts`, chốt 2026-12-02): cá tới rỉa, các đợt rỉa, mồi rã trên lưỡi, ổ mồi tan, sinh vật ghé và đồ ăn ở quán đều nhanh gấp đôi; vé "1 giờ" ở hồ dịch vụ dài 30 phút thật (vé ghi thẳng thời gian thật: 30 phút, 1 tiếng, 2 tiếng; giá vé không đổi). Giờ trong ngày (cá ăn theo giờ, nhiệt độ nước, ngày đêm), thời tiết, hàng xóm, nhiệm vụ ngày vẫn theo giờ thật; cửa sổ giật và trận kéo cá cũng vậy.
+
+- `?fast=1`: thu nhỏ thời gian chờ hơn nữa (`timeScale` 0,08), và 1 "giờ" vé = 60 giây, để thử nhanh.
 - `?seed=123`: lượt câu tái hiện được.
 - `?store=local`: lưu trên trình duyệt, không gọi server.
 

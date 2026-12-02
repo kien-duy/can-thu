@@ -110,7 +110,7 @@ export interface PlanOptions {
   settledAt: number
   castAt: number
   hour: number
-  /** Thu nhỏ thời gian chờ và rỉa (chế độ test). 1 = bình thường. */
+  /** Thu nhỏ thời gian chờ và rỉa: ms thật = ms giờ game × timeScale. Game chạy TIME_SCALE (sim/speed.ts), ?fast=1 nhỏ hơn nữa. 1 = giờ game. */
   timeScale?: number
   /** Đồ nghề, mồi, cân phao, nhiệt độ nước. Không có thì coi như mọi thứ trung tính. */
   setup?: Setup

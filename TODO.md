@@ -69,7 +69,7 @@ Bỏ Supabase, chuyển sang mô hình caro-clone: server Hono trong `server/`, 
 ## 5. Việc chỉ bạn làm được
 
 - [x] Chuẩn bị deploy Cloud Run như caro-clone (xong 2026-12-01): `Dockerfile`, `.dockerignore`, `scripts/cloudrun-setup.sh` (mọi thứ tên `can-thu-*`), job `deploy` trong CI chỉ chạy khi bấm Run workflow trên main, đường `/health` (Cloud Run chặn `/healthz`), hướng dẫn `DEPLOY.md`. Đã build image và chạy thử với Postgres thật trên máy: migration, trang, ảnh cá, model, tạo khách đều chạy
-- [ ] 🙋 Đưa lên mạng theo `DEPLOY.md`: tạo DB Neon (Singapore), project Google Cloud có thanh toán và budget alert 1 USD, chạy `scripts/cloudrun-setup.sh` trong Cloud Shell, đặt 4 biến `GCP_*` trên GitHub, rồi Actions → CI → Run workflow
+- [x] 🙋 Đưa lên mạng theo `DEPLOY.md` (xong 2026-12-01, https://can-thu-587453868821.asia-southeast1.run.app): tạo DB Neon (Singapore), project Google Cloud có thanh toán và budget alert 1 USD, chạy `scripts/cloudrun-setup.sh` trong Cloud Shell, đặt 4 biến `GCP_*` trên GitHub, rồi Actions → CI → Run workflow
 - [x] Nút Google: chủ dự án đã tạo OAuth client và thử thành công (2026-12-01)
 - [ ] 🙋 Đo báo động 10 phút trên Chrome và Safari thật: `npm run dev`, mở `/spike.html`, "Đo đầy đủ", bật thông báo, rời tab 10 phút, rồi chép JSON vào `replica/m0-spike-results.md`
 - [ ] 🙋 Thử trên điện thoại thật (iPhone Safari, Android Chrome): cài lên màn hình chính, kéo cá bằng ngón tay, thông báo cá cắn qua service worker, tai thỏ và thanh công cụ Safari. Mọi thứ mới thử bằng giả lập của Playwright
@@ -148,6 +148,10 @@ Chủ dự án giao Claude quyết các mục 🙋 còn mở. Quyết định d�
 Tài khoản (chủ dự án quyết):
 - [x] Bỏ đăng ký / đăng nhập bằng email + mật khẩu; chỉ còn khách và Google. Không còn mục "Quên mật khẩu". Chưa deploy lần nào nên không phải chuyển tài khoản cũ (xong 2026-12-02: migration `drizzle/0003_google_only.sql` xoá cột `password_hash`; test Google bằng nhà cung cấp giả `server/testing.ts`. Chưa thử với Neon thật)
 
+Tốc độ game (chủ dự án chốt 2026-12-02: "giờ thật chậm quá"):
+- [x] Cả game nhanh gấp đôi cho mọi người, không có cài đặt: `GAME_SPEED = 2` ở một chỗ (`src/sim/speed.ts`), `cfg.timeScale` mặc định 0,5. Nhanh gấp đôi: cá tới rỉa, các đợt rỉa, rỉa lại, cá đớp mồi rơi, mồi trên lưỡi rã, ổ đáy và cột lửng tan (`chumHalfLifeMs`), sinh vật ghé, đồ ăn ở quán (`SNACK_MS`); báo động khi tab ẩn và mô phỏng lúc tab ẩn đọc cùng kế hoạch nên nhanh theo. Vé "1 giờ" = 30 phút thật, vé ghi thẳng thời gian thật ("30 phút / 1 tiếng / 2 tiếng (giờ thật)"), ô "ca còn" đếm giờ thật; giá vé không đổi. Theo giờ thật như cũ: giờ trong ngày, nhiệt độ nước, ngày đêm, thời tiết, hàng xóm, nhiệm vụ ngày; cửa sổ giật, trận kéo cá, lúc phao chìm cũng giữ nguyên. Server: trần cân nặng mỗi ca tính 300 kg mỗi giờ game (600 kg mỗi giờ thật); thời gian kéo cá tối thiểu không đổi. `?fast=1` giữ như cũ (xong 2026-12-02)
+- [ ] 🙋 Hệ quả cân bằng của x2 (đo bằng `src/sim/chumShift.ts`, người chơi chăm, có xả đúng kiểu, 60 ca): cá mỗi giờ thật Hồ Đồng Xanh 36,8 → 53,0 (+44 %), Bến sông làng 33,8 → 52,3 (+55 %), Hồ núi Mây 22,0 → 29,8 (+35 %); không gấp đôi vì trận kéo và quăng lại vẫn theo giờ thật. Nên xu và xp mỗi giờ thật ở sông và hồ núi (miễn phí) tăng chừng 35–55 %, lần móc mồi xả mỗi giờ thật tăng ~75 % (18 → 31). Ở hồ dịch vụ thì ngược lại: một vé "1 giờ" giờ chỉ 30 phút nên được ~26 con thay vì ~37 (−28 %), lãi mỗi vé giảm, giá vé mỗi giờ thật gấp đôi (30 xu cho 30 phút); hồ dịch vụ càng kém hồ núi. Cần chọn: giữ, hạ giá vé, hay cho vé dài hơn
+
 Số liệu do agent chọn, Claude chốt:
 - [x] Khẩu vị theo nhiệt độ: giữ nguyên số. Bài gợi ý cần ghi rõ hợp với nước hôm nay bao nhiêu % (xem dòng "dễ rối" (2)), để ngày nóng/mát người chơi biết đổi bài (xong 2026-12-02: bảng Mồi ghi "Cho <loài> x %" theo nước hôm nay)
 - [x] Độ bền cần: giữ nguyên số (xong 2026-12-02: giữ nguyên)
@@ -180,9 +184,10 @@ Tính năng mới (chủ dự án yêu cầu):
 - [x] Nhiệm vụ bài mồi: nhiệm vụ ngày kiểu "Trộn bài tỉ lệ X : Y : Z rồi câu được N con <loài> ở <hồ>", bài lấy theo loài có ở hồ (`content/bait.json` `for`, `content/locations.json`), có nút "Trộn bài này" mở Chuẩn bị với đúng tỉ lệ, thưởng xu/xp (xong 2026-12-02: 8 mẫu `catch_recipe` trong `content/quests.json`, mỗi ngày 1 nhiệm vụ; "đúng bài" = đúng bộ nguyên liệu, mỗi thứ lệch ≤ 5 điểm %; nút "Trộn bài này" mở Chuẩn bị tab Mồi chọn sẵn bài)
 
 Còn lại sau đợt 2026-12-02:
-- [ ] Chip "Trúng ổ" hiện khi hưởng ≥ 90 % (lệch dưới ~1,6 m) trong khi đoạn ổ trên thanh lực là ±1 m: xem có cần cho khớp
-- [ ] Sau "Câu tiếp" game quên chỗ phao cũ, xả mồi lúc đó rơi ra giữa tầm quăng
-- [ ] Hàng xóm ở gần (≤ 12 m) chưa được chụp ảnh kiểm bằng mắt, chỉ có unit test
+- [x] Chip "Trúng ổ" hiện khi hưởng ≥ 90 % (lệch dưới ~1,6 m) trong khi đoạn ổ trên thanh lực là ±1 m: xem có cần cho khớp (xong 2026-12-02: đoạn ổ trên thanh lực giờ vẽ đúng vùng chip báo "Trúng ổ", ±1,59 m, cùng một ngưỡng chumHit/chumReachRadiusM trong sim/chum.ts; không đổi 1 m trọn ổ, 4 m hết ổ)
+- [x] Sau "Câu tiếp" game quên chỗ phao cũ, xả mồi lúc đó rơi ra giữa tầm quăng (xong 2026-12-02: 'reset' giữ chỗ phao ở GameState.lastCastM, xả mồi và hình ném mồi dùng floatSpotM; đổi chỗ ngồi thì quên, vì chỗ cũ ở chỗ ngồi khác)
+- [x] Hàng xóm ở gần (≤ 12 m) chưa được chụp ảnh kiểm bằng mắt, chỉ có unit test (xong 2026-12-02: không chỗ ngồi nào của hàng xóm cách người chơi ≤ 12 m, gần nhất ~18 m; chỉ lúc đi lối sau lưng mới tới gần, sát nhất ~3,6 m. Chụp góc "Xem người câu" xoay camera, máy tính 1280×800 và điện thoại 375×812, lúc có người đi ngang cách 4–12 m: chân chạm đất, không xuyên ghế hay thùng đá, cỡ ngang người chơi. Không thấy lỗi đặt chỗ)
+- [ ] 🙋 Điện thoại dọc (375×812), "Xem người câu": camera mặc định đứng sát sau lưng người chơi, nón và lưng chiếm gần nửa màn hình, không thấy ghế, cần hay người đi ngang; phải rê/lăn ra xa mới thấy. Máy tính thì thấy cả người ngồi ghế. Có muốn lùi camera ra trên màn dọc không?
 
 ## Ghi chú cho lần làm tiếp
 

@@ -25,8 +25,10 @@ for (const viewport of [
     test('vé ghi giờ thật, link Cách chơi cạnh nút ngôn ngữ', async ({ page }) => {
       await page.addInitScript(() => localStorage.setItem('can-thu:view', 'office'))
       await page.goto('/?fast=1&seed=3&store=local')
-      await expect(page.getByTestId('ticket-1')).toContainText('1 tiếng (giờ thật)')
-      await expect(page.getByTestId('ticket-2')).toContainText('2 tiếng (giờ thật)')
+      // game nhanh gấp đôi (sim/speed.ts): vé 1 giờ chỉ 30 phút thật, nên vé ghi thẳng thời gian thật
+      await expect(page.getByTestId('ticket-1')).toContainText('30 phút (giờ thật)')
+      await expect(page.getByTestId('ticket-2')).toContainText('1 tiếng (giờ thật)')
+      await expect(page.getByTestId('ticket-4')).toContainText('2 tiếng (giờ thật)')
       await expect(page.getByTestId('picker-help')).toBeVisible()
       await shot(page, 'ticket')
     })

@@ -76,17 +76,23 @@ jobs:
       - run: docker build -t "$IMAGE" . && docker push "$IMAGE"
       # Không có ai thì tắt hẳn (0 instance), tối đa 1 instance để chặn chi phí: bảng xếp hạng giữ cache 30 s
       # trong bộ nhớ và game không có WebSocket, nên một instance đủ cho vài chục người chơi cùng lúc.
-      # Biến tuỳ chọn PUBLIC_URL (địa chỉ https của site) cho nút Liên kết Google sau này.
+      # --update-* (không phải --set-*): giữ biến và secret đã gắn thẳng vào service bằng gcloud, như
+      # GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / PUBLIC_URL của nút Liên kết Google (DEPLOY.md bước 6).
+      # Biến PUBLIC_URL trên GitHub là tuỳ chọn: chỉ ghi đè khi có đặt.
       - name: Deploy
-        run: >-
-          gcloud run deploy can-thu --quiet
-          --image "$IMAGE" --region "$REGION"
-          --service-account "${{ vars.GCP_RUNTIME }}"
-          --allow-unauthenticated
-          --min-instances 0 --max-instances 1
-          --cpu 1 --memory 512Mi --cpu-boost
-          --set-env-vars "REQUIRE_DATABASE_URL=1,PUBLIC_URL=${{ vars.PUBLIC_URL }}"
-          --set-secrets "DATABASE_URL=can-thu-database-url:latest"
+        env:
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+        run: |
+          envs="REQUIRE_DATABASE_URL=1"
+          if [ -n "$PUBLIC_URL" ]; then envs="$envs,PUBLIC_URL=$PUBLIC_URL"; fi
+          gcloud run deploy can-thu --quiet \
+            --image "$IMAGE" --region "$REGION" \
+            --service-account "${{ vars.GCP_RUNTIME }}" \
+            --allow-unauthenticated \
+            --min-instances 0 --max-instances 1 \
+            --cpu 1 --memory 512Mi --cpu-boost \
+            --update-env-vars "$envs" \
+            --update-secrets "DATABASE_URL=can-thu-database-url:latest"
       - name: Kiểm tra /health
         run: |
           url="$(gcloud run services describe can-thu --region "$REGION" --format 'value(status.url)')"

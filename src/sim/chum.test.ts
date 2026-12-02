@@ -6,9 +6,13 @@ import {
   chumAfterThrow,
   chumAtCast,
   chumDecay,
+  chumHalfLifeMs,
   chumFit,
   chumLevelsOf,
+  chumHit,
   chumReach,
+  chumReachRadiusM,
+  CHUM_HIT_REACH,
   chumSpeciesFactor,
   chumSpotAfterThrow,
   chumTarget,
@@ -21,6 +25,7 @@ import {
 import { shiftAverage, type ShiftConfig } from './chumShift'
 import { createRng } from './rng'
 import { mixAxes, type Setup, speciesWeight } from './setup'
+import { GAME_SPEED } from './speed'
 
 const pond = LOCATIONS.find((l) => l.id === 'ho_dong_xanh')!
 const sp = (id: string) => SPECIES.find((s) => s.id === id)!
@@ -43,12 +48,21 @@ describe('hai kiểu xả mồi: hàm thuần', () => {
   it('ổ đáy lên chậm, tan chậm; cột lửng lên nhanh, tan nhanh; tối đa 1', () => {
     expect(CHUM.column.perThrow).toBeGreaterThan(CHUM.bottom.perThrow)
     expect(CHUM.column.halfLifeMs).toBeLessThan(CHUM.bottom.halfLifeMs)
-    expect(chumDecay('bottom', 1, 0, CHUM.bottom.halfLifeMs)).toBeCloseTo(0.5)
-    expect(chumDecay('column', 1, 0, 2 * CHUM.column.halfLifeMs)).toBeCloseTo(0.25)
+    expect(chumDecay('bottom', 1, 0, chumHalfLifeMs('bottom'))).toBeCloseTo(0.5)
+    expect(chumDecay('column', 1, 0, 2 * chumHalfLifeMs('column'))).toBeCloseTo(0.25)
     expect(chumDecay('column', 0.8, 1000, 500)).toBe(0.8) // mốc trong tương lai: chưa phân rã
     expect(chumAfterThrow('column', 0.9)).toBe(1)
     expect(chumAfterThrow('bottom', 0)).toBeCloseTo(CHUM.bottom.perThrow)
     expect(chumTotal({ bottom: 0.7, column: 0.6 })).toBe(1)
+  })
+
+  it('ổ tan nhanh gấp GAME_SPEED theo giờ thật: ổ đáy 15 phút game = 7,5 phút thật', () => {
+    expect(GAME_SPEED).toBe(2)
+    expect(chumHalfLifeMs('bottom')).toBe(CHUM.bottom.halfLifeMs / GAME_SPEED)
+    expect(chumHalfLifeMs('column')).toBe(CHUM.column.halfLifeMs / GAME_SPEED)
+    expect(chumDecay('bottom', 1, 0, CHUM.bottom.halfLifeMs / GAME_SPEED)).toBeCloseTo(0.5)
+    // timeScale 1 = tính theo giờ game (mô phỏng cân bằng chumShift.ts)
+    expect(chumDecay('bottom', 1, 0, CHUM.bottom.halfLifeMs, 1)).toBeCloseTo(0.5)
   })
 
   it('kiểu xả hợp tầng mồi thì cá tới nhanh hơn; sai tầng thì như không xả (không âm)', () => {
@@ -198,4 +212,25 @@ describe('hai kiểu xả mồi: cân bằng một ca', () => {
       expect(r / k.before).toBeLessThan(1.15)
     })
   }
+})
+
+describe('ngưỡng "trúng ổ"', () => {
+  it('bán kính trúng ổ là chỗ chumReach còn đúng 90 %, khoảng 1,59 m', () => {
+    const r = chumReachRadiusM()
+    expect(r).toBeCloseTo(1.587, 2)
+    expect(chumReach(r)).toBeCloseTo(CHUM_HIT_REACH, 6)
+    expect(chumReach(-r)).toBeCloseTo(CHUM_HIT_REACH, 6)
+  })
+
+  it('ngược đúng chumReach ở mọi mức', () => {
+    for (const reach of [0.05, 0.25, 0.5, 0.75, 0.99]) expect(chumReach(chumReachRadiusM(reach))).toBeCloseTo(reach, 6)
+    expect(chumReachRadiusM(1)).toBe(1)
+    expect(chumReachRadiusM(0)).toBe(4)
+  })
+
+  it('chumHit khớp ngưỡng 90 % ở cả hai phía ổ', () => {
+    for (let d = -4; d <= 4; d += 0.01) expect(chumHit(d)).toBe(chumReach(d) >= CHUM_HIT_REACH - 1e-9)
+    expect(chumHit(1.5)).toBe(true)
+    expect(chumHit(-1.7)).toBe(false)
+  })
 })
