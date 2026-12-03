@@ -20,6 +20,9 @@ export interface HintContext {
 
 /** Nút hành động chính và dòng gợi ý theo tình huống (giọng văn: thong thả, rành nghề, gần gũi). */
 export interface ActionHint {
+  /** không hiện ô chữ dưới phao (vẫn dùng `hint` cho trình đọc màn hình): lúc chỉ chờ cá, để màn hình thoáng, người
+   *  chơi nhìn nút Giật (góp ý người chơi 2026-12-03) */
+  quiet?: boolean
   label: string
   /** câu đầy đủ: trình đọc màn hình đọc câu này (ngoài trận kéo) */
   hint: string
@@ -47,7 +50,7 @@ export function actionFor(s: GameState, now: number, ctx: HintContext = { hasBai
       if (w === 'nibbling') return { label: t('act.strike'), hint: t('hint.nibbling'), mode: 'tap' }
       if (w === 'window') return { label: t('act.strike'), hint: t('hint.window'), mode: 'tap', urgent: true }
       if (w === 'after') return { label: t('act.strike'), hint: t('hint.after'), mode: 'tap' }
-      return { label: t('act.strike'), hint: t('hint.waiting'), short: t('hint.waitingShort'), mode: 'tap' }
+      return { label: t('act.strike'), hint: t('hint.waiting'), short: t('hint.waitingShort'), mode: 'tap', quiet: true }
     }
     case 'fighting':
       return {

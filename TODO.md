@@ -273,6 +273,18 @@ Báo cáo: `.unslop-anything/visits/2026-12-02-1806-first-run-shift.md` (không 
 - [x] Thanh dưới (nút "Câu tiếp" / "Giữ để quăng", hàng mồi, ổ) tràn khỏi đáy màn iPhone cài lên màn hình chính (ảnh chủ dự án 2026-12-02; xong 2026-12-02): bỏ cách kéo khung xuống theo `screen.height − innerHeight` (f02366d). Trên máy thật khung `position: fixed; inset: 0` đã phủ tới đáy, phần kéo thêm làm thanh dưới lòi ra ngoài đúng phần tai thỏ. Dải trống báo trước đó nhiều khả năng là bản cũ service worker còn giữ
 - [ ] 🙋 Mở lại app trên iPhone (vuốt tắt hẳn rồi mở, bấm "Có bản mới, tải lại" nếu hiện) và xem đáy màn: thanh dưới phải nằm gọn, không lộ dải nền màu kem. Còn dải trống thì gửi ảnh, kèm cho biết đang mở từ màn hình chính hay Safari
 
+## 13. Góp ý người chơi 2026-12-03
+
+Kế hoạch đã duyệt 2026-12-03. Chủ dự án chốt: giữ cần cũ, gắn độ H rồi bán thêm cần 12–25H; thêm 2 hồ dịch vụ mới có tên riêng; dùng sai cần chỉ có gợi ý và hệ quả, không chặn; mồi động vật là mồi móc riêng.
+
+- [x] Bỏ dòng "Cứ làm việc, cá tới sẽ báo." trên nút Giật lúc chỉ chờ cá (xong 2026-12-03: `quiet` trong `src/game/hints.ts`, trình đọc màn hình vẫn đọc lời đó; các pha khác giữ gợi ý)
+- [ ] Mồi móc riêng: mồi sống (giun, tôm sống) mua theo hộp, chọn móc mồi trộn hay mồi sống; species có `diet` (ăn tạp / săn mồi)
+- [ ] Cá săn mồi: cá lóc, cá trê thành cá thường ở hồ hợp lý; thêm cá hồng vỹ (3–45 kg); kéo mạnh và dai; `leaderWear`: thẻo mòn thêm trong trận, dây mảnh dễ đứt
+- [ ] Cá tầng lửng, mồi rơi: thêm cá tra, mè vinh, tai tượng; `dropFeeder` theo loài thay cho hằng chung trong `dropBiteChance`
+- [ ] Cần theo độ H: cành tre 1H, tre 3m6 3H, carbon 4m5 6H, cứng 5m4 10H; bán thêm 12H, 15H, 18H, 25H; `rodFit`: cần yếu thì dễ gãy và đứt, cần quá cứng với cá nhỏ thì phao báo yếu và dễ tuột cá
+- [ ] Hai hồ dịch vụ mới (tên đề xuất, chủ dự án duyệt): Hồ Đầm Sen (cá 3–15 kg, cần 5–10H) và Hồ Vực Rồng (cá 15–45 kg, cần 12–25H). Hồ Đồng Xanh thành hồ cá nhỏ (dưới 3 kg, cần dưới 5H). Bến sông kiểu "gacha" (phần lớn nhỏ, thỉnh thoảng vừa, hiếm khi khủng). Hồ núi Mây giữ nguyên. Màn chọn hồ ghi cỡ cá và cần nên dùng
+- [ ] Cân bằng sau khi gộp (`npm run economy`), các mục 🙋 về số: giá và độ bền cần 12–25H, giá vé hai hồ mới, `leaderWear`, `dropFeeder`, mức "cần quá cứng"
+
 ## Ghi chú cho lần làm tiếp
 
 - Chạy trước mỗi lần push: `npm run typecheck && npm run lint && npm test && npm run build && npx playwright test --project=chromium --project=webkit`. Firefox không mở được trong Playwright trên máy này (lỗi môi trường); CI có chạy Firefox.

@@ -21,3 +21,6 @@ replica/fish-gemini/
 
 # bản lưu sinh ra cho ảnh chụp kiểm bố cục (npx tsx tests/audit/seed.ts tests/audit/seed.json)
 tests/audit/seed.json
+
+# báo cáo review của skill unslop-anything (chỉ để đọc trên máy)
+.unslop-anything/

@@ -248,7 +248,7 @@ export function ActionBar() {
   const canChum = game.phase === 'ready' || game.phase === 'result'
   // nút xả mồi đứng yên chỗ cũ (chỉ mờ đi) lúc đang nạp, đang chờ phao, để nút chính không nhảy chỗ
   const a = actionFor(game, now, { hasBait, sounded: !soundTip, fightStyle, touch: TOUCH, fightText: showFightText(tips) })
-  const shown = a.short ?? a.hint
+  const shown = a.quiet ? null : (a.short ?? a.hint)
   const charging = game.phase === 'charging'
   const power = charging && game.chargeStartedAt ? chargePower(game.chargeStartedAt, now) : 0
   const fighting = game.phase === 'fighting' || game.phase === 'landable'

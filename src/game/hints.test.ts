@@ -115,3 +115,12 @@ describe('bong bóng gợi ý ngắn', () => {
     }
   })
 })
+
+describe('lúc chỉ chờ cá', () => {
+  it('không hiện ô chữ dưới phao (góp ý người chơi 2026-12-03), vẫn có lời cho trình đọc màn hình', () => {
+    const waiting = { ...initialState(0), phase: 'waiting' as const }
+    const a = actionFor(waiting, 0, { hasBait: true, sounded: true })
+    expect(a.quiet).toBe(true)
+    expect(a.hint.length).toBeGreaterThan(0)
+  })
+})
