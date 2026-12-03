@@ -103,3 +103,40 @@ Phần chung, dán vào cuối mỗi prompt:
 > (scutes): one along the back, one on each side, one on each side of the belly. Heterocercal tail, the upper lobe
 > longer. Dorsal fin set far back near the tail. Colour grey to dark grey-brown on the back, paler grey sides, whitish
 > belly, scutes light grey.
+
+# Bốn loài thêm 2026-12-03 (góp ý người chơi: cá săn mồi, cá ăn lửng)
+
+Cùng cách làm như trên: dán phần chung vào cuối mỗi prompt, rồi tách nền, bóc viền, đóng khung. Cá tra và mè vinh
+bụng bạc, cá tai tượng thân cao: lúc bóc viền dùng ít lớp (4–6), và đo lại `FISH_SPAN` cho tai tượng nếu chạm lề trên
+dưới.
+
+## hong_vy: Cá hồng vỹ mỏ vịt (Phractocephalus hemioliopterus), cá thả hồ dịch vụ
+
+> A redtail catfish (Phractocephalus hemioliopterus), adult about 90 cm. Massive, heavy body, very broad flat head with
+> a wide mouth and three pairs of long barbels (one long pair on the upper jaw, two pairs on the chin). Scaleless skin.
+> Colour dark grey to black on the head and back, with a sharp boundary to the cream-white lower flanks and belly; a
+> broad pale stripe runs along the lower side from the head to the tail. The tail fin and the upper edge of the dorsal
+> fin are bright orange-red. Small dark spots on the head and back. High first dorsal fin, small adipose fin.
+
+## tra: Cá tra (Pangasianodon hypophthalmus), cá ăn lửng, ăn mồi rơi
+
+> A striped catfish (Pangasianodon hypophthalmus), farmed adult about 70 cm. Long, laterally compressed shark-like
+> body, small head with a wide mouth and two pairs of short barbels, large eyes set low on the head. Scaleless smooth
+> skin. Colour dark grey-blue to greyish green on the back, silvery grey sides, white belly; a faint darker stripe along
+> the lateral line. High, short dorsal fin set forward, small adipose fin, long anal fin, deeply forked tail fin with
+> dark grey edges.
+
+## me_vinh: Cá mè vinh (Barbonymus gonionotus), cá ăn lửng
+
+> A silver barb (Barbonymus gonionotus), adult about 25 cm. Deep, laterally compressed body with a small head and a
+> small mouth with two pairs of tiny barbels. Large regular silver scales with a faint golden-olive tint on the back,
+> bright silver flanks and belly. High pointed dorsal fin, deeply forked tail fin; dorsal and tail fins greyish, pelvic
+> and anal fins with a light orange-yellow tint.
+
+## tai_tuong: Cá tai tượng (Osphronemus goramy), cá ăn lửng
+
+> A giant gourami (Osphronemus goramy), adult about 45 cm. Very deep, oval, laterally compressed body, small head with
+> a slightly upturned mouth and thick lips. Long dorsal fin and very long anal fin running back towards the tail,
+> rounded tail fin, and very long thread-like pelvic fins trailing under the belly. Colour brownish grey to pinkish
+> grey with a soft sheen, scales clearly visible, faint darker vertical bands on the flanks, fins greyish. Adult form
+> without the juvenile black spot.
