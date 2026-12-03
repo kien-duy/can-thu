@@ -5,6 +5,7 @@ import * as C from '../game/cosmetics'
 import * as P from '../game/player'
 import { useGame } from '../game/store'
 import { nm, t as tr, tc, useT, xu } from '../i18n'
+import { BoxShop } from './BoxShop'
 import { AxisStats, GearArt, GearStats, RepairButton, RodDurability } from './gearView'
 import { CosmeticArt, IconCheck, IconLock, IngredientArt } from './icons'
 import { Chip, ItemRow } from './ItemRow'
@@ -102,6 +103,8 @@ export function Shop() {
             </ul>
           </section>
         ))}
+      {/* thùng đựng cá: chống kẻ trộm cá (sim/thieves.ts) */}
+      {tab === 'gear' && <BoxShop />}
       {tab === 'bait' && (
         <ul className="choice-list ico-list">
           {BAIT.ingredients.map((i) => (

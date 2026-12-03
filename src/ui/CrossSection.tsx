@@ -55,6 +55,9 @@ import { AnglerBody } from './AnglerBody'
 import { CrossSectionScenery } from './CrossSectionScenery'
 import { stallSideFor } from './sceneryPalette'
 import { DiveSplash, Fireflies2D, LilyPad2D, VisitorShape } from './Visitor2D'
+import { Ducks2D, FishBox2D, Thieves2D } from './Thief2D'
+import { THIEVES } from '../content'
+import { boxIn } from '../game/player'
 import { anglerColours } from './anglerColours'
 import { nm, useLang } from '../i18n'
 import { floatSpotM, type GameState, type Result } from '../sim/game'
@@ -231,6 +234,10 @@ export function CrossSection() {
   const loc = useGame((s) => s.cfg.location)
   const player = useGame((s) => s.player)
   const visitorState = useGame((s) => s.visitor)
+  // kẻ trộm cá, thùng cá, vịt (game/crossSectionThieves.ts)
+  const thieves = useGame((s) => s.thieves)
+  const fishBox = boxIn(player)
+  const ducks = THIEVES.ducks[loc.id] ?? 0
   const hour = useGame((s) => localHour(Math.floor(s.now / 600_000) * 600_000)) // đổi trời mỗi 10 phút, như cảnh 3D
   const weather = useGame((s) => s.session?.weather.kind ?? 'sunny')
   const mood = useMemo(() => moodFor(hour, weather), [hour, weather])
@@ -776,6 +783,12 @@ export function CrossSection() {
             }
           />
         </g>
+
+        {/* thùng cá sau lưng người câu và kẻ trộm cá đang tới, đang tha cá */}
+        <FishBox2D l={l} locked={fishBox.resists.length > 0} lidded={fishBox.openSec > 0} />
+        {thieves.length > 0 && <Thieves2D runs={thieves} l={l} t={t} calm={calm} />}
+        {/* vịt bơi trên mặt hồ (ban ngày) */}
+        {hour >= 5 && hour < 19 && <Ducks2D n={Math.min(3, ducks)} l={l} t={t} floatX={castX} surfaceAt={sy} calm={calm} />}
 
         {/* sinh vật ghé gần: bướm quanh ngọn cần, chuồn chuồn, bói cá quanh phao, cò lội nước nông, ếch trên lá sen, vịt */}
         {pad && <LilyPad2D x={pad.x} y={sy(pad.x) + 1 * k} rx={pad.rx} k={k} alpha={Math.min(1, visitP / 0.06, (1 - visitP) / 0.06)} />}

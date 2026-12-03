@@ -14,7 +14,7 @@
  *
  * Chỉ dùng cho test cân bằng và scripts/economy.ts; game không gọi tới.
  */
-import { BAIT, GEAR, LOCATIONS, rodOf, SPECIES } from '../content'
+import { BAIT, boxOf, GEAR, LOCATIONS, rodOf, SPECIES, THIEVES } from '../content'
 import { roundsOf } from '../sim/bite'
 import { CHUM, type ChumMode, chumThrowM } from '../sim/chum'
 import { CHARGE_FULL_MS, type GameConfig, type GameState, initialState, LEAVE_AFTER_MS, powerForDistance, reduce } from '../sim/game'
@@ -22,8 +22,9 @@ import { between, createRng } from '../sim/rng'
 import { mixAxes } from '../sim/setup'
 import { ticketMs, TIME_SCALE } from '../sim/speed'
 import { fightWear } from '../sim/wear'
+import { nextWave, pickVictim, spawnWave } from '../sim/thieves'
 import { weatherFor } from '../sim/world'
-import { autoFate, type KeptFish, releaseXp, saleValueAt } from './keepnet'
+import { autoFate, type KeptFish, mustRelease, releaseXp, saleValueAt } from './keepnet'
 import { catchXp, chumLevels, newPlayer, type PlayerState, repairCost, salePrice, setupFor, soundBottom, throwChum, useBait, wearRod } from './player'
 
 export type PlayStyle = 'diligent' | 'idle' | 'idleFast'
@@ -65,6 +66,65 @@ export interface EconResult {
   autoSold: number
   autoXp: number
   autoReleased: number
+  /** kẻ trộm cá (thieveLosses): số con bị lấy, giá bán của chúng, số con kẻ trộm tới */
+  stolen: number
+  stolenXu: number
+  thieves: number
+}
+
+/**
+ * Người chơi đuổi kẻ trộm thế nào: chăm thì nhìn cảnh suốt, nghe còi là bấm sau 2–8 s; nửa idle ở tab khác (kẻ trộm
+ * đi chậm awayMul lần), nghe còi quay lại chậm như lúc cá rỉa. `miss`: tỉ lệ lần không nghe, không ở đó.
+ */
+const THIEF_STYLE: Record<PlayStyle, { reactMs: readonly [number, number]; miss: number; away: boolean }> = {
+  diligent: { reactMs: [2_000, 8_000], miss: 0.03, away: false },
+  idleFast: { reactMs: [5_000, 25_000], miss: 0.1, away: true },
+  idle: { reactMs: [20_000, 60_000], miss: 0.2, away: true },
+}
+
+/**
+ * Kẻ trộm cá trong một ca đã câu xong (sim/thieves.ts, đúng lịch và luật của game, thùng xốp): `fish` là cá vào thùng
+ * theo thời điểm. Trả về các con bị lấy (chỉ số trong `fish`) và số kẻ trộm đã tới.
+ */
+export function thiefLosses(fish: readonly (KeptFish & { at: number })[], locId: string, end: number, style: PlayStyle, seed: number, box = boxOf(undefined)): { gone: Set<number>; thieves: number } {
+  const gone = new Set<number>()
+  const kind = THIEVES.locations[locId]
+  if (!kind || fish.length === 0) return { gone, thieves: 0 }
+  const R = THIEVES.rules
+  const st = THIEF_STYLE[style]
+  const rng = createRng(seed * 104_729 + 3)
+  const inBox = (t: number) => fish.flatMap((f, i) => (f.at <= t && !gone.has(i) ? [{ ...f, id: String(i) }] : []))
+  let size = 1
+  let n = 0
+  let thieves = 0
+  let wave = nextWave(rng, fish[0]!.at, 1, n, R)
+  while (wave.at < end) {
+    if (!pickVictim(inBox(wave.at), mustRelease)) {
+      wave = nextWave(rng, wave.at, size, ++n, R)
+      continue
+    }
+    let stole = false
+    let last = wave.at
+    for (const r of spawnWave(rng, wave, kind, box, R, st.away)) {
+      if (r.spawnAt >= end) break
+      thieves++
+      const react = r.spawnAt + between(rng, st.reactMs[0], st.reactMs[1])
+      if (rng() >= st.miss && react < r.deadline) {
+        last = Math.max(last, react)
+        continue
+      }
+      last = Math.max(last, r.deadline)
+      if (r.blocked || r.deadline >= end) continue
+      const v = pickVictim(inBox(r.deadline), mustRelease)
+      if (v) {
+        gone.add(Number(v.id))
+        stole = true
+      }
+    }
+    size = stole ? Math.min(R.maxWave, size + 1) : 1
+    wave = nextWave(rng, last, size, ++n, R)
+  }
+  return { gone, thieves }
 }
 
 /** Bán hay thả theo "Tự chọn" cho một rọng. */
@@ -137,7 +197,7 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
   let bites = 0
   let missed = 0
   let repairs = 0
-  const kept: KeptFish[] = []
+  const kept: (KeptFish & { at: number })[] = []
   let t = t0
   const hourAt = (x: number) => (startHour + Math.floor((x - t0) / 3_600_000)) % 24
   const refill = () => {
@@ -213,12 +273,15 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
       const f = s.result.fish
       fish++
       grams += f.weightG
-      kept.push({ speciesId: f.speciesId, weightG: f.weightG })
+      kept.push({ speciesId: f.speciesId, weightG: f.weightG, at: f.caughtAt })
       sold += salePrice(f.speciesId, f.weightG, loc.saleFactor)
     } else missed++
     t += REBAIT_MS
   }
   const bait = (uses * bowlCostXu(c.recipeId)) / BAIT.usesPerBowl
+  // kẻ trộm cá: đo riêng (stolen, stolenXu), không trừ vào các số khác để bảng cũ đo lại vẫn ra như trước
+  const th = thiefLosses(kept, loc.id, end, c.style, seed)
+  const stolenXu = [...th.gone].reduce((a, i) => a + salePrice(kept[i]!.speciesId, kept[i]!.weightG, loc.saleFactor), 0)
   const repair = repairs + repairCost(p, p.equipped.rod)
   return {
     ms: shiftMs,
@@ -235,6 +298,9 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
     releaseXpOld: kept.reduce((a, f) => a + Math.max(1, Math.round(f.weightG / 300)), 0),
     releaseXp: releaseXp(kept, loc.id),
     ...autoSettle(kept, loc.id),
+    stolen: th.gone.size,
+    stolenXu,
+    thieves: th.thieves,
   }
 }
 
@@ -263,11 +329,16 @@ export interface EconAverage {
   autoXpPerHour: number
   /** phần số cá "Tự chọn" thả */
   autoReleaseShare: number
+  /** kẻ trộm cá mỗi giờ thật: số con tới, số cá bị lấy, xu mất; phần tiền bán bị mất */
+  thievesPerHour: number
+  stolenPerHour: number
+  stolenXuPerHour: number
+  stolenShare: number
 }
 
 /** Trung bình qua `n` ca (seed 1..n). */
 export function econAverage(c: EconConfig, n = 100): EconAverage {
-  const sum = { ms: 0, fish: 0, kg: 0, sold: 0, ticket: 0, bait: 0, repair: 0, net: 0, bites: 0, missed: 0, catchXp: 0, releaseXpOld: 0, releaseXp: 0, autoSold: 0, autoXp: 0, autoReleased: 0 }
+  const sum = { ms: 0, fish: 0, kg: 0, sold: 0, ticket: 0, bait: 0, repair: 0, net: 0, bites: 0, missed: 0, catchXp: 0, releaseXpOld: 0, releaseXp: 0, autoSold: 0, autoXp: 0, autoReleased: 0, stolen: 0, stolenXu: 0, thieves: 0 }
   let losses = 0
   for (let seed = 1; seed <= n; seed++) {
     const r = simulateEconShift(c, seed)
@@ -293,6 +364,10 @@ export function econAverage(c: EconConfig, n = 100): EconAverage {
     autoSoldPerHour: sum.autoSold / h,
     autoXpPerHour: sum.autoXp / h,
     autoReleaseShare: sum.fish ? sum.autoReleased / sum.fish : 0,
+    thievesPerHour: sum.thieves / h,
+    stolenPerHour: sum.stolen / h,
+    stolenXuPerHour: sum.stolenXu / h,
+    stolenShare: sum.sold ? sum.stolenXu / sum.sold : 0,
   }
 }
 

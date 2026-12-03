@@ -30,7 +30,7 @@ const uuid = z.string().uuid()
 const ms = z.number().int().nonnegative()
 const json = z.record(z.string(), z.unknown())
 const weatherKind = z.enum(['sunny', 'cloudy', 'rain', 'storm', 'fog'])
-const fate = z.enum(['kept', 'released', 'sold'])
+const fate = z.enum(['kept', 'released', 'sold', 'stolen'])
 
 export const sessionBody = z.object({
   id: uuid,
@@ -295,7 +295,7 @@ async function plausibility(db: DB, userId: string, s: SessionRow, c: z.infer<ty
 }
 
 /**
- * Đổi số phận một con (bán, thả). Loài Sách Đỏ (mustRelease) không bán được: xin 'sold' thì ghi 'released'.
+ * Đổi số phận một con (bán, thả, bị kẻ trộm cá lấy: 'stolen'). Loài Sách Đỏ (mustRelease) không bán được: xin 'sold' thì ghi 'released'.
  * Không trả lỗi, vì hàng đợi offline của client (src/data/outbox.ts) dừng ở lệnh lỗi và kẹt mãi; tiền bán của ca thì
  * endSession không tính con này.
  */
@@ -308,10 +308,11 @@ export async function setCatchFate(db: DB, userId: string, id: string, f: z.infe
       .where(and(eq(catches.id, id), eq(catches.userId, userId)))
     if (row && mustRelease(row.speciesId)) next = 'released'
   }
+  // con đã bị kẻ trộm cá lấy (src/sim/thieves.ts) thì thôi: không bán, không thả lại được nữa
   await db
     .update(catches)
     .set({ fate: next })
-    .where(and(eq(catches.id, id), eq(catches.userId, userId)))
+    .where(and(eq(catches.id, id), eq(catches.userId, userId), ne(catches.fate, 'stolen')))
 }
 
 export async function recentCatches(db: DB, userId: string, limit: number): Promise<CatchRecord[]> {

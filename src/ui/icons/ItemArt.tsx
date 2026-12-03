@@ -4,7 +4,7 @@
  * Hình thuần trang trí (`aria-hidden`): tên món luôn nằm cạnh bằng chữ.
  */
 import type { ReactNode } from 'react'
-import type { Cosmetic, FloatGear, Hook, Line, Rig, Rod } from '../../content'
+import type { Cosmetic, FishBox, FloatGear, Hook, Line, Rig, Rod } from '../../content'
 import { IconCheck } from './Icon'
 
 const SOFT = { fill: 'currentColor', fillOpacity: 0.14 } as const
@@ -370,4 +370,31 @@ export function CosmeticArt({ c, checked }: { c: Cosmetic; checked?: boolean }) 
     )
   }
   return <Art checked={checked}>{body}</Art>
+}
+
+/* ------------------------------------------------------------------ thùng đựng cá: nắp hờ, nắp gài, có khoá */
+
+export function BoxArt({ box, checked }: { box: Pick<FishBox, 'openSec' | 'resists'>; checked?: boolean }) {
+  const locked = box.resists.length > 0
+  const lidded = box.openSec > 0
+  return (
+    <Art checked={checked}>
+      <rect x="7" y="16" width="26" height="17" rx="2" {...SOFT} />
+      {/* nắp: thùng xốp nắp hờ (lệch, hé), thùng có nắp đậy kín */}
+      {lidded ? <rect x="6" y="12" width="28" height="4.5" rx="1.5" /> : <path d="M6 13.5 L33 10.5 L33.6 14 L6.6 17" />}
+      {!lidded && <path d="M14 16 q 4 -3 9 0" strokeWidth={1.2} />}
+      {lidded && !locked && (
+        <>
+          <path d="M11 14 v5" strokeWidth={2} />
+          <path d="M29 14 v5" strokeWidth={2} />
+        </>
+      )}
+      {locked && (
+        <>
+          <rect x="16.5" y="20" width="7" height="6" rx="1" fill="currentColor" fillOpacity={0.5} />
+          <path d="M18 20 v-2.5 a2 2 0 0 1 4 0 V20" />
+        </>
+      )}
+    </Art>
+  )
 }

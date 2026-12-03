@@ -1,4 +1,4 @@
-// Báo động lúc cá vờn mồi và lúc cá cắn: hai tiếng khác hẳn nhau (tones.ts), phát cả khi đang nhìn game lẫn khi ở
+// Báo động lúc cá vờn mồi, lúc cá cắn và lúc kẻ trộm cá mò tới thùng: ba tiếng khác hẳn nhau (tones.ts), phát cả khi đang nhìn game lẫn khi ở
 // tab khác. Ở tab/ứng dụng khác thì thêm: đổi tiêu đề tab và thông báo hệ thống nếu người chơi đã cho phép (xin quyền
 // sau con cá đầu tiên, không xin lúc mở game).
 // Timer nằm trong worker; tin nhắn từ worker tới trang không bị bóp như timer nên thông báo gửi từ trang.
@@ -48,19 +48,44 @@ export class Alerts {
     this.notify = on
   }
 
+  /** báo động của lượt câu (vờn, cắn) và của kẻ trộm cá giữ riêng, gửi gộp cho worker: hẹn cái này không xoá cái kia */
+  private bites: { at: number; kind: AlertKind }[] = []
+  private thieves: { at: number; kind: AlertKind }[] = []
+  /** tên kẻ trộm đang tới (tiêu đề tab, thông báo), store đặt trước khi hẹn */
+  private thiefName = ''
+  /** gọi mỗi lần worker báo (store dùng để xử lý kẻ trộm ngay cả khi tab ẩn, vòng lặp bị bóp) */
+  onFire?: (kind: AlertKind) => void
+
   schedule(events: { at: number; kind: AlertKind }[]) {
-    this.worker?.postMessage({ type: 'schedule', events } satisfies ToAlertWorker)
+    this.bites = events
+    this.post()
   }
 
   clear() {
-    this.worker?.postMessage({ type: 'clear' } satisfies ToAlertWorker)
+    this.bites = []
+    this.post()
     this.clearTitle()
+  }
+
+  /** Hẹn tiếng còi kẻ trộm cá (đợt kế tiếp); `name` vd. "Mèo hoang". Mảng rỗng = huỷ. */
+  scheduleThieves(events: { at: number }[], name = this.thiefName) {
+    this.thiefName = name
+    this.thieves = events.map((e) => ({ at: e.at, kind: 'thief' as const }))
+    this.post()
+  }
+
+  private post() {
+    const now = Date.now()
+    const events = [...this.bites, ...this.thieves].filter((e) => e.at > now)
+    this.worker?.postMessage((events.length > 0 ? { type: 'schedule', events } : { type: 'clear' }) satisfies ToAlertWorker)
   }
 
   private fire(kind: AlertKind) {
     this.play(kind)
+    this.onFire?.(kind)
     if (!document.hidden) return
     this.pending++
+    if (kind === 'thief') return this.notice(t('alert.tabThief', { who: this.thiefName }), t('alert.thief', { who: this.thiefName }), t('alert.thiefBody'), 'can-thu-thief')
     document.title = kind === 'nibble' ? t('alert.tabNibble', { loc: this.locationName() }) : t('alert.tabBite', { brand: BASE_TITLE })
     if (this.notify && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
       // qua service worker nếu có (Chrome Android không cho `new Notification` trong trang), không thì cách cũ
@@ -77,6 +102,13 @@ export class Alerts {
         /* không gửi được thông báo: vẫn còn tiêu đề tab và âm thanh */
       })
     }
+  }
+
+  /** Đổi tiêu đề tab và gửi thông báo hệ thống (nếu đã cho phép). */
+  private notice(title: string, head: string, body: string, tag: string) {
+    document.title = title
+    if (!this.notify || typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+    void showNotice(head, { body, tag, silent: true, icon: '/icons/icon-192.png' }, () => window.focus()).catch(() => undefined)
   }
 
   private clearTitle() {

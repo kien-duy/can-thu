@@ -42,6 +42,8 @@ import {
 import type { Toast } from '../game/store'
 import { xu } from '../i18n'
 import { shiftRemaining } from './Shift'
+import { ThiefChase } from './ThiefChase'
+import { THIEVES } from '../content'
 
 /** Icon trời theo cái nhìn thấy lúc này (đêm của ngày nắng là trời quang: vẽ trăng). */
 function SkyIcon({ look }: { look: SkyLook }) {
@@ -222,6 +224,7 @@ export function ActionBar() {
   const soundTip = useSoundTip()
   const bowl = useGame((s) => s.player.bowl)
   const fightStyle = useGame((s) => s.prefs.fightStyle)
+  const thiefHere = useGame((s) => !!s.session && !!THIEVES.locations[s.session.locationId])
   const chumB = useGame((s) => chumLevels(s.player, s.cfg.location.id, Math.floor(s.now / 5000) * 5000).bottom)
   const chumC = useGame((s) => chumLevels(s.player, s.cfg.location.id, Math.floor(s.now / 5000) * 5000).column)
   const chum = Math.min(1, chumB + chumC)
@@ -290,6 +293,7 @@ export function ActionBar() {
   const baitFull = bowl ? t('hud.bait', { name: baitName, n: bowl.uses }) : ''
   return (
     <section className={`action${fighting ? ' action--fight' : ''}`}>
+      <ThiefChase />
       {coach && <CastCoach />}
       <div className="action__hint-row">
         {/* lời gợi ý đổi liên tục trong trận kéo nên không đặt trong vùng aria-live; trình đọc màn hình nghe Announcer.
@@ -424,6 +428,11 @@ export function ActionBar() {
             <span>
               <kbd>E</kbd> {t('hud.kbdNet')}
             </span>
+            {thiefHere && (
+              <span>
+                <kbd>Q</kbd> {t('hud.kbdChase')}
+              </span>
+            )}
           </span>
         )}
       </div>

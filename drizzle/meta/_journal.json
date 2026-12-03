@@ -29,6 +29,13 @@
       "when": 1796142130102,
       "tag": "0003_google_only",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796271419903,
+      "tag": "0004_stolen_fate",
+      "breakpoints": true
     }
   ]
 }

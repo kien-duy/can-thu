@@ -1,0 +1,83 @@
+{
+  "rules": {
+    "firstGapMin": [20, 40],
+    "escalateGapMin": [3, 6],
+    "approachSec": [20, 40],
+    "awayMul": 3,
+    "maxWave": 4,
+    "staggerSec": [5, 12],
+    "fleeSec": 2.5,
+    "grabSec": 3
+  },
+  "kinds": [
+    {
+      "id": "meo",
+      "nameVi": "Mèo hoang",
+      "note": "Mèo hoang quanh hồ ngửi thấy mùi cá trong thùng là lẻn tới, tha con nhỏ nhất rồi chạy biến vào bụi.",
+      "en": { "name": "Stray cat", "note": "Stray cats around the pond smell the fish in your box, sneak over, grab the smallest one and vanish into the bushes." }
+    },
+    {
+      "id": "co",
+      "nameVi": "Con cò",
+      "note": "Cò trắng sà xuống cạnh thùng, mổ một con cá rồi vỗ cánh bay đi.",
+      "en": { "name": "Egret", "note": "A white egret swoops down next to the box, pecks out a fish and flaps away." }
+    },
+    {
+      "id": "gau",
+      "nameVi": "Gấu",
+      "note": "Gấu ở rừng quanh hồ núi lần theo mùi cá, vồ một con rồi chạy vào rừng.",
+      "en": { "name": "Bear", "note": "A bear from the forest around the mountain lake follows the smell of fish, grabs one and runs into the trees." }
+    },
+    {
+      "id": "gau_meo",
+      "nameVi": "Gấu mèo",
+      "note": "Gấu mèo lén tới thùng, dùng hai tay mở nắp bốc một con cá rồi chuồn.",
+      "en": { "name": "Raccoon", "note": "A raccoon sneaks up to the box, opens it with its little hands, grabs a fish and scurries off." }
+    }
+  ],
+  "locations": {
+    "ho_dong_xanh": "meo",
+    "ho_dam_sen": "meo",
+    "ben_song_lang": "co",
+    "ho_nui_may": "gau",
+    "ho_vuc_rong": "gau_meo"
+  },
+  "boxes": [
+    {
+      "id": "thung_xop",
+      "nameVi": "Thùng xốp",
+      "note": "Thùng xốp đựng cá, nắp đậy hờ. Mèo, cò mở được ngay.",
+      "priceXu": 0,
+      "minLevel": 1,
+      "openSec": 0,
+      "resists": [],
+      "en": { "name": "Foam box", "note": "A foam fish box with a loose lid. Cats and egrets get in straight away." }
+    },
+    {
+      "id": "thung_nap",
+      "nameVi": "Thùng có nắp",
+      "note": "Nắp gài chặt: kẻ trộm phải loay hoay thêm 15 giây mới mở được, đủ cho bạn quay lại đuổi.",
+      "priceXu": 300,
+      "minLevel": 2,
+      "openSec": 15,
+      "resists": [],
+      "en": { "name": "Box with a lid", "note": "A clip-on lid: thieves fumble for an extra 15 seconds before it opens, enough time for you to come back and chase them off." }
+    },
+    {
+      "id": "thung_khoa",
+      "nameVi": "Thùng khoá",
+      "note": "Có khoá: mèo và cò chịu không mở được. Gấu, gấu mèo vẫn cạy được nhưng mất thêm 30 giây.",
+      "priceXu": 900,
+      "minLevel": 4,
+      "openSec": 30,
+      "resists": ["meo", "co"],
+      "en": { "name": "Locking box", "note": "It locks: cats and egrets can't open it at all. Bears and raccoons can still pry it open, but it takes them 30 seconds longer." }
+    }
+  ],
+  "starterBox": "thung_xop",
+  "ducks": {
+    "ho_dong_xanh": 5,
+    "ben_song_lang": 4,
+    "ho_dam_sen": 6
+  }
+}

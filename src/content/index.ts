@@ -10,6 +10,7 @@ import locationsJson from '../../content/locations.json'
 import questsJson from '../../content/quests.json'
 import speciesJson from '../../content/species.json'
 import stallJson from '../../content/stall.json'
+import thievesJson from '../../content/thieves.json'
 
 const range = z.tuple([z.number(), z.number()]).refine(([a, b]) => b > a, 'range: max phải > min')
 const id = z.string().regex(/^[a-z0-9_]{2,40}$/)
@@ -272,6 +273,34 @@ export const CreatureSchema = z.object({
   en: enNameNote,
 })
 
+/** Kẻ trộm cá (mèo, cò, gấu, gấu mèo), thùng đựng cá và vịt bơi cho đẹp: xem src/sim/thieves.ts. Phút, giây là giờ thật. */
+const minMax = z.tuple([z.number().positive(), z.number().positive()]).refine(([a, b]) => b >= a, 'range: max phải >= min')
+const ThievesSchema = z.object({
+  rules: z.object({
+    /** phút thật giữa hai đợt bình thường (tính từ con cá đầu tiên vào thùng, hoặc từ lúc đuổi hết đợt trước) */
+    firstGapMin: minMax,
+    /** phút thật tới đợt sau khi đợt trước trộm được cá (đợt sau thêm một con) */
+    escalateGapMin: minMax,
+    /** giây kẻ trộm đi (bay) từ lúc hiện ra tới thùng */
+    approachSec: minMax,
+    /** nhân thời gian tới thùng khi tab ẩn, chế độ văn phòng hay đang mở bảng */
+    awayMul: z.number().min(1),
+    /** đợt đông nhất */
+    maxWave: z.number().int().min(1),
+    /** giây giữa hai con trong cùng một đợt */
+    staggerSec: minMax,
+    fleeSec: z.number().positive(),
+    grabSec: z.number().positive(),
+  }),
+  kinds: z.array(z.object({ id, nameVi: text, note: text, en: enNameNote })).min(1),
+  /** địa điểm → loại kẻ trộm; địa điểm không có trong danh sách thì không có trộm */
+  locations: z.record(z.string(), id),
+  boxes: z.array(z.object({ ...priced, openSec: z.number().nonnegative(), resists: z.array(id) })).min(1),
+  starterBox: id,
+  /** địa điểm → số vịt bơi trên mặt hồ (chỉ để ngắm) */
+  ducks: z.record(z.string(), z.number().int().min(0).max(8)),
+})
+
 const QuestTemplateSchema = z.object({
   id,
   /** catch_recipe = "bài mồi": câu được loài `species` ở `location` bằng chậu trộn đúng bài `recipe` (xem src/game/quests.ts) */
@@ -350,6 +379,9 @@ export type Rod = Gear['rods'][number]
 export type Line = Gear['lines'][number]
 export type FloatGear = Gear['floats'][number]
 export type Hook = Gear['hooks'][number]
+export type Thieves = z.infer<typeof ThievesSchema>
+export type ThiefKind = Thieves['kinds'][number]
+export type FishBox = Thieves['boxes'][number]
 
 export const SPECIES: readonly Species[] = z.array(SpeciesSchema).parse(speciesJson)
 export const LOCATIONS: readonly Location[] = z.array(LocationSchema).parse(locationsJson)
@@ -360,6 +392,7 @@ export const QUESTS = QuestsSchema.parse(questsJson)
 export const ACHIEVEMENTS: readonly Achievement[] = z.object({ achievements: z.array(AchievementSchema).min(1) }).parse(achievementsJson).achievements
 export const STALL = StallSchema.parse(stallJson)
 export const COSMETICS: readonly Cosmetic[] = z.object({ items: z.array(CosmeticSchema).min(1) }).parse(cosmeticsJson).items
+export const THIEVES: Thieves = ThievesSchema.parse(thievesJson)
 
 const speciesById = new Map(SPECIES.map((s) => [s.id, s]))
 const ingredientIds = new Set(BAIT.ingredients.map((i) => i.id))
@@ -431,6 +464,13 @@ for (const q of QUESTS.templates) {
   // đồ không bán thì phải có thành tích nào đó tặng, không thì không ai có được
   for (const c of COSMETICS) if (c.priceXu === undefined && !rewarded.has(c.id)) throw new Error(`content: đồ trang trí ${c.id} không bán mà cũng không thành tích nào tặng`)
 }
+{
+  // địa điểm trong THIEVES.locations, ducks không kiểm với locations.json: hồ mới (Đầm Sen, Vực Rồng) có thể chưa có ở nhánh này
+  const kindIds = new Set(THIEVES.kinds.map((k) => k.id))
+  for (const k of Object.values(THIEVES.locations)) if (!kindIds.has(k)) throw new Error(`content: kẻ trộm ${k} không có trong thieves.json kinds`)
+  for (const b of THIEVES.boxes) for (const k of b.resists) if (!kindIds.has(k)) throw new Error(`content: thùng ${b.id} chống kẻ trộm không có: ${k}`)
+  if (!THIEVES.boxes.some((b) => b.id === THIEVES.starterBox)) throw new Error('content: starterBox không có trong boxes')
+}
 for (const k of Object.keys(BAIT.starterStock)) if (!ingredientIds.has(k)) throw new Error(`content: starterStock có ${k}`)
 {
   const s = GEAR.starter
@@ -467,3 +507,6 @@ export const lineOf = (x: string) => GEAR.lines.find((r) => r.id === x) ?? GEAR.
 export const floatOf = (x: string) => GEAR.floats.find((r) => r.id === x) ?? GEAR.floats[0]!
 export const rigOf = (x: string) => GEAR.rigs.find((r) => r.id === x) ?? GEAR.rigs[0]!
 export const hookOf = (x: string) => GEAR.hooks.find((r) => r.id === x) ?? GEAR.hooks.find((r) => r.id === GEAR.starter.hook)!
+
+export const thiefKindOf = (x: string): ThiefKind | undefined => THIEVES.kinds.find((k) => k.id === x)
+export const boxOf = (x: string | undefined): FishBox => THIEVES.boxes.find((b) => b.id === x) ?? THIEVES.boxes.find((b) => b.id === THIEVES.starterBox)!

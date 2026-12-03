@@ -36,7 +36,8 @@ export interface CatchRecord {
   depthCm?: number
   bait: Record<string, unknown>
   rig: Record<string, unknown>
-  fate: 'kept' | 'released' | 'sold'
+  /** stolen: kẻ trộm cá lấy mất khỏi thùng giữa ca (sim/thieves.ts); vẫn tính là đã câu được trong sổ tay */
+  fate: 'kept' | 'released' | 'sold' | 'stolen'
   /** chỗ ngồi lúc câu (server kiểm có ở địa điểm đó không) */
   seatId?: string
 }

@@ -1,0 +1,270 @@
+/* eslint-disable react-hooks/immutability -- R3F: cập nhật đối tượng three trong useFrame là cách dùng chuẩn */
+/**
+ * Kẻ trộm cá (mèo, cò, gấu, gấu mèo) và vịt bơi trong cảnh 3D: dựng bằng khối như các sinh vật khác (Scene3D.tsx),
+ * không tải model mới. Đường đi, dáng ở thieves.ts (hàm thuần, có test); ở đây chỉ đặt hình mỗi khung hình.
+ * Hệ nhìn của chỗ ngồi: Scene3D đặt cả hai trong WhileSeated, nên lúc ôm đồ đổi chỗ thì ẩn đi như thùng cá.
+ */
+import { useFrame } from '@react-three/fiber'
+import { type ReactNode, useMemo, useRef } from 'react'
+import * as THREE from 'three'
+import { locationOf, THIEVES } from '../../content'
+import { prefersReducedMotion } from '../../game/cameraView'
+import { useGame } from '../../game/store'
+import { seatOf } from '../../sim/seat'
+import type { ThiefRun } from '../../sim/thieves'
+import { localHour } from '../../sim/world'
+import type { SeatKind, Theme } from './terrain'
+import { duckAt, duckSpots, isThiefLook, type ThiefLook, thiefPose } from './thieves'
+
+const box = (size: [number, number, number], colour: string, pos: [number, number, number] = [0, 0, 0], rot?: [number, number, number]) => (
+  <mesh position={pos} rotation={rot}>
+    <boxGeometry args={size} />
+    <meshStandardMaterial color={colour} flatShading />
+  </mesh>
+)
+
+/** Chân: nhóm xoay quanh hông (gốc ở đỉnh chân), để đung đưa khi đi. */
+function Leg({ at, len, w, colour, legRef }: { at: [number, number, number]; len: number; w: number; colour: string; legRef: (g: THREE.Group | null) => void }) {
+  return (
+    <group position={at} ref={legRef}>
+      {box([w, len, w], colour, [0, -len / 2, 0])}
+    </group>
+  )
+}
+
+type Parts = { legs: THREE.Group[]; head: THREE.Group | null; tail: THREE.Group | null; wings: THREE.Group[]; fish: THREE.Group | null }
+
+/** Thân từng loài (đầu hướng +z, gốc ở chỗ chân chạm đất). */
+function Body({ kind, parts }: { kind: ThiefLook; parts: Parts }) {
+  const leg = (i: number) => (g: THREE.Group | null) => {
+    if (g) parts.legs[i] = g
+  }
+  const head = (g: THREE.Group | null) => void (parts.head = g)
+  const tail = (g: THREE.Group | null) => void (parts.tail = g)
+  const fish = (g: THREE.Group | null) => void (parts.fish = g)
+  const wing = (i: number) => (g: THREE.Group | null) => {
+    if (g) parts.wings[i] = g
+  }
+  const fishMesh = (at: [number, number, number], s: number) => (
+    <group ref={fish} position={at} visible={false}>
+      {box([0.05 * s, 0.09 * s, 0.24 * s], '#c9d2c8', [0, 0, 0])}
+      {box([0.02 * s, 0.1 * s, 0.07 * s], '#9aa79a', [0, 0, -0.14 * s])}
+    </group>
+  )
+  switch (kind) {
+    case 'meo': {
+      const fur = '#9a7b55'
+      return (
+        <>
+          {box([0.17, 0.15, 0.4], fur, [0, 0.24, 0])}
+          {/* sọc mướp */}
+          {box([0.175, 0.02, 0.05], '#5e4a33', [0, 0.32, 0.05])}
+          {box([0.175, 0.02, 0.05], '#5e4a33', [0, 0.32, -0.08])}
+          <group ref={head} position={[0, 0.34, 0.22]}>
+            {box([0.15, 0.13, 0.13], fur)}
+            {box([0.04, 0.06, 0.03], fur, [-0.05, 0.09, 0], [0, 0, 0.2])}
+            {box([0.04, 0.06, 0.03], fur, [0.05, 0.09, 0], [0, 0, -0.2])}
+            {box([0.03, 0.02, 0.01], '#e8d25a', [-0.035, 0.02, 0.066])}
+            {box([0.03, 0.02, 0.01], '#e8d25a', [0.035, 0.02, 0.066])}
+          </group>
+          <group ref={tail} position={[0, 0.3, -0.2]}>
+            {box([0.035, 0.035, 0.3], fur, [0, 0.1, -0.12], [0.8, 0, 0])}
+          </group>
+          {(
+            [
+              [-0.06, 0.17, 0.14],
+              [0.06, 0.17, 0.14],
+              [-0.06, 0.17, -0.14],
+              [0.06, 0.17, -0.14],
+            ] as [number, number, number][]
+          ).map((at, i) => (
+            <Leg key={i} at={at} len={0.17} w={0.04} colour={fur} legRef={leg(i)} />
+          ))}
+          {fishMesh([0, 0.3, 0.32], 1)}
+        </>
+      )
+    }
+    case 'gau': {
+      const fur = '#3d2b1f'
+      return (
+        <>
+          {box([0.7, 0.62, 1.25], fur, [0, 0.75, 0])}
+          {/* gù vai: gấu cao nhất ở vai, mông thấp */}
+          {box([0.66, 0.3, 0.55], fur, [0, 1.05, 0.3])}
+          <group ref={head} position={[0, 0.95, 0.75]}>
+            {box([0.42, 0.38, 0.36], fur)}
+            {box([0.2, 0.15, 0.16], '#6b4c34', [0, -0.06, 0.24])}
+            {box([0.07, 0.05, 0.03], '#111111', [0, -0.02, 0.33])}
+            {box([0.1, 0.1, 0.06], fur, [-0.17, 0.22, -0.04])}
+            {box([0.1, 0.1, 0.06], fur, [0.17, 0.22, -0.04])}
+            {box([0.04, 0.04, 0.01], '#111111', [-0.1, 0.06, 0.18])}
+            {box([0.04, 0.04, 0.01], '#111111', [0.1, 0.06, 0.18])}
+          </group>
+          {(
+            [
+              [-0.22, 0.5, 0.42],
+              [0.22, 0.5, 0.42],
+              [-0.22, 0.5, -0.42],
+              [0.22, 0.5, -0.42],
+            ] as [number, number, number][]
+          ).map((at, i) => (
+            <Leg key={i} at={at} len={0.5} w={0.2} colour={fur} legRef={leg(i)} />
+          ))}
+          {fishMesh([0, 0.82, 1.1], 2)}
+        </>
+      )
+    }
+    case 'gau_meo': {
+      // gấu mèo: thân xám, mặt nạ đen viền trắng, đuôi xù khoanh đen xám, đi bằng bốn chân, cầm cá bằng hai tay
+      const fur = '#7c7c76'
+      return (
+        <>
+          {box([0.26, 0.22, 0.46], fur, [0, 0.3, 0])}
+          <group ref={head} position={[0, 0.4, 0.27]}>
+            {box([0.2, 0.17, 0.16], fur)}
+            {box([0.21, 0.06, 0.02], '#161616', [0, 0.01, 0.08])}
+            {box([0.07, 0.03, 0.02], '#f2f2ee', [-0.06, 0.06, 0.081])}
+            {box([0.07, 0.03, 0.02], '#f2f2ee', [0.06, 0.06, 0.081])}
+            {box([0.08, 0.07, 0.08], '#e9e7df', [0, -0.04, 0.11])}
+            {box([0.03, 0.025, 0.02], '#111111', [0, -0.02, 0.16])}
+            {box([0.05, 0.06, 0.03], fur, [-0.07, 0.11, -0.02])}
+            {box([0.05, 0.06, 0.03], fur, [0.07, 0.11, -0.02])}
+          </group>
+          <group ref={tail} position={[0, 0.34, -0.23]}>
+            {[0, 1, 2, 3, 4].map((k) => box([0.09, 0.09, 0.07], k % 2 ? '#1d1d1b' : '#a5a59e', [0, 0.02 + k * 0.025, -0.04 - k * 0.065]))}
+          </group>
+          {(
+            [
+              [-0.08, 0.2, 0.16],
+              [0.08, 0.2, 0.16],
+              [-0.08, 0.2, -0.16],
+              [0.08, 0.2, -0.16],
+            ] as [number, number, number][]
+          ).map((at, i) => (
+            <Leg key={i} at={at} len={0.2} w={0.05} colour="#3a3a36" legRef={leg(i)} />
+          ))}
+          {fishMesh([0, 0.28, 0.36], 1.2)}
+        </>
+      )
+    }
+    case 'co': {
+      return (
+        <group position={[0, 0.62, 0]}>
+          {box([0.15, 0.15, 0.45], '#f4f4f4')}
+          <group ref={head} position={[0, 0.05, 0.2]}>
+            {box([0.05, 0.3, 0.05], '#f4f4f4', [0, 0.14, 0.03], [0.25, 0, 0])}
+            {box([0.07, 0.07, 0.11], '#f4f4f4', [0, 0.29, 0.08])}
+            {box([0.025, 0.025, 0.17], '#d9a42b', [0, 0.28, 0.2])}
+            {fishMesh([0, 0.27, 0.3], 0.8)}
+          </group>
+          {[-1, 1].map((s, i) => (
+            <group key={s} ref={wing(i)} position={[s * 0.07, 0.04, 0]}>
+              {box([0.5, 0.02, 0.22], '#ffffff', [s * 0.25, 0, 0])}
+            </group>
+          ))}
+          {[-0.04, 0.04].map((x, i) => (
+            <Leg key={x} at={[x, -0.07, -0.02]} len={0.55} w={0.018} colour="#2c2a24" legRef={leg(i)} />
+          ))}
+        </group>
+      )
+    }
+  }
+}
+
+function Thief({ run, index, theme, seat }: { run: ThiefRun; index: number; theme: Theme; seat: SeatKind }) {
+  const g = useRef<THREE.Group>(null)
+  const parts = useMemo<Parts>(() => ({ legs: [], head: null, tail: null, wings: [], fish: null }), [])
+  const calm = useMemo(() => prefersReducedMotion(), [])
+  const kind = run.kind as ThiefLook
+  useFrame(({ clock }) => {
+    const grp = g.current
+    if (!grp) return
+    // đọc bản mới nhất trong store (đuổi, lấy cá đổi run mà component không cần vẽ lại)
+    const r = useGame.getState().thieves.find((x) => x.id === run.id) ?? run
+    const pose = thiefPose(r, Date.now(), index, theme, seat, calm)
+    grp.visible = !!pose
+    if (!pose) return
+    const el = clock.elapsedTime
+    const moving = pose.action === 'walk' || pose.action === 'run'
+    const pace = pose.action === 'run' ? 14 : 8
+    const bob = !calm && moving ? Math.abs(Math.sin(el * pace)) * (kind === 'gau' ? 0.05 : 0.025) : 0
+    grp.position.set(pose.x, pose.y + bob, pose.z)
+    grp.rotation.set(0, pose.ry, 0)
+    grp.scale.setScalar(Math.max(0.01, pose.scale))
+    parts.legs.forEach((l, i) => {
+      l.rotation.x = calm || !moving ? 0 : Math.sin(el * pace + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * 0.6
+    })
+    if (parts.head) {
+      // cào thùng: đầu cúi nhấp nhô; lấy cá: cúi hẳn vào thùng
+      const dip = pose.action === 'grab' ? 0.6 : pose.action === 'fiddle' && !calm ? 0.25 + Math.sin(el * 6) * 0.2 : 0
+      parts.head.rotation.x = dip
+    }
+    if (parts.tail && !calm) parts.tail.rotation.y = Math.sin(el * (moving ? 10 : 3)) * 0.4
+    for (const [i, w] of parts.wings.entries()) w.rotation.z = (i ? -1 : 1) * (pose.flying ? (calm ? 0.4 : Math.sin(el * 7) * 0.8) : 1.35)
+    if (parts.fish) parts.fish.visible = pose.carry
+  })
+  return (
+    <group ref={g} visible={false}>
+      <Body kind={kind} parts={parts} />
+    </group>
+  )
+}
+
+/** Mọi kẻ trộm đang trong cảnh (đang tới, đang chạy, đang tha cá). */
+export function Thieves3D({ theme }: { theme: Theme }) {
+  const thieves = useGame((s) => s.thieves)
+  const seat = useGame((s) => (s.session ? seatOf(locationOf(s.session.locationId), s.player.seats[s.session.locationId]).kind : 'open'))
+  if (thieves.length === 0) return null
+  const order = new Map<number, number>()
+  const nodes: ReactNode[] = []
+  for (const r of thieves) {
+    if (!isThiefLook(r.kind)) continue
+    const i = order.get(r.wave) ?? 0
+    order.set(r.wave, i + 1)
+    nodes.push(<Thief key={r.id} run={r} index={i} theme={theme} seat={seat} />)
+  }
+  return <>{nodes}</>
+}
+
+/**
+ * Vịt bơi cho đẹp (content/thieves.json `ducks`): vài con khối hộp bơi vòng chậm trên mặt hồ trước mặt, thỉnh thoảng
+ * một con chúi đầu lặn rồi nổi lên. Ban đêm vịt về chuồng. Một useFrame cho cả đàn, mỗi con 4 khối.
+ */
+export function Ducks3D({ theme }: { theme: Theme }) {
+  const n = useGame((s) => (s.session ? (THIEVES.ducks[s.session.locationId] ?? 0) : 0))
+  const seat = useGame((s) => (s.session ? seatOf(locationOf(s.session.locationId), s.player.seats[s.session.locationId]).kind : 'open'))
+  const day = useGame((s) => {
+    const h = localHour(Math.floor(s.now / 600_000) * 600_000)
+    return h >= 5 && h < 19
+  })
+  const spots = useMemo(() => duckSpots(theme, seat, n), [theme, seat, n])
+  const refs = useRef<(THREE.Group | null)[]>([])
+  const calm = useMemo(() => prefersReducedMotion(), [])
+  useFrame(({ clock }) => {
+    spots.forEach((d, i) => {
+      const g = refs.current[i]
+      if (!g) return
+      const p = duckAt(d, clock.elapsedTime, calm)
+      g.position.set(p.x, p.y, p.z)
+      g.rotation.set(p.dive * 1.3, p.ry, 0, 'YXZ')
+    })
+  })
+  if (!day || spots.length === 0) return null
+  return (
+    <group>
+      {spots.map((_, i) => (
+        <group
+          key={i}
+          ref={(g) => {
+            refs.current[i] = g
+          }}
+        >
+          {box([0.22, 0.14, 0.36], i % 3 === 0 ? '#f1efe8' : '#7a6243', [0, 0.04, 0])}
+          {box([0.12, 0.12, 0.12], i % 3 === 0 ? '#f1efe8' : '#2f5a3a', [0, 0.17, 0.17])}
+          {box([0.06, 0.03, 0.08], '#e0a030', [0, 0.15, 0.27])}
+          {box([0.1, 0.06, 0.08], i % 3 === 0 ? '#e6e3da' : '#5e4a33', [0, 0.1, -0.2], [0.5, 0, 0])}
+        </group>
+      ))}
+    </group>
+  )
+}

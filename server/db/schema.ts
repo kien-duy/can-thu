@@ -139,7 +139,7 @@ export const catches = pgTable(
     depthCm: integer('depth_cm'),
     bait: jsonb('bait').notNull().default({}),
     rig: jsonb('rig').notNull().default({}),
-    fate: text('fate', { enum: ['kept', 'released', 'sold'] })
+    fate: text('fate', { enum: ['kept', 'released', 'sold', 'stolen'] })
       .notNull()
       .default('kept'),
     /** chỗ ngồi client gửi (content/locations.json); không gửi thì null */
@@ -156,7 +156,7 @@ export const catches = pgTable(
     check('catch_hour', sql`${t.localHour} between 0 and 23`),
     check('catch_weather', sql`${t.weatherKind} in ('sunny','cloudy','rain','storm','fog')`),
     check('catch_depth', sql`${t.depthCm} is null or ${t.depthCm} between 0 and 2000`),
-    check('catch_fate', sql`${t.fate} in ('kept','released','sold')`),
+    check('catch_fate', sql`${t.fate} in ('kept','released','sold','stolen')`),
     index('catches_user_caught').on(t.userId, t.caughtAt.desc()),
     index('catches_user_species_weight').on(t.userId, t.speciesId, t.weightG.desc()),
     index('catches_session').on(t.sessionId),

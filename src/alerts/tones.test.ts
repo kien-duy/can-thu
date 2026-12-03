@@ -21,6 +21,19 @@ describe('tiếng báo', () => {
     expect(new Set(bells).size).toBe(3)
   })
 
+  it('kẻ trộm cá: còi sóng vuông hai nốt xen nhau, khác hẳn tiếng vờn (sine trượt) và tiếng cắn (chuông đi lên)', () => {
+    const notes = toneFor('thief')
+    expect(notes.every((n) => n.type === 'square')).toBe(true)
+    expect(toneFor('nibble').some((n) => n.type === 'square')).toBe(false)
+    expect(toneFor('window').some((n) => n.type === 'square')).toBe(false)
+    const f = notes.map((n) => n.freq)
+    expect(new Set(f).size).toBe(2)
+    for (let i = 1; i < f.length; i++) expect(f[i]).not.toBe(f[i - 1]) // lên xuống xen nhau, không đi một chiều
+    for (const n of notes) expect(n.to).toBeUndefined()
+    expect(toneLength('thief')).toBeLessThan(1)
+    expect(Math.max(...notes.map((n) => n.gain))).toBeLessThanOrEqual(0.5)
+  })
+
   it('to hơn tiếng cũ (đỉnh 0,15) nhưng không vượt 1, mọi nốt kết thúc trong 1 giây', () => {
     for (const k of ['nibble', 'window'] as const) {
       expect(peak(k)).toBeGreaterThan(0.4)

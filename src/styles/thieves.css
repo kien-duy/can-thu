@@ -1,0 +1,82 @@
+/* Kẻ trộm cá (ui/ThiefChase.tsx), thùng đựng cá ở Cửa hàng (ui/BoxShop.tsx).
+   Nút "Đuổi" là một hàng riêng trên cùng thanh hành động: không đè nút chính, nút dòng hay mặt kéo cá (thanh hành
+   động nằm trên mặt kéo cá). Màu đỏ báo động, khác màu cam của nút chính. */
+.thief-row {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+.thief-chase {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  min-width: min(240px, 100%);
+  max-width: 100%;
+  padding: 8px 18px 12px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: var(--alert);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+  box-shadow: var(--shadow);
+  touch-action: manipulation;
+  animation: thief-nudge 0.9s ease-in-out infinite alternate;
+}
+.thief-chase.is-late {
+  animation-duration: 0.45s;
+}
+.thief-chase__label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.thief-chase__key {
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.22);
+}
+/* còn bao lâu con gần nhất lấy cá */
+.thief-chase__time {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 5px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.25);
+}
+.thief-chase__time::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--left, 1) * 100%);
+  border-radius: inherit;
+  background: #fff;
+}
+/* nhấp nháy bằng viền sáng, không đổi cỡ: nút đứng yên để chạm trúng */
+@keyframes thief-nudge {
+  to {
+    box-shadow: 0 0 0 5px rgb(185 28 28 / 0.35), var(--shadow);
+    background: #dc2626;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thief-chase,
+  .thief-chase.is-late {
+    animation: none;
+  }
+}
+@media (max-width: 640px) {
+  .thief-chase {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
