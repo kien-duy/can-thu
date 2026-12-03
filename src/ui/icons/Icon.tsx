@@ -45,6 +45,15 @@ export const IconBook = (p: Props) => (
   </Svg>
 )
 
+/** Báo Chợ Cá: tờ báo gấp, cột chữ và ô ảnh. */
+export const IconNews = (p: Props) => (
+  <Svg {...p}>
+    <path d="M5 5h12v13a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1Z" />
+    <path d="M17 9h2.5a.5.5 0 0 1 .5.5V18a2 2 0 0 1-4 0" />
+    <path d="M8 9h5M8 13h5M8 16h3" />
+  </Svg>
+)
+
 /** Nhiệm vụ: bảng kẹp giấy có dấu tick. */
 export const IconQuest = (p: Props) => (
   <Svg {...p}>

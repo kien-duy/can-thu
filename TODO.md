@@ -308,6 +308,22 @@ Kế hoạch đã duyệt 2026-12-03. Chủ dự án chốt: giữ cần cũ, g�
   - Bài mẫu hay cần giun đất, ốc xay (kho khởi đầu không có) nên người mới hay gặp "Mua bù rồi trộn" 20–45 xu. Có muốn thêm giun đất, ốc xay vào kho khởi đầu, hoặc ưu tiên nguyên liệu trong kho khi chọn bài không
 - [ ] Cân bằng sau khi gộp (`npm run economy`), các mục 🙋 về số: giá và độ bền cần 12–25H, giá vé hai hồ mới, `leaderWear`, `dropFeeder`, mức "cần quá cứng"
 
+## 14. Tin chợ cá mỗi ngày, "Báo Chợ Cá" (2026-12-03)
+
+- [x] Tin chợ cá mỗi ngày, hiện như tờ báo giấy (chủ dự án yêu cầu 2026-12-03; xong 2026-12-03). Mỗi ngày 1–3 tin, rút tất định theo ngày như nhiệm vụ ngày (`newsFor` trong `src/game/news.ts`), 25 mẫu trong `content/news.json` (schema zod, chỉ loài thường gặp, hệ số giá 0,7–1,5, hệ số cắn 1–1,2, có tin theo mùa). Giá áp ở mọi hồ, trong `salePrice` / `saleValueAt` (`src/game/keepnet.ts`), nên "Giá cá ở đây" (mũi tên ▲▼), tờ "Hết ca" và "Tự chọn" tự theo. Ngày của giá là ngày mở ca (`dayKey(session.startedAt)`), ca qua nửa đêm giữ giá hôm mở ca. Server (`endSession` trong `server/game.ts`) tính trần xu mỗi ca với hệ số cao nhất trong các ngày có thể ứng với giờ mở ca ở mọi múi giờ (`maxPriceMulAt`), nên không chặn nhầm. Hệ số cắn ("Vào mùa chép béo": chép cắn nhiều hơn 15 %) đi vào `Setup.biteMul` → `speciesWeight`. Tờ báo `src/ui/NewsPaper.tsx` + `src/styles/news.css`: giấy ngà (vẫn là giấy ở giao diện tối), tên báo, số báo và ngày, chữ có chân của máy, ảnh cá; tự mở một lần mỗi ngày ở màn chọn chỗ (không mở khi chưa câu được con nào, đang hướng dẫn hay đang dở ca), mở lại từ "Báo hôm nay" cạnh bảng giá và từ menu Thêm. Test: `src/game/news.test.ts`, `server/app.test.ts`, e2e `tests/e2e/news.spec.ts`. Ảnh: `replica/screens/news/`
+- [ ] 🙋 Duyệt hệ số tin chợ cá (agent chọn). Lên giá: chép +25 % (thương lái gom), +15 % và cắn +15 % (mùa chép béo, tháng 9–12), +50 % (ông Công ông Táo, tháng 1–2); rô phi đen +25 %; điêu hồng +30 % (mùa cưới, tháng 10–1); mè hoa, mè trắng +30 % (gỏi cá mè); trôi +35 % (chả cá); trắm cỏ +25 % (hội làng); diếc +30 % (om dưa, tháng 11–3); mương +35 % (bóng đá); lăng, ngạnh, chày mắt đỏ +20 % (nước lên, tháng 6–10); ngạnh +20 % (lẩu măng chua); lăng +20 % (lẩu cá lăng); rô đồng +30 % (cơm niêu); trắm đen +20 % (quà biếu, tháng 12–2); rô phi đen, điêu hồng +20 % (rét đậm, tháng 12–2). Xuống giá: chép −25 % (tát ao), rô phi đen −25 % (chợ ế), điêu hồng −20 %, mè hoa và trôi −20 % (nắng nóng, tháng 5–8), trắm cỏ −30 % (tin đồn bệnh), diếc −25 %, chim trắng −20 %, lăng, ngạnh, chày mắt đỏ −20 % (thuyền chài trúng mẻ), rô đồng −20 % (mùa gặt). Thu nhập đo bằng `npm run economy -- --news --n 120` (vé 2 giờ, cùng seed có tin và không tin, ngày ca là 60 ngày từ 1/11/2026), bán hết:
+
+  | Hồ, kiểu người chơi | tháng 11 | tháng 12 | cả hai tháng | Tự chọn: xu | Tự chọn: xu + kinh nghiệm quy ra xu |
+  |---|---:|---:|---:|---:|---:|
+  | Hồ Đồng Xanh, chăm | +2,0 % | −0,3 % | +0,8 % | +1,1 % | +0,9 % |
+  | Hồ Đồng Xanh, nửa idle | +2,0 % | +0,1 % | +1,0 % | +1,9 % | +1,0 % |
+  | Bến sông làng, chăm | +1,2 % | +0,6 % | +0,9 % | +0,3 % | +0,6 % |
+  | Bến sông làng, nửa idle | +2,1 % | +1,3 % | +1,7 % | +0,4 % | +1,3 % |
+  | Hồ núi Mây, chăm | +2,8 % | +1,7 % | +2,2 % | +4,7 % | +1,8 % |
+  | Hồ núi Mây, nửa idle | +3,1 % | +2,2 % | +2,6 % | +5,2 % | +2,2 % |
+
+  Tính thẳng từ bảng loài cho từng tháng của 2027 (trọng số loài × cân điển hình × giá, bỏ hệ số cắn): hồ dịch vụ −2,0…+1,1 %, sông −0,6…+2,9 % (cao nhất tháng 9–10, mùa nước lên), hồ núi −0,2…+1,6 %; unit test đòi mọi tháng dưới 5 %. Tin hơi nghiêng về lên giá (người chơi vui hơn khi thấy giá lên). "Tự chọn" ở hồ núi được thêm ~5 % xu vì giá lên thì nó bán những con trước đây thả, nhưng tổng giá trị (xu + kinh nghiệm quy ra xu) chỉ thêm ~2 %. Cần chủ dự án duyệt: các con số trên, có muốn tin hiện cả ở HUD (hiện chỉ trong menu Thêm vì thanh trên hết chỗ ở 360 px), và có muốn báo tự mở cả khi vào thẳng ca đang dở không
+
 ## Ghi chú cho lần làm tiếp
 
 - Chạy trước mỗi lần push: `npm run typecheck && npm run lint && npm test && npm run build && npx playwright test --project=chromium --project=webkit`. Firefox không mở được trong Playwright trên máy này (lỗi môi trường); CI có chạy Firefox.

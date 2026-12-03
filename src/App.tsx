@@ -15,12 +15,13 @@ import { CrossSection } from './ui/CrossSection'
 import { useGameLoop, useKeyboard } from './ui/controls'
 import { FightPad } from './ui/FightPad'
 import { FloatView } from './ui/FloatView'
-import { IconBook, IconCube, IconExit, IconInfo, IconMap, IconMore, IconOffice, IconOrbit, IconPodium, IconPrep, IconQuest, IconSeat, IconSection, IconShop, IconSliders, IconTrophy, IconUser, IconWide } from './ui/icons'
+import { IconBook, IconCube, IconExit, IconInfo, IconMap, IconMore, IconNews, IconOffice, IconOrbit, IconPodium, IconPrep, IconQuest, IconSeat, IconSection, IconShop, IconSliders, IconTrophy, IconUser, IconWide } from './ui/icons'
 import { Handbook } from './ui/Handbook'
 import { HowToPlay } from './ui/HowToPlay'
 import { ActionBar, NotifyPrompt, StatusCard, Toasts, UpdateToast, useSoundTip } from './ui/Hud'
 import { LakeMap } from './ui/LakeMap'
 import { LeaderboardPanel } from './ui/Leaderboard'
+import { NewsPaper, useNewsAutoOpen } from './ui/NewsPaper'
 import { claimableCount, QuestsPanel } from './ui/QuestsPanel'
 import { SceneLoader } from './ui/SceneLoader'
 import { SettingsPanel } from './ui/SettingsPanel'
@@ -76,6 +77,7 @@ export function App() {
   const seat = useGame((s) => (s.session ? seatIdAt(s.player, locationOf(s.session.locationId)) : ''))
   useGameLoop()
   useKeyboard()
+  useNewsAutoOpen()
   useEffect(() => {
     void useGame.getState().boot()
   }, [])
@@ -238,6 +240,10 @@ export function App() {
                 </button>
               )}
               <hr className="ico-sep" />
+              <button type="button" className="ghost" data-testid="open-news" onClick={() => open('news')}>
+                <IconNews />
+                <span>{t('news.open')}</span>
+              </button>
               <button type="button" className="ghost" data-testid="open-achievements" onClick={() => open('achievements')}>
                 <IconTrophy />
                 <span>{t('app.achievements')}</span>
@@ -301,6 +307,7 @@ export function App() {
       {panel === 'map' && inShift && <LakeMap />}
       {panel === 'leaderboard' && <LeaderboardPanel />}
       {panel === 'help' && <HowToPlay />}
+      {panel === 'news' && <NewsPaper />}
       <Tutorial />
     </div>
   )

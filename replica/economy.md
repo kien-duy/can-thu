@@ -501,3 +501,7 @@ nghề, xả mồi, seed. Tiền mồi tính theo số muỗng của bài.
   phải loài đáng tiền nhất. Bến sông, người chăm: tự trộn cho mương không hơn bài mẫu (−1 %), vì thêm mương rẻ mà bớt
   cá khác.
 - Mục 🙋 trong TODO 13.
+
+## Tin chợ cá (2026-12-03)
+
+Mỗi ngày 1–3 tin (`src/game/news.ts`, `content/news.json`) làm giá một loài hay một nhóm loài thường gặp lên tới +50 % hoặc xuống tới −30 % ở mọi hồ; "Vào mùa chép béo" còn làm chép cắn nhiều hơn 15 %. Giá theo ngày mở ca. Đo bằng `npm run economy -- --news --n 120`: cùng seed chạy hai lần, có tin và không tin, ngày ca là 60 ngày từ 1/11/2026 (vé 2 giờ, bán hết). Thu nhập cả hai tháng: hồ dịch vụ +0,8…+1,4 %, sông +0,9…+1,7 %, hồ núi +1,9…+2,6 %; theo từng tháng không tháng nào quá +3,1 %. Tính thẳng từ bảng loài cho từng tháng của 2027 (bỏ hệ số cắn): hồ dịch vụ −2,0…+1,1 %, sông −0,6…+2,9 %, hồ núi −0,2…+1,6 % (`newsIncomeByMonth`, unit test đòi dưới 5 % mọi tháng). "Tự chọn" ở hồ núi thêm ~5 % xu (giá lên thì bán những con trước đây thả) nhưng tổng xu + kinh nghiệm quy ra xu chỉ thêm ~2 %. Bảng đủ và danh sách hệ số: mục 13 trong TODO.md.

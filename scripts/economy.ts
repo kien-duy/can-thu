@@ -6,8 +6,12 @@
 //   npm run economy -- --slow       như trước khi game chạy nhanh gấp đôi (timeScale 1): để so mô hình với số đo cũ
 //   npm run economy -- --mix        bài cố định / "Tự động trộn" (80 %) / tự trộn tay sát nhất: chênh lãi mỗi giờ
 //   npm run economy -- --release    bán hay thả lúc hết ca (game/keepnet.ts): kinh nghiệm, "Tự chọn", tỉ giá xu/kinh nghiệm
+//   npm run economy -- --news       tin chợ cá (game/news.ts): thu nhập có tin so với không tin, theo tháng 11 và 12/2026
+//                                   (mô phỏng ca câu), và hệ số theo từng tháng của 2027 tính thẳng từ bảng loài
 import { LOCATIONS } from '../src/content'
-import { ECON_SETUPS, econAverage, type PlayStyle } from '../src/game/economy'
+import { ECON_SETUPS, econAverage, newsIncomeByMonth, type PlayStyle, simulateEconShift } from '../src/game/economy'
+import { xpToXuAt } from '../src/game/keepnet'
+import { priceMulOf } from '../src/game/news'
 
 const args = process.argv.slice(2)
 const n = Number(args[args.indexOf('--n') + 1]) || 100
@@ -44,6 +48,44 @@ if (args.includes('--mix')) {
         `| ${LABEL[s.locId] ?? s.locId} | ${name} | ${f0(fixed!.netPerHour)} | ${f0(auto!.netPerHour)} | ${f0(best!.netPerHour)} | ${f0(gap)} | ${pct(gap / auto!.netPerHour)} | ${f1(auto!.fishPerHour)} → ${f1(best!.fishPerHour)} |`,
       )
     }
+  }
+  process.exit(0)
+}
+
+if (args.includes('--news')) {
+  // cùng seed có tin và không tin: chênh lệch chỉ do tin. seed % 60 là ngày (từ 1/11/2026), nên seed 1..30 ≈ tháng 11
+  console.log(`${n} ca mỗi cấu hình, vé 2 giờ. Tổng xu bán được (bán hết, và theo Tự chọn), không tin → có tin.`)
+  console.log('| Cấu hình | Kiểu | tháng 11, bán hết | tháng 12, bán hết | cả hai tháng, bán hết | cả hai tháng, Tự chọn: xu | Tự chọn: xu + kinh nghiệm quy ra xu |')
+  console.log('|---|---|---:|---:|---:|---:|---:|')
+  const diff = (a: number, b: number) => `${f0(a)} → ${f0(b)} (${b >= a ? '+' : ''}${f1(((b - a) / a) * 100)} %)`
+  for (const s of ECON_SETUPS) {
+    for (const [style, name] of STYLES) {
+      const by = { 11: [0, 0], 12: [0, 0] } as Record<number, [number, number]>
+      let auto0 = 0
+      let auto1 = 0
+      let val0 = 0
+      let val1 = 0
+      const rate = xpToXuAt(s.locId)
+      for (let seed = 1; seed <= n; seed++) {
+        const off = simulateEconShift({ ...s, hours: 2, style, timeScale }, seed)
+        const on = simulateEconShift({ ...s, hours: 2, style, timeScale, news: true }, seed)
+        const m = seed % 60 < 30 ? 11 : 12
+        by[m]![0] += off.sold
+        by[m]![1] += on.sold
+        auto0 += off.autoSold
+        auto1 += on.autoSold
+        val0 += off.autoSold + off.autoXp * rate
+        val1 += on.autoSold + on.autoXp * rate
+      }
+      console.log(`| ${LABEL[s.locId] ?? s.locId} | ${name} | ${diff(...by[11]!)} | ${diff(...by[12]!)} | ${diff(by[11]![0] + by[12]![0], by[11]![1] + by[12]![1])} | ${diff(auto0, auto1)} | ${diff(val0, val1)} |`)
+    }
+  }
+  console.log('\nHệ số thu nhập theo tháng của 2027, tính thẳng từ bảng loài (trọng số loài × cân điển hình × giá):')
+  console.log('| Hồ | ' + Array.from({ length: 12 }, (_, i) => `T${i + 1}`).join(' | ') + ' |')
+  console.log('|---|' + '---:|'.repeat(12))
+  for (const s of ECON_SETUPS) {
+    const ms = newsIncomeByMonth(s.locId, 2027, priceMulOf)
+    console.log(`| ${s.locId} | ${ms.map((x) => `${x >= 1 ? '+' : ''}${f1((x - 1) * 100)} %`).join(' | ')} |`)
   }
   process.exit(0)
 }

@@ -6,6 +6,7 @@ import { createApp } from './app'
 import { memoryDb, type DB } from './db/client'
 import { catches, fishingSessions } from './db/schema'
 import { speciesOf } from '../src/content'
+import { maxPriceMulAt, priceMulOf } from '../src/game/news'
 import { browserFor, fakeGoogle } from './testing'
 
 let db: DB
@@ -389,6 +390,43 @@ describe('hết ca: bán con này, thả con kia', () => {
     await b.req('POST', `/sessions/${s.id}/end`, { endedAt: NOW, outcome: 'sold', earnedCoins: 60 })
     expect(await fateOf(c.id)).toBe('sold')
     expect((await ended(s.id)).earnedCoins).toBe(60)
+  })
+})
+
+describe('hết ca: giá theo tin chợ cá', () => {
+  const ended = async (id: string) => (await db.select().from(fishingSessions).where(eq(fishingSessions.id, id)))[0]!
+  /** 12:00 UTC ngày đầu tiên của tháng 3/2027 mà chép có tin lên giá ở cả hai ngày có thể (theo múi giờ) */
+  const boostedNoon = () => {
+    for (let t = Date.UTC(2027, 2, 1, 12); ; t += 86_400_000) {
+      const d = new Date(t).toISOString().slice(0, 10)
+      if (priceMulOf('chep', d) > 1) return t
+    }
+  }
+
+  it('trần xu mỗi ca nhân hệ số tin của ngày mở ca: người chơi bán đúng giá đã lên không bị chặn, khai quá thì vẫn chặn', async () => {
+    const started = boostedNoon()
+    const mul = maxPriceMulAt('chep', started)
+    expect(mul).toBeGreaterThan(1)
+    const b = browser(createApp({ db: async () => db, now: () => started + 60 * 60_000 }))
+    await b.req('POST', '/session')
+    const s = shift(randomUUID(), started)
+    expect((await b.req('POST', '/sessions', s)).status).toBe(200)
+    const c = fish(s.id, { speciesId: 'chep', weightG: 2000, caughtAt: started + 5 * 60_000 })
+    expect((await b.req('POST', '/catches', c)).status).toBe(200)
+    await b.req('PATCH', `/catches/${c.id}`, { fate: 'sold' })
+    // máy khách ở Việt Nam (UTC+7): 12:00 UTC là 19:00 cùng ngày, giá theo tin hôm đó
+    const honest = Math.round(30 * 2 * priceMulOf('chep', new Date(started).toISOString().slice(0, 10)))
+    expect(honest).toBeGreaterThan(60)
+    await b.req('POST', `/sessions/${s.id}/end`, { endedAt: started + 30 * 60_000, outcome: 'sold', earnedCoins: honest })
+    expect((await ended(s.id)).earnedCoins).toBe(honest)
+
+    const s2 = shift(randomUUID(), started + 40 * 60_000)
+    await b.req('POST', '/sessions', s2)
+    const c2 = fish(s2.id, { speciesId: 'chep', weightG: 2000, caughtAt: started + 45 * 60_000 })
+    await b.req('POST', '/catches', c2)
+    await b.req('PATCH', `/catches/${c2.id}`, { fate: 'sold' })
+    await b.req('POST', `/sessions/${s2.id}/end`, { endedAt: started + 50 * 60_000, outcome: 'sold', earnedCoins: 9999 })
+    expect((await ended(s2.id)).earnedCoins).toBe(Math.round(30 * 2 * maxPriceMulAt('chep', started + 40 * 60_000)))
   })
 })
 

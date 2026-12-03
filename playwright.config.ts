@@ -18,9 +18,19 @@ export default defineConfig({
     timezoneId: Intl.DateTimeFormat().resolvedOptions().timeZone,
     // tắt hướng dẫn từng bước (người mới mở game là tự hiện), để các test cũ không vướng thẻ hướng dẫn. Áp cho cả
     // browser.newContext() trong test. tests/e2e/tutorial.spec.ts tự xoá để chạy hướng dẫn như người mới.
+    // Báo Chợ Cá: coi như đã đọc tới năm 9999, để tờ báo không tự mở chắn màn chọn chỗ ở các test có sẵn cá trong sổ
+    // tay; tests/e2e/news.spec.ts tự xoá.
     storageState: {
       cookies: [],
-      origins: [{ origin: `http://localhost:${PORT}`, localStorage: [{ name: 'can-thu:tutorial', value: '{"status":"off","step":"ticket","did":{}}' }] }],
+      origins: [
+        {
+          origin: `http://localhost:${PORT}`,
+          localStorage: [
+            { name: 'can-thu:tutorial', value: '{"status":"off","step":"ticket","did":{}}' },
+            { name: 'can-thu:news-seen', value: '9999-12-31' },
+          ],
+        },
+      ],
     },
   },
   projects: [

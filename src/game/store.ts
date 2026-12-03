@@ -29,6 +29,7 @@ import * as N from './neighbours'
 import { type TrayRecipe, type TrayRecipeInput, trayRecipeOf } from './recipes'
 import { advanceQuests, bowlRecipeId, dailyQuests, type Quest, type QuestEvent } from './quests'
 import * as K from './keepnet'
+import { biteMulsOf, dayKey } from './news'
 import * as P from './player'
 import { errorText, isLang, kgNum, nm, setLang, t as tr, tc, ticketLength } from '../i18n'
 import { deviceDefaults, parsePrefs, type Prefs, readDevice } from './prefs'
@@ -58,7 +59,7 @@ function initialPrefs(): Prefs {
 }
 
 export type ViewMode = '3d' | 'office'
-export type Panel = 'handbook' | 'tray' | 'shop' | 'account' | 'quests' | 'achievements' | 'settings' | 'map' | 'leaderboard' | 'help' | null
+export type Panel = 'handbook' | 'tray' | 'shop' | 'account' | 'quests' | 'achievements' | 'settings' | 'map' | 'leaderboard' | 'help' | 'news' | null
 export type { FightStyle, Prefs, Quality, SceneKind } from './prefs'
 
 /** Một lời của hàng xóm (hoặc chủ quán) trong bong bóng thoại. Không đọc qua vùng aria-live. */
@@ -267,7 +268,8 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     if (e.type === 'charge' && (!session || get().shiftOver)) return
     // bóng cây ở chỗ ngồi làm nước mát hơn lúc trưa nắng
     const water = session ? seatWaterTempC(seatOf(locationOf(session.locationId), player.seats[session.locationId]), session.weather.waterTempC, e.type === 'release' ? e.hour : 12, session.weather.kind) : 27
-    const ev: GameEvent = e.type === 'release' ? { ...e, setup: P.setupFor(player, cfg.location, water, e.t, session?.weather.kind) } : e
+    // tin chợ cá của ngày mở ca (game/news.ts): có tin "mùa chép béo" thì chép cắn nhiều hơn chút
+    const ev: GameEvent = e.type === 'release' ? { ...e, setup: P.setupFor(player, cfg.location, water, e.t, session?.weather.kind, session ? biteMulsOf(dayKey(session.startedAt)) : undefined) } : e
     const next = reduce(cfg, game, ev)
     if (next === game) return
     set({ game: next, now: e.t })
@@ -407,8 +409,10 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     const { session, keepnet, player, repo } = get()
     if (!session) return
     // bán hết / thả hết / từng con; loài Sách Đỏ luôn thả, dù chọn gì (game/keepnet.ts)
-    const fates = typeof choice === 'string' ? K.pickAll(keepnet, choice, session.locationId) : choice
-    const r = K.settle(keepnet, fates, session.locationId)
+    // giá theo tin chợ cá của ngày mở ca, kể cả ca qua nửa đêm (game/news.ts)
+    const day = dayKey(session.startedAt)
+    const fates = typeof choice === 'string' ? K.pickAll(keepnet, choice, session.locationId, day) : choice
+    const r = K.settle(keepnet, fates, session.locationId, day)
     const earned = r.earned
     const next0 = P.addXp({ ...player, coins: player.coins + earned }, r.xp)
     const outcome = keepnet.length === 0 ? 'abandoned' : r.released.length === 0 ? 'sold' : r.sold.length === 0 ? 'released' : 'mixed'
@@ -640,7 +644,6 @@ function readJson<T>(k: string): T | undefined {
   }
 }
 
-const dayKey = (ms: number) => new Intl.DateTimeFormat('en-CA').format(ms)
 
 /** Ghi tiến độ nhiệm vụ ngày; xong nhiệm vụ nào thì báo. */
 function questEvent(e: QuestEvent) {

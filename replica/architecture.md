@@ -36,7 +36,7 @@ Kinh tế (giá cá, vé, mồi, thu nhập theo giờ, mục tiêu nâng cấp)
 
 ```
 content/            species.json, bite-patterns.json, locations.json, gear.json, ingredients.json,
-                    recipes.json, creatures.json, quests.json        (+ zod schema trong src/content/)
+                    recipes.json, creatures.json, quests.json, news.json (+ zod schema trong src/content/)
 src/sim/            clock (giờ thật; chờ cá, mồi rã, ổ mồi, vé nhanh gấp GAME_SPEED = 2, sim/speed.ts), weather, rng, rig, bait, fish-ai, bite-scheduler, float-physics,
                     fight, session  — TS thuần, không import React/three
 src/sim/worker.ts   chạy sim trong Dedicated Worker; giữ lịch sự kiện, bắn báo động

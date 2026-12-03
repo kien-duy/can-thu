@@ -1,0 +1,215 @@
+{
+  "perDay": [1, 3],
+  "templates": [
+    {
+      "id": "tq_gom_chep",
+      "species": ["chep"],
+      "priceMul": 1.25,
+      "headline": "Thương lái Trung Quốc gom chép, giá chép lên",
+      "body": "Mấy xe thùng lạnh biển tỉnh biên giới đậu kín đầu chợ từ tờ mờ sáng. Chép từ một ký trở lên bao nhiêu cũng lấy, trả giá cao hơn hôm qua hẳn.",
+      "en": { "headline": "Cross-border traders snap up carp", "body": "Refrigerated trucks lined the market gate before dawn. Any common carp over a kilo goes, and at well above yesterday's price." }
+    },
+    {
+      "id": "mua_chep_beo",
+      "species": ["chep"],
+      "priceMul": 1.15,
+      "biteMul": 1.15,
+      "months": [9, 10, 11, 12],
+      "headline": "Vào mùa chép béo",
+      "body": "Trời se lạnh, chép ăn khoẻ để tích mỡ qua đông. Dân câu ven hồ kể phao chìm liên tục, lái cá cũng chịu trả thêm cho thớ thịt chắc.",
+      "en": { "headline": "Fat carp season is here", "body": "With the first cool mornings, carp feed hard to build up for winter. Anglers report floats going under all day, and dealers pay a little extra for the firm flesh." }
+    },
+    {
+      "id": "tao_quan_chep",
+      "species": ["chep"],
+      "priceMul": 1.5,
+      "months": [1, 2],
+      "headline": "Cận ngày ông Công ông Táo, chép cháy hàng",
+      "body": "Nhà nhà sắm chép thả sông tiễn ông Táo về trời. Hàng chép ở chợ hết từ trước giờ trưa, giá cao nhất năm.",
+      "en": { "headline": "Kitchen Gods' day: carp sell out", "body": "Every household wants a live carp to send the Kitchen Gods off to heaven. The carp stalls were empty before noon, at the best price of the year." }
+    },
+    {
+      "id": "chep_tat_ao",
+      "species": ["chep"],
+      "priceMul": 0.75,
+      "headline": "Trại tát ao, chép đổ về chợ",
+      "body": "Một trại lớn ngoài đê vừa tát ao bán dọn, chép xếp đầy thau. Hàng nhiều hơn người mua, lái cá trả thấp.",
+      "en": { "headline": "Pond drained, carp flood the market", "body": "A big farm out past the dyke drained a pond to clear stock, and tubs of carp crowd the stalls. More fish than buyers, so dealers pay low." }
+    },
+    {
+      "id": "ro_phi_e",
+      "species": ["ro_phi_den"],
+      "priceMul": 0.75,
+      "headline": "Chợ ế rô phi, lái cá ép giá",
+      "body": "Trại nuôi bên kia sông xả ao, rô phi về chợ cả chục tạ. Lái cá lắc đầu, chỉ mua giá rẻ.",
+      "en": { "headline": "Tilapia glut: dealers squeeze prices", "body": "The fish farm across the river emptied its ponds and a ton of tilapia hit the market. Dealers shrug and buy only at a low price." }
+    },
+    {
+      "id": "sieu_thi_ro_phi",
+      "species": ["ro_phi_den"],
+      "priceMul": 1.25,
+      "headline": "Siêu thị chạy tuần lễ cá sạch, gom rô phi",
+      "body": "Chuỗi siêu thị trong phố đặt rô phi phi lê cho tuần khuyến mãi. Xe lạnh xuống tận bờ ao mua, giá nhích lên.",
+      "en": { "headline": "Supermarket fish week lifts tilapia", "body": "A city supermarket chain wants tilapia fillets for its promotion week. Their truck drives right down to the ponds, and the price edges up." }
+    },
+    {
+      "id": "cuoi_dieu_hong",
+      "species": ["dieu_hong"],
+      "priceMul": 1.3,
+      "months": [10, 11, 12, 1],
+      "headline": "Mùa cưới, nhà hàng tiệc đặt điêu hồng hấp",
+      "body": "Cuối năm đám cưới dày, mâm nào cũng có đĩa điêu hồng hấp xì dầu. Bếp tiệc gọi đặt từ sớm, ai có cá đẹp được giá.",
+      "en": { "headline": "Wedding season: banquet halls want red tilapia", "body": "Year-end weddings come thick and fast, and every table needs a steamed red tilapia. Banquet kitchens order early, and good fish fetch a good price." }
+    },
+    {
+      "id": "dieu_hong_ve_nhieu",
+      "species": ["dieu_hong"],
+      "priceMul": 0.8,
+      "headline": "Điêu hồng lồng bè về ồ ạt",
+      "body": "Bè cá trên sông thu hoạch cùng lúc, điêu hồng nằm kín sạp. Giá xuống, người bán tranh nhau mời.",
+      "en": { "headline": "Cage-farmed red tilapia pours in", "body": "The river cage farms all harvested at once and red tilapia cover every stall. Prices drop as sellers compete for buyers." }
+    },
+    {
+      "id": "goi_ca_me",
+      "species": ["me_hoa", "me_trang"],
+      "priceMul": 1.3,
+      "headline": "Chuỗi quán gỏi cá mè đặt hàng lớn",
+      "body": "Quán gỏi cá mè nổi tiếng mở thêm ba chi nhánh, cần mè tươi mỗi sáng. Cả mè hoa lẫn mè trắng đều được giá.",
+      "en": { "headline": "Raw-fish salad chain places a big order", "body": "A well-known bighead salad restaurant just opened three more branches and needs fresh fish every morning. Bighead and silver carp both sell well." }
+    },
+    {
+      "id": "nang_nong_tat_ao",
+      "species": ["me_hoa", "troi"],
+      "priceMul": 0.8,
+      "months": [5, 6, 7, 8],
+      "headline": "Nắng nóng, ao cạn tát bán gấp",
+      "body": "Nước ao xuống thấp, nhiều nhà tát cá bán vội kẻo chết. Mè hoa, trôi về chợ nhiều, giá hạ.",
+      "en": { "headline": "Heatwave: shallow ponds sold off in a hurry", "body": "Pond levels are dropping and families are netting their fish before they suffocate. Bighead and mud carp crowd the market, and prices fall." }
+    },
+    {
+      "id": "cha_ca_troi",
+      "species": ["troi"],
+      "priceMul": 1.35,
+      "headline": "Xưởng chả cá viên gom trôi",
+      "body": "Xưởng chả cá ở thị trấn nhận đơn xuất đi các tỉnh, cần trôi làm nhân. Lái cá đi từng hồ hỏi mua.",
+      "en": { "headline": "Fish-ball factory buys up mud carp", "body": "The fish-ball workshop in town landed an order from other provinces and needs mud carp for the paste. Dealers are going lake to lake asking for them." }
+    },
+    {
+      "id": "tram_co_tin_don",
+      "species": ["tram_co"],
+      "priceMul": 0.7,
+      "headline": "Tin đồn trắm cỏ bị bệnh, người mua ngại",
+      "body": "Một đoạn clip trên mạng nói trắm cỏ ao nào đó bị nấm. Chưa ai kiểm chứng, cán bộ thú y bảo không có gì, nhưng bà con cứ tạm tránh mấy hôm.",
+      "en": { "headline": "Grass carp rumour puts buyers off", "body": "A video online claims some pond's grass carp have a fungus. Nobody has checked it and the vet says it's nothing, but shoppers are steering clear for a few days." }
+    },
+    {
+      "id": "hoi_lang_tram",
+      "species": ["tram_co"],
+      "priceMul": 1.25,
+      "headline": "Làng mở hội, mâm cỗ cần trắm nướng",
+      "body": "Hội làng năm nay to, mỗi giáp làm chục mâm cỗ, mâm nào cũng phải có trắm nướng riềng mẻ. Trắm cỏ to được hỏi mua từ hôm trước.",
+      "en": { "headline": "Village festival: feasts need grilled grass carp", "body": "This year's festival is a big one, with a dozen feast trays per hamlet and grilled grass carp on every one. Large fish were spoken for the day before." }
+    },
+    {
+      "id": "diec_om_dua",
+      "species": ["diec"],
+      "priceMul": 1.3,
+      "months": [11, 12, 1, 2, 3],
+      "headline": "Trời lạnh, diếc om dưa vào mùa",
+      "body": "Gió mùa về là các bếp cơm nhà tranh nhau mua diếc om dưa, kho tương. Diếc béo bụng trứng được trả cao.",
+      "en": { "headline": "Cold snap: crucian carp stew is back", "body": "When the monsoon wind arrives, home kitchens fight over crucian carp to braise with pickled greens. Plump ones full of roe fetch top price." }
+    },
+    {
+      "id": "diec_nhieu_xuong",
+      "species": ["diec"],
+      "priceMul": 0.75,
+      "headline": "Diếc về nhiều, khách chê nhiều xương",
+      "body": "Mấy hồ quanh vùng đều được diếc, hàng dồn một chỗ. Khách phố chê nhiều xương, lái cá chỉ mua giá mềm.",
+      "en": { "headline": "Too much crucian carp, buyers mind the bones", "body": "Every lake around here is giving up crucian carp and it all ends up in one market. Town shoppers complain about the bones, so dealers only pay a soft price." }
+    },
+    {
+      "id": "chim_trang_chung",
+      "species": ["chim_trang"],
+      "priceMul": 0.8,
+      "headline": "Chim trắng về đều, giá chững",
+      "body": "Hàng chim trắng nhập từ các trại phía Nam về đều đặn, sạp nào cũng có. Người bán đành hạ giá cho nhanh hết.",
+      "en": { "headline": "Steady pacu supply, prices stall", "body": "Pacu from the southern farms keeps arriving and every stall has some. Sellers are cutting prices to clear it." }
+    },
+    {
+      "id": "bong_da_muong",
+      "species": ["muong"],
+      "priceMul": 1.35,
+      "headline": "Mùa bóng đá, quán nhậu săn mương chiên giòn",
+      "body": "Giải bóng đá đang vào vòng trong, quán nhậu ven sông kín bàn tới khuya. Đĩa mương chiên giòn chấm mắm gừng bán không kịp.",
+      "en": { "headline": "Football fever: bars hunt for crispy sharpbelly", "body": "The tournament is in the knockout rounds and riverside bars are full until late. Plates of crispy fried sharpbelly with ginger fish sauce sell faster than they can fry them." }
+    },
+    {
+      "id": "mua_lu_ca_song",
+      "species": ["lang", "nganh", "chay_mat_do"],
+      "priceMul": 1.2,
+      "months": [6, 7, 8, 9, 10],
+      "headline": "Nước lên to, cá sông khan hàng",
+      "body": "Mưa mấy ngày liền, sông đục ngầu, thuyền chài nằm bờ. Lăng, ngạnh, chày mắt đỏ ở chợ chỉ còn lèo tèo vài con, giá vọt.",
+      "en": { "headline": "High water: river fish in short supply", "body": "Days of rain have turned the river to mud and the boats stay ashore. Only a few bagrid catfish and red-eye carp reach the market, and prices jump." }
+    },
+    {
+      "id": "lau_nganh",
+      "species": ["nganh"],
+      "priceMul": 1.2,
+      "headline": "Quán lẩu măng chua hết ngạnh",
+      "body": "Lẩu ngạnh măng chua đang được giới trẻ trên mạng khen nức nở. Mấy quán ven quốc lộ treo biển hết cá, lái cá hỏi mua cao.",
+      "en": { "headline": "Sour bamboo hotpot runs out of catfish", "body": "Food bloggers can't stop praising river catfish hotpot with sour bamboo shoots. Roadside restaurants have put up sold-out signs, and dealers are bidding high." }
+    },
+    {
+      "id": "lang_nha_hang",
+      "species": ["lang"],
+      "priceMul": 1.2,
+      "headline": "Nhà hàng lẩu cá lăng mở chi nhánh mới",
+      "body": "Chuỗi lẩu cá lăng khai trương cơ sở thứ năm, cần cá sông tươi rói. Lăng cỡ ký trở lên được giá.",
+      "en": { "headline": "Catfish hotpot chain opens a new branch", "body": "A catfish hotpot chain opened its fifth restaurant and wants fresh river fish. Long-whiskered catfish of a kilo or more sell well." }
+    },
+    {
+      "id": "trung_me_ca_song",
+      "species": ["lang", "nganh", "chay_mat_do"],
+      "priceMul": 0.8,
+      "headline": "Thuyền chài trúng mẻ lớn, cá sông về đầy chợ",
+      "body": "Đêm qua mấy thuyền chài dưới bến kéo được mẻ lưới hiếm thấy. Lăng, ngạnh, chày mắt đỏ nằm kín thúng, lái cá chỉ trả giá mềm.",
+      "en": { "headline": "Big night for the boats: river fish flood the market", "body": "The boats at the landing pulled in a rare haul last night. Baskets are full of catfish and red-eye carp, and dealers are only paying soft prices." }
+    },
+    {
+      "id": "com_nieu_ro_dong",
+      "species": ["ro_dong"],
+      "priceMul": 1.3,
+      "headline": "Quán cơm niêu đặt rô đồng kho tộ",
+      "body": "Chuỗi cơm niêu trên phố đưa món rô đồng kho tộ vào thực đơn mới. Rô đồng tự nhiên chắc thịt được trả cao.",
+      "en": { "headline": "Clay-pot rice chain wants climbing perch", "body": "A clay-pot rice chain added caramelised climbing perch to its new menu. Wild perch with firm flesh fetch a premium." }
+    },
+    {
+      "id": "mua_gat_ro_dong",
+      "species": ["ro_dong"],
+      "priceMul": 0.8,
+      "months": [5, 6, 10, 11],
+      "headline": "Mùa gặt, rô đồng tràn ruộng",
+      "body": "Ruộng tháo nước gặt lúa, rô đồng bắt được cả thúng. Chợ quê đâu cũng có, giá xuống.",
+      "en": { "headline": "Harvest time: climbing perch everywhere", "body": "Paddies are drained for the harvest and perch come out by the basket. Every village market has them, and the price drops." }
+    },
+    {
+      "id": "tram_den_qua_bieu",
+      "species": ["tram_den"],
+      "priceMul": 1.2,
+      "months": [12, 1, 2],
+      "headline": "Cuối năm, trắm đen được chuộng làm quà biếu",
+      "body": "Trắm đen to, thịt ngọt, được nhiều nhà đặt làm quà biếu Tết. Hàng hiếm, ai có là bán được giá.",
+      "en": { "headline": "Year's end: black carp make a prized gift", "body": "Big, sweet-fleshed black carp are being ordered as New Year gifts. They're scarce, so anyone who lands one gets a good price." }
+    },
+    {
+      "id": "ret_dam_ro_phi",
+      "species": ["ro_phi_den", "dieu_hong"],
+      "priceMul": 1.2,
+      "months": [12, 1, 2],
+      "headline": "Rét đậm, rô phi khan hàng",
+      "body": "Rô phi chịu rét kém, trại nuôi phải giữ cá trong ao sâu chờ ấm. Chợ thiếu hàng, rô phi và điêu hồng nhích giá.",
+      "en": { "headline": "Deep cold: tilapia run short", "body": "Tilapia hate the cold, so farms are keeping them in deep ponds until it warms up. The market is short, and both kinds of tilapia creep up in price." }
+    }
+  ]
+}

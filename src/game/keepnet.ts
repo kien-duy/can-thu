@@ -1,7 +1,8 @@
 /**
  * Hết ca: bán hay thả từng con trong rọng. Toàn hàm thuần, chỉ đọc content/ (server/game.ts cũng dùng để kiểm).
  *
- * Giá bán không đổi (`salePrice`). Thả thì không có xu mà được kinh nghiệm (`releaseXpOf`), nhiều hơn với loài hiếm ở
+ * Giá bán (`salePrice`) theo bảng giá loài, nhân giá lái cá của hồ và hệ số tin chợ cá của ngày (game/news.ts; `day`
+ * là ngày bắt đầu ca, không ghi = không có tin). Thả thì không có xu mà được kinh nghiệm (`releaseXpOf`), nhiều hơn với loài hiếm ở
  * hồ đó và với cá khủng (gần cỡ lớn nhất của loài). Loài Sách Đỏ (`mustRelease` trong content/species.json) luôn
  * phải thả: không đường nào bán được, kể cả "Bán hết" (xem `fateOf`).
  *
@@ -9,6 +10,7 @@
  * bằng nhau thì bán.
  */
 import { LOCATIONS, speciesOf } from '../content'
+import { priceMulOf } from './news'
 
 /**
  * Tỉ giá cho "Tự chọn": ở hồ này 1 điểm kinh nghiệm coi như đáng ngần này xu. Là số xu người chơi bán được cho mỗi
@@ -41,10 +43,14 @@ export interface KeptFish {
 
 const saleFactorOf = (locId: string) => LOCATIONS.find((l) => l.id === locId)?.saleFactor ?? 1
 
-/** Giá bán một con. factor < 1 ở sông, hồ tự nhiên (bán cho lái cá ở chợ). Loài Sách Đỏ: 0 (không ai được mua). */
-export function salePrice(speciesId: string, weightG: number, factor = 1): number {
+/**
+ * Giá bán một con. factor < 1 ở sông, hồ tự nhiên (bán cho lái cá ở chợ). `day`: ngày bắt đầu ca ("YYYY-MM-DD"), để
+ * nhân hệ số tin chợ cá hôm đó (game/news.ts); `newsMul` thay hẳn hệ số đó (server dùng hệ số cao nhất quanh giờ mở
+ * ca). Loài Sách Đỏ: 0 (không ai được mua).
+ */
+export function salePrice(speciesId: string, weightG: number, factor = 1, day?: string, newsMul = priceMulOf(speciesId, day)): number {
   if (mustRelease(speciesId)) return 0
-  return Math.round((speciesOf(speciesId).priceXuPerKg * weightG * factor) / 1000)
+  return Math.round((speciesOf(speciesId).priceXuPerKg * weightG * factor * newsMul) / 1000)
 }
 
 /** Loài Sách Đỏ: phải thả, không bán. Loài lạ (không có trong content) thì không. */
@@ -97,9 +103,9 @@ export function releaseXp(fish: readonly KeptFish[], locId: string): number {
   return fish.reduce((a, f) => a + releaseXpOf(f, locId), 0)
 }
 
-/** Xu nếu bán con này ở hồ `locId` (loài Sách Đỏ: 0, không bán được). */
-export function saleValueAt(f: KeptFish, locId: string): number {
-  return mustRelease(f.speciesId) ? 0 : salePrice(f.speciesId, f.weightG, saleFactorOf(locId))
+/** Xu nếu bán con này ở hồ `locId`, theo tin chợ cá ngày `day` (loài Sách Đỏ: 0, không bán được). */
+export function saleValueAt(f: KeptFish, locId: string, day?: string): number {
+  return mustRelease(f.speciesId) ? 0 : salePrice(f.speciesId, f.weightG, saleFactorOf(locId), day)
 }
 
 /** Số phận thật của một con theo lựa chọn: loài Sách Đỏ luôn thả, mọi lựa chọn khác giữ nguyên. */
@@ -108,14 +114,14 @@ export function fateOf(f: KeptFish, choice: Fate | undefined): Fate {
 }
 
 /** "Tự chọn": thứ đáng giá hơn, kinh nghiệm đổi ra xu theo tỉ giá của hồ (XP_TO_XU); bằng nhau thì bán. */
-export function autoFate(f: KeptFish, locId: string): Fate {
+export function autoFate(f: KeptFish, locId: string, day?: string): Fate {
   if (mustRelease(f.speciesId)) return 'release'
-  return saleValueAt(f, locId) >= releaseXpOf(f, locId) * xpToXuAt(locId) ? 'sell' : 'release'
+  return saleValueAt(f, locId, day) >= releaseXpOf(f, locId) * xpToXuAt(locId) ? 'sell' : 'release'
 }
 
 /** Lựa chọn cho cả rọng: 'sell' = bán hết, 'release' = thả hết, 'auto' = tự chọn. Loài Sách Đỏ luôn thả. */
-export function pickAll<F extends KeptFish & { id: string }>(fish: readonly F[], how: Fate | 'auto', locId: string): Record<string, Fate> {
-  return Object.fromEntries(fish.map((f) => [f.id, how === 'auto' ? autoFate(f, locId) : fateOf(f, how)]))
+export function pickAll<F extends KeptFish & { id: string }>(fish: readonly F[], how: Fate | 'auto', locId: string, day?: string): Record<string, Fate> {
+  return Object.fromEntries(fish.map((f) => [f.id, how === 'auto' ? autoFate(f, locId, day) : fateOf(f, how)]))
 }
 
 export interface Settlement<F> {
@@ -126,26 +132,31 @@ export interface Settlement<F> {
 }
 
 /** Chốt rọng: con nào bán, con nào thả, được bao nhiêu xu và kinh nghiệm. Con không có lựa chọn thì bán (như trước). */
-export function settle<F extends KeptFish & { id: string }>(fish: readonly F[], fates: Readonly<Record<string, Fate>>, locId: string): Settlement<F> {
+export function settle<F extends KeptFish & { id: string }>(fish: readonly F[], fates: Readonly<Record<string, Fate>>, locId: string, day?: string): Settlement<F> {
   const sold: F[] = []
   const released: F[] = []
   for (const f of fish) (fateOf(f, fates[f.id]) === 'sell' ? sold : released).push(f)
-  return { sold, released, earned: sold.reduce((a, f) => a + saleValueAt(f, locId), 0), xp: releaseXp(released, locId) }
+  return { sold, released, earned: sold.reduce((a, f) => a + saleValueAt(f, locId, day), 0), xp: releaseXp(released, locId) }
 }
 
 /** Một dòng bảng giá cá ở màn chọn chỗ câu: giá bán mỗi kg ở hồ đó và kinh nghiệm thả mỗi kg. */
 export interface PriceRow {
   speciesId: string
-  /** xu mỗi kg ở hồ này (đã nhân giá lái cá); null = loài Sách Đỏ, không bán được */
+  /** xu mỗi kg ở hồ này (đã nhân giá lái cá và tin chợ cá); null = loài Sách Đỏ, không bán được */
   xuPerKg: number | null
+  /** hệ số tin chợ cá hôm đó (1 = không có tin) */
+  newsMul: number
   /** kinh nghiệm thả mỗi kg, cá thường (cá khủng gấp đôi), đã tính thưởng loài hiếm ở hồ */
   xpPerKg: number
   /** kinh nghiệm cộng thêm mỗi con khi thả (loài Sách Đỏ) */
   bonusXp: number
 }
 
-/** Bảng giá cá của hồ `locId`, cùng công thức với `salePrice` và `releaseXpOf`; loài nhiều trước, loài hiếm sau. */
-export function priceList(locId: string): PriceRow[] {
+/**
+ * Bảng giá cá của hồ `locId` trong ngày `day` (tin chợ cá), cùng công thức với `salePrice` và `releaseXpOf`; loài
+ * nhiều trước, loài hiếm sau.
+ */
+export function priceList(locId: string, day?: string): PriceRow[] {
   const loc = LOCATIONS.find((l) => l.id === locId)
   if (!loc) return []
   const factor = saleFactorOf(locId)
@@ -153,9 +164,11 @@ export function priceList(locId: string): PriceRow[] {
     .sort((a, b) => b.weight - a.weight)
     .map(({ id }) => {
       const red = mustRelease(id)
+      const newsMul = red ? 1 : priceMulOf(id, day)
       return {
         speciesId: id,
-        xuPerKg: red ? null : Math.round(speciesOf(id).priceXuPerKg * factor),
+        xuPerKg: red ? null : Math.round(speciesOf(id).priceXuPerKg * factor * newsMul),
+        newsMul,
         xpPerKg: (1000 / RELEASE.gPerXp) * (isRare(id, locId) ? RELEASE.rareMul : 1),
         bonusXp: red ? RED_BOOK_RELEASE_XP : 0,
       }
