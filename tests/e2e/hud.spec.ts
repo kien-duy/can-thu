@@ -56,7 +56,8 @@ test('nhắc dò đáy: chỉ vào nút Chuẩn bị, thôi nhắc sau khi mở 
 
   await prep.click()
   await page.keyboard.press('Escape')
-  await expect(hint).not.toContainText('Chưa dò đáy')
+  // thôi nhắc thì không còn chữ nào trên nút chính (mồi sẵn: im lặng, 2026-12-03)
+  await expect(hint).toHaveCount(0)
   await expect(prep).not.toHaveAttribute('data-attention', 'on')
   await expect(page.getByTestId('announce')).not.toContainText('Chưa dò đáy')
 
@@ -66,11 +67,13 @@ test('nhắc dò đáy: chỉ vào nút Chuẩn bị, thôi nhắc sau khi mở 
   await expect(app(page)).toHaveAttribute('data-shift', 'on')
   await expect(hint).toContainText('Chưa dò đáy')
   await page.getByTestId('sound-tip-off').click()
-  await expect(hint).not.toContainText('Chưa dò đáy')
+  // thôi nhắc thì không còn chữ nào trên nút chính (mồi sẵn: im lặng, 2026-12-03)
+  await expect(hint).toHaveCount(0)
   await expect(prep).not.toHaveAttribute('data-attention', 'on')
   await page.reload()
   await expect(app(page)).toHaveAttribute('data-shift', 'on')
-  await expect(hint).not.toContainText('Chưa dò đáy')
+  // thôi nhắc thì không còn chữ nào trên nút chính (mồi sẵn: im lặng, 2026-12-03)
+  await expect(hint).toHaveCount(0)
 })
 
 test('dòng dưới nút chính: chip mồi, chip ổ, phím tắt dạng phím; dùng phím vài lần thì phím tắt tự ẩn', async ({ page }) => {

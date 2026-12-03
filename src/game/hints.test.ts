@@ -124,3 +124,13 @@ describe('lúc chỉ chờ cá', () => {
     expect(a.hint.length).toBeGreaterThan(0)
   })
 })
+
+describe('chữ trên nút chính', () => {
+  it('chỉ hiện khi có việc phải làm: hết mồi, chưa dò đáy; mồi sẵn thì không (2026-12-03)', () => {
+    const ready = { ...initialState(0), phase: 'ready' as const }
+    expect(actionFor(ready, 0, { hasBait: true, sounded: true }).quiet).toBe(true)
+    expect(actionFor(ready, 0, { hasBait: false, sounded: true }).quiet).toBeFalsy()
+    expect(actionFor(ready, 0, { hasBait: true, sounded: false }).quiet).toBeFalsy()
+    expect(actionFor({ ...initialState(0), phase: 'sinking' as const }, 0).quiet).toBe(true)
+  })
+})

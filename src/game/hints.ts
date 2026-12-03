@@ -20,8 +20,9 @@ export interface HintContext {
 
 /** Nút hành động chính và dòng gợi ý theo tình huống (giọng văn: thong thả, rành nghề, gần gũi). */
 export interface ActionHint {
-  /** không hiện ô chữ dưới phao (vẫn dùng `hint` cho trình đọc màn hình): lúc chỉ chờ cá, để màn hình thoáng, người
-   *  chơi nhìn nút Giật (góp ý người chơi 2026-12-03) */
+  /** không hiện ô chữ trên nút chính (vẫn dùng `hint` cho trình đọc màn hình): những lúc không có gì phải làm ngay (mồi
+   *  sẵn, đang lấy đà, mồi đang chìm, đang chờ, cá đang vờn, phao trả về), để màn hình thoáng và người chơi nhìn phao
+   *  với nút chính (góp ý người chơi và chủ dự án 2026-12-03). Vẫn hiện: hết mồi, chưa dò đáy, "Giờ!", kéo cá, vớt */
   quiet?: boolean
   label: string
   /** câu đầy đủ: trình đọc màn hình đọc câu này (ngoài trận kéo) */
@@ -40,16 +41,16 @@ export function actionFor(s: GameState, now: number, ctx: HintContext = { hasBai
     case 'ready':
       if (!ctx.hasBait) return { label: t('act.holdCast'), hint: t('hint.noBait'), short: t('hint.noBaitShort'), point: 'prep', mode: 'hold' }
       if (!ctx.sounded) return { label: t('act.holdCast'), hint: t('hint.notSounded'), short: t('hint.notSoundedShort'), point: 'prep', mode: 'hold' }
-      return { label: t('act.holdCast'), hint: t('hint.ready'), short: t('hint.readyShort'), mode: 'hold' }
+      return { label: t('act.holdCast'), hint: t('hint.ready'), short: t('hint.readyShort'), mode: 'hold', quiet: true }
     case 'charging':
-      return { label: t('act.releaseCast'), hint: t('hint.charging'), mode: 'hold' }
+      return { label: t('act.releaseCast'), hint: t('hint.charging'), mode: 'hold', quiet: true }
     case 'sinking':
-      return { label: t('act.lift'), hint: t('hint.sinking'), short: t('hint.sinkingShort'), mode: 'tap' }
+      return { label: t('act.lift'), hint: t('hint.sinking'), short: t('hint.sinkingShort'), mode: 'tap', quiet: true }
     case 'waiting': {
       const w = waitStatus(s, now)
-      if (w === 'nibbling') return { label: t('act.strike'), hint: t('hint.nibbling'), mode: 'tap' }
+      if (w === 'nibbling') return { label: t('act.strike'), hint: t('hint.nibbling'), mode: 'tap', quiet: true }
       if (w === 'window') return { label: t('act.strike'), hint: t('hint.window'), mode: 'tap', urgent: true }
-      if (w === 'after') return { label: t('act.strike'), hint: t('hint.after'), mode: 'tap' }
+      if (w === 'after') return { label: t('act.strike'), hint: t('hint.after'), mode: 'tap', quiet: true }
       return { label: t('act.strike'), hint: t('hint.waiting'), short: t('hint.waitingShort'), mode: 'tap', quiet: true }
     }
     case 'fighting':
