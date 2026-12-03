@@ -18,7 +18,7 @@ import { LOCATIONS, speciesOf } from '../content'
  * nhiều kinh nghiệm, lái cá trả rẻ). Nghĩa là thả một con bình thường không bao giờ lợi hơn bán; chỉ cá rẻ so với cân
  * (cá con, loài rẻ) hoặc được thưởng (hiếm, khủng) mới đáng thả. Hồ chưa đo: 2. Xem mục 🙋 trong TODO.md.
  */
-export const XP_TO_XU: Readonly<Record<string, number>> = { ho_dong_xanh: 2, ben_song_lang: 2.5, ho_nui_may: 0.8 }
+export const XP_TO_XU: Readonly<Record<string, number>> = { ho_dong_xanh: 2, ben_song_lang: 2.5, ho_dam_sen: 0.36, ho_nui_may: 0.8, ho_vuc_rong: 0.15 }
 export const xpToXuAt = (locId: string): number => XP_TO_XU[locId] ?? 2
 
 /** Kinh nghiệm khi thả một con (`releaseXpOf`). Trước 2026-12-02: max(1, round(gam / 300)), không thưởng gì thêm. */
@@ -71,9 +71,13 @@ export function isRare(speciesId: string, locId: string): boolean {
   return share > 0 && share < RELEASE.rareShare
 }
 
-/** Cá khủng: từ RELEASE.trophyFrac cân lớn nhất của loài trở lên. */
-export function isTrophy(speciesId: string, weightG: number): boolean {
-  return weightG >= RELEASE.trophyFrac * speciesOf(speciesId).weightG[1]
+/**
+ * Cá khủng: từ RELEASE.trophyFrac cân lớn nhất của loài trở lên. Hồ có khoảng cân riêng cho loài (hồ cá nhỏ, hồ cá
+ * khủng, content/locations.json) thì tính theo cân lớn nhất ở hồ đó: chép 2 kg là khủng ở Hồ Đồng Xanh (tối đa 3 kg).
+ */
+export function isTrophy(speciesId: string, weightG: number, locId?: string): boolean {
+  const lake = locId ? LOCATIONS.find((l) => l.id === locId)?.species.find((s) => s.id === speciesId)?.weightG : undefined
+  return weightG >= RELEASE.trophyFrac * (lake ?? speciesOf(speciesId).weightG)[1]
 }
 
 /** Thả một con cá Sách Đỏ về nước: thưởng thêm ngần này kinh nghiệm (ngoài kinh nghiệm thả thường). */
@@ -85,7 +89,7 @@ export const RED_BOOK_RELEASE_XP = 150
  */
 export function releaseXpOf(f: KeptFish, locId: string): number {
   const base = Math.max(1, Math.round(f.weightG / RELEASE.gPerXp))
-  const xp = base * (isRare(f.speciesId, locId) ? RELEASE.rareMul : 1) * (isTrophy(f.speciesId, f.weightG) ? RELEASE.trophyMul : 1)
+  const xp = base * (isRare(f.speciesId, locId) ? RELEASE.rareMul : 1) * (isTrophy(f.speciesId, f.weightG, locId) ? RELEASE.trophyMul : 1)
   return xp + (mustRelease(f.speciesId) ? RED_BOOK_RELEASE_XP : 0)
 }
 

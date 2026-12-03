@@ -44,7 +44,7 @@
       "textVi": "Một con từ {kg} kg ở Hồ Đồng Xanh",
       "metric": "best_at",
       "param": "ho_dong_xanh",
-      "tiers": [{ "n": 1000 }, { "n": 3000 }, { "n": 6000 }],
+      "tiers": [{ "n": 1000 }, { "n": 2000 }, { "n": 2800 }],
       "en": {
         "name": "Green Fields Pond Record",
         "text": "Land a fish of {kg} kg or more at Green Fields Pond"
@@ -72,6 +72,30 @@
       "en": {
         "name": "Cloud Mountain Lake Record",
         "text": "Land a fish of {kg} kg or more at Cloud Mountain Lake"
+      }
+    },
+    {
+      "id": "ky_luc_dam_sen",
+      "nameVi": "Kỷ lục Hồ Đầm Sen",
+      "textVi": "Một con từ {kg} kg ở Hồ Đầm Sen",
+      "metric": "best_at",
+      "param": "ho_dam_sen",
+      "tiers": [{ "n": 5000 }, { "n": 9000 }, { "n": 13000 }],
+      "en": {
+        "name": "Lotus Marsh Lake Record",
+        "text": "Land a fish of {kg} kg or more at Lotus Marsh Lake"
+      }
+    },
+    {
+      "id": "ky_luc_vuc_rong",
+      "nameVi": "Kỷ lục Hồ Vực Rồng",
+      "textVi": "Một con từ {kg} kg ở Hồ Vực Rồng",
+      "metric": "best_at",
+      "param": "ho_vuc_rong",
+      "tiers": [{ "n": 20000 }, { "n": 28000 }, { "n": 36000, "title": { "id": "vua_vuc_rong", "nameVi": "Chúa Vực Rồng", "en": { "name": "Lord of Dragon Pit" } } }],
+      "en": {
+        "name": "Dragon Pit Lake Record",
+        "text": "Land a fish of {kg} kg or more at Dragon Pit Lake"
       }
     },
     {
@@ -211,7 +235,7 @@
       "nameVi": "Đi khắp nơi",
       "textVi": "Câu được cá ở {n} địa điểm",
       "metric": "locations",
-      "tiers": [{ "n": 2 }, { "n": 3, "title": { "id": "dan_phuot", "nameVi": "Dân phượt", "en": { "name": "Road Tripper" } } }],
+      "tiers": [{ "n": 2 }, { "n": 3, "title": { "id": "dan_phuot", "nameVi": "Dân phượt", "en": { "name": "Road Tripper" } } }, { "n": 5, "title": { "id": "di_khap_chon", "nameVi": "Đi khắp chốn", "en": { "name": "Been Everywhere" } } }],
       "en": {
         "name": "Here and There",
         "text": "Catch fish at {n} locations"

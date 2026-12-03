@@ -129,7 +129,7 @@ export function inStallClear(s: StallLayout, x: number, z: number, r = 0) {
 }
 
 /** Màu mái bạt theo địa điểm: bạt xanh hồ dịch vụ, bạt cam bến sông, bạt xanh rêu hồ núi. */
-export const TARP_COLOUR: Record<Theme, string> = { fee_pond: '#2f6fa8', river: '#c8642c', mountain: '#4a7a5a' }
+export const TARP_COLOUR: Record<Theme, string> = { fee_pond: '#2f6fa8', river: '#c8642c', mountain: '#4a7a5a', lotus: '#b5527a', quarry: '#8a6a3a' }
 
 /** Món mua ở quán theo hình trên thẻ món (stall.json `icon`): model Kenney, cỡ (m, chiều cao), góc xoay. Để trên nắp thùng đá cạnh ghế người chơi. */
 export const SNACK_MODEL: Record<string, { m: PropId; size: number; ry: number }> = {

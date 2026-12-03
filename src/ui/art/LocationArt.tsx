@@ -1,8 +1,7 @@
-import { useId } from 'react'
+import { type ReactElement, useId } from 'react'
 import type { WeatherKind } from '../../data/types'
+import { type LocTheme, THEMES } from '../../content'
 import { artLook, type ArtLook } from './look'
-
-export type LocTheme = 'fee_pond' | 'river' | 'mountain'
 
 type Pt = readonly [x: number, y: number]
 /** Phần trời và ánh sáng riêng từng cảnh: màu trời ngày nắng, chỗ mặt trời / trăng, mây, đèn, vệt trăng trên nước. */
@@ -61,6 +60,33 @@ const SKY: Record<LocTheme, SkySpec> = {
     lamps: [[129, 89]],
     glint: { x: 100, ys: [90, 97, 106, 118] },
   },
+  lotus: {
+    day: ['#9fcad6', '#e6f0e4'],
+    sun: { at: [52, 26], r: 10, fill: '#f7d27a' },
+    lowSun: [150, 52],
+    moon: [62, 20],
+    clouds: [
+      [120, 14, 0.9],
+      [196, 26, 0.6],
+    ],
+    lamps: [
+      [206, 70],
+      [30, 74],
+    ],
+    glint: { x: 70, ys: [86, 92, 100, 110] },
+  },
+  quarry: {
+    day: ['#a9bcc4', '#e4e0d6'],
+    sun: { at: [196, 22], r: 8, fill: '#fbe8c4', opacity: 0.9 },
+    lowSun: [120, 44],
+    moon: [180, 16],
+    clouds: [
+      [20, 10, 0.8],
+      [110, 6, 0.6],
+    ],
+    lamps: [[52, 70]],
+    glint: { x: 150, ys: [84, 92, 102, 116] },
+  },
 }
 
 const STARS: readonly Pt[] = [
@@ -98,7 +124,7 @@ export function LocationArt({ theme, label, hour = 9, weather = 'sunny' }: { the
   const a11y = label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true as const }
   const look = artLook(hour, weather)
   const id = `art-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
-  const key: LocTheme = theme === 'river' || theme === 'mountain' ? theme : 'fee_pond'
+  const key: LocTheme = (THEMES as readonly string[]).includes(theme) ? (theme as LocTheme) : 'fee_pond'
   const spec = SKY[key]
   const g = look.grade
   const sky = look.sky ?? spec.day
@@ -148,7 +174,7 @@ export function LocationArt({ theme, label, hour = 9, weather = 'sunny' }: { the
       )}
       <Orb look={look} spec={spec} />
       {look.cloud && clouds.map(([x, y, s], i) => <Cloud key={i} x={x} y={y} s={s} fill={look.cloud!} />)}
-      <g filter={g ? `url(#${id}-grade)` : undefined}>{key === 'river' ? <River /> : key === 'mountain' ? <Mountain /> : <FeePond />}</g>
+      <g filter={g ? `url(#${id}-grade)` : undefined}>{SCENE[key]()}</g>
       {look.weather === 'fog' && (
         <g className="art-anim-mist" fill={look.time === 'night' ? '#6b757b' : '#ffffff'} filter={`url(#${id}-soft)`}>
           <rect x="-30" y="50" width="170" height="10" rx="5" opacity={0.6} />
@@ -412,6 +438,95 @@ function Mountain() {
     </>
   )
 }
+
+/** Hồ Đầm Sen: hồ rộng, bãi sen hồng kín một góc, gốc bàng, chòi mái ngói xa, bờ kè đá. */
+function LotusLake() {
+  const pads: readonly (readonly [number, number, number])[] = [
+    [14, 98, 1.2], [30, 104, 1], [48, 100, 1.1], [22, 116, 1.3], [44, 120, 1.1], [64, 110, 0.9], [8, 126, 1.2], [58, 128, 1],
+    [80, 120, 0.8], [36, 132, 1.2], [180, 96, 0.8], [200, 100, 0.9],
+  ]
+  return (
+    <>
+      {/* đồi thấp, rặng cây làng */}
+      <polygon points="0,62 40,52 90,58 130,48 180,56 240,50 240,70 0,70" fill="#79a466" />
+      <polygon points="0,68 60,58 110,64 170,56 240,62 240,74 0,74" fill="#5f8a4c" />
+      {/* chòi mái ngói đỏ bên phải */}
+      <polygon points="190,62 222,62 228,70 184,70" fill="#b5523a" />
+      <polygon points="192,62 206,54 220,62" fill="#c8664a" />
+      <rect x="188" y="70" width="2" height="9" fill="#6b4a2a" />
+      <rect x="222" y="70" width="2" height="9" fill="#6b4a2a" />
+      {/* bờ kè đá xa và mặt hồ */}
+      <polygon points="0,74 240,72 240,78 0,80" fill="#b9b3a4" />
+      <polygon points="0,80 240,78 240,140 0,140" fill="#3f7a7a" />
+      <polygon points="0,80 240,78 240,90 0,92" fill="#5a9490" />
+      <g className="art-anim-shimmer" stroke="#e0efe8" strokeWidth={1} strokeLinecap="round" opacity={0.6}>
+        <line x1="120" y1="94" x2="140" y2="94" />
+        <line x1="170" y1="112" x2="190" y2="112" />
+      </g>
+      {/* bãi sen: lá tròn xanh, hoa hồng */}
+      {pads.map(([x, y, s], i) => (
+        <g key={i} transform={`translate(${x} ${y}) scale(${s})`}>
+          <ellipse cx="0" cy="0" rx="9" ry="3" fill={i % 3 ? '#4f8a3e' : '#5f9a46'} />
+          <path d="M0 0 L7 -1" stroke="#3f6b3a" strokeWidth={0.6} />
+          {i % 2 === 0 && <polygon points="-3,-1 -2,-6 0,-3 1,-8 2,-3 4,-6 3,-1" fill="#f08fb0" />}
+        </g>
+      ))}
+      {/* gốc bàng già bên trái, tán xoè */}
+      <rect x="8" y="58" width="4" height="22" fill="#5b4630" />
+      <polygon points="-8,60 4,40 26,38 40,52 30,62 0,64" fill="#3f6b3a" />
+      <polygon points="4,40 26,38 18,48" fill="#4f7d43" />
+      {/* cần câu từ bờ kè gần */}
+      <line x1="236" y1="140" x2="150" y2="100" stroke="#1e2a2f" strokeWidth={1} />
+      <line x1="150" y1="100" x2="150" y2="112" stroke="#ece6da" strokeWidth={0.4} opacity={0.8} />
+      <Float x={150} y={114} />
+    </>
+  )
+}
+
+/** Hồ Vực Rồng: moong đá cũ, vách đá xám dựng đứng hai bên, nước sâu xanh đen, cây thông bám ghềnh. */
+function Quarry() {
+  return (
+    <>
+      {/* núi xa sau vách */}
+      <polygon points="0,50 40,30 80,44 120,24 160,40 200,26 240,40 240,60 0,60" fill="#93a6ac" />
+      {/* vách đá sau: các khối đá cắt thẳng (dấu khai thác) */}
+      <polygon points="0,44 34,40 60,48 96,42 140,46 176,38 214,44 240,40 240,86 0,88" fill="#8a877e" />
+      <polygon points="0,56 240,52 240,58 0,62" fill="#77746b" />
+      <polygon points="0,70 240,66 240,72 0,76" fill="#77746b" />
+      <polygon points="96,42 112,44 108,86 92,86" fill="#9d9a90" />
+      <polygon points="176,38 192,40 190,86 172,86" fill="#9d9a90" />
+      {/* vách gần hai bên, tối hơn */}
+      <polygon points="0,30 36,36 48,60 40,96 0,104" fill="#66635b" />
+      <polygon points="0,30 36,36 24,48 0,46" fill="#7a776e" />
+      <polygon points="240,34 206,42 198,64 210,98 240,104" fill="#5f5c55" />
+      <polygon points="240,34 206,42 220,52 240,50" fill="#757269" />
+      {/* nước sâu */}
+      <polygon points="40,86 210,86 240,104 240,140 0,140 0,104" fill="#0f3442" />
+      <polygon points="40,86 210,86 222,94 26,96" fill="#1c5262" />
+      <polygon points="80,104 140,100 132,114 72,118" fill="#1f5a6a" opacity={0.6} />
+      {/* thông bám trên ghềnh */}
+      {[
+        [30, 36, 0.8],
+        [212, 42, 0.9],
+        [140, 46, 0.6],
+      ].map(([x, y, s], i) => (
+        <g key={i} transform={`translate(${x} ${y}) scale(${s})`}>
+          <rect x="-1" y="-4" width="2" height="5" fill="#4a3a2a" />
+          <polygon points="0,-28 -7,-12 7,-12" fill="#2f5a3a" />
+          <polygon points="0,-20 -9,-3 9,-3" fill="#28503a" />
+        </g>
+      ))}
+      {/* phiến đá câu gần, cần to vươn ra */}
+      <polygon points="0,124 70,118 96,128 100,140 0,140" fill="#7c7c74" />
+      <polygon points="0,124 70,118 74,122 0,128" fill="#8e8e86" />
+      <line x1="40" y1="122" x2="128" y2="96" stroke="#0f1a1f" strokeWidth={1.3} />
+      <line x1="128" y1="96" x2="129" y2="108" stroke="#ece6da" strokeWidth={0.5} opacity={0.7} />
+      <Float x={129} y={110} />
+    </>
+  )
+}
+
+const SCENE: Record<LocTheme, () => ReactElement> = { fee_pond: FeePond, river: River, mountain: Mountain, lotus: LotusLake, quarry: Quarry }
 
 /** Ổ khoá đặt lên ảnh bìa của chỗ chưa mở. */
 export function LockBadge() {

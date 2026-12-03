@@ -63,6 +63,7 @@
       "nameVi": "Cành tre + dây thẻo",
       "note": "Cành tre bẻ ven bờ, buộc đoạn dây thẻo. Không mất xu nhưng rất yếu, câu vài con là gãy; gãy thì bẻ cành khác.",
       "priceXu": 0,
+      "ratingH": 1,
       "strength": 0.7,
       "castBonusM": 0,
       "durability": 8,
@@ -77,6 +78,7 @@
       "nameVi": "Cần tre 3m6",
       "note": "Cần tre dẻo, đỡ sốc tốt nhưng yếu với cá to. Người mới được tặng một cây.",
       "priceXu": 200,
+      "ratingH": 3,
       "strength": 1.0,
       "castBonusM": 0,
       "durability": 150,
@@ -89,29 +91,91 @@
     {
       "id": "can_carbon_45",
       "nameVi": "Cần carbon 4m5",
-      "note": "Nhẹ tay, quăng xa hơn, chịu được cá tầm 3–4 kg.",
+      "note": "Nhẹ tay, quăng xa hơn, chịu được cá tới chừng 7 kg.",
       "priceXu": 800,
+      "ratingH": 6,
       "strength": 1.3,
       "castBonusM": 1.5,
       "durability": 400,
       "minLevel": 2,
       "en": {
         "name": "Carbon rod 4.5 m",
-        "note": "Light in the hand, casts further, handles fish of 3–4 kg."
+        "note": "Light in the hand, casts further, handles fish up to about 7 kg."
       }
     },
     {
       "id": "can_cung_54",
       "nameVi": "Cần cứng 5m4",
-      "note": "Cần khoẻ cho trắm, mè, chép lớn.",
+      "note": "Cần khoẻ cho trắm, mè, chép lớn tới chừng 15 kg.",
       "priceXu": 2200,
+      "ratingH": 10,
       "strength": 1.7,
       "castBonusM": 2.5,
       "durability": 1000,
       "minLevel": 3,
       "en": {
         "name": "Stiff rod 5.4 m",
-        "note": "A strong rod for grass carp, bighead and big common carp."
+        "note": "A strong rod for grass carp, bighead and big common carp up to about 15 kg."
+      }
+    },
+    {
+      "id": "can_ho_63",
+      "nameVi": "Cần hồ 6m3",
+      "note": "Cần chuyên hồ dịch vụ cá to: trắm, mè cỡ 15–20 kg vẫn ghì được.",
+      "priceXu": 3200,
+      "ratingH": 12,
+      "strength": 1.8,
+      "castBonusM": 2.5,
+      "durability": 1100,
+      "minLevel": 4,
+      "en": {
+        "name": "Fee-pond rod 6.3 m",
+        "note": "Built for fee ponds with big fish: holds grass carp and bighead of 15–20 kg."
+      }
+    },
+    {
+      "id": "can_luc_63",
+      "nameVi": "Cần lực 6m3",
+      "note": "Cần lực, khúc gốc dày. Hợp cá 20–25 kg ở hồ đá.",
+      "priceXu": 4500,
+      "ratingH": 15,
+      "strength": 1.9,
+      "castBonusM": 2.5,
+      "durability": 1300,
+      "minLevel": 4,
+      "en": {
+        "name": "Power rod 6.3 m",
+        "note": "A power rod with a thick butt section. Suits 20–25 kg fish in a quarry lake."
+      }
+    },
+    {
+      "id": "can_khoe_72",
+      "nameVi": "Cần khoẻ 7m2",
+      "note": "Dài và khoẻ, chịu được cá tới 30 kg.",
+      "priceXu": 6200,
+      "ratingH": 18,
+      "strength": 2.0,
+      "castBonusM": 2.5,
+      "durability": 1500,
+      "minLevel": 5,
+      "en": {
+        "name": "Heavy rod 7.2 m",
+        "note": "Long and strong, takes fish up to 30 kg."
+      }
+    },
+    {
+      "id": "can_san_khung",
+      "nameVi": "Cần săn cá khủng 7m2",
+      "note": "Cần to nhất tiệm, cho người săn cá 40 kg. Câu cá nhỏ thì cứng như đòn gánh.",
+      "priceXu": 9000,
+      "ratingH": 25,
+      "strength": 2.15,
+      "castBonusM": 2.5,
+      "durability": 1800,
+      "minLevel": 6,
+      "en": {
+        "name": "Monster-hunter rod 7.2 m",
+        "note": "The biggest rod in the shop, for anglers chasing 40 kg fish. Stiff as a carrying pole on small fish."
       }
     }
   ],
@@ -190,7 +254,10 @@
       "priceXu": 80,
       "minLevel": 1,
       "sizeNo": 1,
-      "bestForG": [20, 400],
+      "bestForG": [
+        20,
+        400
+      ],
       "en": {
         "name": "Hook size 1",
         "note": "Small and fine, hides neatly in the bait. Crucian, mud carp and sharpbelly get hooked on the lightest suck, but big fish can throw it."
@@ -203,7 +270,10 @@
       "priceXu": 0,
       "minLevel": 1,
       "sizeNo": 3,
-      "bestForG": [80, 2000],
+      "bestForG": [
+        80,
+        2000
+      ],
       "en": {
         "name": "Hook size 3",
         "note": "Starter hook, medium size. Suits tilapia, red tilapia and most fee-pond fish."
@@ -216,7 +286,10 @@
       "priceXu": 150,
       "minLevel": 2,
       "sizeNo": 5,
-      "bestForG": [400, 6000],
+      "bestForG": [
+        400,
+        6000
+      ],
       "en": {
         "name": "Hook size 5",
         "note": "Big hook with a firm barb. Holds big tilapia, common carp and grass carp; small fish can't get it all in, so they bite less."
@@ -229,7 +302,10 @@
       "priceXu": 400,
       "minLevel": 3,
       "sizeNo": 8,
-      "bestForG": [1500, 25000],
+      "bestForG": [
+        1500,
+        25000
+      ],
       "en": {
         "name": "Hook size 8",
         "note": "Large, thick-wire hook for black carp, river catfish and bighead. Tiddlers can barely get it in their mouths."

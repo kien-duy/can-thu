@@ -11,7 +11,7 @@ import type { Quality } from '../../game/prefs'
 import { createRng } from '../../sim/rng'
 import type { ModelId } from './models'
 import { inStallClear, type PropPlacement, stallFor } from './stall'
-import { FAR_BANK_Y, lakeGroundAt, lakeOf, lakeShoreDistance, lakeSurfaceAt, NEAR_BANK_Y, type P2, PLAY_BOX, polylineDistance, type SeatKind, seatPose, surfaceAt, type Theme, toLake, toView } from './terrain'
+import { FAR_BANK_Y, highland, lakeGroundAt, lakeOf, lakeShoreDistance, lakeSurfaceAt, NEAR_BANK_Y, type P2, PLAY_BOX, polylineDistance, type SeatKind, seatPose, surfaceAt, type Theme, toLake, toView } from './terrain'
 import { walkLines } from './walkways'
 
 export type { Theme } from './terrain'
@@ -188,6 +188,10 @@ const TREES: Record<Theme, { far: ModelId[]; side: ModelId[] }> = {
   river: { far: ['crops_bambooStageB', 'crops_bambooStageB', 'tree_palmTall', 'crops_bambooStageB', 'crops_bambooStageB', 'tree_palmBend'], side: ['crops_bambooStageB', 'tree_palmBend', 'crops_bambooStageB', 'tree_palmTall'] },
   // hồ núi: thông
   mountain: { far: ['tree_pineTallA', 'tree_pineRoundA', 'tree_pineTallA'], side: ['tree_pineRoundA', 'tree_pineTallA'] },
+  // hồ sen: cây tán tròn ven làng, xen dừa
+  lotus: { far: ['tree_fat', 'tree_default', 'tree_palmTall', 'tree_oak', 'tree_fat'], side: ['tree_oak', 'tree_palmBend', 'tree_default'] },
+  // moong đá: thông lưa thưa bám ghềnh
+  quarry: { far: ['tree_pineRoundA', 'tree_pineTallA'], side: ['tree_pineRoundA'] },
 }
 
 const isBamboo = (m: ModelId) => m.startsWith('crops_bamboo')
@@ -206,6 +210,16 @@ const LILY_PATCHES: Record<Theme, { x: number; z: number; r: number; n: number }
     { x: -38, z: -24, r: 2.4, n: 5 },
   ],
   mountain: [{ x: -17, z: -1, r: 2, n: 5 }],
+  // Đầm Sen: bãi sen kín vụng tây (chỗ "Mép bãi sen") và rải rác khắp hồ, chừa hành lang dây của các chỗ ngồi
+  lotus: [
+    { x: -17, z: -15, r: 6, n: 40 },
+    { x: -9, z: -25, r: 4.5, n: 24 },
+    { x: 9, z: -23, r: 4, n: 18 },
+    { x: 14, z: -10, r: 3, n: 12 },
+    { x: -9, z: -6, r: 2.6, n: 8 },
+  ],
+  // moong đá: nước sâu, không có sen
+  quarry: [],
 }
 
 /**
@@ -277,7 +291,7 @@ export function sceneryModels(theme: Theme, quality: Quality): Placement[] {
   }
   // bụi cây sau lối đi (không che hàng xóm, họ không đi xuyên bụi); cỏ lưa thưa ven bờ
   group('far bushes')
-  for (let i = 0; i < n(theme === 'mountain' ? 8 : 14); i++) {
+  for (let i = 0; i < n(highland(theme) ? 8 : 14); i++) {
     const [x, z] = off(rng(), 5 + rng() * 2.5)
     put(i % 2 ? 'plant_bush' : 'plant_bushLarge', x, z, 0.7 + rng() * 0.6)
   }
@@ -296,7 +310,7 @@ export function sceneryModels(theme: Theme, quality: Quality): Placement[] {
       put(i % 3 ? 'lily_small' : 'lily_large', lp.x + Math.cos(a) * rr, lp.z + Math.sin(a) * rr, i % 3 ? 0.1 : 0.3)
     }
 
-  if (theme === 'fee_pond') {
+  if (theme === 'fee_pond' || theme === 'lotus') {
     group('stump')
     for (const u of [0.37, 0.62, 0.9]) {
       const [x, z] = off(u, 6.4)
@@ -324,7 +338,18 @@ export function sceneryModels(theme: Theme, quality: Quality): Placement[] {
     }
   }
 
-  if (theme === 'mountain') {
+  if (theme === 'quarry') {
+    // vách moong: mỏm đá cao chen nhau sau lối đi quanh cả hồ, trừ khoảng bờ nam sau lưng chỗ ngồi mặc định
+    group('quarry wall')
+    for (let i = 0; i < n(46); i++) {
+      const u = (i + rng() * 0.6) / n(46)
+      const [x, z] = off(u, 6.5 + rng() * 3)
+      if (z > -2) continue
+      put('rock_tallA', x, z, 4 + rng() * 5, 1.5 + rng() * 0.8, -0.2, { tall: true })
+    }
+  }
+
+  if (highland(theme)) {
     // vách đá sau rừng thông bờ bắc: dãy mỏm đá cao chen nhau (model vách đá của bộ Kenney nhìn như khối hộp, nên không dùng)
     const crags = n(14)
     for (let i = 0; i < crags; i++) {
@@ -369,7 +394,7 @@ export function sceneryModels(theme: Theme, quality: Quality): Placement[] {
  * Bán kính chân 0,12 m (cán dù), tán cao 2 m.
  */
 export function umbrellasOf(theme: Theme): { x: number; z: number; h: number }[] {
-  if (theme !== 'fee_pond') return []
+  if (theme !== 'fee_pond' && theme !== 'lotus') return []
   const at = shoreSampler(theme)
   const ok = placeable(theme)
   const out: { x: number; z: number; h: number }[] = []
@@ -409,7 +434,7 @@ function seatModelsOf(kind: SeatKind, theme: Theme): Placement[] {
   if (kind === 'shade') {
     // cây mọc trên doi đất bên trái chỗ ngồi (terrain.ts), tán chìa ra trên đầu và mặt nước
     if (theme === 'river') return [p('crops_bambooStageB', -2.6, ground(-2.6, -0.6), -0.6, 6.2, 0.9, 0.3), p('crops_bambooStageB', -3.6, ground(-3.6, -1.8), -1.8, 5.4, 0.85, 1.4), p('crops_bambooStageB', -2.2, ground(-2.2, -2.6), -2.6, 5.8, 0.8, 2.5), p('crops_bambooStageA', -1.7, ground(-1.7, -0.9), -0.9, 2.2, 0.9, 0.8)]
-    if (theme === 'mountain') return [p('tree_pineRoundA', -3.0, ground(-3, -2.6), -2.6, 5.9, 1.3, 0.4), p('tree_pineTallA', -4.6, ground(-4.6, -3.4), -3.4, 6, 1, 1.1)]
+    if (highland(theme)) return [p('tree_pineRoundA', -3.0, ground(-3, -2.6), -2.6, 5.9, 1.3, 0.4), p('tree_pineTallA', -4.6, ground(-4.6, -3.4), -3.4, 6, 1, 1.1)]
     // cây thấp, tán xoè rộng: từ chỗ ngồi vẫn thấy tán che ngang tầm mắt như cây si cũ
     return [p('tree_oak', -3.3, ground(-3.3, -1.9), -1.9, 3.6, 1.8, 0.6)]
   }

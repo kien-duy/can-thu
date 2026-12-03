@@ -598,29 +598,55 @@ function mountain(c: Ctx) {
   lilies(c, f.bankX + (f.w - f.bankX) * 0.9, f.w, 2, false)
 }
 
+/** Moong đá (Hồ Vực Rồng): vách đá xám dựng đứng kín bờ xa, núi thấp sau vách, vài cây thông bám ghềnh. */
+function quarry(c: Ctx) {
+  const { f, rng, gy } = c
+  const { k } = f
+  range(c, 'far', 'range3', 200, gy - 4 * k, 6, 70, 110, true)
+  range(c, 'mid', 'range1', 110, gy - 2 * k, 9, 40, 70, true)
+  // vách moong: hai lớp mỏm đá cao chen nhau, lớp sau cao hơn
+  along(c, 40, 10, (x) => crag(c, 'back', 40, x, gy, 70 + rng() * 50, 30 + rng() * 22))
+  along(c, 30, 10, (x) => {
+    if (free(c, x, 12 * k)) crag(c, 'front', 34, x, gy, 38 + rng() * 34, 22 + rng() * 18)
+  })
+  along(c, 70, 20, (x) => {
+    if (rng() < 0.5 && free(c, x, 10 * k)) pine(c, 'front', 34, x, gy, 36 + rng() * 26, rng() < 0.5)
+  })
+  for (let i = 0; i < 9; i++) {
+    const u = 0.06 + rng() * 0.9
+    if (FAR_SLOTS.some((s) => Math.abs(s - u) < 0.05)) continue
+    rock(c, 'shore', 30, f.bankX + (f.w - f.bankX) * u, f.waterY - 0.5 * k, 4 + rng() * 5)
+  }
+}
+
 /**
  * Cảnh vật của một địa điểm trong khung `f`. stallSide: bên có quán nước (null: không có quán).
  * Tất định: cùng địa điểm, cùng khung thì cùng cảnh.
  */
 export function crossSectionScenery(theme: SkylineTheme, f: SceneryFrame, stallSide: -1 | 1 | null): Scenery {
-  const rng = createRng(theme.length * 7717 + 29)
+  const rng = createRng(theme.length * 7717 + 29 + (theme === 'lotus' ? 3 : 0))
   const gy = f.waterY - FAR_GROUND * f.k
   const sx = stallSide ? stallX(f, stallSide) : null
   const c: Ctx = { f, rng, p: new Painter(), lights: [], gy, clear: sx === null ? [] : [[sx - 34 * f.k, sx + 34 * f.k]] }
-  if (theme === 'fee_pond') feePond(c)
+  if (theme === 'fee_pond' || theme === 'lotus') feePond(c)
   else if (theme === 'river') river(c)
+  else if (theme === 'quarry') quarry(c)
   else mountain(c)
   // mặt đất bờ xa, mép bờ sẫm sát nước, bụi và cỏ lưa thưa
   const { k } = f
   c.p.add('bank', 'ground', 30, poly([[-5, f.waterY + 2 * k], [-5, gy], [f.w + 5, gy], [f.w + 5, f.waterY + 2 * k]]))
   c.p.add('bank', 'bankFace', 30, poly([[-5, f.waterY + 2 * k], [-5, f.waterY - 1.6 * k], [f.w + 5, f.waterY - 1.2 * k], [f.w + 5, f.waterY + 2 * k]]))
-  along(c, theme === 'mountain' ? 90 : 60, 20, (x) => bush(c, x, gy + 0.5 * k, 5 + rng() * 4))
+  along(c, theme === 'mountain' || theme === 'quarry' ? 90 : 60, 20, (x) => bush(c, x, gy + 0.5 * k, 5 + rng() * 4))
   along(c, 34, 12, (x) => tuft(c, x, gy + 0.5 * k, 4 + rng() * 3))
-  if (theme === 'fee_pond') {
+  if (theme === 'fee_pond' || theme === 'lotus') {
     // ô dù trên mọi chỗ ngồi của hàng xóm (quán đứng lùi sau hàng cây, không tranh chỗ ô)
     FAR_SLOTS.forEach((_, i) => umbrella(c, farSlotX(f, i) + UMBRELLA_DX * k, gy + 0.5 * k, i))
     // sen súng ở xa bên phải (sát mép bờ bên này là chỗ lá sen của ếch, crossSectionVisitors.ts)
     lilies(c, f.bankX + (f.w - f.bankX) * 0.84, f.w, 5, true)
+  }
+  if (theme === 'lotus') {
+    // Đầm Sen: bãi sen dày, hoa hồng, kín nửa xa mặt hồ (chừa mép bờ bên này cho lá sen của ếch)
+    lilies(c, f.bankX + (f.w - f.bankX) * 0.36, f.bankX + (f.w - f.bankX) * 0.8, 9, true)
   }
   const sign = sx !== null ? stall(c, sx, gy - 1 * k) : null
   return { batches: c.p.batches(), lights: c.lights, sign, groundY: gy }
@@ -657,7 +683,7 @@ export function clouds(theme: SkylineTheme, f: SceneryFrame, overcast: boolean):
   const n = overcast ? 6 : 3
   return Array.from({ length: n }, (_, i) => {
     const cx = f.w * ((i + 0.3 + rng() * 0.4) / n)
-    const cy = f.waterY * (overcast ? 0.3 + rng() * 0.25 : theme === 'mountain' ? 0.18 + rng() * 0.12 : 0.22 + rng() * 0.2)
+    const cy = f.waterY * (overcast ? 0.3 + rng() * 0.25 : theme === 'mountain' || theme === 'quarry' ? 0.18 + rng() * 0.12 : 0.22 + rng() * 0.2)
     const s = f.k * (overcast ? 1.5 : 1) * (0.8 + rng() * 0.5)
     const puffs = 3 + Math.floor(rng() * 2)
     const parts: string[] = []

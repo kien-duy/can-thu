@@ -122,7 +122,8 @@ describe('nhiệm vụ ngày', () => {
   it('câu cá cộng tiến độ, đủ thì nhận thưởng một lần; sang ngày mới thì làm lại', () => {
     const qs = dailyQuests('2026-11-26', 4)
     let st = freshQuestState('2026-11-26')
-    for (let i = 0; i < 10; i++) st = advanceQuests(st, qs, { type: 'catch', speciesId: 'chep', weightG: 2500, locationId: 'ben_song_lang' }).state
+    // câu ở mọi hồ (bộ nhiệm vụ rút ngẫu nhiên theo ngày, có nhiệm vụ "câu ở hồ X")
+    for (const l of LOCATIONS) for (let i = 0; i < 10; i++) st = advanceQuests(st, qs, { type: 'catch', speciesId: 'chep', weightG: 2500, locationId: l.id }).state
     st = advanceQuests(st, qs, { type: 'sighting' }).state
     st = advanceQuests(st, qs, { type: 'sighting' }).state
     st = advanceQuests(st, qs, { type: 'profit_shift' }).state

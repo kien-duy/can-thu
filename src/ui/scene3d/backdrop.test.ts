@@ -4,7 +4,7 @@ import { backdropDetail, backdropOf, DOME_R, footprints, inPlay, inPolygon, PLAY
 import type { Theme } from './layout'
 import { groundAt, landOf, outline } from './terrain'
 
-const THEMES: Theme[] = ['fee_pond', 'river', 'mountain']
+const THEMES: Theme[] = ['fee_pond', 'river', 'mountain', 'lotus', 'quarry']
 const QUALITIES = ['low', 'medium', 'high'] as const
 
 describe('phông xa quanh hồ (backdrop.ts)', () => {

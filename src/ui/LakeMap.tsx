@@ -8,6 +8,7 @@ import { metres, nm, t as tr, tc, useT, xu } from '../i18n'
 import { seatOf, seatsOf } from '../sim/seat'
 import { localHour } from '../sim/world'
 import { mapArt, seatMapPoint, shoreClamp, stallMapPoint } from './scene3d/lakeMap'
+import { highland } from './scene3d/terrain'
 import { Sheet } from './Sheet'
 
 /**
@@ -420,7 +421,7 @@ const TREE_COLOUR = { pine: '#3f6b3a', bamboo: '#6e9a3e', palm: '#5d8a3a', round
  */
 function MapArt({ loc }: { loc: Location }) {
   const a = mapArt(loc.theme)
-  const mountain = loc.theme === 'mountain'
+  const mountain = highland(loc.theme)
   return (
     <svg className="lake-map__art" viewBox="0 0 100 70" preserveAspectRatio="none" aria-hidden="true">
       <defs>

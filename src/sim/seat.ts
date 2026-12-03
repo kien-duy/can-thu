@@ -29,7 +29,8 @@ export function seatedLocation(loc: Location, seat: Seat): Location {
     ...loc,
     bottomDepthCm: seat.bottomDepthCm,
     waitSec: [loc.waitSec[0] * seat.waitMul, loc.waitSec[1] * seat.waitMul],
-    species: loc.species.map((s) => ({ id: s.id, weight: s.weight * (seat.tilt[s.id] ?? 1) })),
+    // giữ khoảng cân riêng của hồ (hồ cá nhỏ, hồ cá khủng): chỗ ngồi chỉ đổi trọng số
+    species: loc.species.map((s) => ({ ...s, weight: s.weight * (seat.tilt[s.id] ?? 1) })),
   }
 }
 

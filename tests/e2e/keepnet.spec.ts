@@ -13,7 +13,7 @@ const FISH: [string, number][] = [
   ['ro_phi_den', 520],
   ['dieu_hong', 610],
   ['ro_phi_den', 380],
-  ['me_hoa', 3200], // mè hoa hiếm ở hồ dịch vụ: "Tự chọn" thả
+  ['troi', 1800], // trôi khủng mà rẻ (15 xu/kg): "Tự chọn" thả
   ['troi', 700],
   ['ro_phi_den', 410],
   ['diec', 240],
@@ -22,9 +22,9 @@ const FISH: [string, number][] = [
   ['chep', 1800],
   ['ro_phi_den', 300],
   ['chim_trang', 900],
-  ['me_hoa', 2600],
+  ['troi', 1900],
   ['ro_phi_den', 470],
-  ['tram_co', 2400],
+  ['chep', 2400],
   ['dieu_hong', 480],
   ['ro_phi_den', 350],
   ['troi', 520],
@@ -80,20 +80,20 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `${process.env.KEEP_SHOTS}/${name}.png` })
 }
 
-test('mặc định bán hết; "Tự chọn" thả mè hoa; đổi tay từng con; nút chốt vừa bán vừa thả', async ({ page }) => {
+test('mặc định bán hết; "Tự chọn" thả trôi khủng; đổi tay từng con; nút chốt vừa bán vừa thả', async ({ page }) => {
   await openSummary(page)
   await expect(page.getByTestId('row-sell')).toHaveCount(FISH.length)
   await expect(page.locator('[data-testid=keep-row][data-fate=sell]')).toHaveCount(FISH.length)
   await expect(page.locator('.keep__presets [data-testid=keep-sell]')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByTestId('sell')).toHaveText(/^Bán 20 con \(\+\d+ xu\)$/)
 
-  // Tự chọn: hai con mè hoa sang thả, còn lại bán
+  // Tự chọn: hai con trôi khủng sang thả, còn lại bán
   await page.getByTestId('keep-auto').click()
   await expect(page.locator('[data-testid=keep-row][data-fate=release]')).toHaveCount(2)
-  await expect(page.locator('[data-testid=keep-row][data-species=me_hoa]').first()).toHaveAttribute('data-fate', 'release')
+  await expect(page.locator('[data-testid=keep-row][data-species=troi]').first()).toHaveAttribute('data-fate', 'release')
   await expect(page.getByTestId('keep-auto')).toHaveAttribute('aria-pressed', 'true')
 
-  // đổi tay: thả con rô phi đầu tiên, rồi bán lại một con mè hoa
+  // đổi tay: thả con rô phi đầu tiên, rồi bán lại một con trôi khủng
   await rows(page).nth(0).getByTestId('row-release').click()
   await rows(page).nth(13).getByTestId('row-sell').click()
   await expect(rows(page).nth(0)).toHaveAttribute('data-fate', 'release')
@@ -106,8 +106,8 @@ test('mặc định bán hết; "Tự chọn" thả mè hoa; đổi tay từng c
   // tổng xu trên nút bằng tổng xu từng con đang chọn bán
   const each = await page.locator('[data-testid=keep-row][data-fate=sell] [data-testid=row-sell] span:last-child').allTextContents()
   expect(each.reduce((a, s) => a + num(s), 0)).toBe(earned)
-  // mè hoa 3,2 kg hiếm ở hồ: 13 xp × 2; rô phi 450 g: 2 xp
-  expect(xp).toBe(26 + 2)
+  // trôi 1,8 kg khủng (từ 1 kg): 7 xp × 2; rô phi 450 g: 2 xp
+  expect(xp).toBe(14 + 2)
 
   await page.getByTestId('sell').click()
   await expect(app(page)).toHaveAttribute('data-shift', 'none')

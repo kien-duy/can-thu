@@ -29,11 +29,11 @@ describe('kinh nghiệm khi thả', () => {
   })
 
   it('loài hiếm ở hồ (dưới 6 % trọng số loài) được gấp đôi; cùng loài ở hồ nó không hiếm thì không', () => {
-    // trắm cỏ: 0,5 / 15,2 ở Hồ Đồng Xanh (3 %), 1,5 / 11,3 ở hồ núi (13 %)
-    expect(isRare('tram_co', POND)).toBe(true)
+    // trắm cỏ: 0,25 / 16 ở Bến sông làng (1,5 %), 1,5 / 11,3 ở hồ núi (13 %)
+    expect(isRare('tram_co', RIVER)).toBe(true)
     expect(isRare('tram_co', 'ho_nui_may')).toBe(false)
     expect(isRare('ro_phi_den', POND)).toBe(false)
-    expect(releaseXpOf({ speciesId: 'tram_co', weightG: 2500 }, POND)).toBe(20)
+    expect(releaseXpOf({ speciesId: 'tram_co', weightG: 2500 }, RIVER)).toBe(20)
     expect(releaseXpOf({ speciesId: 'tram_co', weightG: 2500 }, 'ho_nui_may')).toBe(10)
   })
 
@@ -41,12 +41,16 @@ describe('kinh nghiệm khi thả', () => {
     expect(isTrophy('ro_phi_den', 749)).toBe(false)
     expect(isTrophy('ro_phi_den', 750)).toBe(true)
     expect(releaseXpOf({ speciesId: 'ro_phi_den', weightG: 1000 }, POND)).toBe(8)
-    expect(releaseXpOf({ speciesId: 'tram_co', weightG: 5000 }, POND)).toBe(20 * 2 * 2)
+    // trắm cỏ ở sông tối đa 15 kg: từ 7,5 kg là khủng ở đó; ở Hồ Vực Rồng (tối đa 40 kg) thì phải từ 20 kg
+    expect(releaseXpOf({ speciesId: 'tram_co', weightG: 8000 }, RIVER)).toBe(32 * 2 * 2)
+    expect(isTrophy('tram_co', 8000, RIVER)).toBe(true)
+    expect(isTrophy('tram_co', 18000, 'ho_vuc_rong')).toBe(false)
+    expect(isTrophy('chep', 1600, POND)).toBe(true)
     expect(RELEASE.rareMul * RELEASE.trophyMul).toBe(4)
   })
 
   it('cộng cả rọng', () => {
-    expect(releaseXp([fish('ro_phi_den', 500), fish('tram_co', 2500)], POND)).toBe(22)
+    expect(releaseXp([fish('ro_phi_den', 500), fish('tram_co', 2500)], RIVER)).toBe(22)
   })
 })
 
@@ -59,7 +63,7 @@ describe('Tự chọn', () => {
 
   it('cá thường thì bán; loài rẻ mà hiếm thì thả; cá con ở sông thì thả', () => {
     expect(autoFate(fish('ro_phi_den', 450), POND)).toBe('sell') // 8 xu so với 2 xp ≈ 4 xu
-    expect(autoFate(fish('me_hoa', 3000), POND)).toBe('release') // 45 xu so với 24 xp ≈ 48 xu
+    expect(autoFate(fish('tram_co', 8000), RIVER)).toBe('release') // hiếm và khủng ở sông: 190 xu so với 128 xp ≈ 320 xu
     expect(autoFate(fish('muong', 60), RIVER)).toBe('release') // 1 xu so với 1 xp ≈ 2,5 xu
     expect(autoFate(fish('chay_mat_do', 400), RIVER)).toBe('sell') // 12 xu so với 2 xp ≈ 5 xu
     expect(autoFate(fish('muong', 180), RIVER)).toBe('release') // cá khủng (từ 100 g): 3 xu so với 2 xp ≈ 5 xu
@@ -102,12 +106,12 @@ describe('bán và thả từng con', () => {
   it('rọng vừa bán vừa thả: xu chỉ từ con bán, kinh nghiệm chỉ từ con thả', () => {
     const a = fish('ro_phi_den', 500)
     const b = fish('dieu_hong', 800)
-    const c = fish('me_hoa', 3000)
+    const c = fish('tre', 800)
     const r = settle([a, b, c], { [a.id]: 'sell', [b.id]: 'release', [c.id]: 'release' }, POND)
     expect(r.sold.map((f) => f.id)).toEqual([a.id])
     expect(r.released.map((f) => f.id)).toEqual([b.id, c.id])
     expect(r.earned).toBe(9) // 18 xu/kg × 0,5 kg
-    expect(r.xp).toBe(3 * 2 + 12 * 2) // điêu hồng 800 g là cá khủng (từ 750 g); mè hoa 3 kg hiếm ở hồ dịch vụ
+    expect(r.xp).toBe(3 * 2 + 3 * 2 * 2) // điêu hồng 800 g là cá khủng (từ 750 g); trê 800 g hiếm ở hồ dịch vụ và khủng
   })
 
   it('con không có lựa chọn thì bán (như trước); hệ số giá của hồ được tính', () => {
@@ -116,10 +120,10 @@ describe('bán và thả từng con', () => {
   })
 
   it('bán hết, thả hết, tự chọn cho cả rọng', () => {
-    const k = [fish('ro_phi_den', 450), fish('me_hoa', 3000)]
-    expect(Object.values(pickAll(k, 'sell', POND))).toEqual(['sell', 'sell'])
-    expect(Object.values(pickAll(k, 'release', POND))).toEqual(['release', 'release'])
-    expect(Object.values(pickAll(k, 'auto', POND))).toEqual(['sell', 'release'])
+    const k = [fish('ro_phi_den', 450), fish('tram_co', 8000)]
+    expect(Object.values(pickAll(k, 'sell', RIVER))).toEqual(['sell', 'sell'])
+    expect(Object.values(pickAll(k, 'release', RIVER))).toEqual(['release', 'release'])
+    expect(Object.values(pickAll(k, 'auto', RIVER))).toEqual(['sell', 'release'])
   })
 })
 
@@ -140,7 +144,7 @@ describe('loài Sách Đỏ (mustRelease)', () => {
     const r = settle([red, other], { [red.id]: 'sell', [other.id]: 'sell' }, POND)
     expect(r.released).toEqual([red])
     expect(r.earned).toBe(8)
-    // 5 kg: 20 điểm gốc, × 2 vì Sách Đỏ tính là hiếm, × 2 vì cá khủng (chép lớn nhất 6 kg), + thưởng Sách Đỏ
+    // 5 kg: 20 điểm gốc, × 2 vì Sách Đỏ tính là hiếm, × 2 vì cá khủng (chép ở hồ này lớn nhất 3 kg), + thưởng Sách Đỏ
     expect(r.xp).toBe(80 + RED_BOOK_RELEASE_XP)
   })
 

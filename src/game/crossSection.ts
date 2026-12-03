@@ -885,7 +885,7 @@ export interface Mood {
 // ---------------------------------------------------------------- kiểu cảnh theo địa điểm
 
 /** Địa điểm theo kiểu cảnh (như cảnh 3D): cảnh vật 2D vẽ theo kiểu này (game/crossSectionScenery.ts). */
-export type SkylineTheme = 'fee_pond' | 'river' | 'mountain'
+export type SkylineTheme = 'fee_pond' | 'river' | 'mountain' | 'lotus' | 'quarry'
 
 /** Buổi của bầu trời: đêm 19h–5h, sáng sớm và chiều muộn (5h–7h, 17h–19h) là hoàng hôn. Dùng chung cho 2D và 3D. */
 export function skyPhase(hour: number): 'day' | 'dusk' | 'night' {

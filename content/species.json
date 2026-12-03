@@ -166,7 +166,7 @@
     "scientific": "Cyprinus carpio",
     "weightG": [
       300,
-      6000
+      20000
     ],
     "typicalG": 1400,
     "lengthWeight": {
@@ -326,7 +326,7 @@
     "scientific": "Ctenopharyngodon idella",
     "weightG": [
       800,
-      10000
+      40000
     ],
     "typicalG": 2500,
     "lengthWeight": {
@@ -404,7 +404,7 @@
     "scientific": "Hypophthalmichthys nobilis",
     "weightG": [
       1000,
-      12000
+      40000
     ],
     "typicalG": 3000,
     "lengthWeight": {
@@ -958,7 +958,7 @@
     "scientific": "Hemibagrus sp.",
     "weightG": [
       500,
-      8000
+      15000
     ],
     "typicalG": 1800,
     "lengthWeight": {

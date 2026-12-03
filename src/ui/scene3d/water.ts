@@ -50,7 +50,7 @@ export type Wind = {
 }
 
 /** hồ trong thung lũng kín gió hơn, bến sông trống trải hơn */
-const SHELTER: Record<Theme, number> = { fee_pond: 0.85, river: 1, mountain: 0.7 }
+const SHELTER: Record<Theme, number> = { fee_pond: 0.85, river: 1, mountain: 0.7, lotus: 0.8, quarry: 0.55 }
 const WEATHER_WIND: Record<WeatherKind, { strength: number; calm: number }> = {
   sunny: { strength: 0.55, calm: 0.42 },
   cloudy: { strength: 0.7, calm: 0.36 },
@@ -62,7 +62,7 @@ const WEATHER_WIND: Record<WeatherKind, { strength: number; calm: number }> = {
 export function windOf(theme: Theme, weather: WeatherKind): Wind {
   const w = WEATHER_WIND[weather]
   // gió thổi chéo từ bờ xa bên trái sang (hướng cố định, mỗi nơi lệch một chút cho khác nhau)
-  const a = theme === 'river' ? 0.25 : theme === 'mountain' ? -0.5 : 0.6
+  const a = theme === 'river' ? 0.25 : theme === 'mountain' ? -0.5 : theme === 'lotus' ? 0.9 : theme === 'quarry' ? -0.2 : 0.6
   return {
     strength: w.strength * SHELTER[theme],
     calm: w.calm,

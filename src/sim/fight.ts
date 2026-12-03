@@ -38,8 +38,12 @@ export interface FightState {
   dirRng: number
   /** cá nặng hơn ngần này (g) thì lưỡi nhỏ so với cá, mỗi nhịp vùng chạy có thể tuột; không có = lưỡi vừa */
   hookMaxG?: number
-  /** true = lưỡi đã tuột khỏi miệng cá */
-  unhooked?: boolean
+  /** lưỡi đã tuột khỏi miệng cá: true = lưỡi nhỏ so với cá; 'stiff' = cần quá cứng, cá nhỏ rách mép (sim/rodFit.ts) */
+  unhooked?: boolean | 'stiff'
+  /** cần quá cứng so với cá: cơ hội tuột lưỡi ở nhịp vùng đầu tiên (gieo một lần rồi về 0); không có = không gieo */
+  earlyTear?: number
+  /** cần yếu so với cá (sim/rodFit.ts): cơ hội gãy cần / đứt thẻo ở mỗi nhịp vùng; không có = không gieo */
+  surgeSnap?: number
   // Sổ ghi sức cần phải gánh trong trận (chỉ để tính độ mòn cần, src/sim/wear.ts; không ảnh hưởng trận kéo).
   /** độ căng cao nhất đã gặp */
   peakTension?: number
@@ -69,7 +73,7 @@ export const STEER_GOOD_LINE = 0.6
 export const STEER_BAD_TENSION = 0.15
 export const STEER_BAD_LINE = 1.3
 
-export function initFight(s: Species, weightG: number, distanceM: number, seed: number, strength = 1, rodStrength = 1, lineStrength = 1, hookMaxG?: number): FightState {
+export function initFight(s: Species, weightG: number, distanceM: number, seed: number, strength = 1, rodStrength = 1, lineStrength = 1, hookMaxG?: number, earlyTear = 0, surgeSnap = 0): FightState {
   const size = Math.min(2.2, Math.max(0.4, weightG / s.typicalG))
   const [r, rng] = rngStep(seed)
   return {
@@ -94,6 +98,8 @@ export function initFight(s: Species, weightG: number, distanceM: number, seed: 
     rodSide: 0,
     dirRng: (seed ^ 0x5bd1e995) >>> 0,
     hookMaxG,
+    ...(earlyTear > 0 ? { earlyTear } : {}),
+    ...(surgeSnap > 0 ? { surgeSnap } : {}),
   }
 }
 
@@ -162,6 +168,18 @@ export function unhookChance(weightG: number, hookMaxG?: number): number {
 /** Vừa bắt đầu một nhịp vùng chạy thì gieo xem lưỡi có giữ nổi không (chỉ gieo khi lưỡi nhỏ so với cá). */
 function holdHook(prev: FightState, next: FightState): FightState {
   if (next.unhooked || next.nextSurgeAt === prev.nextSurgeAt) return next
+  if (next.earlyTear) {
+    // nhịp vùng đầu tiên với cần quá cứng: gieo một lần (chỉ khi có earlyTear, nên các trận khác giữ nguyên chuỗi số)
+    const [r, rng] = rngStep(next.rng)
+    next = { ...next, rng, earlyTear: 0 }
+    if (r < (prev.earlyTear ?? 0)) return { ...next, unhooked: 'stiff' }
+  }
+  if (next.surgeSnap) {
+    // cần yếu so với cá: cú vùng này có thể bẻ gãy cần hoặc giật đứt thẻo (outcomeOf thấy quá tải đủ lâu)
+    const [r, rng] = rngStep(next.rng)
+    next = { ...next, rng }
+    if (r < (prev.surgeSnap ?? 0)) return { ...next, overloadMs: OVERLOAD_MS, maxOverloadMs: Math.max(next.maxOverloadMs ?? 0, OVERLOAD_MS) }
+  }
   const chance = unhookChance(next.weightG, next.hookMaxG)
   if (chance <= 0) return next
   const [r, rng] = rngStep(next.rng)

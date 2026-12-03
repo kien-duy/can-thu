@@ -12,7 +12,7 @@ import type { Quality } from '../../game/prefs'
 import { skyPhase, type WeatherLook } from '../../game/crossSection'
 import { createRng, type Rng } from '../../sim/rng'
 import type { Theme } from './layout'
-import { NEAR_BANK_Y } from './terrain'
+import { highland, NEAR_BANK_Y } from './terrain'
 
 // ---------------------------------------------------------------- khung
 
@@ -535,7 +535,7 @@ function clouds(rng: Rng, n: number, theme: Theme): Cloud[] {
   return Array.from({ length: n }, (_, i) => {
     const a = ((i + rng() * 0.8) / n) * Math.PI * 2
     const dist = 190 + rng() * 140
-    const y = (theme === 'mountain' ? 120 : 70) + rng() * 50
+    const y = (highland(theme) ? 120 : 70) + rng() * 50
     const x = Math.cos(a) * dist
     const z = Math.sin(a) * dist
     const puffs = 4 + Math.floor(rng() * 4)
@@ -551,25 +551,29 @@ function clouds(rng: Rng, n: number, theme: Theme): Cloud[] {
 }
 
 const CACHE = new Map<string, Backdrop>()
+/** hồ mới dùng chung cách dựng phông với hồ cũ nhưng rút số khác, để làng, núi không y hệt; hồ cũ giữ nguyên số */
+const SALT: Record<Theme, number> = { fee_pond: 0, river: 0, mountain: 0, lotus: 17, quarry: 43 }
+
 
 /** Phông xa của một địa điểm ở một mức đồ hoạ (tất định). */
 export function backdropOf(theme: Theme, quality: Quality): Backdrop {
   const key = `${theme}/${quality}`
   const hit = CACHE.get(key)
   if (hit) return hit
-  const rng = createRng(theme.length * 7919 + 101)
+  const rng = createRng(theme.length * 7919 + 101 + SALT[theme])
   const c: Ctx = { rng, out: [], wires: [], water: [], theme }
   const D = backdropDetail(quality)
-  if (theme === 'fee_pond') feePond(c, quality)
+  // hồ sen ở làng như hồ dịch vụ; moong đá giữa đồi núi như hồ núi
+  if (theme === 'fee_pond' || theme === 'lotus') feePond(c, quality)
   else if (theme === 'river') river(c, quality)
   else mountain(c, quality)
-  // đồi xa trong sương (hồ dịch vụ, bến sông): thấp, phía trước cao hơn sau lưng
-  if (theme !== 'mountain') {
+  // đồi xa trong sương (hồ dịch vụ, bến sông, hồ sen): thấp, phía trước cao hơn sau lưng
+  if (!highland(theme)) {
     const lowHills = (t: number) => 0.45 + 0.55 * frontness(t)
     ridge(c, 'far hills', 150, 45, 60, theme === 'river' ? 12 : 9, theme === 'river' ? 34 : 26, 56, '#5d7a62', '#7d9682', lowHills)
     if (D.ridges >= 3) ridge(c, 'far hills 2', 260, 60, 70, 22, 48, 48, '#7790a0', '#97a9b3', lowHills)
   }
-  const b: Backdrop = { parts: c.out, wires: c.wires, water: c.water, clouds: clouds(createRng(theme.length * 31 + 5), D.clouds, theme), hole: sheetHole(theme) }
+  const b: Backdrop = { parts: c.out, wires: c.wires, water: c.water, clouds: clouds(createRng(theme.length * 31 + 5 + SALT[theme]), D.clouds, theme), hole: sheetHole(theme) }
   CACHE.set(key, b)
   return b
 }
@@ -625,7 +629,7 @@ export type SkyPalette = {
   fogFar: number
 }
 
-const HORIZON: Record<Theme, string> = { fee_pond: '#dfe9ee', river: '#e6ead8', mountain: '#cfdbe0' }
+const HORIZON: Record<Theme, string> = { fee_pond: '#dfe9ee', river: '#e6ead8', mountain: '#cfdbe0', lotus: '#e2ebe0', quarry: '#d6dcdc' }
 
 export function skyPalette(theme: Theme, hour: number, weather: WeatherLook): SkyPalette {
   const phase = skyPhase(hour)

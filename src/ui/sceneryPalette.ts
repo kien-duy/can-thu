@@ -106,6 +106,8 @@ const BY_THEME: Record<Theme, Partial<Record<Paint, string>>> = {
   fee_pond: { ground: '#6f8f4e', grass: '#5a8243', bush: '#4a7a3e', tarp: TARP_COLOUR.fee_pond },
   river: { ground: '#6b8f45', grass: '#6b8f3a', bush: '#567f38', tarp: TARP_COLOUR.river },
   mountain: { ground: '#3f6b3a', grass: '#4f7444', bush: '#33593a', bankFace: '#2f4a2e', tarp: TARP_COLOUR.mountain },
+  lotus: { ground: '#6a9048', grass: '#5f8a40', bush: '#4a7a3e', tarp: TARP_COLOUR.lotus },
+  quarry: { ground: '#6f7268', grass: '#5e6e4c', bush: '#4a5a40', bankFace: '#55574f', tarp: TARP_COLOUR.quarry },
 }
 
 /** Không pha sương, không nhuộm ánh sáng: phủ sáng / tối của khối low-poly. */

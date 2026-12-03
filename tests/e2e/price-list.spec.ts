@@ -9,7 +9,7 @@ test('màn chọn chỗ câu có bảng giá cá, loài chưa câu chỉ có tê
   await expect(list).toBeVisible()
   await expect(list.getByRole('heading')).toHaveText('Giá cá ở đây')
   const rows = list.locator('tbody tr')
-  await expect(rows).toHaveCount(12)
+  await expect(rows).toHaveCount(10) // Hồ Đồng Xanh: 10 loài (trắm cỏ, mè hoa sang Hồ Đầm Sen, 2026-12-03)
   await expect(list.locator('tbody tr[data-known="yes"]')).toHaveCount(0)
   await expect(rows.first().locator('td').first()).toHaveText('?')
   await expect(rows.first().locator('.art-fish--shadow')).toHaveCount(1)

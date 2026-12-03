@@ -99,7 +99,7 @@ describe('chỉ số', () => {
     expect(s.bestG).toEqual({ ho_dong_xanh: 3500, ben_song_lang: 700 })
     const r = evaluate(p, none)
     for (const id of ['cu_dem', 'doi_mua', 'kien_nhan', 'mat_cat', 'tay_tre', 'ky_luc_song']) expect(tierOf(r.state, id)).toBe(1)
-    expect(tierOf(r.state, 'ky_luc_dong_xanh')).toBe(2)
+    expect(tierOf(r.state, 'ky_luc_dong_xanh')).toBe(3) // Hồ Đồng Xanh nay chỉ có cá dưới 3 kg: bậc vàng 2,8 kg
     expect(isNightHour(4) && isNightHour(19) && !isNightHour(5) && !isNightHour(18)).toBe(true)
   })
   it('bản lưu cũ chưa có bộ đếm kỷ lục: lấy kỷ lục của loài chỉ câu ở một nơi', () => {

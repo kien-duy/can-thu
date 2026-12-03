@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ACHIEVEMENTS, BAIT, COSMETICS, GEAR, rodOf } from '../content'
+import { ACHIEVEMENTS, BAIT, COSMETICS, GEAR, type Rod, rodOf } from '../content'
+import { rodTitle } from '../game/lakeFit'
 import { medal } from '../game/achievements'
 import * as C from '../game/cosmetics'
 import * as P from '../game/player'
@@ -60,7 +61,7 @@ export function Shop() {
                   <ItemRow
                     key={i.id}
                     art={<GearArt kind={g.kind} item={i} checked={owned} />}
-                    title={nm(i)}
+                    title={g.kind === 'rods' ? rodTitle(i as Rod) : nm(i)}
                     meta={
                       <>
                         <GearStats kind={g.kind} item={i} />

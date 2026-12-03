@@ -38,15 +38,17 @@ export function normalMaxG(s: Species): number {
 }
 
 /** Có ra con khủng không, và nếu có thì nặng bao nhiêu. Chỉ rút số khi loài có `trophy`. */
-export function rollTrophy(rng: Rng, s: Species, hour: number, loc: Location, setup: Setup | undefined): number | undefined {
+export function rollTrophy(rng: Rng, s: Species, hour: number, loc: Location, setup: Setup | undefined, lakeMaxG?: number): number | undefined {
   const t = s.trophy
-  if (!t) return undefined
+  // hồ chặn cỡ dưới mốc khủng (khoảng cân riêng của hồ): không có con khủng, không rút số
+  if (!t || (lakeMaxG !== undefined && lakeMaxG < t.minG)) return undefined
+  const top = Math.min(s.weightG[1], lakeMaxG ?? Infinity)
   const chance = huntMet(t.hunt, hour, loc, s, setup) ? t.huntChance : t.chance
   const u = rng()
   if (u >= chance) return undefined
   // trong hạng khủng vẫn lệch về phía nhẹ: con càng to càng hiếm
   const x = (u / Math.max(1e-9, chance)) ** 2
-  return Math.round(t.minG + x * (s.weightG[1] - t.minG))
+  return Math.round(t.minG + x * (top - t.minG))
 }
 
 /** Con cá cụ thể này có phải cỡ khủng không. */

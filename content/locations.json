@@ -3,7 +3,7 @@
     "id": "ho_dong_xanh",
     "nameVi": "Hồ Đồng Xanh",
     "kind": "fee_pond",
-    "summary": "Hồ dịch vụ nhỏ ven làng, nước sâu chừng 1,8 m. Thả chủ yếu rô phi và điêu hồng, có thêm chép, diếc, trôi, chim trắng; thỉnh thoảng có trắm cỏ và mè hoa lớn.",
+    "summary": "Hồ dịch vụ nhỏ ven làng, nước sâu chừng 1,8 m. Chỉ thả cá nhỏ dưới 3 kg: chủ yếu rô phi và điêu hồng, có thêm chép, diếc, trôi, chim trắng. Cần mềm dưới 5H là hợp.",
     "bottomDepthCm": 180,
     "castDistanceM": [
       5,
@@ -38,7 +38,11 @@
       },
       {
         "id": "chep",
-        "weight": 1.2
+        "weight": 1.2,
+        "weightG": [
+          300,
+          3000
+        ]
       },
       {
         "id": "diec",
@@ -53,16 +57,12 @@
         "weight": 1
       },
       {
-        "id": "tram_co",
-        "weight": 0.5
-      },
-      {
-        "id": "me_hoa",
-        "weight": 0.5
-      },
-      {
         "id": "loc",
-        "weight": 0.16
+        "weight": 0.16,
+        "weightG": [
+          300,
+          3000
+        ]
       },
       {
         "id": "tre",
@@ -70,7 +70,11 @@
       },
       {
         "id": "chep_koi",
-        "weight": 0.016
+        "weight": 0.016,
+        "weightG": [
+          800,
+          3000
+        ]
       },
       {
         "id": "ro_phi_bach_tang",
@@ -79,6 +83,10 @@
     ],
     "minLevel": 1,
     "saleFactor": 1,
+    "rodH": [
+      1,
+      4
+    ],
     "theme": "fee_pond",
     "seats": [
       {
@@ -135,12 +143,10 @@
         "id": "goc_sau",
         "nameVi": "Góc sâu cuối hồ",
         "kind": "deep",
-        "note": "Đáy sâu nhất hồ, cá to hay nằm: trắm cỏ, mè hoa, chép lớn. Cá tới chậm hơn, cần lưỡi to.",
+        "note": "Đáy sâu nhất hồ, chép và cá trê hay nằm. Cá tới chậm hơn, cá nhỉnh hơn chỗ khác một chút.",
         "bottomDepthCm": 230,
         "waitMul": 1.15,
         "tilt": {
-          "tram_co": 2,
-          "me_hoa": 2,
           "chep": 1.4,
           "ro_phi_den": 0.85,
           "tre": 1.5,
@@ -148,27 +154,25 @@
         },
         "en": {
           "name": "Deep far corner",
-          "note": "The deepest part of the pond, where big fish lie: grass carp, bighead, big common carp. Bites come slower; use a big hook."
+          "note": "The deepest part of the pond, where common carp and catfish lie. Bites come slower, and the fish run a little bigger."
         }
       },
       {
         "id": "bai_lau",
         "nameVi": "Bãi lau nước nông",
         "kind": "reeds",
-        "note": "Bờ lau, nước nông: rô phi, điêu hồng vào kiếm ăn liên tục, cá to ít khi vào.",
+        "note": "Bờ lau, nước nông: rô phi, điêu hồng vào kiếm ăn liên tục, cá lóc rình trong lau, chép ít khi vào.",
         "bottomDepthCm": 125,
         "waitMul": 0.9,
         "tilt": {
           "ro_phi_den": 1.25,
           "dieu_hong": 1.2,
           "chep": 0.6,
-          "tram_co": 0.4,
-          "me_hoa": 0.4,
           "loc": 1.8
         },
         "en": {
           "name": "Shallow reed bed",
-          "note": "Reedy bank, shallow water: tilapia and red tilapia come in to feed all day, big fish rarely."
+          "note": "Reedy bank, shallow water: tilapia and red tilapia feed all day, snakehead lurk in the reeds, common carp rarely come in."
         }
       }
     ],
@@ -215,7 +219,7 @@
     },
     "en": {
       "name": "Green Fields Pond",
-      "summary": "A small fee pond on the edge of the village, about 1.8 m deep. Stocked mostly with tilapia and red tilapia, plus common carp, crucian, mud carp and pacu; now and then a big grass carp or bighead."
+      "summary": "A small fee pond on the edge of the village, about 1.8 m deep. Stocked only with small fish under 3 kg: mostly tilapia and red tilapia, plus common carp, crucian, mud carp and pacu. A soft rod under 5H suits it."
     }
   },
   {
@@ -225,7 +229,7 @@
     "minLevel": 2,
     "saleFactor": 0.85,
     "theme": "river",
-    "summary": "Khúc sông hiền chảy qua làng, bờ tre, bãi cỏ trâu ra uống nước. Vé ngồi bến rẻ hơn hồ dịch vụ; cá bán cho lái cá ở chợ, giá cũng thấp hơn. Lăng, ngạnh ăn về đêm.",
+    "summary": "Khúc sông hiền chảy qua làng, bờ tre, bãi cỏ trâu ra uống nước. Phần lớn là cá nhỏ, thỉnh thoảng dính chép, lăng, trắm cỡ vừa, hiếm hoi mới có con thật to. Vé ngồi bến rẻ hơn hồ dịch vụ; cá bán cho lái cá ở chợ, giá cũng thấp hơn. Lăng, ngạnh ăn về đêm.",
     "bottomDepthCm": 240,
     "castDistanceM": [
       6,
@@ -272,7 +276,11 @@
       },
       {
         "id": "chep",
-        "weight": 1
+        "weight": 1,
+        "weightG": [
+          300,
+          12000
+        ]
       },
       {
         "id": "nganh",
@@ -280,7 +288,28 @@
       },
       {
         "id": "lang",
-        "weight": 0.6
+        "weight": 0.6,
+        "weightG": [
+          500,
+          15000
+        ]
+      },
+      {
+        "id": "tram_co",
+        "weight": 0.25,
+        "weightG": [
+          800,
+          15000
+        ]
+      },
+      {
+        "id": "tram_den",
+        "weight": 0.04,
+        "weightG": [
+          3000,
+          35000
+        ],
+        "typicalG": 6000
       },
       {
         "id": "chinh_hoa",
@@ -367,7 +396,9 @@
           "nganh": 1.15,
           "muong": 0.75,
           "lang_cham": 1.6,
-          "chinh_hoa": 1.2
+          "chinh_hoa": 1.2,
+          "tram_den": 2,
+          "tram_co": 1.3
         },
         "en": {
           "name": "Deep eddy",
@@ -407,7 +438,209 @@
     },
     "en": {
       "name": "Village River Landing",
-      "summary": "A gentle stretch of river through the village, with bamboo banks and grassy flats where buffalo come to drink. The landing ticket costs less than the fee pond, and the market fish trader pays less too. Catfish feed at night."
+      "summary": "A gentle stretch of river through the village, with bamboo banks and grassy flats where buffalo come to drink. Mostly small fish, now and then a mid-sized common carp, catfish or grass carp, and once in a long while a really big one. The landing ticket costs less than the fee pond, and the market fish trader pays less too. Catfish feed at night."
+    }
+  },
+  {
+    "id": "ho_dam_sen",
+    "nameVi": "Hồ Đầm Sen",
+    "kind": "fee_pond",
+    "minLevel": 2,
+    "saleFactor": 0.15,
+    "rodH": [
+      5,
+      10
+    ],
+    "theme": "lotus",
+    "summary": "Hồ dịch vụ rộng cạnh đầm sen cũ, nước sâu chừng 2,2 m, mùa này sen nở kín một góc. Chỉ thả cá vừa và lớn, 3–15 kg: trắm cỏ, mè hoa, chép to, lăng. Vé đắt hơn Hồ Đồng Xanh, còn cá thì chủ hồ mua lại rẻ vì cá to khó bán. Cần 5–10H là hợp.",
+    "bottomDepthCm": 220,
+    "castDistanceM": [
+      6,
+      10
+    ],
+    "waitSec": [
+      45,
+      150
+    ],
+    "tickets": [
+      {
+        "hours": 1,
+        "priceXu": 95
+      },
+      {
+        "hours": 2,
+        "priceXu": 170
+      },
+      {
+        "hours": 4,
+        "priceXu": 290
+      }
+    ],
+    "species": [
+      {
+        "id": "tram_co",
+        "weight": 3,
+        "weightG": [
+          3000,
+          15000
+        ],
+        "typicalG": 6000
+      },
+      {
+        "id": "me_hoa",
+        "weight": 2.5,
+        "weightG": [
+          3000,
+          15000
+        ],
+        "typicalG": 6000
+      },
+      {
+        "id": "chep",
+        "weight": 2,
+        "weightG": [
+          3000,
+          15000
+        ],
+        "typicalG": 5000
+      },
+      {
+        "id": "lang",
+        "weight": 1,
+        "weightG": [
+          3000,
+          12000
+        ],
+        "typicalG": 4500
+      }
+    ],
+    "seats": [
+      {
+        "id": "bo_ke_da",
+        "nameVi": "Bờ kè đá",
+        "kind": "open",
+        "note": "Bờ kè lát đá giữa hồ, đáy bằng, đủ mọi loài của hồ.",
+        "bottomDepthCm": 220,
+        "waitMul": 1,
+        "en": {
+          "name": "Stone embankment",
+          "note": "The paved embankment in the middle of the lake: a flat bottom and every species here."
+        }
+      },
+      {
+        "id": "mang_nuoc",
+        "nameVi": "Máng nước vào",
+        "kind": "inlet",
+        "note": "Máng xi măng dẫn nước mới vào hồ: mè hoa, trắm cỏ đón dòng nên cá tới nhanh hơn; lăng ít vào.",
+        "bottomDepthCm": 200,
+        "waitMul": 0.94,
+        "tilt": {
+          "me_hoa": 1.4,
+          "tram_co": 1.2,
+          "lang": 0.7
+        },
+        "en": {
+          "name": "Inflow channel",
+          "note": "A concrete channel brings fresh water in: bighead and grass carp face into the flow, so bites come quicker; few catfish."
+        }
+      },
+      {
+        "id": "goc_bang",
+        "nameVi": "Gốc bàng già",
+        "kind": "shade",
+        "note": "Tán bàng che nắng: trưa nắng nước mát hơn khoảng 2 °C. Chép, trắm cỏ hay vào nằm.",
+        "bottomDepthCm": 215,
+        "waitMul": 1.04,
+        "shadeC": 2,
+        "tilt": {
+          "chep": 1.4,
+          "tram_co": 1.2,
+          "me_hoa": 0.85
+        },
+        "en": {
+          "name": "Old almond tree",
+          "note": "The almond tree shades the water: at sunny midday it is about 2 °C cooler. Common carp and grass carp like to lie here."
+        }
+      },
+      {
+        "id": "long_ho",
+        "nameVi": "Lòng hồ sâu",
+        "kind": "deep",
+        "note": "Chỗ sâu nhất, gần 3 m: lăng, chép to nằm đáy. Cá tới chậm, cần lưỡi to.",
+        "bottomDepthCm": 290,
+        "waitMul": 1.15,
+        "tilt": {
+          "lang": 1.8,
+          "chep": 1.3,
+          "me_hoa": 0.8
+        },
+        "en": {
+          "name": "Deep middle",
+          "note": "The deepest spot, almost 3 m: catfish and big common carp lie on the bottom. Slow bites; use a big hook."
+        }
+      },
+      {
+        "id": "bai_sen",
+        "nameVi": "Mép bãi sen",
+        "kind": "reeds",
+        "note": "Câu sát mép bãi sen: chép vào ăn rễ sen, trắm cỏ rỉa lá non; mè hoa ít khi vào.",
+        "bottomDepthCm": 150,
+        "waitMul": 0.97,
+        "tilt": {
+          "chep": 1.5,
+          "tram_co": 1.2,
+          "me_hoa": 0.6
+        },
+        "en": {
+          "name": "Lotus bed edge",
+          "note": "Fishing right by the lotus bed: common carp grub around the roots and grass carp nibble young leaves; bighead seldom come in."
+        }
+      }
+    ],
+    "npcs": [
+      {
+        "id": "chu_nam",
+        "nameVi": "Chú Năm",
+        "note": "Chủ vựa cá, cuối tuần nào cũng ra hồ săn trắm.",
+        "shirt": "#4a6fa5",
+        "hat": "#e8d9a8",
+        "en": {
+          "name": "Uncle Năm",
+          "note": "Runs a fish wholesale shop; every weekend he comes out after grass carp."
+        }
+      },
+      {
+        "id": "chi_lan",
+        "nameVi": "Chị Lan",
+        "note": "Giáo viên, mê nhất mùa sen nở.",
+        "shirt": "#b5527a",
+        "hat": "#f2e6c8",
+        "en": {
+          "name": "Big Sis Lan",
+          "note": "A teacher who loves the lotus season best."
+        }
+      },
+      {
+        "id": "anh_tuan",
+        "nameVi": "Anh Tuấn",
+        "note": "Thợ điện, câu mè bằng mồi chua tự ủ.",
+        "shirt": "#5b7d3a",
+        "hat": "#33414d",
+        "en": {
+          "name": "Big Bro Tuấn",
+          "note": "An electrician who fishes for bighead with his own home-fermented sour bait."
+        }
+      }
+    ],
+    "stall": {
+      "nameVi": "Quán chè sen bà Tám",
+      "en": {
+        "name": "Granny Tám's lotus-tea stall"
+      }
+    },
+    "en": {
+      "name": "Lotus Marsh Lake",
+      "summary": "A wide fee lake beside an old lotus marsh, about 2.2 m deep; this season the lotus has flowered over one whole corner. Stocked only with mid-sized and big fish, 3–15 kg: grass carp, bighead, big common carp, river catfish. Tickets cost more than at Green Fields Pond, and the owner buys fish back cheaply because big fish are hard to sell. A 5–10H rod suits it."
     }
   },
   {
@@ -416,6 +649,10 @@
     "kind": "mountain_lake",
     "minLevel": 4,
     "saleFactor": 0.4,
+    "rodH": [
+      6,
+      12
+    ],
     "theme": "mountain",
     "summary": "Hồ chứa giữa thung núi, nước sâu và trong, sáng sớm sương phủ. Cá ít nhưng to: trắm đen, mè, chép lớn. Vé của ban quản lý hồ đắt hơn hồ dịch vụ; lái cá phải chở xuống núi nên trả rẻ.",
     "bottomDepthCm": 420,
@@ -448,7 +685,11 @@
       },
       {
         "id": "chep",
-        "weight": 2
+        "weight": 2,
+        "weightG": [
+          300,
+          6000
+        ]
       },
       {
         "id": "diec",
@@ -456,11 +697,19 @@
       },
       {
         "id": "tram_co",
-        "weight": 1.5
+        "weight": 1.5,
+        "weightG": [
+          800,
+          10000
+        ]
       },
       {
         "id": "me_hoa",
-        "weight": 1.5
+        "weight": 1.5,
+        "weightG": [
+          1000,
+          12000
+        ]
       },
       {
         "id": "tram_den",
@@ -468,7 +717,11 @@
       },
       {
         "id": "lang",
-        "weight": 0.5
+        "weight": 0.5,
+        "weightG": [
+          500,
+          8000
+        ]
       },
       {
         "id": "hoi_van",
@@ -587,6 +840,169 @@
     "en": {
       "name": "Cloud Mountain Lake",
       "summary": "A reservoir in a mountain valley, deep and clear, wrapped in mist at dawn. Few fish, but big ones: black carp, bighead and silver carp, big common carp. The lake board's ticket costs more than the fee pond, and the dealer pays little because he has to truck the fish down the mountain."
+    }
+  },
+  {
+    "id": "ho_vuc_rong",
+    "nameVi": "Hồ Vực Rồng",
+    "kind": "fee_pond",
+    "minLevel": 4,
+    "saleFactor": 0.08,
+    "rodH": [
+      12,
+      25
+    ],
+    "theme": "quarry",
+    "summary": "Hồ đá cũ, moong khai thác bỏ hoang, vách đá dựng đứng, nước sâu và tối. Chủ hồ chỉ thả cá khủng 15 kg trở lên: trắm đen, mè hoa, trắm cỏ cỡ lớn. Vé đắt nhất vùng; cá thì chủ hồ mua lại rất rẻ, người ta tới đây để săn cá khủng là chính. Kéo rất lâu, cần 12–25H, dây to.",
+    "bottomDepthCm": 520,
+    "castDistanceM": [
+      7,
+      12
+    ],
+    "waitSec": [
+      55,
+      180
+    ],
+    "tickets": [
+      {
+        "hours": 1,
+        "priceXu": 120
+      },
+      {
+        "hours": 2,
+        "priceXu": 210
+      },
+      {
+        "hours": 4,
+        "priceXu": 360
+      }
+    ],
+    "species": [
+      {
+        "id": "tram_den",
+        "weight": 2,
+        "weightG": [
+          15000,
+          35000
+        ],
+        "typicalG": 17000
+      },
+      {
+        "id": "me_hoa",
+        "weight": 2,
+        "weightG": [
+          15000,
+          40000
+        ],
+        "typicalG": 20000
+      },
+      {
+        "id": "tram_co",
+        "weight": 1.5,
+        "weightG": [
+          15000,
+          40000
+        ],
+        "typicalG": 19000
+      }
+    ],
+    "seats": [
+      {
+        "id": "ghenh_da",
+        "nameVi": "Ghềnh đá bằng",
+        "kind": "open",
+        "note": "Phiến đá phẳng nhô ra hồ, chỗ quen của dân săn cá khủng: đủ mọi loài.",
+        "bottomDepthCm": 520,
+        "waitMul": 1,
+        "en": {
+          "name": "Flat rock ledge",
+          "note": "A flat slab jutting into the lake, the big-fish hunters' usual spot: every species."
+        }
+      },
+      {
+        "id": "ong_bom",
+        "nameVi": "Ống bơm nước",
+        "kind": "inlet",
+        "note": "Ống bơm đổ nước giếng vào hồ: nước động, mè hoa, trắm cỏ kéo tới nhanh hơn; trắm đen ít vào.",
+        "bottomDepthCm": 460,
+        "waitMul": 0.92,
+        "tilt": {
+          "me_hoa": 1.4,
+          "tram_co": 1.3,
+          "tram_den": 0.7
+        },
+        "en": {
+          "name": "Pump outflow",
+          "note": "A pump pours well water into the lake: the water moves, bighead and grass carp arrive quicker; few black carp."
+        }
+      },
+      {
+        "id": "goc_thong",
+        "nameVi": "Gốc thông trên ghềnh",
+        "kind": "shade",
+        "note": "Cây thông mọc trên ghềnh đá che nắng: trưa nắng nước mát hơn khoảng 2 °C. Trắm cỏ hay lượn qua.",
+        "bottomDepthCm": 500,
+        "waitMul": 1.04,
+        "shadeC": 2,
+        "tilt": {
+          "tram_co": 1.4,
+          "me_hoa": 0.9
+        },
+        "en": {
+          "name": "Pine on the ledge",
+          "note": "A pine growing on the rock ledge gives shade: at sunny midday the water is about 2 °C cooler. Grass carp often cruise past."
+        }
+      },
+      {
+        "id": "chan_vach",
+        "nameVi": "Chân vách đá",
+        "kind": "deep",
+        "note": "Ngay dưới vách đá, đáy sâu hơn 7 m: trắm đen to nằm sát đáy. Cá tới rất chậm.",
+        "bottomDepthCm": 720,
+        "waitMul": 1.15,
+        "tilt": {
+          "tram_den": 1.8,
+          "me_hoa": 0.8
+        },
+        "en": {
+          "name": "Foot of the cliff",
+          "note": "Right under the rock wall, over 7 m deep: big black carp lie on the bottom. Bites come very slowly."
+        }
+      }
+    ],
+    "npcs": [
+      {
+        "id": "ong_hung",
+        "nameVi": "Ông Hùng",
+        "note": "Cựu thợ mỏ, biết từng tảng đá dưới hồ.",
+        "shirt": "#6b5a48",
+        "hat": "#c9b58a",
+        "en": {
+          "name": "Grandpa Hùng",
+          "note": "An old quarryman who knows every rock under the water."
+        }
+      },
+      {
+        "id": "anh_khoa",
+        "nameVi": "Anh Khoa",
+        "note": "Dân săn cá khủng, lái xe hai trăm cây số tới đây.",
+        "shirt": "#2f4f6f",
+        "hat": "#d24b2a",
+        "en": {
+          "name": "Big Bro Khoa",
+          "note": "A monster-fish hunter who drives two hundred kilometres to get here."
+        }
+      }
+    ],
+    "stall": {
+      "nameVi": "Lều nước chủ hồ",
+      "en": {
+        "name": "Owner's drinks shack"
+      }
+    },
+    "en": {
+      "name": "Dragon Pit Lake",
+      "summary": "An old flooded quarry pit with sheer rock walls and deep, dark water. The owner stocks only monster fish of 15 kg and up: black carp, bighead and big grass carp. The dearest ticket around, and the owner buys fish back for very little: people come here to hunt monsters. Fights last a long time; use a 12–25H rod and heavy line."
     }
   }
 ]

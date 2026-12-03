@@ -143,6 +143,7 @@ function resultText(s: GameState): string {
       return t('res.rodBroke')
     case 'escaped':
       if (r.reason === 'unhooked') return t('res.unhooked')
+      if (r.reason === 'stiff') return t('res.stiff')
       return t('res.escaped')
   }
 }

@@ -126,6 +126,10 @@ export const SpeciesSchema = z.object({
 
 const hexColour = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 
+/** Cảnh của địa điểm (3D, 2D, tranh): hồ dịch vụ, sông, hồ núi, hồ sen (Đầm Sen), hồ đá (Vực Rồng). */
+export const THEMES = ['fee_pond', 'river', 'mountain', 'lotus', 'quarry'] as const
+export type LocTheme = (typeof THEMES)[number]
+
 /**
  * Chỗ ngồi quanh hồ. Mỗi chỗ chỉ lệch nhẹ so với hồ: đáy sâu nông (dò đáy ra số khác), cá tới nhanh chậm,
  * trọng số loài (chỉ trong số loài sẵn có của hồ, nên server vẫn nhận cá), bóng mát làm nước mát hơn lúc trưa nắng.
@@ -171,8 +175,15 @@ export const LocationSchema = z.object({
   minLevel: z.number().int().positive(),
   /** hệ số giá bán so với giá thu của hồ dịch vụ (sông, hồ tự nhiên bán cho lái cá rẻ hơn) */
   saleFactor: z.number().positive().max(1),
-  theme: z.enum(['fee_pond', 'river', 'mountain']),
-  species: z.array(z.object({ id, weight: z.number().positive() })).min(1),
+  /** cảnh 3D, mặt cắt 2D, tranh thẻ chọn hồ: mỗi địa điểm một theme (ui/scene3d/terrain.ts LAKES) */
+  theme: z.enum(THEMES),
+  /**
+   * Loài của hồ. weightG (tuỳ chọn): khoảng cân của loài ở riêng hồ này (nằm trong khoảng của loài), để chia hồ theo cỡ cá
+   * (hồ cá nhỏ, hồ cá khủng); typicalG: cỡ thường gặp ở hồ này (không ghi thì lấy cỡ của loài kẹp vào khoảng). Xem sim/bite.ts sampleWeight.
+   */
+  species: z.array(z.object({ id, weight: z.number().positive(), weightG: range.optional(), typicalG: z.number().positive().optional() })).min(1),
+  /** độ H của cần nên dùng ở hồ này [thấp, cao] (sim/rodFit.ts); không có = cần nào cũng được. Chỉ để gợi ý, không chặn */
+  rodH: z.tuple([z.number().int().positive(), z.number().int().positive()]).optional(),
   /** chỗ ngồi; chỗ đầu tiên là chỗ mặc định (giữ nguyên số đo kinh tế cũ). Không có = một chỗ duy nhất theo số của hồ */
   seats: z.array(SeatSchema).min(2).optional(),
   npcs: z.array(NpcSchema).max(4).optional(),
@@ -251,7 +262,8 @@ export const RigSchema = z.object({
 const GearSchema = z.object({
   rigs: z.array(RigSchema),
   /** durability = độ bền tối đa (điểm; một trận kéo cá vừa sức mòn chừng 1 điểm, xem src/sim/wear.ts) */
-  rods: z.array(z.object({ ...priced, strength: z.number().positive(), castBonusM: z.number().nonnegative(), durability: z.number().positive() })),
+  /** ratingH = độ H của cần (cành tre 1H … 25H); strength phải tăng theo ratingH (content.test.ts) */
+  rods: z.array(z.object({ ...priced, ratingH: z.number().int().positive().max(40), strength: z.number().positive(), castBonusM: z.number().nonnegative(), durability: z.number().positive() })),
   lines: z.array(z.object({ ...priced, strength: z.number().positive(), shyFactor: z.number().positive().max(1) })),
   floats: z.array(z.object({ ...priced, sensitivity: z.number().positive() })),
   /** lưỡi câu: bestForG = khoảng cân nặng cá (g) mà cỡ lưỡi này hợp */
@@ -377,8 +389,10 @@ for (const loc of LOCATIONS) {
   }
   for (const ls of loc.species) {
     const sp = speciesById.get(ls.id)!
-    for (const h of [sp.hunt, sp.trophy?.hunt]) for (const k of h?.seats ?? []) if (!seatIds.has(k)) throw new Error(`content: điều kiện săn ${sp.id} ở ${loc.id} trỏ tới chỗ ngồi không có: ${k}`)
+    if (ls.weightG && (ls.weightG[0] < sp.weightG[0] || ls.weightG[1] > sp.weightG[1])) throw new Error(`content: cỡ ${sp.id} ở ${loc.id} vượt khoảng cân của loài`)
+    if (ls.typicalG && ls.weightG && (ls.typicalG < ls.weightG[0] || ls.typicalG > ls.weightG[1])) throw new Error(`content: typicalG ${sp.id} ở ${loc.id} nằm ngoài khoảng cân`)
   }
+  if (loc.rodH && loc.rodH[1] < loc.rodH[0]) throw new Error(`content: rodH của ${loc.id} ngược`)
   if (loc.seats && loc.npcs && loc.npcs.length >= loc.seats.length) throw new Error(`content: ${loc.id} có nhiều hàng xóm hơn chỗ ngồi trống`)
 }
 for (const r of BAIT.recipes) {
@@ -386,6 +400,12 @@ for (const r of BAIT.recipes) {
   for (const s of r.for) if (!speciesById.has(s)) throw new Error(`content: bài ${r.id} trỏ tới loài không có: ${s}`)
 }
 const locationIds = new Set(LOCATIONS.map((l) => l.id))
+// điều kiện săn trỏ tới chỗ ngồi: chỗ đó phải có ở ít nhất một hồ có loài này (ở hồ khác thì điều kiện không bao giờ đủ)
+for (const sp of SPECIES) {
+  const seats = new Set(LOCATIONS.filter((l) => l.species.some((x) => x.id === sp.id)).flatMap((l) => (l.seats ?? []).map((x) => x.id)))
+  for (const h of [sp.hunt, sp.trophy?.hunt]) for (const k of h?.seats ?? []) if (!seats.has(k)) throw new Error(`content: điều kiện săn ${sp.id} trỏ tới chỗ ngồi không có: ${k}`)
+}
+if (new Set(LOCATIONS.map((l) => l.theme)).size !== LOCATIONS.length) throw new Error('content: mỗi địa điểm phải có theme riêng (mỗi theme một hình hồ)')
 for (const c of CREATURES) for (const l of c.locations) if (!locationIds.has(l)) throw new Error(`content: sinh vật ${c.id} ở địa điểm không có: ${l}`)
 for (const q of QUESTS.templates) {
   if (q.species && !speciesById.has(q.species)) throw new Error(`content: nhiệm vụ ${q.id} trỏ tới loài không có`)

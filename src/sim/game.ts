@@ -12,6 +12,7 @@ import { advanceFight, brokenPart, type FightState, initFight, outcomeOf, STEP_M
 import { createRng } from './rng'
 import { chumAtCast, chumLevelsOf, chumTarget } from './chum'
 import { baitOffsetCm, type Setup } from './setup'
+import { ROD_FITS, rodFit } from './rodFit'
 
 export const CHARGE_FULL_MS = 1200
 export const MIN_POWER = 0.15
@@ -47,8 +48,8 @@ export type Result =
   | { kind: 'bait_gone' }
   | { kind: 'broke'; speciesId: string; weightG: number }
   | { kind: 'rod_broke'; speciesId: string; weightG: number; rodId?: string }
-  /** reason 'unhooked' = tuột lưỡi vì lưỡi nhỏ so với cá */
-  | { kind: 'escaped'; speciesId: string; reason?: 'unhooked' }
+  /** reason 'unhooked' = tuột lưỡi vì lưỡi nhỏ so với cá; 'stiff' = cần quá cứng, cá nhỏ rách mép tuột lưỡi */
+  | { kind: 'escaped'; speciesId: string; reason?: 'unhooked' | 'stiff' }
 
 export type Phase = 'ready' | 'charging' | 'sinking' | 'waiting' | 'fighting' | 'landable' | 'result'
 
@@ -57,7 +58,7 @@ export interface GameState {
   casts: number
   chargeStartedAt?: number
   /** chumOffM: phao rơi lệch ổ đang chỉ cho người chơi (chumTarget) bao nhiêu mét, dương = xa hơn ổ; không có ổ thì thiếu */
-  cast?: { at: number; settledAt: number; distanceM: number; power: number; chumOffM?: number; strength: number; rodStrength?: number; lineStrength?: number; rodId?: string; hookMaxG?: number }
+  cast?: { at: number; settledAt: number; distanceM: number; power: number; chumOffM?: number; strength: number; rodStrength?: number; lineStrength?: number; rodId?: string; ratingH?: number; hookMaxG?: number }
   bite?: SpeciesBitePlan
   fight?: FightState
   reeling: boolean
@@ -126,7 +127,7 @@ export function reduce(cfg: GameConfig, s: GameState, e: GameEvent): GameState {
         phase: 'sinking',
         casts: s.casts + 1,
         chargeStartedAt: undefined,
-        cast: { at: e.t, settledAt, distanceM, power, ...(target ? { chumOffM: distanceM - target.atM } : {}), strength: e.setup?.strength ?? 1, rodStrength: e.setup?.rodStrength ?? 1, lineStrength: e.setup?.lineStrength ?? 1, rodId: e.setup?.rodId, hookMaxG: e.setup?.hook?.bestForG[1] },
+        cast: { at: e.t, settledAt, distanceM, power, ...(target ? { chumOffM: distanceM - target.atM } : {}), strength: e.setup?.strength ?? 1, rodStrength: e.setup?.rodStrength ?? 1, lineStrength: e.setup?.lineStrength ?? 1, rodId: e.setup?.rodId, ...(e.setup?.ratingH ? { ratingH: e.setup.ratingH } : {}), hookMaxG: e.setup?.hook?.bestForG[1] },
         bite,
         lastTick: e.t,
       }
@@ -141,10 +142,16 @@ export function reduce(cfg: GameConfig, s: GameState, e: GameEvent): GameState {
       const r = judgeStrike(bite, e.t)
       if (r === 'hooked') {
         const sp = speciesOf(bite.speciesId)
+        const c = s.cast!
+        // cần hợp cỡ cá không (sim/rodFit.ts): cần yếu thì sức chịu của cần giảm, cần quá cứng thì dễ tuột cá nhỏ
+        const fit = c.ratingH ? rodFit(c.ratingH, bite.weightG) : ROD_FITS
+        const rodStrength = (c.rodStrength ?? 1) * fit.strengthMul
+        const lineStrength = c.lineStrength ?? 1
+        const strength = fit.strengthMul === 1 ? c.strength : rodStrength * lineStrength
         return {
           ...s,
           phase: 'fighting',
-          fight: initFight(sp, bite.weightG, s.cast!.distanceM, cfg.seed ^ (s.casts * 104729), s.cast!.strength, s.cast!.rodStrength ?? 1, s.cast!.lineStrength ?? 1, s.cast!.hookMaxG),
+          fight: initFight(sp, bite.weightG, c.distanceM, cfg.seed ^ (s.casts * 104729), strength, rodStrength, lineStrength, c.hookMaxG, fit.tearChance, fit.snapChance),
           reeling: false,
           lastTick: e.t,
         }
@@ -216,7 +223,7 @@ function tick(_cfg: GameConfig, s: GameState, t: number, paused: boolean): GameS
           : { kind: 'broke', speciesId: fight.speciesId, weightG: fight.weightG }
       return { ...s, fight, phase: 'result', result, lastTick: nextTick }
     }
-    if (o === 'escaped') return { ...s, fight, phase: 'result', result: { kind: 'escaped', speciesId: fight.speciesId, ...(fight.unhooked ? { reason: 'unhooked' as const } : {}) }, lastTick: nextTick }
+    if (o === 'escaped') return { ...s, fight, phase: 'result', result: { kind: 'escaped', speciesId: fight.speciesId, ...(fight.unhooked ? { reason: fight.unhooked === 'stiff' ? ('stiff' as const) : ('unhooked' as const) } : {}) }, lastTick: nextTick }
     if (o === 'landable') return { ...s, fight, phase: 'landable', landableSince: t, reeling: false, lastTick: nextTick }
     return { ...s, fight, phase: 'fighting', lastTick: nextTick }
   }

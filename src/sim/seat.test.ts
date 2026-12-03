@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { LOCATIONS, type Location, locationOf, SPECIES, speciesOf } from '../content'
 import { newPlayer, setupFor, soundBottom } from '../game/player'
-import { planSpeciesBite } from './bite'
+import { planSpeciesBite, weightRange } from './bite'
 import { createRng } from './rng'
 import { seatedLocation, seatOf, seatsOf, seatWaterTempC } from './seat'
 import { baitOffsetCm } from './setup'
@@ -109,7 +109,8 @@ function proxy(loc: Location, id: string) {
   const s = seatOf(loc, id)
   const here = seatedLocation(loc, s)
   const total = here.species.reduce((a, x) => a + x.weight, 0)
-  const value = here.species.reduce((a, x) => a + x.weight * speciesOf(x.id).priceXuPerKg * speciesOf(x.id).typicalG, 0) / total / 1000
+  // cỡ thường của loài ở chính hồ này (hồ có khoảng cân riêng: Đầm Sen, Vực Rồng)
+  const value = here.species.reduce((a, x) => a + x.weight * speciesOf(x.id).priceXuPerKg * weightRange(speciesOf(x.id), x).typical, 0) / total / 1000
   const rate = 1 / s.waitMul
   return { id, rate, value, income: rate * value }
 }

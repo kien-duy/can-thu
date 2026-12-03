@@ -18,7 +18,11 @@
  *
  * Hàm thuần (không đụng three, không đụng DOM), tất định.
  */
-export type Theme = 'fee_pond' | 'river' | 'mountain'
+import type { LocTheme } from '../../content'
+
+export type Theme = LocTheme
+/** Cảnh giữa núi đồi (hồ núi, moong đá): vách đá bờ bắc, núi cao, ít bụi cây. */
+export const highland = (theme: Theme) => theme === 'mountain' || theme === 'quarry'
 export type SeatKind = 'open' | 'inlet' | 'shade' | 'deep' | 'reeds'
 export const SEAT_KIND_LIST: readonly SeatKind[] = ['open', 'inlet', 'shade', 'deep', 'reeds']
 
@@ -114,7 +118,36 @@ const NARROW: P2 = [-3.5, 3.5]
 const WIDE: P2 = [-10, 3.5]
 const NORTH: P2 = [0, -1]
 
-const LAKES: Record<Theme, LakeSpec> = {
+/**
+ * Soi gương một hồ qua trục x = 0 (đông ↔ tây): mép nước, chỗ ngồi, quán, lối ra đều lật. Bậc câu và doi đất (hệ nhìn
+ * của chỗ ngồi) giữ nguyên bên trái như hồ gốc, vì cây che, đá cống, đồ cạnh ghế (layout.ts) đặt theo doi đất bên trái.
+ * Hồ mới dựng từ hồ cũ rồi chỉnh thêm (ghi đè), không phải vẽ tay lại; scene-audit.test.ts kiểm như mọi hồ.
+ */
+const mirrorP = ([x, z]: P2): P2 => [0 - x, z]
+function mirrorSeat(s: SeatSpec): SeatSpec {
+  return {
+    ...(s.near ? { near: mirrorP(s.near) } : {}),
+    ...(s.edge ? { edge: mirrorP(s.edge) } : {}),
+    ...(s.face ? { face: mirrorP(s.face) } : {}),
+    pad: s.pad,
+    ...(s.spit ? { spit: s.spit } : {}),
+  }
+}
+function mirrorLake(l: LakeSpec, over: Partial<LakeSpec> = {}): LakeSpec {
+  const seats: Partial<Record<SeatKind, SeatSpec>> = {}
+  for (const k of SEAT_KIND_LIST) if (l.seats[k]) seats[k] = mirrorSeat(l.seats[k]!)
+  return {
+    ...l,
+    ctrl: l.ctrl.map((c) => [...c].reverse().map(mirrorP)),
+    ...(l.split ? { split: l.split.axis === 'x' ? { ...l.split, at: -l.split.at, surfaces: [l.split.surfaces[1], l.split.surfaces[0]] } : l.split } : {}),
+    seats,
+    ...(l.stall ? { stall: mirrorP(l.stall) } : {}),
+    exit: mirrorP(l.exit),
+    ...over,
+  }
+}
+
+const BASE: Record<'fee_pond' | 'river' | 'mountain', LakeSpec> = {
   // Hồ Đồng Xanh: ao dịch vụ đào trên ruộng cũ. Bờ đập phía nam thẳng (chỗ ngồi mặc định), vụng nông có lau ở bờ
   // đông, góc sâu nhọn ở đông bắc, bờ bắc lượn (hàng xóm, quán nước cô Ba), cống nước vào ở góc tây nam, gốc sì ở bờ tây.
   fee_pond: {
@@ -181,6 +214,21 @@ const LAKES: Record<Theme, LakeSpec> = {
     stall: [16.8, 1.6],
     exit: [-62, 6],
   },
+}
+
+const LAKES: Record<Theme, LakeSpec> = {
+  ...BASE,
+  // Hồ Đầm Sen: hồ dịch vụ rộng cạnh đầm sen cũ. Dáng hồ Đồng Xanh soi gương (bờ kè đá phía nam, máng nước vào ở góc
+  // đông nam, gốc bàng bờ đông, lòng hồ sâu ở tây bắc, bãi sen kín vụng tây); khác nhau ở sen, cây, màu (layout.ts).
+  lotus: mirrorLake(BASE.fee_pond),
+  // Hồ Vực Rồng: moong đá bỏ hoang. Dáng hồ núi Mây soi gương, bờ toàn đá dưới vách (layout.ts dựng vách đá quanh
+  // bờ bắc và hai bên); ống bơm ở góc đông bắc, mái tôn bờ tây, chân vách đá giữa bờ bắc.
+  quarry: (() => {
+    const m = mirrorLake(BASE.mountain, { split: { axis: 'z', at: -8.5, surfaces: ['rock', 'rock'] }, surface: 'rock' })
+    const { reeds: _reeds, ...seats } = m.seats
+    void _reeds
+    return { ...m, seats: { ...seats, deep: { near: [1.5, -30.4], pad: NARROW } } }
+  })(),
 }
 
 /** Kiểu chỗ ngồi có ở địa điểm này (mỗi kiểu một chỗ, khớp locations.json: scene-audit.test.ts kiểm). */
