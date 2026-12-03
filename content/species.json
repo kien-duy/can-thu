@@ -342,6 +342,8 @@
     ],
     "depth": "Tầng giữa và đáy.",
     "layer": "mid",
+    "diet": "grazer",
+    "dropFeeder": 0.5,
     "floatTell": "Phao lún chậm rồi chìm mất hẳn khi cá quay đầu bơi đi: đợi phao đi rồi mới giật.",
     "activeHours": [
       5,
@@ -420,6 +422,8 @@
     ],
     "depth": "Tầng giữa, có khi lên tầng mặt.",
     "layer": "mid",
+    "diet": "grazer",
+    "dropFeeder": 1,
     "floatTell": "Phao nhấp nhô mềm vài cái rồi nhô lên chậm, dần dần một, hai nấc và đứng lâu: không cần vội.",
     "activeHours": [
       9,
@@ -578,6 +582,7 @@
     ],
     "depth": "Tầng giữa và đáy.",
     "layer": "mid",
+    "dropFeeder": 0.5,
     "floatTell": "Phao rung giật một hai cái mạnh rồi bị kéo chìm mất hút: giật ngay.",
     "activeHours": [
       8,
@@ -656,6 +661,7 @@
     ],
     "depth": "Tầng mặt và tầng giữa.",
     "layer": "mid",
+    "dropFeeder": 0.6,
     "floatTell": "Phao nháy loạn liên hồi, chìm vụt rồi trả ngay: giật thật nhanh, miệng bé nên vẫn hay trượt.",
     "activeHours": [
       7,
@@ -815,6 +821,7 @@
     ],
     "depth": "Tầng giữa.",
     "layer": "mid",
+    "dropFeeder": 0.5,
     "floatTell": "Phao đang chìm dần thì khựng lại giữa chừng (cá đớp mồi đang rơi), hoặc đè gọn một nấc: giật.",
     "activeHours": [
       6,
@@ -1161,6 +1168,8 @@
     ],
     "depth": "Tầng mặt, tầng giữa.",
     "layer": "mid",
+    "diet": "grazer",
+    "dropFeeder": 1,
     "floatTell": "Phao nhấp nhô mềm rồi nhô lên chậm dần chừng một nấc và đứng lâu: không cần vội.",
     "activeHours": [
       9,
@@ -1222,7 +1231,6 @@
   },
   {
     "id": "loc",
-    "rarity": "rare",
     "nameVi": "Cá lóc",
     "scientific": "Channa striata",
     "weightG": [
@@ -1243,6 +1251,9 @@
     ],
     "depth": "Tầng giữa, quanh đám cỏ và bờ lau.",
     "layer": "mid",
+    "diet": "predator",
+    "leaderWear": 0.5,
+    "dropFeeder": 0.3,
     "floatTell": "Ít rỉa: phao nháy một hai cái rồi bị kéo vụt xuống và chạy ngang. Giật ngay lúc phao vụt, chậm là cá nhả.",
     "activeHours": [
       5,
@@ -1302,7 +1313,6 @@
   },
   {
     "id": "tre",
-    "rarity": "rare",
     "nameVi": "Cá trê",
     "scientific": "Clarias fuscus",
     "weightG": [
@@ -1323,6 +1333,8 @@
     ],
     "depth": "Sát đáy bùn.",
     "layer": "bottom",
+    "diet": "predator",
+    "leaderWear": 0.4,
     "floatTell": "Phao nhúc nhích lác đác rồi lún dần, chìm hẳn: giật khi phao đã chìm quá nửa.",
     "activeHours": [
       19,
@@ -2035,6 +2047,7 @@
     ],
     "depth": "Tầng giữa, chỗ nước mát.",
     "layer": "mid",
+    "dropFeeder": 0.4,
     "floatTell": "Phao nháy nhanh vài cái rồi bị giật chìm vụt: giật ngay, cá nhả rất nhanh.",
     "activeHours": [
       5,
@@ -2265,6 +2278,341 @@
       ],
       "depth": "On the bottom, in cold water.",
       "floatTell": "The float lies still for a long time, trembles a few times, then sinks slowly right under: strike once it is well down."
+    }
+  },
+  {
+    "id": "hong_vy",
+    "rarity": "rare",
+    "nameVi": "Cá hồng vỹ",
+    "scientific": "Phractocephalus hemioliopterus",
+    "weightG": [
+      3000,
+      45000
+    ],
+    "typicalG": 9000,
+    "lengthWeight": {
+      "a": 0.01047,
+      "b": 3.02
+    },
+    "summary": "Cá hồng vỹ mỏ vịt: cá da trơn khổng lồ gốc sông Amazon, đuôi đỏ rực, được thả ở hồ dịch vụ làm cá khủng. Săn mồi sống ở đáy; mắc câu là ghì sâu, kéo rất lâu.",
+    "facts": [
+      "Gốc ở lưu vực sông Amazon và Orinoco; ở Việt Nam chỉ có cá nuôi, thả trong hồ câu dịch vụ và bể cảnh.",
+      "Đầu to bè như mỏ vịt, lưng xám đen, bụng trắng, vây đuôi và vây lưng đỏ cam: nhìn là nhận ra.",
+      "Ăn mồi sống, mồi tanh nằm đáy (tôm, cá con, giun); mồi bột ngọt gần như không đụng tới.",
+      "Con trên 20 kg ghì đáy hàng chục phút: phải có cần cứng, dây to, thẻo khoẻ."
+    ],
+    "depth": "Sát đáy, chỗ sâu nhất hồ.",
+    "layer": "bottom",
+    "diet": "predator",
+    "leaderWear": 0.6,
+    "floatTell": "Phao nhích nhẹ lác đác một lúc lâu, rồi lún dần và chìm hẳn, dây bị kéo đi: đợi phao chìm quá nửa mới giật.",
+    "activeHours": [
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "waterTempC": [
+      24,
+      32
+    ],
+    "prefs": {
+      "fishy": 1.0,
+      "sweet": 0.1,
+      "sour": 0.0,
+      "loose": 0.1
+    },
+    "tempSensitivity": 0.3,
+    "priceXuPerKg": 45,
+    "fight": {
+      "power": 0.95,
+      "stamina": 1.0,
+      "surge": 0.7
+    },
+    "bite": {
+      "nibbleSec": [
+        15,
+        40
+      ],
+      "windowSec": 1.6,
+      "decoy": {
+        "amp": 0.35,
+        "everySec": [
+          2.0,
+          4.5
+        ]
+      },
+      "signal": {
+        "kind": "slow_sink",
+        "amp": 2.6
+      }
+    },
+    "en": {
+      "name": "Redtail catfish",
+      "summary": "A giant Amazon catfish with a fiery red tail, stocked in fee ponds as a monster fish. It hunts live prey on the bottom; once hooked it bores deep and fights for a very long time.",
+      "facts": [
+        "Native to the Amazon and Orinoco basins; in Vietnam there are only farmed fish, stocked in fee ponds and aquariums.",
+        "A huge, flat, duck-bill head, a grey-black back, a white belly and an orange-red tail and dorsal fin: unmistakable.",
+        "Takes live and fishy baits on the bottom (shrimp, small fish, worms); sweet doughs it hardly touches.",
+        "A fish over 20 kg can hold the bottom for many minutes: you need a stiff rod, heavy line and a strong leader."
+      ],
+      "depth": "On the bottom, in the deepest part of the pond.",
+      "floatTell": "The float creeps a little now and then for a long while, then sinks slowly right under as the line is pulled away: wait until it is more than halfway down."
+    }
+  },
+  {
+    "id": "tra",
+    "nameVi": "Cá tra",
+    "scientific": "Pangasianodon hypophthalmus",
+    "weightG": [
+      1000,
+      15000
+    ],
+    "typicalG": 2500,
+    "lengthWeight": {
+      "a": 0.00832,
+      "b": 3.02
+    },
+    "summary": "Cá da trơn nuôi nhiều nhất miền Tây, thả đông ở hồ dịch vụ. Đi đàn ở tầng lửng, đớp mồi đang rơi: loài kinh điển của câu rơi, xả cột.",
+    "facts": [
+      "Đi đàn ở tầng giữa; nghe tiếng mồi rơi là cả đàn xô tới, nên câu rơi hành trình (mồi đang chìm) rất hợp.",
+      "Ăn tạp, ưa mồi tanh, hơi chua, tơi: cám tanh, bột tôm, mồi ủ.",
+      "Mồi treo lửng hợp hơn mồi nằm đáy; xả cột cho cá đứng quanh lưỡi.",
+      "Thịt rẻ, nhưng con 5–10 kg kéo khoẻ và lì, lao một mạch rồi mới chịu nổi."
+    ],
+    "depth": "Tầng giữa, đi đàn quanh chỗ xả mồi.",
+    "layer": "mid",
+    "dropFeeder": 1,
+    "floatTell": "Ít rỉa: phao nháy một hai cái rồi bị kéo vụt xuống. Câu rơi thì có khi phao chưa kịp đứng đã chìm: giật ngay.",
+    "activeHours": [
+      7,
+      8,
+      9,
+      10,
+      15,
+      16,
+      17
+    ],
+    "waterTempC": [
+      24,
+      33
+    ],
+    "prefs": {
+      "fishy": 0.7,
+      "sweet": 0.3,
+      "sour": 0.5,
+      "loose": 0.7
+    },
+    "tempSensitivity": 0.6,
+    "priceXuPerKg": 18,
+    "fight": {
+      "power": 0.7,
+      "stamina": 0.85,
+      "surge": 0.6
+    },
+    "bite": {
+      "nibbleSec": [
+        12,
+        30
+      ],
+      "windowSec": 1.0,
+      "decoy": {
+        "amp": 0.2,
+        "everySec": [
+          2.0,
+          4.0
+        ]
+      },
+      "signal": {
+        "kind": "dart",
+        "amp": 2.4
+      }
+    },
+    "en": {
+      "name": "Striped catfish",
+      "summary": "The most farmed catfish of the Mekong Delta, stocked thickly in fee ponds. It schools in mid-water and snaps at sinking bait: the classic fish for drop fishing and column chumming.",
+      "facts": [
+        "Schools in mid-water; at the sound of falling bait the whole school rushes in, so fishing the drop (bait still sinking) works very well.",
+        "Omnivorous, likes fishy, slightly sour, fluffy baits: fishy bran, shrimp meal, fermented mixes.",
+        "A suspended bait suits it better than one on the bottom; chum a column to hold the school around the hook.",
+        "Cheap at market, but a 5–10 kg fish pulls hard and stubbornly, running flat out before it tires."
+      ],
+      "depth": "Mid-water, schooling around the chum.",
+      "floatTell": "Little picking: one or two twitches, then the float shoots under. On the drop the float may sink before it even settles: strike at once."
+    }
+  },
+  {
+    "id": "me_vinh",
+    "nameVi": "Cá mè vinh",
+    "scientific": "Barbonymus gonionotus",
+    "weightG": [
+      100,
+      1000
+    ],
+    "typicalG": 300,
+    "lengthWeight": {
+      "a": 0.01259,
+      "b": 3.04
+    },
+    "summary": "Cá nhỏ thân dẹp, vảy bạc ánh vàng, đi đàn ở tầng giữa sông rạch và ao hồ miền Nam. Ăn chủ yếu rong cỏ, cám; rỉa mồi lắt nhắt, đớp mồi rơi.",
+    "facts": [
+      "Ăn thực vật là chính (rong, bèo, lá non, cám); mồi tanh, mồi sống gần như không đụng tới.",
+      "Đi đàn đông ở tầng giữa, hay đớp mồi đang chìm.",
+      "Ưa mồi ngọt, thơm, hơi chua, rã vừa.",
+      "Cá nhỏ mà nhát: dây mảnh, lưỡi nhỏ mới hay ăn."
+    ],
+    "depth": "Tầng giữa, gần bờ có rong.",
+    "layer": "mid",
+    "diet": "grazer",
+    "dropFeeder": 0.6,
+    "floatTell": "Cá rỉa lắt nhắt, phao nhấp nhô liên tục; ăn thật thì phao nhô lên một nấc rồi đứng: giật lúc phao nhô.",
+    "activeHours": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      15,
+      16,
+      17
+    ],
+    "waterTempC": [
+      22,
+      32
+    ],
+    "prefs": {
+      "fishy": 0.1,
+      "sweet": 0.8,
+      "sour": 0.4,
+      "loose": 0.6
+    },
+    "tempSensitivity": 0.7,
+    "priceXuPerKg": 35,
+    "fight": {
+      "power": 0.3,
+      "stamina": 0.5,
+      "surge": 0.6
+    },
+    "bite": {
+      "nibbleSec": [
+        14,
+        32
+      ],
+      "windowSec": 0.9,
+      "decoy": {
+        "amp": 0.35,
+        "everySec": [
+          0.8,
+          1.8
+        ],
+        "style": "bob"
+      },
+      "signal": {
+        "kind": "rise",
+        "amp": 1.2
+      }
+    },
+    "en": {
+      "name": "Silver barb",
+      "summary": "A small, deep-bodied fish with silver-gold scales that schools in mid-water in southern rivers, canals and ponds. It mostly eats weed and bran, picks at bait in little nibbles and snaps at sinking bait.",
+      "facts": [
+        "Mostly a plant eater (weed, duckweed, young leaves, bran); fishy and live baits it hardly touches.",
+        "Moves in large schools in mid-water and often takes bait on the drop.",
+        "Likes sweet, fragrant, slightly sour baits that break down moderately.",
+        "Small and shy: it bites best on fine line and a small hook."
+      ],
+      "depth": "Mid-water, near weedy banks.",
+      "floatTell": "Constant little nibbles make the float bob up and down; a real bite lifts it one mark and it holds: strike on the lift."
+    }
+  },
+  {
+    "id": "tai_tuong",
+    "nameVi": "Cá tai tượng",
+    "scientific": "Osphronemus goramy",
+    "weightG": [
+      500,
+      8000
+    ],
+    "typicalG": 1800,
+    "lengthWeight": {
+      "a": 0.01995,
+      "b": 2.98
+    },
+    "summary": "Cá thân dẹp, cao, đầu gù khi lớn, nuôi nhiều ở miền Tây và thả ở hồ dịch vụ. Ăn rau, quả chín, cám và cả giun; ăn chậm, ngậm mồi lâu ở tầng lửng.",
+    "facts": [
+      "Có cơ quan hô hấp phụ, hay ngoi lên đớp không khí ở mặt nước.",
+      "Ăn tạp thiên về thực vật: rau muống, quả chín, cám; vẫn ăn giun, côn trùng.",
+      "Ưa mồi ngọt, thơm, không quá tơi; treo lửng hợp hơn để sát đáy.",
+      "Con lớn có cái bướu trên trán; thịt ngon, giá cao."
+    ],
+    "depth": "Tầng giữa, gần bờ và đám rau.",
+    "layer": "mid",
+    "dropFeeder": 0.3,
+    "floatTell": "Phao nháy nhẹ, thưa, rồi nhô lên chậm dần và đứng lâu: không cần vội, đợi phao nhô hẳn rồi giật.",
+    "activeHours": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      14,
+      15,
+      16
+    ],
+    "waterTempC": [
+      24,
+      33
+    ],
+    "prefs": {
+      "fishy": 0.3,
+      "sweet": 0.7,
+      "sour": 0.3,
+      "loose": 0.4
+    },
+    "tempSensitivity": 0.6,
+    "priceXuPerKg": 40,
+    "fight": {
+      "power": 0.55,
+      "stamina": 0.75,
+      "surge": 0.45
+    },
+    "bite": {
+      "nibbleSec": [
+        15,
+        35
+      ],
+      "windowSec": 1.8,
+      "decoy": {
+        "amp": 0.2,
+        "everySec": [
+          2.5,
+          5.0
+        ]
+      },
+      "signal": {
+        "kind": "slow_rise",
+        "amp": 1.4
+      }
+    },
+    "en": {
+      "name": "Giant gourami",
+      "summary": "A deep, flat-sided fish that grows a humped forehead, farmed widely in the Mekong Delta and stocked in fee ponds. It eats greens, ripe fruit, bran and worms too; it feeds slowly and holds the bait a long time in mid-water.",
+      "facts": [
+        "Has an extra breathing organ and often rises to gulp air at the surface.",
+        "Omnivorous but leans to plants: water spinach, ripe fruit, bran; it still takes worms and insects.",
+        "Likes sweet, fragrant baits that are not too fluffy; a suspended bait suits it better than one on the bottom.",
+        "Big fish grow a hump on the forehead; the flesh is prized and fetches a good price."
+      ],
+      "depth": "Mid-water, near the bank and plant beds.",
+      "floatTell": "A few light, spaced twitches, then the float rises slowly and holds a long time: no need to rush, strike once it is well up."
     }
   }
 ]

@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ingredientOf, LOCATIONS, locationOf } from '../content'
+import { hasHookBait } from '../game/player'
 import { readDevice } from '../game/prefs'
 import { useGame } from '../game/store'
 import { useTips } from '../game/tips'
@@ -322,7 +323,7 @@ function snapOf(s: ReturnType<typeof useGame.getState>): Snapshot {
     shiftOver: s.shiftOver,
     panel: s.panel,
     sounded: s.player.depthCm[s.cfg.location.id] !== undefined,
-    hasBait: !!s.player.bowl && s.player.bowl.uses > 0,
+    hasBait: hasHookBait(s.player),
     phase: s.game.phase,
     wait: waitStatus(s.game, s.now),
     result: s.game.result?.kind,

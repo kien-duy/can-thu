@@ -103,23 +103,43 @@ export function Shop() {
           </section>
         ))}
       {tab === 'bait' && (
-        <ul className="choice-list ico-list">
-          {BAIT.ingredients.map((i) => (
-            <ItemRow
-              key={i.id}
-              art={<IngredientArt id={i.id} />}
-              title={nm(i)}
-              badge={<Chip tone={(player.stock[i.id] ?? 0) > 0 ? undefined : 'muted'}>{t('shop.stock', { n: player.stock[i.id] ?? 0 })}</Chip>}
-              meta={<AxisStats axes={i.axes} />}
-              note={tc(i, 'note')}
-              action={
-                <button type="button" className="primary" disabled={player.coins < i.packXu} onClick={() => buy((p) => P.buyIngredient(p, i.id), t('shop.scoopsOf', { n: i.packScoops, name: nm(i).toLowerCase() }))}>
-                  +{i.packScoops} · {xu(i.packXu)}
-                </button>
-              }
-            />
-          ))}
-        </ul>
+        <>
+          <ul className="choice-list ico-list">
+            {BAIT.ingredients.map((i) => (
+              <ItemRow
+                key={i.id}
+                art={<IngredientArt id={i.id} />}
+                title={nm(i)}
+                badge={<Chip tone={(player.stock[i.id] ?? 0) > 0 ? undefined : 'muted'}>{t('shop.stock', { n: player.stock[i.id] ?? 0 })}</Chip>}
+                meta={<AxisStats axes={i.axes} />}
+                note={tc(i, 'note')}
+                action={
+                  <button type="button" className="primary" disabled={player.coins < i.packXu} onClick={() => buy((p) => P.buyIngredient(p, i.id), t('shop.scoopsOf', { n: i.packScoops, name: nm(i).toLowerCase() }))}>
+                    +{i.packScoops} · {xu(i.packXu)}
+                  </button>
+                }
+              />
+            ))}
+          </ul>
+          <h3>{t('shop.liveHead')}</h3>
+          <ul className="choice-list ico-list" data-testid="shop-live">
+            {BAIT.liveBaits.map((l) => (
+              <ItemRow
+                key={l.id}
+                testId={`shop-live-${l.id}`}
+                art={<IngredientArt id={l.id} />}
+                title={nm(l)}
+                badge={<Chip tone={(player.liveStock[l.id] ?? 0) > 0 ? undefined : 'muted'}>{t('shop.liveStock', { n: player.liveStock[l.id] ?? 0 })}</Chip>}
+                note={tc(l, 'note')}
+                action={
+                  <button type="button" className="primary" data-testid={`buy-live-${l.id}`} disabled={player.coins < l.priceXu} onClick={() => buy((p) => P.buyLiveBait(p, l.id), t('shop.liveBox', { n: l.hooksPerBox, name: nm(l).toLowerCase() }))}>
+                    +{l.hooksPerBox} · {xu(l.priceXu)}
+                  </button>
+                }
+              />
+            ))}
+          </ul>
+        </>
       )}
     </Sheet>
   )

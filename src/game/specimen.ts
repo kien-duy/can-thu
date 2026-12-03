@@ -15,6 +15,9 @@
  * loài với chi/họ phụ cùng dáng. Chỉ có số ước theo dáng thân của chi hoặc họ phụ: cá trê (Clarias fuscus), cá chình
  * hoa (Anguilla marmorata), cá bỗng (Spinibarbus denticulatus), cá anh vũ (Semilabeo obscurus), cá chiên (Bagarius
  * rutilus). Dùng số của loài gốc: chép koi, chép kính (Cyprinus carpio), rô phi bạch tạng (Oreochromis niloticus).
+ *
+ * Loài thêm 2026-12-03 (cá hồng vỹ, cá tra, mè vinh, tai tượng): số ghi theo trí nhớ về trang FishBase của từng loài,
+ * chưa mở lại trang để đối chiếu. Chỉ ảnh hưởng chiều dài in trên thẻ; cần thì kiểm lại.
  */
 
 /** Hệ số quan hệ dài–nặng W = a·L^b của một loài (content/species.json). */

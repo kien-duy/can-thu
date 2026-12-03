@@ -40,6 +40,10 @@ export interface FightState {
   hookMaxG?: number
   /** true = lưỡi đã tuột khỏi miệng cá */
   unhooked?: boolean
+  /** cá cắn thẻo mạnh tới đâu (Species.leaderWear, 0..1); không có = 0 */
+  leaderWear?: number
+  /** thẻo đã mòn bao nhiêu (đơn vị sức dây, như lineStrength); sức dây còn lại = lineStrength − leaderLoss (có sàn) */
+  leaderLoss?: number
   // Sổ ghi sức cần phải gánh trong trận (chỉ để tính độ mòn cần, src/sim/wear.ts; không ảnh hưởng trận kéo).
   /** độ căng cao nhất đã gặp */
   peakTension?: number
@@ -69,6 +73,26 @@ export const STEER_GOOD_LINE = 0.6
 export const STEER_BAD_TENSION = 0.15
 export const STEER_BAD_LINE = 1.3
 
+/**
+ * Cắn thẻo: cá săn mồi (răng, hàm ráp, lắc đầu) mài thẻo suốt trận kéo. Mỗi giây thẻo mất leaderWear × ngần này sức dây
+ * (tính theo đơn vị sức dây, nên dây mảnh mất phần lớn hơn hẳn dây to); lúc cá vùng chạy mài nhanh gấp
+ * LEADER_SURGE_MUL. Thẻo mòn còn tối thiểu LEADER_FLOOR sức ban đầu.
+ */
+export const LEADER_WEAR_PER_SEC = 0.06
+export const LEADER_SURGE_MUL = 2
+export const LEADER_FLOOR = 0.2
+
+/** Sức dây còn lại sau khi thẻo mòn. */
+export function leaderStrength(f: Pick<FightState, 'lineStrength' | 'leaderLoss'>): number {
+  return Math.max(f.lineStrength * LEADER_FLOOR, f.lineStrength - (f.leaderLoss ?? 0))
+}
+
+/** Sức chịu của cả bộ lúc này: sức cần × dây tính sẵn, thẻo mòn thì giảm theo tỉ lệ. */
+export function effectiveStrength(f: Pick<FightState, 'strength' | 'lineStrength' | 'leaderLoss'>): number {
+  if (!f.leaderLoss) return f.strength
+  return (f.strength * leaderStrength(f)) / f.lineStrength
+}
+
 export function initFight(s: Species, weightG: number, distanceM: number, seed: number, strength = 1, rodStrength = 1, lineStrength = 1, hookMaxG?: number): FightState {
   const size = Math.min(2.2, Math.max(0.4, weightG / s.typicalG))
   const [r, rng] = rngStep(seed)
@@ -94,6 +118,7 @@ export function initFight(s: Species, weightG: number, distanceM: number, seed: 
     rodSide: 0,
     dirRng: (seed ^ 0x5bd1e995) >>> 0,
     hookMaxG,
+    ...(s.leaderWear > 0 ? { leaderWear: s.leaderWear, leaderLoss: 0 } : {}),
   }
 }
 
@@ -129,7 +154,9 @@ function step(f: FightState, reeling: boolean): FightState {
   const steer = steerEffect({ fishDir, rodSide: f.rodSide })
   const pull = f.power * (0.35 + 0.65 * f.stamina) * (surging ? 1 + f.surge * 1.5 : 1)
   // độ căng hiển thị = lực trên dây ÷ sức chịu của bộ đồ (1 = sắp đứt)
-  const target = (reeling ? pull + 0.45 : pull * 0.35) / f.strength + (steer < 0 ? STEER_BAD_TENSION : 0)
+  const leaderLoss = f.leaderWear ? (f.leaderLoss ?? 0) + f.leaderWear * LEADER_WEAR_PER_SEC * (surging ? LEADER_SURGE_MUL : 1) * dt : f.leaderLoss
+  const strength = effectiveStrength({ strength: f.strength, lineStrength: f.lineStrength, leaderLoss })
+  const target = (reeling ? pull + 0.45 : pull * 0.35) / strength + (steer < 0 ? STEER_BAD_TENSION : 0)
   // thả tay ("tay mềm") thì ngọn cần chùng ngay, lực tụt nhanh hơn lúc ghì lên
   const tension = f.tension + (target - f.tension) * Math.min(1, dt * (reeling ? 4 : 10))
   let distanceM = f.distanceM
@@ -142,7 +169,7 @@ function step(f: FightState, reeling: boolean): FightState {
   const strainMs = (f.strainMs ?? 0) + (tension >= STRAIN_TENSION ? STEP_MS : 0)
   const overTotalMs = (f.overTotalMs ?? 0) + (tension >= 1 ? STEP_MS : 0)
   const maxOverloadMs = Math.max(f.maxOverloadMs ?? 0, overloadMs)
-  return { ...f, rng, surgeUntil, nextSurgeAt, elapsedMs, pull, tension, distanceM, stamina, overloadMs, fishDir, dirRng, peakTension, strainMs, overTotalMs, maxOverloadMs }
+  return { ...f, rng, surgeUntil, nextSurgeAt, elapsedMs, pull, tension, distanceM, stamina, overloadMs, fishDir, dirRng, peakTension, strainMs, overTotalMs, maxOverloadMs, ...(leaderLoss !== undefined ? { leaderLoss } : {}) }
 }
 
 /** Mỗi lần cá vùng chạy, cá vượt sức lưỡi bao nhiêu lần thì thêm ngần này cơ hội tuột (có trần). */
@@ -189,10 +216,10 @@ export function advanceFight(f: FightState, ms: number, reeling: boolean): Fight
 
 /**
  * Quá tải thì bộ đồ hỏng ở chỗ yếu nhất. Thẻo là điểm yếu được tính sẵn, nên bằng sức nhau thì thẻo đứt;
- * chỉ khi cần yếu hơn dây (dây to lắp cần yếu) thì cần gãy trước.
+ * chỉ khi cần yếu hơn dây (dây to lắp cần yếu) thì cần gãy trước. Thẻo bị cá cắn mòn thì so bằng sức thẻo còn lại.
  */
 export function brokenPart(f: FightState): 'rod' | 'line' {
-  return f.rodStrength < f.lineStrength ? 'rod' : 'line'
+  return f.rodStrength < leaderStrength(f) ? 'rod' : 'line'
 }
 
 export function isSurging(f: FightState): boolean {

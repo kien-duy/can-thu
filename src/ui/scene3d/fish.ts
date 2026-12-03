@@ -46,6 +46,10 @@ const SPEC: Record<string, { shape: FishShape } & FishTint> = {
   chien: { shape: 'long', back: '#8c6e3c', belly: '#d6c298', fin: '#705632' },
   hoi_van: { shape: 'long', back: '#5f7058', belly: '#ece4dc', fin: '#c07a78' },
   chep_kinh: { shape: 'long', back: '#73663a', belly: '#dccb8a', fin: '#9c7438' },
+  hong_vy: { shape: 'long', back: '#303437', belly: '#f0ece4', fin: '#dc4e2c' },
+  tra: { shape: 'long', back: '#4f5b63', belly: '#e6eaec', fin: '#7c888e' },
+  me_vinh: { shape: 'deep', back: '#8e8c5e', belly: '#eee8d0', fin: '#c4a24a' },
+  tai_tuong: { shape: 'deep', back: '#6c6858', belly: '#d6d0ba', fin: '#7e7866' },
   tam: { shape: 'long', back: '#4e565a', belly: '#e0e2dc', fin: '#5e666a' },
 }
 

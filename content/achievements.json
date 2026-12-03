@@ -223,7 +223,7 @@
       "textVi": "Câu được {n} loài cá hiếm",
       "metric": "rarity_species",
       "param": "rare",
-      "tiers": [{ "n": 1 }, { "n": 2 }, { "n": 4, "title": { "id": "san_ca_hiem", "nameVi": "Thợ săn cá hiếm", "en": { "name": "Rare Fish Hunter" } } }],
+      "tiers": [{ "n": 1 }, { "n": 2 }, { "n": 3, "title": { "id": "san_ca_hiem", "nameVi": "Thợ săn cá hiếm", "en": { "name": "Rare Fish Hunter" } } }],
       "en": {
         "name": "A Rare Find",
         "text": "Catch {n} rare species"

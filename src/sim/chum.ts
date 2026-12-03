@@ -41,8 +41,11 @@ export const CHUM_REACH_FULL_M = 1
 export const CHUM_REACH_ZERO_M = 4
 /** Ổ đậm hết cỡ làm loài hợp ổ (cá đáy với ổ đáy, cá tầng giữa với cột) tụ về nhiều thêm ngần này. */
 export const SPECIES_PULL = 0.15
-/** Cột đậm hết cỡ, mồi treo lửng: ngần này phần cá tầng giữa đớp ngay lúc mồi rơi tới, không phải chờ. */
-export const DROP_BITE_MAX = 0.15
+/**
+ * Cột đậm hết cỡ, mồi treo lửng: loài ưa mồi rơi nhất (`dropFeeder` = 1: mè, tra) đớp ngay lúc mồi rơi tới ngần này
+ * phần số lượt, không phải chờ. Loài khác nhân theo `dropFeeder` của loài (content/species.json).
+ */
+export const DROP_BITE_MAX = 0.18
 /** Cá đớp mồi rơi: bắt đầu rỉa trong ngần này giây sau khi mồi tới tầng (giờ game, chưa nhân timeScale). */
 export const DROP_BITE_SEC: readonly [number, number] = [0, 2]
 
@@ -167,8 +170,11 @@ export function chumSpeciesFactor(s: Species, l: ChumLevels, offsetCm: number): 
   return 1 + SPECIES_PULL * Math.min(1, level)
 }
 
-/** Xác suất cá đớp mồi đang rơi qua cột sương: chỉ cá tầng giữa, chỉ khi mồi treo lửng (cân nhẹ, mồi rơi chậm). */
+/**
+ * Xác suất cá đớp mồi đang rơi qua cột sương: chỉ cá tầng giữa, chỉ khi mồi treo lửng (cân nhẹ, mồi rơi chậm), tỉ lệ
+ * với độ ưa mồi rơi của loài (`dropFeeder`) và độ đậm của cột.
+ */
 export function dropBiteChance(s: Species, l: ChumLevels, offsetCm: number): number {
   if (s.layer === 'bottom' || !isHanging(offsetCm)) return 0
-  return DROP_BITE_MAX * Math.min(1, l.column)
+  return DROP_BITE_MAX * s.dropFeeder * Math.min(1, l.column)
 }

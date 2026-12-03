@@ -139,7 +139,8 @@ describe('hai kiểu xả mồi: hàm thuần', () => {
   })
 
   it('câu rơi hành trình: có cột sương, mồi treo lửng thì cá tầng giữa hay đớp ngay lúc mồi vừa rơi tới', () => {
-    expect(dropBiteChance(chimTrang, { bottom: 0, column: 1 }, -10)).toBe(DROP_BITE_MAX)
+    expect(dropBiteChance(chimTrang, { bottom: 0, column: 1 }, -10)).toBeCloseTo(DROP_BITE_MAX * chimTrang.dropFeeder)
+    expect(dropBiteChance(chimTrang, { bottom: 0, column: 1 }, -10)).toBeGreaterThan(0)
     expect(dropBiteChance(chimTrang, { bottom: 0, column: 1 }, 0)).toBe(0)
     expect(dropBiteChance(roPhi, { bottom: 0, column: 1 }, -10)).toBe(0)
     expect(dropBiteChance(chimTrang, { bottom: 1, column: 0 }, -10)).toBe(0)
@@ -155,6 +156,42 @@ describe('hai kiểu xả mồi: hàm thuần', () => {
     }
     expect(quick(setup({ ...hang }))).toBe(0) // không có cột: luôn phải chờ ít nhất waitSec
     expect(quick(setup({ ...hang, chumLevels: { bottom: 0, column: 1 } }))).toBeGreaterThan(10)
+  })
+
+  it('dropFeeder: mè, tra ưa mồi rơi nhất, trắm cỏ vừa, cá đáy không; cột càng đậm càng nhiều', () => {
+    const col = { bottom: 0, column: 1 }
+    for (const id of ['me_hoa', 'me_trang', 'tra']) expect(sp(id).dropFeeder, id).toBe(1)
+    expect(sp('tram_co').dropFeeder).toBeGreaterThan(0.3)
+    expect(sp('tram_co').dropFeeder).toBeLessThan(sp('me_hoa').dropFeeder)
+    for (const s of SPECIES.filter((x) => x.layer === 'bottom')) expect(dropBiteChance(s, col, -10), s.id).toBe(0)
+    expect(dropBiteChance(sp('tra'), col, -10)).toBe(DROP_BITE_MAX)
+    expect(dropBiteChance(sp('tra'), col, -10)).toBeGreaterThan(dropBiteChance(sp('tram_co'), col, -10))
+    expect(dropBiteChance(sp('tra'), { bottom: 0, column: 0.5 }, -10)).toBeCloseTo(DROP_BITE_MAX / 2)
+  })
+
+  it('dropFeeder cao hơn thì nhiều lượt đớp mồi rơi hơn dưới cột; không có cột thì không có lượt nào', () => {
+    // một hồ thử chỉ có một loài tầng giữa, để đếm đúng lượt của loài đó
+    const only = (id: string) => ({ ...pond, species: [{ id, weight: 1 }] })
+    const hang = { rig: rigOf('lung_10'), depthCm: pond.bottomDepthCm - 10 }
+    const drops = (s: (typeof SPECIES)[number], levels: { bottom: number; column: number }) => {
+      const rng = createRng(29)
+      let n = 0
+      for (let i = 0; i < 2000; i++) {
+        const p = planSpeciesBite(rng, only(s.id), [s], { castAt: 0, settledAt: 3000, hour: 10, setup: setup({ ...hang, chumLevels: levels }) })
+        if (!p.empty && p.nibbleStart <= 3000 + 2000) n++
+      }
+      return n
+    }
+    const col = { bottom: 0, column: 1 }
+    const hi = { ...sp('tra'), dropFeeder: 1 }
+    const lo = { ...sp('tra'), dropFeeder: 0.3 }
+    const none = { ...sp('tra'), dropFeeder: 0 }
+    const [nHi, nLo, nNone] = [drops(hi, col), drops(lo, col), drops(none, col)]
+    expect(nHi).toBeGreaterThan(nLo * 2)
+    expect(nLo).toBeGreaterThan(nNone)
+    expect(nNone).toBe(0)
+    expect(drops(hi, NO_CHUM)).toBe(0)
+    expect(drops(hi, { bottom: 1, column: 0 })).toBe(0)
   })
 
   it('không xả thì kế hoạch cá cắn y như trước (không rút thêm số ngẫu nhiên)', () => {
