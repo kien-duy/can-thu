@@ -293,6 +293,28 @@ const INGREDIENT: Record<string, ReactNode> = {
       <path d="M12 21.5v2.5M16 22.5l-1.5 2M22 27.5v-2.5M26 26l1.5 1.5" strokeWidth={1.1} />
     </>
   ),
+  // mồi sống (bait.json liveBaits): hộp giun, tôm, tép
+  giun: (
+    <>
+      <path d="M8 24h24v8a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2Z" {...SOFT} />
+      <path d="M11 24c2-6 6-6 8-2s6 4 8-1 3-6 4-4" />
+      <path d="M14 13c2-3 5-3 6 0s4 3 6 0" strokeWidth={1.4} />
+    </>
+  ),
+  tom_song: (
+    <>
+      <path d="M28 12c-9-1-17 4-18 12 3 4 8 5 12 3 5-2 8-7 6-15Z" {...SOFT} />
+      <path d="M28 12c2 5 1 10-3 13M22 27l-3 5 5-2M28 12l6-4M27 13l7-1" />
+      <path d="M14 22l-2 4M18 24l-1 4M22 23l1 4" strokeWidth={1.1} />
+    </>
+  ),
+  tep: (
+    <>
+      <path d="M24 15c-6 0-11 3-12 8 2 3 6 3 9 1 3-2 4-5 3-9Z" {...SOFT} />
+      <path d="M24 15l5-3M24 16l6 0M20 26l-2 4 4-1" />
+      <path d="M27 24c-3 0-5 2-5 4 1 2 3 2 5 1 1-1 2-3 0-5Z" strokeWidth={1.2} />
+    </>
+  ),
   // ốc
   oc_xay: (
     <>

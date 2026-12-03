@@ -4,7 +4,7 @@
  * Lưu lên server ở cột jsonb `player_state.state` (xu và xp nằm ở cột riêng).
  */
 import { z } from 'zod'
-import { BAIT, floatOf, GEAR, hookOf, ingredientOf, type Location, lineOf, rigOf, rodOf, STALL, type StallItem } from '../content'
+import { BAIT, floatOf, GEAR, hookOf, ingredientOf, type LiveBait, liveBaitOf, type Location, lineOf, rigOf, rodOf, STALL, type StallItem } from '../content'
 import type { WeatherKind } from '../data/types'
 import type { Phase } from '../sim/game'
 import { seatOf, seatsOf } from '../sim/seat'
@@ -19,9 +19,12 @@ import { mustRelease, salePrice } from './keepnet'
 /**
  * Phiên bản cấu trúc bản lưu (trường `schema` trong blob). 1 = trước thành tích (không có trường này);
  * 2 = có thành tích, danh hiệu, đồ trang trí; 3 = có chỗ ngồi quanh hồ và món mua ở quán nước;
- * 4 = có độ bền cần và cành tre miễn phí. `parsePlayer` nâng bản cũ lên bản mới.
+ * 4 = có độ bền cần và cành tre miễn phí; 5 = có mồi sống (hộp giun, tôm) và lựa chọn mồi móc.
+ * `parsePlayer` nâng bản cũ lên bản mới.
  */
-export const STATE_SCHEMA_VERSION = 4
+export const STATE_SCHEMA_VERSION = 5
+/** Mồi móc là chậu mồi trộn (không phải mồi sống). */
+export const HOOK_BOWL = 'bowl'
 export const START_COINS = 500
 
 /** Số đếm không âm; sai hay thiếu thì về 0 thay vì làm hỏng cả bản lưu. */
@@ -94,6 +97,10 @@ export const PlayerStateSchema = z.object({
   snack: z.object({ id: z.string(), at: z.number() }).nullable().catch(null),
   /** độ bền còn lại (điểm) của từng cần trong túi; chưa có = còn nguyên (bản lưu cũ: mọi cần còn nguyên) */
   durability: z.record(z.string(), z.number().nonnegative()).catch({}),
+  /** mồi sống còn trong hộp: id trong bait.json liveBaits → số lần móc còn lại */
+  liveStock: z.record(z.string(), z.number().int().nonnegative()).catch({}),
+  /** mồi móc đang dùng: HOOK_BOWL (chậu mồi trộn) hoặc id mồi sống */
+  hookBait: z.string().catch(HOOK_BOWL),
 })
 export type PlayerState = z.infer<typeof PlayerStateSchema>
 
@@ -125,6 +132,8 @@ export function newPlayer(): PlayerState {
     seats: {},
     snack: null,
     durability: {},
+    liveStock: {},
+    hookBait: HOOK_BOWL,
   }
 }
 
@@ -145,8 +154,10 @@ function migrate(o: Record<string, unknown>, raw: unknown): Record<string, unkno
   const m = withFreeRod(withHookDefaults(o))
   // bản 2 trở về trước: chưa có chỗ ngồi (ngồi chỗ mặc định, đúng như trước), chưa mua gì ở quán
   const world = from < 3 ? { seats: {}, snack: null } : {}
-  if (from < 2) return { ...m, ...world, ach: { tiers: {}, stats: { ...EMPTY_STATS, bestG: {} } }, title: null, cosmetics: { owned: [], equipped: {} }, schema: STATE_SCHEMA_VERSION }
-  return { ...m, ...world, schema: STATE_SCHEMA_VERSION }
+  // bản 4 trở về trước: chưa có mồi sống, móc mồi từ chậu như trước
+  const live = from < 5 ? { liveStock: {}, hookBait: HOOK_BOWL } : {}
+  if (from < 2) return { ...m, ...world, ...live, ach: { tiers: {}, stats: { ...EMPTY_STATS, bestG: {} } }, title: null, cosmetics: { owned: [], equipped: {} }, schema: STATE_SCHEMA_VERSION }
+  return { ...m, ...world, ...live, schema: STATE_SCHEMA_VERSION }
 }
 
 /** Cành tre miễn phí lúc nào cũng có trong túi (bản lưu cũ chưa có thì thêm vào cuối, cần đang lắp giữ nguyên). */
@@ -332,11 +343,48 @@ export function mixBowl(p: PlayerState, scoops: Record<string, number>, label: s
   return ok({ ...p, stock, bowl: { axes: mixAxes(scoops), uses: BAIT.usesPerBowl, label, ...(recipe ? { recipe } : {}) } })
 }
 
-/** Mỗi lần quăng móc một viên mồi. Hết chậu thì lưỡi không mồi. */
+/** Mỗi lần quăng móc một viên mồi (chậu) hoặc một con mồi sống. Hết chậu thì lưỡi không mồi. */
 export function useBait(p: PlayerState): PlayerState {
+  const live = liveOnHook(p)
+  if (live) {
+    const left = (p.liveStock[live.id] ?? 0) - 1
+    // hết hộp thì quay về móc mồi từ chậu
+    return { ...p, liveStock: { ...p.liveStock, [live.id]: Math.max(0, left) }, hookBait: left > 0 ? p.hookBait : HOOK_BOWL }
+  }
   if (!p.bowl || p.bowl.uses <= 0) return p
   const uses = p.bowl.uses - 1
   return { ...p, bowl: uses > 0 ? { ...p.bowl, uses } : null }
+}
+
+// ---------------------------------------------------------------- mồi sống, mồi móc
+
+/** Mua một hộp mồi sống: cộng `hooksPerBox` lần móc. */
+export function buyLiveBait(p: PlayerState, id: string): Op {
+  const l = liveBaitOf(id)
+  if (!l) return fail(tr('err.noIngredient'))
+  if (p.coins < l.priceXu) return fail(tr('err.short', { n: l.priceXu - p.coins }))
+  return ok({ ...p, coins: p.coins - l.priceXu, liveStock: { ...p.liveStock, [id]: (p.liveStock[id] ?? 0) + l.hooksPerBox } })
+}
+
+/** Chọn mồi móc: HOOK_BOWL (chậu đang trộn) hoặc một mồi sống còn trong hộp. */
+export function chooseHookBait(p: PlayerState, choice: string): Op {
+  if (choice === HOOK_BOWL) return ok({ ...p, hookBait: HOOK_BOWL })
+  const l = liveBaitOf(choice)
+  if (!l) return fail(tr('err.noIngredient'))
+  if ((p.liveStock[choice] ?? 0) <= 0) return fail(tr('err.noLive', { name: nm(l) }))
+  return ok({ ...p, hookBait: choice })
+}
+
+/** Mồi sống đang móc (đang chọn và còn trong hộp); không có = móc từ chậu. */
+export function liveOnHook(p: PlayerState): LiveBait | undefined {
+  if (p.hookBait === HOOK_BOWL) return undefined
+  const l = liveBaitOf(p.hookBait)
+  return l && (p.liveStock[l.id] ?? 0) > 0 ? l : undefined
+}
+
+/** Lần quăng tới có mồi trên lưỡi không (mồi sống còn hộp, hoặc chậu còn lần móc). */
+export function hasHookBait(p: PlayerState): boolean {
+  return !!liveOnHook(p) || (!!p.bowl && p.bowl.uses > 0)
 }
 
 // ---------------------------------------------------------------- cân phao
@@ -450,11 +498,18 @@ export function claimQuest(p: PlayerState, q: Quest): Op {
   return ok({ ...p, coins: p.coins + q.rewardXu, xp: p.xp + q.rewardXp, quests: { ...p.quests, claimed: [...p.quests.claimed, q.id] } })
 }
 
+/** Mồi trên lưỡi cho Setup: mồi sống (vị và loại mồi) hoặc chậu mồi trộn. */
+function hookSetup(p: PlayerState): Pick<Setup, 'bait' | 'live'> {
+  const live = liveOnHook(p)
+  if (live) return { bait: live.axes, live }
+  return { bait: p.bowl && p.bowl.uses > 0 ? p.bowl.axes : null }
+}
+
 export function setupFor(p: PlayerState, loc: Location, waterTempC: number, t = 0, weather?: WeatherKind): Setup {
   const rod = rodOf(p.equipped.rod)
   const line = lineOf(p.equipped.line)
   return {
-    bait: p.bowl && p.bowl.uses > 0 ? p.bowl.axes : null,
+    ...hookSetup(p),
     rig: rigOf(p.equipped.rig),
     float: floatOf(p.equipped.float),
     line,

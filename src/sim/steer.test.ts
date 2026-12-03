@@ -25,14 +25,14 @@ function play(f0: FightState, steer: Steer, look: number, threshold = 0.8) {
   return { o: 'timeout' as const, ms: f.elapsedMs, given }
 }
 
-/** Chạy cả bộ loài, mỗi loài 40 con cỡ `size` lần cân thường gặp. */
+/** Chạy cả bộ loài, mỗi loài 40 con cỡ `size` lần cân thường gặp. Không tính cắn thẻo (thử riêng ở leader.test.ts). */
 function stats(steer: Steer, look: number, size: number) {
   let ms = 0
   let landed = 0
   let broke = 0
   let given = 0
   let n = 0
-  for (const sp of SPECIES)
+  for (const sp of SPECIES.map((s) => ({ ...s, leaderWear: 0 })))
     for (let seed = 0; seed < 40; seed++) {
       const r = play(initFight(sp, sp.typicalG * size, 8, seed), steer, look)
       n++

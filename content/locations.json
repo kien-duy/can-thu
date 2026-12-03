@@ -29,6 +29,30 @@
     ],
     "species": [
       {
+        "id": "loc",
+        "weight": 0.4
+      },
+      {
+        "id": "tre",
+        "weight": 0.35
+      },
+      {
+        "id": "me_vinh",
+        "weight": 0.5
+      },
+      {
+        "id": "tra",
+        "weight": 0.25
+      },
+      {
+        "id": "tai_tuong",
+        "weight": 0.25
+      },
+      {
+        "id": "hong_vy",
+        "weight": 0.142
+      },
+      {
         "id": "ro_phi_den",
         "weight": 6
       },
@@ -61,16 +85,8 @@
         "weight": 0.5
       },
       {
-        "id": "loc",
-        "weight": 0.16
-      },
-      {
-        "id": "tre",
-        "weight": 0.13
-      },
-      {
         "id": "chep_koi",
-        "weight": 0.016
+        "weight": 0.017
       },
       {
         "id": "ro_phi_bach_tang",
@@ -283,16 +299,28 @@
         "weight": 0.6
       },
       {
+        "id": "me_vinh",
+        "weight": 0.5
+      },
+      {
+        "id": "loc",
+        "weight": 0.25
+      },
+      {
+        "id": "tre",
+        "weight": 0.25
+      },
+      {
         "id": "chinh_hoa",
-        "weight": 0.14
+        "weight": 0.15
       },
       {
         "id": "bong",
-        "weight": 0.016
+        "weight": 0.017
       },
       {
         "id": "lang_cham",
-        "weight": 0.014
+        "weight": 0.0146
       },
       {
         "id": "anh_vu",

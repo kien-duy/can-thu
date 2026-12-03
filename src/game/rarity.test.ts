@@ -50,16 +50,22 @@ describe('thành tích cá hiếm', () => {
     expect(ACHIEVEMENTS.some((a) => a.metric === 'species_record' && a.param === 'tram_den' && a.tiers[0]!.n === speciesOf('tram_den').trophy!.minG)).toBe(true)
   })
 
-  it('câu con hiếm đầu tiên mở "Của hiếm"; cá thường thì không', () => {
+  it('câu con hiếm đầu tiên mở "Của hiếm"; cá thường thì không (lóc, trê thành cá thường từ 2026-12-03)', () => {
     const p = newPlayer()
     expect(evaluate(p, { handbook: [entry('ro_phi_den')], sightings: [] }).unlocked.map((u) => u.achievement.id)).not.toContain('ca_hiem_dau')
-    const r = evaluate(p, { handbook: [entry('loc')], sightings: [] })
+    expect(evaluate(p, { handbook: [entry('loc'), entry('tre')], sightings: [] }).unlocked.map((u) => u.achievement.id)).not.toContain('ca_hiem_dau')
+    const r = evaluate(p, { handbook: [entry('hong_vy')], sightings: [] })
     expect(r.unlocked.map((u) => u.achievement.id)).toContain('ca_hiem_dau')
     expect(r.unlocked.map((u) => u.achievement.id)).not.toContain('ca_rat_hiem_dau')
   })
 
-  it('con rất hiếm đầu tiên, huyền thoại, và đủ bốn loài hiếm thì có danh hiệu', () => {
-    const r = evaluate(newPlayer(), { handbook: ['loc', 'tre', 'chinh_hoa', 'hoi_van', 'bong', 'anh_vu'].map((id) => entry(id)), sightings: [] })
+  it('con rất hiếm đầu tiên, huyền thoại, và đủ mọi loài hiếm thì có danh hiệu', () => {
+    const rare = SPECIES.filter((s) => s.rarity === 'rare').map((s) => s.id)
+    expect(rare.sort()).toEqual(['chinh_hoa', 'hoi_van', 'hong_vy'])
+    // bậc vàng đòi đúng bằng số loài hiếm: thiếu một loài thì chưa có danh hiệu
+    const almost = evaluate(newPlayer(), { handbook: rare.slice(1).map((id) => entry(id)), sightings: [] })
+    expect(almost.unlocked.filter((u) => u.achievement.id === 'ca_hiem_dau')).toHaveLength(2)
+    const r = evaluate(newPlayer(), { handbook: [...rare, 'loc', 'tre', 'bong', 'anh_vu'].map((id) => entry(id)), sightings: [] })
     const ids = r.unlocked.map((u) => u.achievement.id)
     expect(ids).toContain('ca_rat_hiem_dau')
     expect(ids).toContain('huyen_thoai_anh_vu')

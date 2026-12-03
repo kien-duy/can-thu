@@ -31,6 +31,10 @@ export const FISH_PHOTOS: Record<string, string> = {
   hoi_van: '/fish/hoi_van.webp',
   chep_kinh: '/fish/chep_kinh.webp',
   tam: '/fish/tam.webp',
+  hong_vy: '/fish/hong_vy.webp',
+  tra: '/fish/tra.webp',
+  me_vinh: '/fish/me_vinh.webp',
+  tai_tuong: '/fish/tai_tuong.webp',
 }
 
 /**
@@ -43,5 +47,6 @@ export const FISH_SPAN: Record<string, { x0: number; x1: number }> = {
   ro_phi_den: { x0: 0.056, x1: 0.942 },
   dieu_hong: { x0: 0.055, x1: 0.942 },
   chim_trang: { x0: 0.08, x1: 0.92 },
+  tai_tuong: { x0: 0.036, x1: 0.961 },
 }
 export const fishSpan = (speciesId: string): { x0: number; x1: number } => FISH_SPAN[speciesId] ?? SPAN_DEFAULT

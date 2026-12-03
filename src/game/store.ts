@@ -1,6 +1,6 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand'
 import { Alerts } from '../alerts/alerts'
-import { CREATURES, type Location, LOCATIONS, locationOf, rodOf, SPECIES, speciesOf } from '../content'
+import { CREATURES, type LiveBait, type Location, LOCATIONS, locationOf, rodOf, SPECIES, speciesOf } from '../content'
 import {
   type Account,
   type CatchRecord,
@@ -821,12 +821,15 @@ let hookedRound = 0
  * khi đó lấy chậu hiện tại như trước đây.
  */
 let castBowl: P.PlayerState['bowl'] | undefined
+/** Mồi sống trên lưỡi lúc quăng (thay cho chậu); undefined = lần quăng đó móc mồi từ chậu. */
+let castLive: LiveBait | undefined
 
 /** Tác dụng phụ khi đổi pha: hẹn báo động, tốn mồi, ghi cá, hiện thông báo. Reducer vẫn thuần. */
 function onTransition(prev: GameState, next: GameState) {
   const st = useGame.getState()
   if (prev.phase === 'charging' && next.phase === 'sinking' && next.bite) {
-    castBowl = st.player.bowl && st.player.bowl.uses > 0 ? st.player.bowl : null
+    castLive = P.liveOnHook(st.player)
+    castBowl = castLive ? null : st.player.bowl && st.player.bowl.uses > 0 ? st.player.bowl : null
     st.apply((p) => P.useBait(p))
     // mỗi đợt cá rỉa lại báo một lần nữa: người đang làm việc lỡ đợt trước vẫn được gọi về
     st.alerts.schedule(
@@ -886,7 +889,8 @@ async function saveCatch(g: GameState) {
   const fish = g.result.fish
   const session = st.session!
   const player = st.player
-  const bowl = castBowl === undefined ? player.bowl : castBowl
+  const live = castBowl === undefined ? P.liveOnHook(player) : castLive
+  const bowl = live ? null : castBowl === undefined ? player.bowl : castBowl
   const recipeId = bowlRecipeId(bowl)
   const record: CatchRecord = {
     id: crypto.randomUUID(),
@@ -899,7 +903,7 @@ async function saveCatch(g: GameState) {
     weatherKind: session.weather.kind,
     waterTempC: session.weather.waterTempC,
     depthCm: player.depthCm[session.locationId],
-    bait: bowl ? { label: bowl.label, ...bowl.axes, ...(recipeId ? { recipe: recipeId } : {}) } : {},
+    bait: live ? { label: live.nameVi, live: live.id, ...live.axes } : bowl ? { label: bowl.label, ...bowl.axes, ...(recipeId ? { recipe: recipeId } : {}) } : {},
     rig: { rig: player.equipped.rig, float: player.equipped.float, line: player.equipped.line, rod: player.equipped.rod, hook: player.equipped.hook },
     fate: 'kept',
     seatId: P.seatIdAt(player, locationOf(session.locationId)),

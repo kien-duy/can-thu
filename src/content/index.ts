@@ -32,6 +32,9 @@ export const AXES = ['fishy', 'sweet', 'sour', 'loose'] as const
 export const RARITIES = ['common', 'rare', 'very_rare', 'legendary'] as const
 export type Rarity = (typeof RARITIES)[number]
 const weatherKind = z.enum(['sunny', 'cloudy', 'rain', 'storm', 'fog'])
+/** Cách ăn của loài (SpeciesSchema.diet). */
+export const DIETS = ['omnivore', 'predator', 'grazer'] as const
+export type Diet = (typeof DIETS)[number]
 
 /**
  * Điều kiện "săn" một con huyền thoại (src/sim/rarity.ts huntMet): phải đủ mọi điều kiện có ghi. Thiếu trường nào
@@ -78,6 +81,22 @@ export const SpeciesSchema = z.object({
   facts: z.array(z.string().min(1)).min(1),
   depth: z.string().min(1),
   layer: z.enum(['bottom', 'mid']),
+  /**
+   * Cách ăn (src/sim/setup.ts baitFactor): 'omnivore' ăn tạp, ăn mồi trộn như thường và ăn mồi sống ở mức vừa;
+   * 'predator' săn mồi, ăn mồi sống rất mạnh, gần như không đụng mồi trộn; 'grazer' ăn thực vật, ăn lọc (trắm cỏ, mè),
+   * không đụng mồi sống. Không ghi = 'omnivore'.
+   */
+  diet: z.enum(DIETS).default('omnivore'),
+  /**
+   * Cắn thẻo (src/sim/fight.ts): trong trận kéo, thẻo mòn dần theo thời gian với tốc độ tỉ lệ với số này (răng, hàm
+   * ráp, lắc đầu). 0 = không mòn (mọi loài không săn mồi).
+   */
+  leaderWear: unit.default(0),
+  /**
+   * Ưa đớp mồi đang rơi qua cột sương (src/sim/chum.ts dropBiteChance), 0..1. Chỉ cá tầng giữa (`layer: 'mid'`);
+   * cá đáy luôn 0.
+   */
+  dropFeeder: unit.default(0),
   floatTell: z.string().min(1),
   activeHours: z.array(z.number().int().min(0).max(23)),
   waterTempC: range,
@@ -120,6 +139,7 @@ export const SpeciesSchema = z.object({
   en: en({ name: text, summary: text, facts: z.array(text).min(1), depth: text, floatTell: text, scientific: text.optional() }),
 })
   .refine((s) => !s.hunt || s.rarity === 'legendary', { message: 'hunt chỉ dành cho loài huyền thoại' })
+  .refine((s) => s.layer === 'mid' || s.dropFeeder === 0, { message: 'dropFeeder chỉ dành cho cá tầng giữa' })
   .refine((s) => !s.trophy || (s.trophy.minG > s.typicalG && s.trophy.minG < s.weightG[1] && s.trophy.huntChance >= s.trophy.chance), {
     message: 'trophy: minG phải nằm giữa typicalG và cân tối đa; huntChance ≥ chance',
   })
@@ -229,10 +249,28 @@ const TempShiftSchema = z.object({
   warm: z.object({ fishy: z.number().min(-0.5).max(0.5), sweet: z.number().min(-0.5).max(0.5), sour: z.number().min(-0.5).max(0.5), loose: z.number().min(-0.5).max(0.5) }),
 })
 
+/**
+ * Mồi sống móc riêng (giun, tôm sống...): mua theo hộp, mỗi lần quăng móc một con, không trộn trong chậu, không xả ổ.
+ * axes: vị của mồi (cho điều kiện săn `minBaitMatch` và thời gian rã, như mồi trộn). appeal: hệ số mồi
+ * (src/sim/setup.ts baitFactor) với cá săn mồi và cá ăn tạp; cá ăn thực vật không đụng mồi sống.
+ * Để so: mồi trộn đúng ý hoàn toàn là 2, chậu hợp ~80 % là ~1,4.
+ */
+export const LiveBaitSchema = z.object({
+  id,
+  nameVi: z.string().min(1),
+  note: z.string().min(1),
+  priceXu: z.number().int().positive(),
+  hooksPerBox: z.number().int().positive(),
+  axes: AxesSchema,
+  appeal: z.object({ predator: z.number().min(0).max(3), omnivore: z.number().min(0).max(3) }),
+  en: enNameNote,
+})
+
 const BaitSchema = z.object({
   usesPerBowl: z.number().int().positive(),
   tempShift: TempShiftSchema,
   ingredients: z.array(IngredientSchema),
+  liveBaits: z.array(LiveBaitSchema).min(1),
   recipes: z.array(RecipeSchema),
   starterStock: z.record(id, z.number().int().nonnegative()),
 })
@@ -343,6 +381,7 @@ export type Npc = z.infer<typeof NpcSchema>
 export type StallItem = z.infer<typeof StallSchema>['items'][number]
 export type Location = z.infer<typeof LocationSchema>
 export type Ingredient = z.infer<typeof IngredientSchema>
+export type LiveBait = z.infer<typeof LiveBaitSchema>
 export type Recipe = z.infer<typeof RecipeSchema>
 export type Rig = z.infer<typeof RigSchema>
 export type Gear = z.infer<typeof GearSchema>
@@ -417,6 +456,8 @@ for (const q of QUESTS.templates) {
     if (a.metric === 'best_at' && !(a.param && locationIds.has(a.param))) throw new Error(`content: thành tích ${a.id} cần địa điểm`)
     if (a.metric === 'species_record' && !(a.param && speciesById.has(a.param))) throw new Error(`content: thành tích ${a.id} cần loài`)
     if (a.metric === 'rarity_species' && !(RARITIES as readonly string[]).includes(a.param ?? '')) throw new Error(`content: thành tích ${a.id} cần độ hiếm`)
+    // bậc cao nhất phải đạt được: không đòi nhiều loài hơn số loài có độ hiếm đó
+    if (a.metric === 'rarity_species' && a.tiers[a.tiers.length - 1]!.n > SPECIES.filter((s) => s.rarity === a.param).length) throw new Error(`content: thành tích ${a.id} đòi nhiều loài hơn số loài ${a.param}`)
     for (const t of a.tiers) {
       if (t.title) {
         if (titleIds.has(t.title.id)) throw new Error(`content: danh hiệu ${t.title.id} bị trùng`)
@@ -432,6 +473,14 @@ for (const q of QUESTS.templates) {
   for (const c of COSMETICS) if (c.priceXu === undefined && !rewarded.has(c.id)) throw new Error(`content: đồ trang trí ${c.id} không bán mà cũng không thành tích nào tặng`)
 }
 for (const k of Object.keys(BAIT.starterStock)) if (!ingredientIds.has(k)) throw new Error(`content: starterStock có ${k}`)
+{
+  // mồi sống dùng chung chỗ lưu với lựa chọn mồi móc ('bowl' = chậu trộn), và chung hình với nguyên liệu
+  const liveIds = new Set<string>()
+  for (const l of BAIT.liveBaits) {
+    if (l.id === 'bowl' || liveIds.has(l.id) || ingredientIds.has(l.id)) throw new Error(`content: mồi sống ${l.id} trùng id`)
+    liveIds.add(l.id)
+  }
+}
 {
   const s = GEAR.starter
   if (!GEAR.rods.some((x) => x.id === s.rod) || !GEAR.lines.some((x) => x.id === s.line) || !GEAR.floats.some((x) => x.id === s.float) || !GEAR.rigs.some((x) => x.id === s.rig) || !GEAR.hooks.some((x) => x.id === s.hook)) {
@@ -462,7 +511,9 @@ export function ingredientOf(ingredientId: string): Ingredient {
   return i
 }
 
-export const rodOf = (x: string) => GEAR.rods.find((r) => r.id === x) ?? GEAR.rods.find((r) => r.id === GEAR.starter.rod)!
+export const liveBaitOf = (x: string): LiveBait | undefined => BAIT.liveBaits.find((l) => l.id === x)
+
+export const rodOf =(x: string) => GEAR.rods.find((r) => r.id === x) ?? GEAR.rods.find((r) => r.id === GEAR.starter.rod)!
 export const lineOf = (x: string) => GEAR.lines.find((r) => r.id === x) ?? GEAR.lines[0]!
 export const floatOf = (x: string) => GEAR.floats.find((r) => r.id === x) ?? GEAR.floats[0]!
 export const rigOf = (x: string) => GEAR.rigs.find((r) => r.id === x) ?? GEAR.rigs[0]!

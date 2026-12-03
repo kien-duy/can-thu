@@ -73,6 +73,11 @@ export const FISH: Record<string, FishSpec> = {
   chien: { nose: 4, ped: 150, peak: 46, top: 17, bot: 12, pedH: 6, mouthY: 3, brow: 0.2, tail: 'fork', tailLen: 38, tailH: 22, dorsal: [44, 58, 22], anal: [116, 134, 9], adipose: [110, 134, 5], barbels: 26, back: '#8a6c3a', belly: '#d8c49a', fin: '#6e5430', eye: 2.5, gill: 34, pattern: ['spots'] },
   hoi_van: { nose: 10, ped: 150, peak: 64, top: 19, bot: 17, pedH: 8, tail: 'square', tailLen: 28, tailH: 18, dorsal: [66, 90, 14], anal: [116, 134, 10], adipose: [124, 132, 5], back: '#5d6e58', belly: '#efe8e0', fin: '#8c8a72', eye: 3.5, pattern: ['dots'] },
   chep_kinh: { nose: 10, ped: 150, peak: 64, top: 29, bot: 23, pedH: 9, mouthY: 5, brow: 0.65, tail: 'fork', tailLen: 34, tailH: 23, dorsal: [58, 128, 15, 'long'], anal: [124, 142, 10], barbels: 10, back: '#6f6436', belly: '#dfcf8c', fin: '#9a7236', eye: 3, pattern: ['spots'] },
+  // cá săn mồi, cá tầng lửng thêm 2026-12-03 (chưa có ảnh)
+  hong_vy: { nose: 2, ped: 152, peak: 50, top: 19, bot: 15, pedH: 7, mouthY: 2, brow: 0.15, tail: 'fork', tailLen: 32, tailH: 20, dorsal: [52, 70, 18], anal: [116, 136, 10], adipose: [112, 136, 6], barbels: 30, back: '#2f3336', belly: '#f2efe8', fin: '#e0502e', eye: 2.5, gill: 40, pattern: ['dots'] },
+  tra: { nose: 6, ped: 152, peak: 58, top: 17, bot: 17, pedH: 7, mouthY: 2, brow: 0.35, tail: 'fork', tailLen: 36, tailH: 21, dorsal: [56, 70, 18], anal: [104, 140, 9, 'long'], adipose: [124, 134, 5], barbels: 8, back: '#4e5a62', belly: '#e8ecee', fin: '#7a868c', eye: 4, gill: 30 },
+  me_vinh: { nose: 14, ped: 146, peak: 70, top: 31, bot: 26, pedH: 9, mouthY: 2, brow: 0.8, tail: 'fork', tailLen: 32, tailH: 22, dorsal: [66, 92, 18], anal: [116, 136, 10], back: '#8c8a5c', belly: '#f1ecd4', fin: '#c8a64a', eye: 4.5, pattern: ['scales'] },
+  tai_tuong: { nose: 14, ped: 146, peak: 74, top: 33, bot: 31, pedH: 12, mouthY: 2, brow: 1, tail: 'round', tailLen: 26, tailH: 22, dorsal: [62, 140, 10, 'long'], anal: [84, 142, 12, 'long'], back: '#6a6656', belly: '#d8d2bc', fin: '#7c7664', eye: 4, gill: 30, pattern: ['scales'] },
   tam: { nose: 2, ped: 156, peak: 60, top: 14, bot: 11, pedH: 5, mouthY: 6, brow: 0.15, tail: 'fork', tailLen: 34, tailH: 20, dorsal: [118, 132, 12], anal: [124, 138, 9], barbels: 10, back: '#4c5458', belly: '#e2e4de', fin: '#5c6468', eye: 2.5, gill: 34, pattern: ['dots'] },
 }
 

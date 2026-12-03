@@ -7,12 +7,14 @@
  */
 import { type ChumLevels, chumLevelsOf, chumSpeciesFactor, type ChumSpots } from './chum'
 import type { WeatherKind } from '../data/types'
-import { AXES, type Axes, BAIT, type FloatGear, type Hook, type Line, type Location, type Rig, type Species } from '../content'
+import { AXES, type Axes, BAIT, type FloatGear, type Hook, type Line, type LiveBait, type Location, type Rig, type Species } from '../content'
 
 /** Tình trạng câu lúc quăng, gom từ túi đồ của người chơi. */
 export interface Setup {
-  /** mồi trên lưỡi; null = lưỡi không có mồi */
+  /** mồi trên lưỡi; null = lưỡi không có mồi. Mồi sống: vị của mồi sống (`live` cho biết là mồi gì) */
   bait: Axes | null
+  /** đang móc mồi sống (giun, tôm...) thay cho mồi trộn từ chậu; không có = mồi trộn (hoặc không mồi) */
+  live?: LiveBait
   rig: Rig
   float: FloatGear
   line: Line
@@ -128,9 +130,26 @@ export function hookFactor(s: Species, hook?: Hook): number {
   return 1 - (1 - HOOK_SMALL_FISH_MIN) * far
 }
 
+/** Lưỡi không mồi: cá vẫn thỉnh thoảng đớp nhầm. */
+export const NO_BAIT_FACTOR = 0.15
+/** Cá săn mồi gần như không đụng mồi trộn: hệ số mồi trộn nhân thêm ngần này. */
+export const PREDATOR_ON_MIX = 0.05
+
+/**
+ * Hệ số mồi của một loài (nhân vào trọng số loài). Mồi trộn: 0,3 + 1,7 × hợp vị², cá săn mồi nhân PREDATOR_ON_MIX.
+ * Mồi sống: theo cách ăn của loài, không theo vị: cá săn mồi `appeal.predator`, cá ăn tạp `appeal.omnivore`, cá ăn
+ * thực vật, ăn lọc 0 (không đụng tới).
+ */
+export function baitFactor(s: Species, setup: Pick<Setup, 'bait' | 'live' | 'waterTempC'>): number {
+  if (!setup.bait) return NO_BAIT_FACTOR
+  if (setup.live) return s.diet === 'grazer' ? 0 : setup.live.appeal[s.diet]
+  const mixed = 0.3 + 1.7 * baitMatch(s, setup.bait, setup.waterTempC) ** 2
+  return s.diet === 'predator' ? mixed * PREDATOR_ON_MIX : mixed
+}
+
 export function speciesWeight(s: Species, base: number, hourF: number, loc: Location, setup: Setup): number {
   const offsetCm = baitOffsetCm(loc, setup)
-  const bait = setup.bait ? 0.3 + 1.7 * baitMatch(s, setup.bait, setup.waterTempC) ** 2 : 0.15
+  const bait = baitFactor(s, setup)
   return base * hourF * bait * tempFactor(s, setup.waterTempC) * layerFactor(s, offsetCm) * shyFactor(s, setup.line) * hookFactor(s, setup.hook) * chumSpeciesFactor(s, chumLevelsOf(setup), offsetCm)
 }
 

@@ -42,9 +42,9 @@ describe('ảnh cá thật', () => {
     }
   })
 
-  it('tổng dung lượng nhỏ (dưới 800 KB: service worker lưu sẵn cả bộ)', () => {
+  it('tổng dung lượng nhỏ (dưới 1 MB: service worker lưu sẵn cả bộ; 800 KB tới 2026-12-03, nới khi có 31 ảnh)', () => {
     const total = Object.values(FISH_PHOTOS).reduce((s, u) => s + statSync(join(PUBLIC, u)).size, 0)
-    expect(total).toBeLessThan(800 * 1024)
+    expect(total).toBeLessThan(1024 * 1024)
   })
 
   it('mõm và đuôi (cho thước thẻ tiêu bản) nằm trong ảnh, chỉ khai báo cho loài có ảnh', () => {

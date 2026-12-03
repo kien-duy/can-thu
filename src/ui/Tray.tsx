@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { AXES, BAIT, floatOf, GEAR, hookOf, ingredientOf, lineOf, locationOf, rodOf, speciesOf } from '../content'
 import { bowlLabel, CUSTOM_BOWL_VI } from '../game/labels'
 import * as P from '../game/player'
@@ -190,6 +190,7 @@ function BaitTab({ pick }: { pick: TrayRecipe | null }) {
         </div>
       </section>
       {player.bowl && <Axes axes={player.bowl.axes} />}
+      <HookBaitPick />
       <h3>{t('bait.recipes')}</h3>
       <p className="muted small">{t('bait.recipesNote', { c: num(water, { max: 1 }) })}</p>
       <ul className="choice-list ico-list">
@@ -275,6 +276,63 @@ function BaitTab({ pick }: { pick: TrayRecipe | null }) {
       </button>
       {confirm('custom')}
     </div>
+  )
+}
+
+/**
+ * Mồi móc: chậu đang trộn hoặc một mồi sống còn trong hộp (giun, tôm...). Mồi sống hết hộp thì không chọn được;
+ * chưa có hộp nào thì có lối sang Cửa hàng.
+ */
+function HookBaitPick() {
+  const player = useGame((s) => s.player)
+  const apply = useGame((s) => s.apply)
+  const toast = useGame((s) => s.toast)
+  const t = useT()
+  const id = useId()
+  const live = P.liveOnHook(player)
+  const cur = live ? live.id : P.HOOK_BOWL
+  const opts = [
+    { id: P.HOOK_BOWL, name: t('bait.hookBowl'), left: player.bowl?.uses ?? 0 },
+    ...BAIT.liveBaits.map((l) => ({ id: l.id, name: nm(l), left: player.liveStock[l.id] ?? 0 })),
+  ]
+  const anyLive = BAIT.liveBaits.some((l) => (player.liveStock[l.id] ?? 0) > 0)
+  const choose = (o: (typeof opts)[number]) => {
+    if (o.id !== cur && apply((p) => P.chooseHookBait(p, o.id))) toast(t('bait.hookChosen', { name: o.name.toLowerCase() }))
+  }
+  return (
+    <section className="hook-bait" data-testid="hook-bait" data-current={cur}>
+      <h3 id={id}>{t('bait.hook')}</h3>
+      <div className="hook-bait__opts" role="group" aria-labelledby={id}>
+        {opts.map((o) => {
+          const on = o.id === cur
+          return (
+            <button
+              key={o.id}
+              type="button"
+              className={`hook-bait__opt${on ? ' is-active' : ''}`}
+              aria-pressed={on}
+              disabled={o.id !== P.HOOK_BOWL && o.left <= 0}
+              data-testid={`hook-${o.id}`}
+              onClick={() => choose(o)}
+            >
+              <span className="hook-bait__name">{o.name}</span>
+              <span className="hook-bait__left">{t('bait.hookLeft', { n: o.left })}</span>
+            </button>
+          )
+        })}
+      </div>
+      <p className="muted small">
+        {t('bait.hookNote')}
+        {!anyLive && (
+          <>
+            {' '}
+            <button type="button" className="link" data-testid="hook-buy" onClick={() => useGame.getState().openShop('bait')}>
+              {t('bait.hookBuy')}
+            </button>
+          </>
+        )}
+      </p>
+    </section>
   )
 }
 

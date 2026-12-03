@@ -101,7 +101,7 @@ describe('nâng bản lưu (schema 2 → 3: chỗ ngồi, quán nước)', () =>
   it('bản 2 vào chỗ mặc định (đúng như trước), giữ xu và độ sâu đã dò', () => {
     const p = parsePlayer(v2)
     expect(p.schema).toBe(STATE_SCHEMA_VERSION)
-    expect(STATE_SCHEMA_VERSION).toBe(4)
+    expect(STATE_SCHEMA_VERSION).toBe(5)
     expect(p.seats).toEqual({})
     expect(p.snack).toBeNull()
     expect(seatIdAt(p, pond)).toBe('bo_dap')

@@ -1,9 +1,9 @@
 import { type CSSProperties, type ReactNode, useEffect, useState } from 'react'
-import { rodOf } from '../content'
+import { liveBaitOf, rodOf } from '../content'
 import { activeTitle } from '../game/achievements'
 import { actionFor, announceFor, hintIsAnnounced, steerCue } from '../game/hints'
 import { chumSpotsOf } from '../game/chum'
-import { chumLevels, levelOf } from '../game/player'
+import { chumLevels, hasHookBait, levelOf, liveOnHook } from '../game/player'
 import { readDevice } from '../game/prefs'
 import { bowlLabel, clockLabel, dayPart, weatherNow } from '../game/labels'
 import { kg, useGame } from '../game/store'
@@ -218,9 +218,12 @@ export function ActionBar() {
   const t = useT()
   const game = useGame((s) => s.game)
   const now = useGame((s) => s.now)
-  const hasBait = useGame((s) => !!s.player.bowl && s.player.bowl.uses > 0)
+  const hasBait = useGame((s) => hasHookBait(s.player))
   const soundTip = useSoundTip()
   const bowl = useGame((s) => s.player.bowl)
+  // mồi sống đang móc (thay cho chậu): tên và số lần móc còn trong hộp
+  const liveId = useGame((s) => liveOnHook(s.player)?.id)
+  const liveLeft = useGame((s) => (liveId ? (s.player.liveStock[liveId] ?? 0) : 0))
   const fightStyle = useGame((s) => s.prefs.fightStyle)
   const chumB = useGame((s) => chumLevels(s.player, s.cfg.location.id, Math.floor(s.now / 5000) * 5000).bottom)
   const chumC = useGame((s) => chumLevels(s.player, s.cfg.location.id, Math.floor(s.now / 5000) * 5000).column)
@@ -286,8 +289,10 @@ export function ActionBar() {
       </button>
     )
   }
-  const baitName = bowl ? bowlLabel(bowl.label) : ''
-  const baitFull = bowl ? t('hud.bait', { name: baitName, n: bowl.uses }) : ''
+  const live = liveId ? liveBaitOf(liveId) : undefined
+  const hookUses = live ? liveLeft : (bowl?.uses ?? 0)
+  const baitName = live ? nm(live) : bowl ? bowlLabel(bowl.label) : ''
+  const baitFull = live || bowl ? t('hud.bait', { name: baitName, n: hookUses }) : ''
   return (
     <section className={`action${fighting ? ' action--fight' : ''}`}>
       {coach && <CastCoach />}
@@ -355,14 +360,14 @@ export function ActionBar() {
         )}
       </div>
       <div className="action__secondary">
-        {bowl && bowl.uses > 0 ? (
-          <span className="chip" data-testid="bait-chip" title={baitFull}>
+        {hookUses > 0 ? (
+          <span className="chip" data-testid="bait-chip" data-live={live?.id} title={baitFull}>
             <span aria-hidden="true" className="chip__part">
               <BaitIcon /> {shortBait(baitName)}
             </span>
             <span aria-hidden="true" className="chip__part chip__uses">
               <HookIcon />
-              {num(bowl.uses)}
+              {num(hookUses)}
             </span>
             <span className="sr-only">{baitFull}</span>
           </span>
@@ -478,7 +483,7 @@ function CastCoach() {
 function Announcer() {
   const game = useGame((s) => s.game)
   const now = useGame((s) => s.now)
-  const hasBait = useGame((s) => !!s.player.bowl && s.player.bowl.uses > 0)
+  const hasBait = useGame((s) => hasHookBait(s.player))
   const sounded = !useSoundTip() // cùng điều kiện với ActionBar: lời đọc trùng đúng lời gợi ý trên màn hình
   const fightStyle = useGame((s) => s.prefs.fightStyle)
   const unlock = useGame((s) => s.unlockSay)

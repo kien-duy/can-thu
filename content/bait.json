@@ -182,6 +182,71 @@
       }
     }
   ],
+  "liveBaits": [
+    {
+      "id": "giun",
+      "nameVi": "Giun sống",
+      "note": "Hộp giun đất còn sống, móc nguyên con. Cá săn mồi (lóc, trê, hồng vỹ) rất mê; rô phi, chép, diếc cũng ăn vừa vừa. Cá ăn cỏ, ăn lọc (trắm cỏ, mè) không đụng tới.",
+      "priceXu": 30,
+      "hooksPerBox": 20,
+      "axes": {
+        "fishy": 0.9,
+        "sweet": 0.1,
+        "sour": 0.1,
+        "loose": 0.1
+      },
+      "appeal": {
+        "predator": 2.2,
+        "omnivore": 0.7
+      },
+      "en": {
+        "name": "Live worms",
+        "note": "A box of live earthworms, hooked whole. Predators (snakehead, catfish, redtail) love them; tilapia, carp and crucian take them now and then. Grass carp and filter feeders (bighead, silver carp) ignore them."
+      }
+    },
+    {
+      "id": "tom_song",
+      "nameVi": "Tôm sống",
+      "note": "Tôm đất còn sống, móc qua đuôi cho tôm còn búng. Mồi mạnh nhất cho cá săn mồi; cá ăn tạp ít ăn hơn giun.",
+      "priceXu": 45,
+      "hooksPerBox": 12,
+      "axes": {
+        "fishy": 1.0,
+        "sweet": 0.1,
+        "sour": 0.0,
+        "loose": 0.0
+      },
+      "appeal": {
+        "predator": 2.6,
+        "omnivore": 0.5
+      },
+      "en": {
+        "name": "Live shrimp",
+        "note": "Live river shrimp, hooked through the tail so they keep kicking. The strongest bait for predators; omnivores take it less than worms."
+      }
+    },
+    {
+      "id": "tep",
+      "nameVi": "Tép sống",
+      "note": "Tép nhỏ còn sống, rẻ hơn tôm. Cá săn mồi ăn khá; cá ăn tạp ăn vừa.",
+      "priceXu": 25,
+      "hooksPerBox": 15,
+      "axes": {
+        "fishy": 0.9,
+        "sweet": 0.1,
+        "sour": 0.0,
+        "loose": 0.2
+      },
+      "appeal": {
+        "predator": 1.9,
+        "omnivore": 0.6
+      },
+      "en": {
+        "name": "Live small shrimp",
+        "note": "Small live shrimp, cheaper than big shrimp. Predators take them well; omnivores now and then."
+      }
+    }
+  ],
   "recipes": [
     {
       "id": "ro_phi",
