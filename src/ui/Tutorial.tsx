@@ -1,11 +1,11 @@
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ingredientOf, LOCATIONS, locationOf } from '../content'
+import { ingredientOf, LOCATIONS } from '../content'
 import { hasHookBait } from '../game/player'
 import { readDevice } from '../game/prefs'
 import { useGame } from '../game/store'
 import { useTips } from '../game/tips'
-import { bowlFit, COUNTED, likelySpecies, mainSpecies, type Snapshot, type StepId, rememberOff, sendTutorial, shouldAutoStart, stepNo, suggestRecipe, useTutorial } from '../game/tutorial'
+import { autoMixTip, bowlFit, COUNTED, likelySpecies, mainSpecies, type Snapshot, type StepId, rememberOff, sendTutorial, shouldAutoStart, stepNo, useTutorial } from '../game/tutorial'
 import { bowlLabel } from '../game/labels'
 import { type Key, nm, num, t as tr, tc, ticketLength, useT, xu } from '../i18n'
 import { waitStatus } from '../sim/game'
@@ -54,10 +54,11 @@ function useCtx() {
   const phase = useGame((s) => s.game.phase)
   // nước ở chỗ đang ngồi lúc này (giống khay Chuẩn bị); chưa vào ca thì nước hôm nay ở hồ đầu tiên
   const t = minute * 60_000
-  const water = session
-    ? seatWaterTempC(seatOf(locationOf(session.locationId), player.seats[session.locationId]), session.weather.waterTempC, localHour(t), session.weather.kind)
-    : weatherFor(t, LOCATIONS[0]!).waterTempC
-  return { tut, session, loc: session ? loc : LOCATIONS[0]!, player, fightStyle, water, phase }
+  const hour = localHour(t)
+  const here = session ? loc : LOCATIONS[0]!
+  const seat = seatOf(here, player.seats[here.id])
+  const water = session ? seatWaterTempC(seat, session.weather.waterTempC, hour, session.weather.kind) : weatherFor(t, LOCATIONS[0]!).waterTempC
+  return { tut, session, loc: here, seat, hour, player, fightStyle, water, phase }
 }
 
 function viewFor(step: StepId, c: ReturnType<typeof useCtx>): View {
@@ -102,15 +103,21 @@ function viewFor(step: StepId, c: ReturnType<typeof useCtx>): View {
           actions: ['keep'],
         }
       }
-      const tip = suggestRecipe(loc, water, player.stock)
+      // cách dễ nhất cho người mới: "Tự động trộn" (bài mẫu cho loài chính), thiếu nguyên liệu thì "Mua bù rồi trộn"
+      const tip = autoMixTip(loc, c.seat, c.hour, water, player.stock, player.coins)
       if (!tip) return { title: tr('tut.mix.title'), lines: withNote([tr('tut.mix.none')]), targets: [tab('bait', 'tray.tabBait'), goTray()], actions: player.bowl ? ['keep'] : [] }
-      const list = Object.entries(tip.recipe.scoops)
+      const list = Object.entries(tip.template.scoops)
         .map(([id, n]) => `${num(n)} ${nm(ingredientOf(id))}`)
         .join(' + ')
+      const body = { c: num(water, { max: 1 }), fish: nm(tip.fish), list }
       return {
         title: tr('tut.mix.title'),
-        lines: withNote([tr('tut.mix.body', { c: num(water, { max: 1 }), recipe: nm(tip.recipe), list }), tr('tut.mix.why', { fish: nm(tip.fish), pct: Math.round(tip.match * 100) }), tr('tut.mix.custom')]),
-        targets: [{ ids: [`recipe-${tip.recipe.id}`] }, tab('bait', 'tray.tabBait'), goTray()],
+        lines: withNote([
+          tip.short.length ? tr('tut.mix.bodyBuy', { ...body, xu: xu(tip.xu) }) : tr('tut.mix.body', body),
+          tr('tut.mix.why', { fish: nm(tip.fish), pct: Math.round(tip.template.match * 100) }),
+          tr('tut.mix.custom'),
+        ]),
+        targets: [{ ids: [tip.short.length ? 'auto-mix-buy' : 'auto-mix'] }, tab('bait', 'tray.tabBait'), goTray()],
         actions: [],
       }
     }

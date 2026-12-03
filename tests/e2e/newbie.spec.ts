@@ -33,18 +33,23 @@ for (const viewport of [
       await shot(page, 'ticket')
     })
 
-    test('bảng Mồi: bài gợi ý có tên nguyên liệu, loài, % hợp nước hôm nay; trộn mới thì hỏi lại', async ({ page }) => {
+    test('bảng Mồi: bài mẫu của hồ có tên nguyên liệu, loài, % hợp nước hôm nay; trộn mới thì hỏi lại', async ({ page }) => {
       await enterShift(page)
+      // bài mẫu đổi theo nước hôm nay: cho kho đủ mọi nguyên liệu để bấm bài nào cũng trộn được ngay
+      await page.evaluate(() => {
+        const s = (globalThis as unknown as { __canThu: Store }).__canThu
+        const all = Object.fromEntries(['bot_nen', 'bot_tom', 'bot_sua_ngo', 'cam_rang', 'ngo_u_chua', 'tinh_chua', 'bot_ra', 'bot_keo', 'giun_dat', 'oc_xay'].map((id) => [id, 20]))
+        s.setState({ player: { ...(s.getState().player as object), stock: all } })
+      })
       await page.getByTestId('open-tray').click()
       await page.getByTestId('tab-bait').click()
-      const ro = page.getByTestId('recipe-row-ro_phi')
-      await expect(ro).toContainText('4 Bột nền')
-      await expect(ro).toContainText('3 Bột tôm')
-      await expect(page.getByTestId('recipe-for-ro_phi')).toHaveText(/^Cho (Rô phi đen|Điêu hồng) \d+%, (Rô phi đen|Điêu hồng) \d+%$/)
-      await expect(page.getByTestId('recipe-for-giun')).toContainText('Ngạnh')
+      const ro = page.getByTestId('template-row-ro_phi_den')
+      await expect(ro.locator('.recipe-scoops .ico-chip').first()).toHaveText(/^\d+ \S/)
+      await expect(page.getByTestId('template-for-ro_phi_den')).toHaveText(/^Cho Rô phi đen \d+%(, [^·]+ \d+%)* · nước [\d,]+ °C · \S/)
+      await expect(page.getByTestId('template-for-chep')).toContainText('Chép')
       await shot(page, 'bait')
       // chậu khởi đầu còn 40 lần móc: bấm một bài thì hỏi lại, "Giữ chậu" không trộn gì
-      await page.getByTestId('recipe-chep_thom').click()
+      await page.getByTestId('template-chep').click()
       await expect(page.getByTestId('mix-confirm')).toContainText('còn 40 lần móc')
       await expect(page.getByTestId('mix-confirm-yes')).toBeFocused()
       await shot(page, 'confirm')
@@ -52,18 +57,18 @@ for (const viewport of [
       await expect(page.getByTestId('mix-confirm')).toHaveCount(0)
       await expect(page.getByTestId('bowl')).toContainText('Rô phi (tanh, hơi chua) · còn 40 lần móc')
       // "Trộn mới" thì trộn
-      await page.getByTestId('recipe-chep_thom').click()
+      await page.getByTestId('template-chep').click()
       await page.getByTestId('mix-confirm-yes').click()
-      await expect(page.getByTestId('bowl')).toContainText('Chép, diếc (thơm ngọt) · còn 40 lần móc')
+      await expect(page.getByTestId('bowl')).toContainText('Bài mẫu cho Chép · còn 40 lần móc')
       // chậu còn ít (dưới 5 lần móc): trộn luôn, không hỏi
       await page.evaluate(() => {
         const s = (globalThis as unknown as { __canThu: Store }).__canThu
         const p = s.getState().player as { bowl: object }
         s.setState({ player: { ...p, bowl: { ...p.bowl, uses: 4 } } })
       })
-      await page.getByTestId('recipe-ro_phi').click()
+      await page.getByTestId('auto-mix').click()
       await expect(page.getByTestId('mix-confirm')).toHaveCount(0)
-      await expect(page.getByTestId('bowl')).toContainText('Rô phi (tanh, hơi chua) · còn 40 lần móc')
+      await expect(page.getByTestId('bowl')).toContainText('Bài mẫu cho Rô phi đen · còn 40 lần móc')
     })
 
     test('Cân phao: nút ⓘ giải thích nấc và độ báo của phao', async ({ page }) => {

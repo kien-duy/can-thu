@@ -11,9 +11,10 @@
  * Phần gợi ý mồi, loài hay gặp cũng là hàm thuần (đọc content/, công thức trong src/sim/setup.ts), để test được.
  */
 import { create } from 'zustand'
-import { type Axes, BAIT, type Location, type Recipe, type Species, speciesOf } from '../content'
+import { type Axes, type Location, type Seat, type Species, speciesOf } from '../content'
 import type { Phase, Result, WaitStatus } from '../sim/game'
-import { baitMatch, mixAxes, tempFactor } from '../sim/setup'
+import { baitMatch, tempFactor } from '../sim/setup'
+import { mainMixSpecies, type Shortfall, shortfallOf, shortfallXu, templateMix, type TemplateMix } from './recipes'
 
 export const STEPS = ['ticket', 'openPrep', 'sound', 'mix', 'closePrep', 'cast', 'wait', 'strike', 'fight', 'land', 'catch', 'handbook', 'done'] as const
 export type StepId = (typeof STEPS)[number]
@@ -235,28 +236,28 @@ function pull(loc: Location, bait: Axes, water: number) {
   })
 }
 
-export interface RecipeTip {
-  recipe: Recipe
-  /** loài hồ này hợp bài đó nhất (theo số lượng cá và độ hợp mồi) */
+export interface AutoMixTip {
+  /** loài chính của hồ lúc này (loài "Tự động trộn" pha cho khi chưa chọn loài khác) */
   fish: Species
-  /** độ hợp mồi với loài đó, 0..1 */
-  match: number
+  template: TemplateMix
+  /** nguyên liệu kho còn thiếu cho bài; rỗng = bấm "Tự động trộn" là trộn được */
+  short: Shortfall[]
+  /** tiền mua bù phần thiếu ("Mua bù rồi trộn") */
+  xu: number
 }
 
 /**
- * Bài mồi gợi ý cho hôm nay: trong các bài đủ nguyên liệu, bài kéo được nhiều cá nhất ở hồ này với nhiệt độ nước
- * này. Không bài nào đủ nguyên liệu thì null (người chơi cần mua ở Cửa hàng).
+ * Bài cho bước trộn mồi: đúng bài "Tự động trộn" pha (loài chính của hồ, chỗ ngồi, giờ này; nước ở chỗ ngồi), cách dễ
+ * nhất cho người mới. Thiếu nguyên liệu thì kèm phần mua bù; không đủ xu mua bù, hay hồ không có loài ăn mồi trộn, thì
+ * null (giữ chậu đang có, hoặc tự trộn).
  */
-export function suggestRecipe(loc: Location, water: number, stock: Record<string, number>): RecipeTip | null {
-  let best: { tip: RecipeTip; score: number } | null = null
-  for (const recipe of BAIT.recipes) {
-    if (Object.entries(recipe.scoops).some(([id, n]) => (stock[id] ?? 0) < n)) continue
-    const rows = pull(loc, mixAxes(recipe.scoops), water)
-    const score = rows.reduce((a, r) => a + r.w, 0)
-    const top = [...rows].sort((a, b) => b.w - a.w)[0]!
-    if (!best || score > best.score) best = { tip: { recipe, fish: top.s, match: top.match }, score }
-  }
-  return best?.tip ?? null
+export function autoMixTip(loc: Location, seat: Seat | undefined, hour: number, water: number, stock: Readonly<Record<string, number>>, coins: number): AutoMixTip | null {
+  const fish = mainMixSpecies(loc, seat, hour)
+  const template = fish && templateMix(fish, water)
+  if (!fish || !template) return null
+  const short = shortfallOf(stock, template.scoops)
+  const xu = shortfallXu(short)
+  return xu > coins ? null : { fish, template, short, xu }
 }
 
 /** Chậu đang có hợp loài nào nhất ở hồ này hôm nay (loài hay cắn nhất với chậu này) và hợp bao nhiêu, 0..1. */

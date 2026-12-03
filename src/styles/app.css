@@ -3904,3 +3904,60 @@ h2[tabindex='-1']:focus {
 .hook-bait p {
   margin: 6px 0 0;
 }
+/* "Tự động trộn" (Chuẩn bị → Mồi): ô chọn loài và nút trộn một hàng, xuống hàng khi chật (360 px) */
+.auto-mix {
+  display: grid;
+  gap: 6px;
+}
+.auto-mix h3 {
+  margin: 0;
+}
+.auto-mix p {
+  margin: 0;
+}
+.auto-mix__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+.auto-mix__pick {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.auto-mix__pick select {
+  min-height: 44px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--text-muted) 40%, transparent);
+  background: var(--surface);
+  color: var(--text);
+  padding: 0 32px 0 10px;
+  font: inherit;
+  width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 16px center, right 11px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+.auto-mix__row .primary {
+  flex: 0 0 auto;
+  min-height: 44px;
+}
+.auto-mix__short {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.ico-row .auto-mix__short {
+  margin: 6px 0 0 56px;
+}
+@media (max-width: 640px) {
+  .ico-row .auto-mix__short {
+    margin-left: 0;
+  }
+}

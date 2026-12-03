@@ -1,5 +1,5 @@
 /** Nhãn hiển thị cho giờ, buổi, thời tiết, chỗ ngồi: theo ngôn ngữ đang dùng (sim chỉ giữ phần tính toán). */
-import { BAIT, type Seat } from '../content'
+import { BAIT, type Seat, SPECIES, type Species } from '../content'
 import type { Weather } from '../data/types'
 import { clock, dateTime, metres, nm, num, t, tIn } from '../i18n'
 import { airTempAt, DEVICE_TZ, type SkyLook, skyAt } from '../sim/world'
@@ -51,10 +51,15 @@ export function seatSummary(seat: Seat): string {
 /** Tên chậu tự trộn lưu trong bản lưu (luôn tiếng Việt, để bản lưu không đổi theo ngôn ngữ). */
 export const CUSTOM_BOWL_VI = tIn('vi', 'bowl.custom')
 
+/** Tên chậu trộn theo bài mẫu ("Tự động trộn", game/recipes.ts templateMix), lưu tiếng Việt như CUSTOM_BOWL_VI. */
+export const templateBowlVi = (s: Species): string => tIn('vi', 'bowl.template', { fish: s.nameVi })
+
 /** Tên chậu mồi: bản lưu giữ tên bài tiếng Việt; bài có trong content thì hiện theo ngôn ngữ đang dùng. */
 export function bowlLabel(label: string): string {
   const r = BAIT.recipes.find((x) => x.nameVi === label || x.en.name === label)
   if (r) return nm(r)
   if (label === CUSTOM_BOWL_VI) return t('bowl.custom')
+  const s = SPECIES.find((x) => templateBowlVi(x) === label)
+  if (s) return t('bowl.template', { fish: nm(s) })
   return label
 }
