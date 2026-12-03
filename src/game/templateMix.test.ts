@@ -33,7 +33,7 @@ describe('bài mẫu (templateMix): sát 80 % mà không vượt', () => {
         expect(m.match).toBe(baitMatch(s, mixAxes(m.scoops), w))
       }
     }
-  })
+  }, 60_000) // duyệt 91 nghìn tổ hợp cho mọi loài, mọi nhiệt độ: CI có lúc quá 5 s
 
   it('loài thường gặp: ít nhất 75 %', () => {
     for (const s of common) for (const w of temps) expect(templateMix(s, w)!.match, `${s.id} ${w} °C`).toBeGreaterThanOrEqual(0.75)

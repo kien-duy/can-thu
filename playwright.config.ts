@@ -5,7 +5,8 @@ export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 1 : 0,
+  // CI chạy WebKit vẽ 3D bằng CPU rất chậm: các test chơi theo thời gian thật có lúc lệch nhịp; cho thử lại thêm một lần
+  retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? 'github' : 'list',
   // locale vi-VN: game chọn ngôn ngữ theo navigator.language; các e2e cũ khớp chữ tiếng Việt nên ép tiếng Việt,
   // không phụ thuộc ngôn ngữ của máy chạy test. Test tiếng Anh (i18n.spec.ts) tự đặt locale en-US.
