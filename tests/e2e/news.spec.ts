@@ -89,6 +89,8 @@ test('loài có tin lên giá: "Giá cá ở đây" hiện giá đã lên, có m
 })
 
 test('trong ca: mở báo từ menu Thêm', async ({ page }) => {
+  // CI webkit vẽ 3D bằng CPU: vào ca có vịt, kẻ trộm, cảnh nặng, có lúc quá 30 s (run 47051643559)
+  test.setTimeout(90_000)
   await page.clock.install({ time: DAY })
   await seed(page)
   await page.goto('/?fast=1&seed=3&store=local')

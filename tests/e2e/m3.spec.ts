@@ -41,6 +41,8 @@ test('bến sông bán vé rẻ hơn hồ dịch vụ: trừ xu, đếm giờ; s
 })
 
 test('ca tự do ở sông mở từ trước khi sông bán vé: chơi tiếp, giữ cá trong rọng, về bán cho lái cá; ca sau phải mua vé', async ({ page }) => {
+  // CI webkit vẽ 3D bằng CPU: vào ca có vịt, kẻ trộm, cảnh nặng, có lúc quá 30 s (run 47051643559)
+  test.setTimeout(90_000)
   // giá cá theo tin chợ cá của ngày (src/game/news.ts): 3/12/2026 không có tin về chép, nên giá chép như bảng giá
   await page.clock.install({ time: new Date(2026, 11, 3, 10, 0) })
   await page.addInitScript(() => {
