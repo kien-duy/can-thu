@@ -61,7 +61,7 @@ for (const viewport of SIZES)
     await page.getByTestId('open-handbook').click()
     await expect(page.locator('[data-caught="no"] .art-fish--shadow')).toHaveCount(31)
     // bậc hiếm hiện cả khi chưa câu; huyền thoại chưa câu có gợi ý điều kiện săn
-    await expect(page.getByTestId('species-hong_vy').getByTestId('rarity')).toHaveText('Hiếm')
+    await expect(page.getByTestId('species-chinh_hoa').getByTestId('rarity')).toHaveText('Hiếm')
     await expect(page.getByTestId('species-anh_vu').getByTestId('rarity')).toHaveText('Huyền thoại')
     await expect(page.getByTestId('hint-anh_vu')).toContainText('Gợi ý: Sáng sớm')
     await expect(page.getByTestId('species-ro_phi_den').getByTestId('rarity')).toHaveCount(0)

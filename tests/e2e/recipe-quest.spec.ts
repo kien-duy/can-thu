@@ -3,7 +3,7 @@ import { app, castLine, enterShift, fightUntilLandable, strikeOnWindow } from '.
 
 /**
  * Nhiệm vụ bài mồi. Bộ nhiệm vụ ngày tất định theo ngày: 18/12/2026 (cấp 1) có "bai_ro_phi" cần 2 con rô phi đen ở
- * Hồ Đồng Xanh; seed=12 lúc 10 giờ hôm đó lên rô phi đen (seed=7 đổi sang mè vinh từ khi Hồ Đồng Xanh có loài mới, 2026-12-03). Ảnh chụp: đặt SHOTS_DIR để lưu ra chỗ khác.
+ * Hồ Đồng Xanh; seed=7 lúc 10 giờ hôm đó lên rô phi đen (đổi lại seed nếu danh sách loài của hồ đổi, 2026-12-03). Ảnh chụp: đặt SHOTS_DIR để lưu ra chỗ khác.
  */
 const DAY = new Date(2026, 11, 18, 10, 0)
 const shots = process.env.SHOTS_DIR
@@ -18,7 +18,7 @@ async function openQuests(page: Page) {
 test('nhiệm vụ bài mồi: thẻ có nguyên liệu, cá, hồ; "Trộn bài này" mở Chuẩn bị; câu đúng loài bằng đúng bài thì tiến độ tăng', async ({ page }, info) => {
   test.setTimeout(120_000)
   await page.clock.install({ time: DAY })
-  await enterShift(page, '/?fast=1&seed=12&store=local')
+  await enterShift(page, '/?fast=1&seed=7&store=local')
   let dlg = await openQuests(page)
   const card = dlg.getByTestId('quest-bai_ro_phi')
   await expect(card).toContainText('Trộn bài Rô phi (tanh, hơi chua) rồi câu được 2 con rô phi đen ở Hồ Đồng Xanh')

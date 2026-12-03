@@ -37,10 +37,6 @@
         "weight": 3
       },
       {
-        "id": "me_vinh",
-        "weight": 1.5
-      },
-      {
         "id": "diec",
         "weight": 1.5
       },
@@ -59,6 +55,10 @@
       {
         "id": "chim_trang",
         "weight": 1
+      },
+      {
+        "id": "me_vinh",
+        "weight": 0.5
       },
       {
         "id": "loc",

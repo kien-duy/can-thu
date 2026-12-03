@@ -87,7 +87,9 @@ describe('nước, dây, cần', () => {
   it('dây to làm diếc, trôi ngại mồi', () => {
     const thin = share(setup({ bait: recipe('chep_thom') }))
     const thick = share(setup({ bait: recipe('chep_thom'), line: lineOf('day_25') }))
-    expect(thick.frac('diec')).toBeLessThan(thin.frac('diec'))
+    // so với cá to không ngại dây (chép): Hồ Đồng Xanh nay toàn cá nhỏ (dưới 3 kg, 2026-12-03), loài nhỏ nào cũng ngại
+    // dây to như nhau nên phần của riêng diếc trong cả hồ gần như không đổi; chỉ tỉ lệ diếc / chép mới giảm rõ
+    expect(thick.frac('diec') / thick.frac('chep')).toBeLessThan(thin.frac('diec') / thin.frac('chep'))
   })
   it('cần và dây khoẻ giữ được trắm cỏ lớn mà đồ khởi đầu thì đứt', () => {
     const tram = speciesOf('tram_co')
