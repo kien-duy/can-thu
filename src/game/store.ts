@@ -737,6 +737,16 @@ let wildlifeRetryAt = 0
 
 /** ?fast=1: đợt cách nhau 20–40 giây thay vì 20–40 phút, đi tới thùng 7–13 giây (thử nhanh, e2e) */
 const THIEF_GAP_SCALE = FAST ? 1 / 60 : 1
+/** e2e: ở ?fast=1 đợt kẻ trộm tới sau 20–40 s nên test chạy chậm (CI webkit) bị tha mất cá trong rọng. Các test không
+ *  nói về kẻ trộm đặt localStorage `can-thu:e2e-no-thieves` (playwright.config.ts) để không tự hẹn đợt nào; thieves.spec
+ *  xoá khoá này. Chỉ có tác dụng ở ?fast=1. */
+const AUTO_THIEVES = !FAST || (() => {
+  try {
+    return localStorage.getItem('can-thu:e2e-no-thieves') !== '1'
+  } catch {
+    return true
+  }
+})()
 const THIEF_WALK_SCALE = FAST ? 1 / 3 : 1
 const NO_THIEVES = { thieves: [] as T.ThiefRun[], thiefWave: undefined, thiefActive: undefined, thiefSize: 1, thiefWaves: 0 }
 
@@ -799,7 +809,7 @@ function tickThieves(t: number) {
     st.toast(tr(`thief.stole.${kind.id}` as 'thief.stole.meo', { fish: nm(sp).toLowerCase(), kg: kgText(s.fish.weightG, 1) }), 'error', { icon: 'creature' })
   }
   // hẹn đợt kế tiếp khi thùng có cá trộm được (đếm từ lúc này: con cá đầu tiên, hay lúc tổng kết đợt trước)
-  if (thiefWave === undefined && thiefActive === undefined && stealable(keepnet)) {
+  if (AUTO_THIEVES && thiefWave === undefined && thiefActive === undefined && stealable(keepnet)) {
     thiefWave = T.nextWave(thiefRng(session.id, thiefWaves, 104_729), t, thiefSize, thiefWaves, R, THIEF_GAP_SCALE)
     thiefWaves++
     st.alerts.scheduleThieves(T.boxEffect(box, kind.id).blocked ? [] : [{ at: thiefWave.at }], name)

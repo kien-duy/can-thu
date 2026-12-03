@@ -30,6 +30,7 @@ const FISH: [string, number][] = [
 async function seed(page: Page, opts: { loc?: string; view?: '3d' | 'office'; xp?: number; coins?: number; scene?: '2d' | '3d' } = {}) {
   await page.addInitScript(
     ({ fish, loc, view, xp, coins, scene }) => {
+      localStorage.removeItem('can-thu:e2e-no-thieves') // bật lại kẻ trộm tự tới (playwright.config.ts tắt cho test khác)
       if (localStorage.getItem('can-thu:v1')) return
       const now = Date.now()
       const weather = { kind: 'sunny', tempC: 28, windMs: 1, waterTempC: 27 }

@@ -28,6 +28,8 @@ export default defineConfig({
           localStorage: [
             { name: 'can-thu:tutorial', value: '{"status":"off","step":"ticket","did":{}}' },
             { name: 'can-thu:news-seen', value: '9999-12-31' },
+            // không tự có kẻ trộm ở ?fast=1 (tha mất cá trong rọng của test khác); thieves.spec xoá khoá này
+            { name: 'can-thu:e2e-no-thieves', value: '1' },
           ],
         },
       ],
