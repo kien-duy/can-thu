@@ -72,7 +72,8 @@ for (const lang of ['vi', 'en'] as const)
         type St = { getState(): { toast(t: string): void } }
         ;(globalThis as unknown as { __canThu: St }).__canThu.getState().toast('Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt.')
       })
-      await expect(page.locator('.toast').first()).toBeVisible()
+      // điện thoại dọc ở chế độ văn phòng chỉ hiện thông báo mới nhất (app.css, màn chật)
+      await expect(page.locator('.toast').last()).toBeVisible()
       await page.locator('.more summary').click()
       const covered = await page.evaluate(() =>
         Array.from(document.querySelectorAll('.more__menu > button'))

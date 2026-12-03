@@ -10,6 +10,9 @@
   --on-water: #ffffff;
   --leaf: #3f6b3a;
   --alert: #b91c1c;
+  /* chữ trên nền --leaf / --alert (dấu tick "Đã có", nút xoá) */
+  --on-leaf: #ffffff;
+  --on-alert: #ffffff;
   color-scheme: light dark;
 }
 
@@ -21,6 +24,11 @@
     --text-muted: #a3b0b5;
     --primary: #f07a3e;
     --on-primary: #1a0f08;
+    /* xanh, đỏ sáng hơn cho nền tối: trên --bg 7,6 / 6,4 : 1, --surface 6,6 / 5,5 : 1 */
+    --leaf: #7fb878;
+    --alert: #f87171;
+    --on-leaf: #0f1a1f;
+    --on-alert: #0f1a1f;
   }
 }
 
@@ -31,6 +39,10 @@
   --text-muted: #a3b0b5;
   --primary: #f07a3e;
   --on-primary: #1a0f08;
+  --leaf: #7fb878;
+  --alert: #f87171;
+  --on-leaf: #0f1a1f;
+  --on-alert: #0f1a1f;
 }
 
 body {
