@@ -12,7 +12,7 @@ const PUBLIC = resolve(import.meta.dirname, '../../../public')
  * replica/gemini-prompts-new-species.md. Trong lúc chờ, FishArt vẽ hình SVG theo tham số (fish.ts). Có ảnh rồi thì
  * thêm vào FISH_PHOTOS, ASSETS.md và bỏ khỏi danh sách này. Trắm đen khủng dùng chung ảnh trắm đen.
  */
-const PENDING_PHOTOS = ['loc', 'tre', 'chep_koi', 'ro_phi_bach_tang', 'chinh_hoa', 'bong', 'lang_cham', 'anh_vu', 'chien', 'hoi_van', 'chep_kinh', 'tam']
+const PENDING_PHOTOS: string[] = []
 
 describe('ảnh cá thật', () => {
   it('mọi loài có ảnh (trừ loài đang chờ ảnh), mọi ảnh trên đĩa đều được khai báo (không chở file thừa)', () => {

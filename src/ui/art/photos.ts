@@ -19,6 +19,18 @@ export const FISH_PHOTOS: Record<string, string> = {
   lang: '/fish/lang.webp',
   tram_den: '/fish/tram_den.webp',
   me_trang: '/fish/me_trang.webp',
+  loc: '/fish/loc.webp',
+  tre: '/fish/tre.webp',
+  chep_koi: '/fish/chep_koi.webp',
+  ro_phi_bach_tang: '/fish/ro_phi_bach_tang.webp',
+  chinh_hoa: '/fish/chinh_hoa.webp',
+  bong: '/fish/bong.webp',
+  lang_cham: '/fish/lang_cham.webp',
+  anh_vu: '/fish/anh_vu.webp',
+  chien: '/fish/chien.webp',
+  hoi_van: '/fish/hoi_van.webp',
+  chep_kinh: '/fish/chep_kinh.webp',
+  tam: '/fish/tam.webp',
 }
 
 /**
