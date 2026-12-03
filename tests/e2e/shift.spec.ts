@@ -7,12 +7,19 @@ test('một ca trọn vẹn: vé, dò đáy, trộn mồi, câu, hết ca, bán 
   await enterShift(page)
   expect(await coins(page)).toBe(475) // 500 − vé 1 giờ 25
 
-  // chuẩn bị: dò đáy, trộn bài mồi rô phi
+  // chuẩn bị: dò đáy, "Tự động trộn" (bài mẫu cho rô phi đen, loài chính của hồ). Bài mẫu đổi theo nước hôm nay,
+  // có ngày cần nguyên liệu không có trong kho khởi đầu: cho kho đủ mọi thứ để ca này không phải mua bù
+  await page.evaluate(() => {
+    type St = { getState(): { player: object }; setState(s: object): void }
+    const s = (globalThis as unknown as { __canThu: St }).__canThu
+    const all = Object.fromEntries(['bot_nen', 'bot_tom', 'bot_sua_ngo', 'cam_rang', 'ngo_u_chua', 'tinh_chua', 'bot_ra', 'bot_keo', 'giun_dat', 'oc_xay'].map((id) => [id, 20]))
+    s.setState({ player: { ...s.getState().player, stock: all } })
+  })
   await page.getByTestId('open-tray').click()
   await page.getByTestId('sound-bottom').click()
   await expect(page.getByTestId('depth')).toHaveText('180 cm')
   await page.getByRole('tab', { name: 'Mồi' }).click()
-  await page.getByTestId('recipe-ro_phi').click()
+  await page.getByTestId('auto-mix').click()
   // chậu khởi đầu còn 40 lần móc: hỏi lại trước khi trộn chậu mới
   await page.getByTestId('mix-confirm-yes').click()
   await expect(page.getByTestId('bowl')).toContainText('còn 40 lần móc')

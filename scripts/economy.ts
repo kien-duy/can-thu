@@ -4,6 +4,7 @@
 //   npm run economy -- --n 40       ít ca hơn cho nhanh
 //   npm run economy -- --free       coi như mọi hồ không mất vé (để so trước/sau khi đặt giá)
 //   npm run economy -- --slow       như trước khi game chạy nhanh gấp đôi (timeScale 1): để so mô hình với số đo cũ
+//   npm run economy -- --mix        bài cố định / "Tự động trộn" (80 %) / tự trộn tay sát nhất: chênh lãi mỗi giờ
 //   npm run economy -- --release    bán hay thả lúc hết ca (game/keepnet.ts): kinh nghiệm, "Tự chọn", tỉ giá xu/kinh nghiệm
 import { LOCATIONS } from '../src/content'
 import { ECON_SETUPS, econAverage, type PlayStyle } from '../src/game/economy'
@@ -29,6 +30,23 @@ const LABEL: Record<string, string> = {
 const f0 = (x: number) => Math.round(x).toLocaleString('vi-VN')
 const f1 = (x: number) => (Math.round(x * 10) / 10).toLocaleString('vi-VN')
 const pct = (x: number) => `${Math.round(x * 100)} %`
+
+if (args.includes('--mix')) {
+  // cùng cấu hình, chỉ đổi cách trộn mồi: bài cố định, "Tự động trộn" (bài mẫu 80 %), tự trộn tay sát nhất (src/game/recipes.ts)
+  console.log(`${n} ca mỗi cấu hình, vé 2 giờ. Lãi mỗi giờ thật (xu): bài cố định / Tự động trộn (80 %) / tự trộn sát nhất; chênh = tự trộn − tự động.`)
+  console.log('| Cấu hình | Kiểu | bài cố định | Tự động trộn | tự trộn sát nhất | chênh xu/h | chênh % | cá/h tự động → tự trộn |')
+  console.log('|---|---|---:|---:|---:|---:|---:|---:|')
+  for (const s of ECON_SETUPS) {
+    for (const [style, name] of STYLES) {
+      const [fixed, auto, best] = (['recipe', 'auto', 'best'] as const).map((mix) => econAverage({ ...s, mix, hours: 2, style, timeScale }, n))
+      const gap = best!.netPerHour - auto!.netPerHour
+      console.log(
+        `| ${LABEL[s.locId] ?? s.locId} | ${name} | ${f0(fixed!.netPerHour)} | ${f0(auto!.netPerHour)} | ${f0(best!.netPerHour)} | ${f0(gap)} | ${pct(gap / auto!.netPerHour)} | ${f1(auto!.fishPerHour)} → ${f1(best!.fishPerHour)} |`,
+      )
+    }
+  }
+  process.exit(0)
+}
 
 if (args.includes('--release')) {
   // vé 2 giờ, lãi chưa trừ vé, mồi, sửa (những thứ đó như nhau dù bán hay thả)

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { BAIT, locationOf } from '../content'
 import { baitMatch, mixAxes } from '../sim/setup'
+import { shortfallOf, shortfallXu, TEMPLATE_CAP } from './recipes'
 import {
+  autoMixTip,
   bowlFit,
   COUNTED,
   FRESH,
@@ -13,7 +15,6 @@ import {
   type Snapshot,
   shouldAutoStart,
   STEPS,
-  suggestRecipe,
   type Tutorial,
   type TutorialEvent,
 } from './tutorial'
@@ -177,25 +178,30 @@ describe('gợi ý mồi và loài', () => {
   const pond = locationOf('ho_dong_xanh')
   const all = Object.fromEntries(BAIT.ingredients.map((i) => [i.id, 99]))
 
-  it('hồ dịch vụ, nước ấm: bài rô phi, cho rô phi đen (loài nhiều nhất hồ)', () => {
+  it('hồ dịch vụ: bước trộn mồi chỉ "Tự động trộn", bài mẫu cho rô phi đen (loài nhiều nhất hồ), không quá 80 %', () => {
     expect(mainSpecies(pond).id).toBe('ro_phi_den')
-    const tip = suggestRecipe(pond, 28, BAIT.starterStock)!
-    expect(tip.recipe.id).toBe('ro_phi')
+    const tip = autoMixTip(pond, undefined, 12, 28, all, 0)!
     expect(tip.fish.id).toBe('ro_phi_den')
-    expect(tip.match).toBeGreaterThan(0.5)
+    expect(tip.template.match).toBeGreaterThan(0.75)
+    expect(tip.template.match).toBeLessThanOrEqual(TEMPLATE_CAP)
+    expect(tip.short).toEqual([])
+    expect(tip.xu).toBe(0)
   })
 
-  it('chỉ gợi ý bài đủ nguyên liệu; không bài nào đủ thì null', () => {
-    const noShrimp = { ...BAIT.starterStock, bot_tom: 0 }
-    const tip = suggestRecipe(pond, 28, noShrimp)!
-    expect(Object.keys(tip.recipe.scoops)).not.toContain('bot_tom')
-    expect(suggestRecipe(pond, 28, {})).toBeNull()
+  it('thiếu nguyên liệu: kèm phần mua bù theo giá gói; không đủ xu mua bù thì null', () => {
+    const tip = autoMixTip(pond, undefined, 12, 28, {}, 10_000)!
+    expect(tip.short.map((s) => s.id).sort()).toEqual(Object.keys(tip.template.scoops).sort())
+    expect(tip.xu).toBe(shortfallXu(shortfallOf({}, tip.template.scoops)))
+    expect(tip.xu).toBeGreaterThan(0)
+    expect(autoMixTip(pond, undefined, 12, 28, {}, tip.xu - 1)).toBeNull()
+    expect(autoMixTip(pond, undefined, 12, 28, {}, tip.xu)).not.toBeNull()
   })
 
-  it('sông, đủ mọi nguyên liệu: bài gợi ý hợp loài có ở sông', () => {
+  it('sông: bài mẫu cho loài có ở sông, không phải cá săn mồi', () => {
     const river = locationOf('ben_song_lang')
-    const tip = suggestRecipe(river, 24, all)!
+    const tip = autoMixTip(river, undefined, 12, 24, all, 0)!
     expect(river.species.map((s) => s.id)).toContain(tip.fish.id)
+    expect(tip.fish.diet).not.toBe('predator')
   })
 
   it('chậu khởi đầu (rô phi) ở hồ dịch vụ: hợp rô phi đen, độ hợp tính theo nước hôm nay', () => {

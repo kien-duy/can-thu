@@ -15,6 +15,7 @@ import { LOW_DURABILITY, repairCost as repairCostOf, wearDown } from '../sim/wea
 import { kgShort, nm, t as tr, ticketLength } from '../i18n'
 import { matchRecipe, type Quest, type QuestState, rollover } from './quests'
 import { mustRelease, salePrice } from './keepnet'
+import { shortfallOf, shortfallXu } from './recipes'
 
 /**
  * Phiên bản cấu trúc bản lưu (trường `schema` trong blob). 1 = trước thành tích (không có trường này);
@@ -341,6 +342,25 @@ export function mixBowl(p: PlayerState, scoops: Record<string, number>, label: s
   for (const [id, n] of Object.entries(scoops)) if (n > 0) stock[id] = (stock[id] ?? 0) - n
   const recipe = matchRecipe(scoops)?.id
   return ok({ ...p, stock, bowl: { axes: mixAxes(scoops), uses: BAIT.usesPerBowl, label, ...(recipe ? { recipe } : {}) } })
+}
+
+/**
+ * "Mua bù rồi trộn": mua đủ số gói còn thiếu cho bài (giá gói ở Cửa hàng, như buyIngredient) rồi trộn. Không đủ xu
+ * cho cả phần mua bù thì không mua gì, không trộn.
+ */
+export function topUpAndMix(p: PlayerState, scoops: Record<string, number>, label: string): Op {
+  const short = shortfallOf(p.stock, scoops)
+  const cost = shortfallXu(short)
+  if (p.coins < cost) return fail(tr('err.short', { n: cost - p.coins }))
+  let q = p
+  for (const s of short) {
+    for (let i = 0; i < s.packs; i++) {
+      const r = buyIngredient(q, s.id)
+      if (!r.ok) return r
+      q = r.state
+    }
+  }
+  return mixBowl(q, scoops, label)
 }
 
 /** Mỗi lần quăng móc một viên mồi (chậu) hoặc một con mồi sống. Hết chậu thì lưỡi không mồi. */

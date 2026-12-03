@@ -1,14 +1,14 @@
-import { useEffect, useId, useRef, useState } from 'react'
-import { AXES, BAIT, floatOf, GEAR, hookOf, ingredientOf, lineOf, locationOf, type Rod, rodOf, speciesOf } from '../content'
-import { bowlLabel, CUSTOM_BOWL_VI } from '../game/labels'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { AXES, BAIT, floatOf, GEAR, hookOf, ingredientOf, lineOf, locationOf, type Recipe, type Rod, rodOf, type Species, speciesOf } from '../content'
+import { bowlLabel, CUSTOM_BOWL_VI, templateBowlVi, weatherLabel } from '../game/labels'
 import { rodNote, rodTitle } from '../game/lakeFit'
 import * as P from '../game/player'
-import { recipeFit, shouldConfirmMix, type TrayRecipe } from '../game/recipes'
+import { lakeTemplates, mixTargets, recipeFit, type Shortfall, shortfallOf, shortfallXu, shouldConfirmMix, TEMPLATE_CAP, templateMix, type TrayRecipe } from '../game/recipes'
 import { useGame } from '../game/store'
-import { nm, num, tc, useT } from '../i18n'
+import { nm, num, tc, useT, xu } from '../i18n'
 import { seatOf, seatWaterTempC } from '../sim/seat'
 import { baitMatch, baitOffsetCm, mixAxes, signalScale, UNSOUNDED_SHORT_CM } from '../sim/setup'
-import { localHour } from '../sim/world'
+import { localHour, skyAt, weatherFor } from '../sim/world'
 import { GearArt, GearStats, RepairButton, RigArt, RigStats, RodDurability } from './gearView'
 import { BowlArt, IngredientArt, IngredientGlyph } from './icons'
 import { Chip, InfoNote, ItemRow } from './ItemRow'
@@ -138,6 +138,41 @@ function Axes({ axes }: { axes: Record<(typeof AXES)[number], number> }) {
   )
 }
 
+/** Hồ, chỗ ngồi, giờ, thời tiết và nước ở chỗ ngồi lúc này, như lúc quăng: khẩu vị cá và bài mẫu đổi theo. */
+function useWaterNow() {
+  const session = useGame((s) => s.session)
+  const cfgLoc = useGame((s) => s.cfg.location)
+  const seats = useGame((s) => s.player.seats)
+  const now = useGame((s) => s.now)
+  const loc = session ? locationOf(session.locationId) : cfgLoc
+  const seat = seatOf(loc, seats[loc.id])
+  const hour = localHour(now)
+  const weather = session?.weather ?? weatherFor(now, loc)
+  const water = seatWaterTempC(seat, weather.waterTempC, hour, weather.kind)
+  return { loc, seat, hour, weather, water }
+}
+
+/** Danh sách nguyên liệu thiếu cho bài: "2 Bột tôm, 1 Ngô ủ chua". */
+const shortList = (t: ReturnType<typeof useT>, short: readonly Shortfall[]) => short.map((s) => t('bait.scoop', { n: s.short, name: nm(ingredientOf(s.id)) })).join(', ')
+
+/** Các nguyên liệu của một bài, mỗi thứ một chip có hình. */
+function ScoopChips({ scoops }: { scoops: Record<string, number> }) {
+  const t = useT()
+  return (
+    <span className="recipe-scoops">
+      {Object.entries(scoops).map(([id, n]) => (
+        <span key={id} className="ico-chip ico-chip--glyph">
+          <IngredientGlyph id={id} />
+          {t('bait.scoop', { n, name: nm(ingredientOf(id)) })}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+/** Trộn chậu mới: `buy` = mua bù phần thiếu trước (player.topUpAndMix). */
+type MixReq = { key: string; scoops: Record<string, number>; label: string; buy?: boolean }
+
 function BaitTab({ pick }: { pick: TrayRecipe | null }) {
   const player = useGame((s) => s.player)
   const apply = useGame((s) => s.apply)
@@ -145,7 +180,9 @@ function BaitTab({ pick }: { pick: TrayRecipe | null }) {
   const t = useT()
   const [scoops, setScoops] = useState<Record<string, number>>(() => (pick?.kind === 'custom' ? pick.scoops : {}))
   /** đang hỏi lại trước khi trộn (chậu đang dùng còn nhiều): bài nào ('custom' = tự trộn) */
-  const [ask, setAsk] = useState<{ key: string; scoops: Record<string, number>; label: string } | null>(null)
+  const [ask, setAsk] = useState<MixReq | null>(null)
+  /** loài chọn trong ô "Tự động trộn"; null = loài chính của hồ lúc này */
+  const [target, setTarget] = useState<string | null>(null)
   const picked = pick?.kind === 'recipe' ? pick.recipe.id : pick?.kind === 'custom' ? 'custom' : undefined
   // mở từ chỗ khác với một bài chọn sẵn: cuộn tới dòng bài đó (hoặc phần tự trộn) và đưa focus vào
   const listRef = useRef<HTMLDivElement>(null)
@@ -157,31 +194,40 @@ function BaitTab({ pick }: { pick: TrayRecipe | null }) {
   }, [picked])
   const total = Object.values(scoops).reduce((a, b) => a + b, 0)
   const preview = total > 0 ? mixAxes(scoops) : null
-  const loc = useGame((s) => s.cfg.location)
-  // nước ở chỗ đang ngồi lúc này, giống lúc quăng: khẩu vị cá đổi theo nhiệt độ nước
-  const water = useGame((s) =>
-    s.session ? seatWaterTempC(seatOf(locationOf(s.session.locationId), s.player.seats[s.session.locationId]), s.session.weather.waterTempC, localHour(s.now), s.session.weather.kind) : 27,
-  )
+  const { loc, seat, hour, weather, water } = useWaterNow()
+  const c = num(water, { max: 1 })
+  const sky = weatherLabel(skyAt(weather.kind, hour)).toLowerCase()
   const best = preview
     ? loc.species
         .map((x) => ({ s: speciesOf(x.id), m: baitMatch(speciesOf(x.id), preview, water) }))
         .sort((a, b) => b.m - a.m)
         .slice(0, 3)
     : []
-  const mix = (sc: Record<string, number>, label: string) => {
+  const mix = (r: MixReq) => {
     setAsk(null)
-    if (apply((p) => P.mixBowl(p, sc, label))) {
-      toast(t('bait.mixed', { name: bowlLabel(label) }))
-      setScoops({})
+    const cost = r.buy ? shortfallXu(shortfallOf(player.stock, r.scoops)) : 0
+    if (apply((p) => (r.buy ? P.topUpAndMix(p, r.scoops, r.label) : P.mixBowl(p, r.scoops, r.label)))) {
+      toast(cost > 0 ? t('bait.toppedUp', { xu: xu(cost), name: bowlLabel(r.label) }) : t('bait.mixed', { name: bowlLabel(r.label) }))
+      if (r.key === 'custom') setScoops({})
     }
   }
   // chậu đang dùng còn nhiều lần móc: hỏi lại trước khi bỏ chậu đó (bấm nhầm một bài là mất chậu)
-  const mixOrAsk = (key: string, sc: Record<string, number>, label: string) => {
-    if (shouldConfirmMix(player.bowl)) setAsk({ key, scoops: sc, label })
-    else mix(sc, label)
+  const mixOrAsk = (r: MixReq) => {
+    if (shouldConfirmMix(player.bowl)) setAsk(r)
+    else mix(r)
   }
   const confirm = (key: string) =>
-    ask?.key === key && player.bowl ? <MixConfirm name={bowlLabel(player.bowl.label)} uses={player.bowl.uses} onMix={() => mix(ask.scoops, ask.label)} onKeep={() => setAsk(null)} /> : null
+    ask?.key === key && player.bowl ? <MixConfirm name={bowlLabel(player.bowl.label)} uses={player.bowl.uses} onMix={() => mix(ask)} onKeep={() => setAsk(null)} /> : null
+
+  // "Tự động trộn": bài mẫu cho loài chính của hồ lúc này, hoặc loài chọn trong ô
+  const targets = mixTargets(loc, seat, hour)
+  const aim = targets.find((s) => s.id === target) ?? targets[0]
+  const auto = aim ? templateMix(aim, water) : null
+  const autoShort = auto ? shortfallOf(player.stock, auto.scoops) : []
+  const autoXu = shortfallXu(autoShort)
+  const autoReq = (buy: boolean): MixReq | null => (auto && aim ? { key: 'auto', scoops: auto.scoops, label: templateBowlVi(aim), buy } : null)
+  const templates = lakeTemplates(loc, seat, hour, water)
+  const quest = pick?.kind === 'recipe' ? pick.recipe : null
   return (
     <div className="stack" ref={listRef}>
       <section className="card-row">
@@ -192,41 +238,94 @@ function BaitTab({ pick }: { pick: TrayRecipe | null }) {
       </section>
       {player.bowl && <Axes axes={player.bowl.axes} />}
       <HookBaitPick />
+      <section className="auto-mix" data-testid="auto-mix-box" data-species={aim?.id}>
+        <h3>{t('bait.auto')}</h3>
+        {auto && aim ? (
+          <>
+            <div className="auto-mix__row">
+              <label className="auto-mix__pick">
+                <span className="muted small">{t('bait.autoFor')}</span>
+                <select data-testid="auto-mix-species" value={aim.id} onChange={(e) => setTarget(e.target.value)}>
+                  {targets.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {nm(s)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="button" className="primary" data-testid="auto-mix" disabled={autoShort.length > 0} onClick={() => mixOrAsk(autoReq(false)!)}>
+                {t('bait.auto')}
+              </button>
+            </div>
+            <span className="recipe-for small" data-testid="auto-mix-for">
+              {t('bait.templateFor', { list: t('bait.forOne', { fish: nm(aim), pct: Math.round(auto.match * 100) }), c, sky })}
+            </span>
+            <ScoopChips scoops={auto.scoops} />
+            {autoShort.length > 0 && (
+              <div className="auto-mix__short">
+                <span className="warn small" data-testid="auto-mix-short">
+                  {t('bait.missing', { list: shortList(t, autoShort) })}
+                </span>
+                <button type="button" className="primary" data-testid="auto-mix-buy" disabled={player.coins < autoXu} onClick={() => mixOrAsk(autoReq(true)!)}>
+                  {t('bait.autoBuy', { xu: xu(autoXu) })}
+                </button>
+              </div>
+            )}
+            {confirm('auto')}
+            <p className="muted small">{t('bait.autoNote', { pct: Math.round(TEMPLATE_CAP * 100) })}</p>
+          </>
+        ) : (
+          <p className="muted small">{t('bait.autoNone')}</p>
+        )}
+      </section>
+      {quest && (
+        <>
+          <h3>{t('bait.questRecipe')}</h3>
+          <p className="muted small">{t('bait.questNote', { c })}</p>
+          <ul className="choice-list ico-list">
+            <QuestRecipeRow recipe={quest} water={water} onMix={() => mixOrAsk({ key: quest.id, scoops: quest.scoops, label: quest.nameVi })} confirm={confirm(quest.id)} />
+          </ul>
+        </>
+      )}
       <h3>{t('bait.recipes')}</h3>
-      <p className="muted small">{t('bait.recipesNote', { c: num(water, { max: 1 }) })}</p>
-      <ul className="choice-list ico-list">
-        {BAIT.recipes.map((r) => {
-          const missing = Object.entries(r.scoops).filter(([id, n]) => (player.stock[id] ?? 0) < n)
-          const fit = recipeFit(r, water)
+      <p className="muted small">{t('bait.recipesNote', { loc: nm(loc) })}</p>
+      <ul className="choice-list ico-list" data-testid="templates">
+        {templates.map((row) => {
+          if (row.kind === 'live') return <LiveRow key="live" species={row.species} />
+          const lead = row.fits[0]!.species
+          const key = `tpl-${lead.id}`
+          const short = shortfallOf(player.stock, row.template.scoops)
+          const cost = shortfallXu(short)
+          const req = (buy: boolean): MixReq => ({ key, scoops: row.template.scoops, label: templateBowlVi(lead), buy })
           return (
             <ItemRow
-              key={r.id}
+              key={key}
               art={<BowlArt />}
-              title={nm(r)}
+              title={row.fits.map((f) => nm(f.species)).join(', ')}
               meta={
                 <>
-                  <span className="recipe-for" data-testid={`recipe-for-${r.id}`}>
-                    {t('bait.for', { list: fit.map((f) => t('bait.forOne', { fish: nm(f.species), pct: Math.round(f.match * 100) })).join(', ') })}
+                  <span className="recipe-for" data-testid={`template-for-${lead.id}`}>
+                    {t('bait.templateFor', { list: row.fits.map((f) => t('bait.forOne', { fish: nm(f.species), pct: Math.round(f.match * 100) })).join(', '), c, sky })}
                   </span>
-                  <span className="recipe-scoops">
-                    {Object.entries(r.scoops).map(([id, n]) => (
-                      <span key={id} className="ico-chip ico-chip--glyph">
-                        <IngredientGlyph id={id} />
-                        {t('bait.scoop', { n, name: nm(ingredientOf(id)) })}
-                      </span>
-                    ))}
-                  </span>
+                  <ScoopChips scoops={row.template.scoops} />
                 </>
               }
               extra={
                 <>
-                  {missing.length > 0 && <span className="warn small ico-row__extra">{t('bait.missing', { list: missing.map(([id]) => nm(ingredientOf(id))).join(', ') })}</span>}
-                  {confirm(r.id)}
+                  {short.length > 0 && (
+                    <div className="auto-mix__short">
+                      <span className="warn small">{t('bait.missing', { list: shortList(t, short) })}</span>
+                      <button type="button" className="ghost ghost--small" data-testid={`template-buy-${lead.id}`} disabled={player.coins < cost} onClick={() => mixOrAsk(req(true))}>
+                        {t('bait.autoBuy', { xu: xu(cost) })}
+                      </button>
+                    </div>
+                  )}
+                  {confirm(key)}
                 </>
               }
-              pick={{ onClick: () => mixOrAsk(r.id, r.scoops, r.nameVi), testId: `recipe-${r.id}` }}
-              testId={`recipe-row-${r.id}`}
-              data={picked === r.id ? { 'data-picked': 'true' } : undefined}
+              // thiếu nguyên liệu: dòng không bấm trộn được (bấm cả dòng mà tiêu xu thì bất ngờ), chỉ nút mua bù ghi rõ giá
+              pick={short.length > 0 ? undefined : { onClick: () => mixOrAsk(req(false)), testId: `template-${lead.id}` }}
+              testId={`template-row-${lead.id}`}
             />
           )
         })}
@@ -269,14 +368,82 @@ function BaitTab({ pick }: { pick: TrayRecipe | null }) {
       {preview && (
         <>
           <Axes axes={preview} />
-          <p className="muted">{t('bait.best', { c: num(water, { max: 1 }), list: best.map((b) => `${nm(b.s)} (${Math.round(b.m * 100)}%)`).join(', ') })}</p>
+          <p className="muted">{t('bait.best', { c, list: best.map((b) => `${nm(b.s)} (${Math.round(b.m * 100)}%)`).join(', ') })}</p>
         </>
       )}
-      <button type="button" className="primary" data-testid="mix-custom" disabled={total < 3} onClick={() => mixOrAsk('custom', scoops, CUSTOM_BOWL_VI)}>
+      <button type="button" className="primary" data-testid="mix-custom" disabled={total < 3} onClick={() => mixOrAsk({ key: 'custom', scoops, label: CUSTOM_BOWL_VI })}>
         {t('bait.mix', { n: total })}
       </button>
       {confirm('custom')}
     </div>
+  )
+}
+
+/**
+ * Bài cố định của nhiệm vụ "Trộn bài …" (content/bait.json), hiện khi mở Chuẩn bị từ nút "Trộn bài này" ở Nhiệm vụ:
+ * danh sách bài mẫu theo hồ không có bài này, mà nhiệm vụ chỉ tính đúng bài này.
+ */
+function QuestRecipeRow({ recipe, water, onMix, confirm }: { recipe: Recipe; water: number; onMix: () => void; confirm: ReactNode }) {
+  const player = useGame((s) => s.player)
+  const t = useT()
+  const missing = Object.entries(recipe.scoops).filter(([id, n]) => (player.stock[id] ?? 0) < n)
+  const fit = recipeFit(recipe, water)
+  return (
+    <ItemRow
+      art={<BowlArt />}
+      title={nm(recipe)}
+      meta={
+        <>
+          <span className="recipe-for" data-testid={`recipe-for-${recipe.id}`}>
+            {t('bait.for', { list: fit.map((f) => t('bait.forOne', { fish: nm(f.species), pct: Math.round(f.match * 100) })).join(', ') })}
+          </span>
+          <ScoopChips scoops={recipe.scoops} />
+        </>
+      }
+      extra={
+        <>
+          {missing.length > 0 && <span className="warn small ico-row__extra">{t('bait.missing', { list: missing.map(([id]) => nm(ingredientOf(id))).join(', ') })}</span>}
+          {confirm}
+        </>
+      }
+      pick={{ onClick: onMix, testId: `recipe-${recipe.id}` }}
+      testId={`recipe-row-${recipe.id}`}
+      data={{ 'data-picked': 'true' }}
+    />
+  )
+}
+
+/** Dòng cá săn mồi trong bài mẫu: không có bài trộn, chỉ ăn mồi sống; nút chọn mồi sống (hết hộp thì sang Cửa hàng). */
+function LiveRow({ species }: { species: readonly Species[] }) {
+  const player = useGame((s) => s.player)
+  const apply = useGame((s) => s.apply)
+  const toast = useGame((s) => s.toast)
+  const t = useT()
+  const onHook = P.liveOnHook(player)
+  // mồi sống còn hộp: hộp nhiều lần móc nhất
+  const have = [...BAIT.liveBaits].filter((l) => (player.liveStock[l.id] ?? 0) > 0).sort((a, b) => (player.liveStock[b.id] ?? 0) - (player.liveStock[a.id] ?? 0))[0]
+  const choose = () => {
+    if (!have) return useGame.getState().openShop('bait')
+    if (apply((p) => P.chooseHookBait(p, have.id))) toast(t('bait.hookChosen', { name: nm(have).toLowerCase() }))
+  }
+  return (
+    <ItemRow
+      art={<BowlArt />}
+      title={t('bait.live')}
+      meta={
+        <span className="recipe-for" data-testid="template-live">
+          {species.map((s) => nm(s)).join(', ')}. {t('bait.liveNote')}
+        </span>
+      }
+      action={
+        onHook ? undefined : (
+          <button type="button" className="ghost ghost--small" data-testid="template-live-pick" onClick={choose}>
+            {have ? t('bait.livePick') : t('bait.liveBuy')}
+          </button>
+        )
+      }
+      testId="template-row-live"
+    />
   )
 }
 

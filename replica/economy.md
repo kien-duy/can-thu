@@ -465,3 +465,39 @@ cấp 4 cần 15H (to nhất mua được ở cấp 4), dây 2.5, lưỡi 8, m�
 - Kinh nghiệm: cá to nên `catchXp` (1 điểm mỗi 100 g) rất nhiều: Đầm Sen ~2.700, Vực Rồng ~7.900 mỗi giờ thật (Hồ
   Đồng Xanh 330). Tỉ giá "Tự chọn" (`XP_TO_XU`): Đầm Sen 0,36, Vực Rồng 0,15 xu mỗi điểm.
 - Giá vé tính trên giá cá gốc (`salePrice`), chưa có biến động giá theo ngày.
+
+## "Tự động trộn": bài mẫu 80 % so với tự trộn (2026-12-03)
+
+Chủ dự án chốt: bài mẫu (`templateMix`, `src/game/recipes.ts`) hợp vị tối đa 80 %, người tự trộn tay đúng bài lên gần
+100 %. Mô hình kinh tế có thêm cách trộn mồi (`EconConfig.mix`, `econBowl` trong `src/game/economy.ts`): `recipe` = bài
+cố định như các bảng trên; `auto` = "Tự động trộn", bài mẫu cho loài chính của hồ lúc đầu ca (trọng số × giờ ăn, chỗ
+ngồi mặc định) với nước hôm đó; `best` = bài tự trộn sát nhất cho cùng loài (≤ 9 muỗng, không trần, 86–100 %). Cùng đồ
+nghề, xả mồi, seed. Tiền mồi tính theo số muỗng của bài.
+
+`npm run economy -- --mix` (100 ca, vé 2 giờ), lãi mỗi giờ thật (xu):
+
+| Cấu hình | Kiểu | bài cố định | Tự động trộn | tự trộn sát nhất | chênh xu/h | chênh % | cá/h tự động → tự trộn |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | chăm | 612 | 616 | 654 | 38 | 6 % | 63,4 → 70,4 |
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | nửa idle nhanh | 521 | 526 | 608 | 82 | 16 % | 54,8 → 65,5 |
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | nửa idle | 394 | 444 | 585 | 141 | 32 % | 47,2 → 63,6 |
+| Bến sông làng, cấp 2, cám thơm, xả đáy | chăm | 413 | 374 | 371 | -3 | -1 % | 47,6 → 54,9 |
+| Bến sông làng, cấp 2, cám thơm, xả đáy | nửa idle nhanh | 295 | 206 | 249 | 43 | 21 % | 28,5 → 39,1 |
+| Bến sông làng, cấp 2, cám thơm, xả đáy | nửa idle | 141 | 86 | 123 | 37 | 43 % | 14,5 → 23,6 |
+| Hồ Đầm Sen, cấp 3, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | chăm | 623 | 574 | 595 | 21 | 4 % | 48,7 → 51,6 |
+| Hồ Đầm Sen, cấp 3, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | nửa idle nhanh | 479 | 463 | 514 | 51 | 11 % | 42 → 47,3 |
+| Hồ Đầm Sen, cấp 3, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | nửa idle | 274 | 334 | 449 | 115 | 35 % | 33,9 → 42,7 |
+| Hồ núi Mây, cấp 4, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | chăm | 676 | 587 | 640 | 54 | 9 % | 46,7 → 50,8 |
+| Hồ núi Mây, cấp 4, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | nửa idle nhanh | 466 | 382 | 503 | 121 | 32 % | 34 → 42,2 |
+| Hồ núi Mây, cấp 4, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | nửa idle | 238 | 271 | 395 | 124 | 46 % | 25,9 → 35,6 |
+| Hồ Vực Rồng, cấp 4, cần 15H, dây 2.5, mồi mè chua, lửng, lưỡi 8, xả cột | chăm | 721 | 810 | 894 | 84 | 10 % | 38,4 → 41,9 |
+| Hồ Vực Rồng, cấp 4, cần 15H, dây 2.5, mồi mè chua, lửng, lưỡi 8, xả cột | nửa idle nhanh | 379 | 557 | 706 | 149 | 27 % | 29,1 → 35 |
+| Hồ Vực Rồng, cấp 4, cần 15H, dây 2.5, mồi mè chua, lửng, lưỡi 8, xả cột | nửa idle | 99 | 243 | 464 | 221 | 91 % | 18,6 → 27 |
+
+- Chênh giữa 80 % và tự trộn sát nhất: người chăm −3…84 xu mỗi giờ (−1…+10 %), nửa idle nhanh 43–149 (11–32 %), nửa
+  idle 37–221 (32–91 %). Người treo máy thiệt nhiều hơn: hợp vị cao làm cá tới nhanh hơn trong lúc vắng mặt.
+- So với bài cố định: Tự động trộn hơn ở Hồ Đồng Xanh và Vực Rồng (bài mè chua cũ không nhắm loài chính), kém 9–30 % ở
+  sông và hồ núi Mây (người chăm, nửa idle nhanh): loài chính theo trọng số (mương ở sông, mè trắng ở núi Mây) không
+  phải loài đáng tiền nhất. Bến sông, người chăm: tự trộn cho mương không hơn bài mẫu (−1 %), vì thêm mương rẻ mà bớt
+  cá khác.
+- Mục 🙋 trong TODO 13.

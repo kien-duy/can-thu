@@ -24,13 +24,19 @@ import { ticketMs, TIME_SCALE } from '../sim/speed'
 import { fightWear } from '../sim/wear'
 import { weatherFor } from '../sim/world'
 import { autoFate, type KeptFish, releaseXp, saleValueAt } from './keepnet'
+import { templateBowlVi } from './labels'
+import { mainMixSpecies, templateMix } from './recipes'
 import { catchXp, chumLevels, newPlayer, type PlayerState, repairCost, salePrice, setupFor, soundBottom, throwChum, useBait, wearRod } from './player'
 
 export type PlayStyle = 'diligent' | 'idle' | 'idleFast'
+/** Cách người chơi trộn mồi: bài cố định trong bait.json, "Tự động trộn" (80 %), tự trộn tay sát nhất (gần 100 %). */
+export type EconMix = 'recipe' | 'auto' | 'best'
 
 export interface EconConfig {
   locId: string
   recipeId: string
+  /** chậu mồi: bài `recipeId` (mặc định), "Tự động trộn" (bài mẫu 80 %) hay bài tự trộn sát nhất; xem econBowl */
+  mix?: EconMix
   /** null = không xả mồi */
   chum: ChumMode | null
   /** số giờ vé (giờ game) */
@@ -86,28 +92,47 @@ const TZ = 'Asia/Ho_Chi_Minh'
 /** player.useBait không phải React hook (lint nhầm vì tên bắt đầu bằng "use") */
 const takeBait = useBait
 
-/** Tiền một chậu mồi trộn theo bài (giá mỗi muỗng = giá gói / số muỗng mỗi gói). */
-export function bowlCostXu(recipeId: string): number {
-  const r = BAIT.recipes.find((x) => x.id === recipeId)!
-  return Object.entries(r.scoops).reduce((a, [id, n]) => {
+/** Tiền một chậu mồi trộn theo số muỗng (giá mỗi muỗng = giá gói / số muỗng mỗi gói). */
+export function scoopsCostXu(scoops: Record<string, number>): number {
+  return Object.entries(scoops).reduce((a, [id, n]) => {
     const ing = BAIT.ingredients.find((x) => x.id === id)!
     return a + (ing.packXu / ing.packScoops) * n
   }, 0)
 }
 
-function startPlayer(c: EconConfig): PlayerState {
+/** Tiền một chậu mồi trộn theo bài. */
+export const bowlCostXu = (recipeId: string): number => scoopsCostXu(BAIT.recipes.find((x) => x.id === recipeId)!.scoops)
+
+type Bowl = NonNullable<PlayerState['bowl']>
+
+/**
+ * Chậu người chơi trộn cả ca. `recipe`: bài cố định `recipeId`. `auto`: "Tự động trộn", bài mẫu (≤ 80 %) cho loài chính
+ * của hồ lúc đầu ca, nước hôm đó, chỗ ngồi mặc định. `best`: bài tự trộn sát nhất cho loài đó (≤ 9 muỗng, không trần),
+ * tức người chịu tìm hiểu trộn tay. Nước, giờ trong một ca đổi ít nên trộn lại vẫn là bài đó.
+ */
+export function econBowl(c: Pick<EconConfig, 'locId' | 'recipeId' | 'mix'>, water: number, hour: number): { bowl: Bowl; scoops: Record<string, number> } {
+  if (c.mix === 'auto' || c.mix === 'best') {
+    const loc = LOCATIONS.find((l) => l.id === c.locId)!
+    const fish = mainMixSpecies(loc, undefined, hour)!
+    const m = templateMix(fish, water, c.mix === 'best' ? { cap: 1 } : {})!
+    return { scoops: m.scoops, bowl: { axes: mixAxes(m.scoops), uses: BAIT.usesPerBowl, label: templateBowlVi(fish) } }
+  }
+  const recipe = BAIT.recipes.find((x) => x.id === c.recipeId)!
+  return { scoops: recipe.scoops, bowl: { axes: mixAxes(recipe.scoops), uses: BAIT.usesPerBowl, label: recipe.nameVi, recipe: recipe.id } }
+}
+
+function startPlayer(c: EconConfig, bowl: Bowl): PlayerState {
   const s = GEAR.starter
   const base = newPlayer()
   const rod = c.rod ?? s.rod
   const line = c.line ?? s.line
   const hook = c.hook ?? s.hook
-  const recipe = BAIT.recipes.find((x) => x.id === c.recipeId)!
   const p: PlayerState = {
     ...base,
     xp: 1_000_000,
     owned: { rods: [rod, s.freeRod], lines: [line], floats: [s.float], hooks: [hook] },
     equipped: { rod, line, float: s.float, rig: c.rig ?? s.rig, hook },
-    bowl: { axes: mixAxes(recipe.scoops), uses: BAIT.usesPerBowl, label: recipe.nameVi, recipe: recipe.id },
+    bowl,
   }
   return soundBottom(p, LOCATIONS.find((l) => l.id === c.locId)!)
 }
@@ -126,10 +151,10 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
   const shiftMs = ticketMs(c.hours) * (timeScale / TIME_SCALE)
   const end = t0 + shiftMs
   const cfg: GameConfig = { location: loc, species: SPECIES, seed: seed * 131 + 7, timeScale }
-  const recipe = BAIT.recipes.find((x) => x.id === c.recipeId)!
+  const mix = econBowl(c, water, startHour)
   const rod = rodOf(c.rod ?? GEAR.starter.rod)
   const throwM = chumThrowM(loc.castDistanceM)
-  let p = startPlayer(c)
+  let p = startPlayer(c, mix.bowl)
   let uses = 0
   let fish = 0
   let grams = 0
@@ -141,7 +166,7 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
   let t = t0
   const hourAt = (x: number) => (startHour + Math.floor((x - t0) / 3_600_000)) % 24
   const refill = () => {
-    if (!p.bowl || p.bowl.uses <= 0) p = { ...p, bowl: { axes: mixAxes(recipe.scoops), uses: BAIT.usesPerBowl, label: recipe.nameVi, recipe: recipe.id } }
+    if (!p.bowl || p.bowl.uses <= 0) p = { ...p, bowl: mix.bowl }
   }
   const chumOnce = (mode: ChumMode) => {
     if (!p.bowl || p.bowl.uses < CHUM[mode].uses) p = { ...p, bowl: null }
@@ -218,7 +243,7 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
     } else missed++
     t += REBAIT_MS
   }
-  const bait = (uses * bowlCostXu(c.recipeId)) / BAIT.usesPerBowl
+  const bait = (uses * scoopsCostXu(mix.scoops)) / BAIT.usesPerBowl
   const repair = repairs + repairCost(p, p.equipped.rod)
   return {
     ms: shiftMs,
