@@ -2,7 +2,7 @@ import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
 import { LOCATIONS, locationOf, speciesOf } from '../content'
 import { canFishAt, levelOf } from '../game/player'
 import { type Fate, fateOf, isRare, isTrophy, mustRelease, pickAll, priceList, releaseXpOf, saleValueAt, settle, xpToXuAt } from '../game/keepnet'
-import { canResumeShift, HOUR_MS, kg, useGame } from '../game/store'
+import { canResumeShift, dayKey, HOUR_MS, kg, useGame } from '../game/store'
 import { GAME_HOUR_MS } from '../sim/speed'
 import { weatherNow } from '../game/labels'
 import { missedOf, shiftVerdict } from '../game/shiftStats'
@@ -160,11 +160,18 @@ export function ShiftPicker() {
 function PriceTable({ locId }: { locId: string }) {
   const t = useT()
   const caught = useGame((s) => s.handbook)
+  // giá hôm nay theo tin chợ cá (game/news.ts); đổi ngày lúc đang mở màn này thì bảng đổi theo
+  const day = useGame((s) => dayKey(s.now))
   const known = new Set(caught.map((e) => e.speciesId))
-  const rows = priceList(locId)
+  const rows = priceList(locId, day)
   return (
     <section className="price-list" aria-labelledby={`${locId}-prices`} data-testid="price-list">
-      <h3 id={`${locId}-prices`}>{t('pick.prices')}</h3>
+      <div className="price-list__head">
+        <h3 id={`${locId}-prices`}>{t('pick.prices')}</h3>
+        <button type="button" className="link small" data-testid="picker-news" onClick={() => useGame.getState().openPanel('news')}>
+          {t('news.open')}
+        </button>
+      </div>
       <table>
         <thead>
           <tr>
@@ -178,7 +185,7 @@ function PriceTable({ locId }: { locId: string }) {
             const s = speciesOf(r.speciesId)
             const seen = known.has(r.speciesId)
             return (
-              <tr key={r.speciesId} data-testid={`price-${r.speciesId}`} data-known={seen ? 'yes' : 'no'}>
+              <tr key={r.speciesId} data-testid={`price-${r.speciesId}`} data-known={seen ? 'yes' : 'no'} data-news={r.newsMul > 1 ? 'up' : r.newsMul < 1 ? 'down' : undefined}>
                 <th scope="row">
                   <span className={`price-list__pic${seen ? '' : ' price-list__pic--shadow'}`}>
                     <FishArt speciesId={r.speciesId} silhouette={!seen} />
@@ -189,7 +196,10 @@ function PriceTable({ locId }: { locId: string }) {
                 </th>
                 {seen ? (
                   <>
-                    <td>{r.xuPerKg === null ? <span className="muted">{t('pick.priceNoSale')}</span> : t('pick.perKg', { v: xu(r.xuPerKg) })}</td>
+                    <td>
+                      {r.xuPerKg === null ? <span className="muted">{t('pick.priceNoSale')}</span> : t('pick.perKg', { v: xu(r.xuPerKg) })}
+                      {r.newsMul !== 1 && <NewsArrow mul={r.newsMul} />}
+                    </td>
                     <td>
                       {t('pick.perKg', { v: t('sum.xp', { n: num(r.xpPerKg) }) })}
                       {r.bonusXp > 0 && <span className="muted small"> {t('sum.xp', { n: r.bonusXp })}</span>}
@@ -208,6 +218,17 @@ function PriceTable({ locId }: { locId: string }) {
       </table>
       <p className="muted small">{t('pick.priceNote')}</p>
     </section>
+  )
+}
+
+/** Mũi tên lên, xuống cạnh giá có tin chợ cá hôm nay; số phần trăm ở tooltip và cho trình đọc màn hình. */
+function NewsArrow({ mul }: { mul: number }) {
+  const t = useT()
+  const label = t(mul > 1 ? 'news.up' : 'news.down', { pct: Math.round(Math.abs(mul - 1) * 100) })
+  return (
+    <span className={`price-list__news price-list__news--${mul > 1 ? 'up' : 'down'}`} role="img" aria-label={label} title={label}>
+      {mul > 1 ? '▲' : '▼'}
+    </span>
   )
 }
 
@@ -262,12 +283,14 @@ export function ShiftSummary() {
     return () => removeEventListener('keydown', down)
   }, [resumable, resume])
   const locId = session.locationId
-  const [fates, setFates] = useState<Record<string, Fate>>(() => pickAll(keepnet, 'sell', locId))
+  // giá theo tin chợ cá của ngày mở ca, kể cả ca qua nửa đêm (game/news.ts)
+  const day = dayKey(session.startedAt)
+  const [fates, setFates] = useState<Record<string, Fate>>(() => pickAll(keepnet, 'sell', locId, day))
   const verdict = shiftVerdict(stats, keepnet.length)
   const factor = locationOf(locId).saleFactor
   const paid = session.kind === 'paid_shift'
   const total = keepnet.reduce((a, c) => a + c.weightG, 0)
-  const r = settle(keepnet, fates, locId)
+  const r = settle(keepnet, fates, locId, day)
   const net = r.earned - session.ticketCoins
   const t = useT()
   const presets: [Fate | 'auto', string][] = [
@@ -276,7 +299,7 @@ export function ShiftSummary() {
     ['auto', t('sum.auto')],
   ]
   const same = (how: Fate | 'auto') => {
-    const want = pickAll(keepnet, how, locId)
+    const want = pickAll(keepnet, how, locId, day)
     return keepnet.every((c) => fateOf(c, fates[c.id]) === want[c.id])
   }
   return (
@@ -293,7 +316,7 @@ export function ShiftSummary() {
             <>
               <div className="seg keep__presets" role="group" aria-label={t('sum.presetsAria')}>
                 {presets.map(([how, label]) => (
-                  <button key={how} type="button" className={`seg__opt${same(how) ? ' is-active' : ''}`} aria-pressed={same(how)} data-testid={`keep-${how}`} onClick={() => setFates(pickAll(keepnet, how, locId))}>
+                  <button key={how} type="button" className={`seg__opt${same(how) ? ' is-active' : ''}`} aria-pressed={same(how)} data-testid={`keep-${how}`} onClick={() => setFates(pickAll(keepnet, how, locId, day))}>
                     {label}
                   </button>
                 ))}
@@ -320,7 +343,7 @@ export function ShiftSummary() {
                           <div className="seg" role="group" aria-label={t('sum.pickAria', { name: nm(sp), kg: kg(c.weightG) })}>
                             <button type="button" className={`seg__opt keep__opt${fate === 'sell' ? ' is-active' : ''}`} aria-pressed={fate === 'sell'} disabled={red} data-testid="row-sell" onClick={() => choose('sell')}>
                               <span className="keep__verb">{t('sum.optSell')}</span>
-                              <span>{red ? t('sum.noSale') : xu(saleValueAt(c, locId))}</span>
+                              <span>{red ? t('sum.noSale') : xu(saleValueAt(c, locId, day))}</span>
                             </button>
                             <button type="button" className={`seg__opt keep__opt${fate === 'release' ? ' is-active' : ''}`} aria-pressed={fate === 'release'} data-testid="row-release" onClick={() => choose('release')}>
                               <span className="keep__verb">{t('sum.optRelease')}</span>

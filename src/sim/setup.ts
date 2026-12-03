@@ -39,6 +39,8 @@ export interface Setup {
   seatId?: string
   /** thời tiết của ngày, cho điều kiện săn cá huyền thoại */
   weather?: WeatherKind
+  /** hệ số cắn theo loài từ tin chợ cá hôm đó (game/news.ts biteMulsOf), vd. mùa chép béo { chep: 1.15 }; không có = 1 */
+  biteMul?: Readonly<Record<string, number>>
 }
 
 /** Mồi trên lưỡi rã sau bao lâu trong nước (ms giờ game, chưa nhân timeScale): mồi càng tơi rã càng nhanh. */
@@ -131,7 +133,7 @@ export function hookFactor(s: Species, hook?: Hook): number {
 export function speciesWeight(s: Species, base: number, hourF: number, loc: Location, setup: Setup): number {
   const offsetCm = baitOffsetCm(loc, setup)
   const bait = setup.bait ? 0.3 + 1.7 * baitMatch(s, setup.bait, setup.waterTempC) ** 2 : 0.15
-  return base * hourF * bait * tempFactor(s, setup.waterTempC) * layerFactor(s, offsetCm) * shyFactor(s, setup.line) * hookFactor(s, setup.hook) * chumSpeciesFactor(s, chumLevelsOf(setup), offsetCm)
+  return base * hourF * bait * tempFactor(s, setup.waterTempC) * layerFactor(s, offsetCm) * shyFactor(s, setup.line) * hookFactor(s, setup.hook) * chumSpeciesFactor(s, chumLevelsOf(setup), offsetCm) * (setup.biteMul?.[s.id] ?? 1)
 }
 
 /**

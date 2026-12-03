@@ -450,7 +450,8 @@ export function claimQuest(p: PlayerState, q: Quest): Op {
   return ok({ ...p, coins: p.coins + q.rewardXu, xp: p.xp + q.rewardXp, quests: { ...p.quests, claimed: [...p.quests.claimed, q.id] } })
 }
 
-export function setupFor(p: PlayerState, loc: Location, waterTempC: number, t = 0, weather?: WeatherKind): Setup {
+/** `biteMul`: hệ số cắn theo loài từ tin chợ cá của ngày bắt đầu ca (game/news.ts biteMulsOf). */
+export function setupFor(p: PlayerState, loc: Location, waterTempC: number, t = 0, weather?: WeatherKind, biteMul?: Readonly<Record<string, number>>): Setup {
   const rod = rodOf(p.equipped.rod)
   const line = lineOf(p.equipped.line)
   return {
@@ -471,6 +472,7 @@ export function setupFor(p: PlayerState, loc: Location, waterTempC: number, t = 
     hook: hookOf(p.equipped.hook),
     seatId: seatIdAt(p, loc),
     ...(weather ? { weather } : {}),
+    ...(biteMul && Object.keys(biteMul).length ? { biteMul } : {}),
   }
 }
 

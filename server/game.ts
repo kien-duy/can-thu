@@ -9,6 +9,7 @@ import { catches, fishingSessions, playerState, wildlifeSightings } from './db/s
 import { minFightMs, shiftWeightCapG, type SuspectReason } from './plausible'
 import { seatsOf } from '../src/sim/seat'
 import { mustRelease, salePrice } from '../src/game/keepnet'
+import { maxPriceMulAt } from '../src/game/news'
 
 export class GameError extends Error {
   constructor(
@@ -166,11 +167,14 @@ export async function startSession(db: DB, userId: string, s: z.infer<typeof ses
  * theo hệ số giá của địa điểm; loài Sách Đỏ không bao giờ ở trạng thái bán, xem setCatchFate). Client đổi số phận
  * từng con trước rồi mới đóng ca (game/store.ts finishShift, hàng đợi offline gửi đúng thứ tự), nên ca vừa bán vừa
  * thả ('mixed') chỉ được tính tiền phần đã bán.
+ *
+ * Giá có tin chợ cá của ngày mở ca (src/game/news.ts). Server không biết múi giờ của máy người chơi nên lấy hệ số cao
+ * nhất trong các ngày có thể ứng với giờ mở ca (maxPriceMulAt): trần không bao giờ thấp hơn số máy khách tính.
  */
 export async function endSession(db: DB, userId: string, id: string, e: z.infer<typeof endSessionBody>, now = Date.now()) {
   const endAt = new Date(Math.min(e.endedAt, now + CLOCK_SKEW_MS))
   const [s] = await db
-    .select({ locationId: fishingSessions.locationId })
+    .select({ locationId: fishingSessions.locationId, startedAt: fishingSessions.startedAt })
     .from(fishingSessions)
     .where(and(eq(fishingSessions.id, id), eq(fishingSessions.userId, userId)))
   if (!s) throw new GameError('session_not_found', 404)
@@ -179,7 +183,8 @@ export async function endSession(db: DB, userId: string, id: string, e: z.infer<
     .from(catches)
     .where(and(eq(catches.sessionId, id), eq(catches.userId, userId), eq(catches.fate, 'sold')))
   const factor = locationById.get(s.locationId)?.saleFactor ?? 1
-  const cap = sold.reduce((a, c) => a + (speciesById.has(c.speciesId) && !mustRelease(c.speciesId) ? salePrice(c.speciesId, c.weightG, factor) : 0), 0)
+  const started = s.startedAt.getTime()
+  const cap = sold.reduce((a, c) => a + (speciesById.has(c.speciesId) && !mustRelease(c.speciesId) ? salePrice(c.speciesId, c.weightG, factor, undefined, maxPriceMulAt(c.speciesId, started)) : 0), 0)
   const earnedCoins = Math.min(e.earnedCoins, cap)
   const rows = await db
     .update(fishingSessions)

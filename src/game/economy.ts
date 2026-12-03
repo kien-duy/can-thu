@@ -24,6 +24,7 @@ import { ticketMs, TIME_SCALE } from '../sim/speed'
 import { fightWear } from '../sim/wear'
 import { weatherFor } from '../sim/world'
 import { autoFate, type KeptFish, releaseXp, saleValueAt } from './keepnet'
+import { biteMulsOf, dayKey } from './news'
 import { catchXp, chumLevels, newPlayer, type PlayerState, repairCost, salePrice, setupFor, soundBottom, throwChum, useBait, wearRod } from './player'
 
 export type PlayStyle = 'diligent' | 'idle' | 'idleFast'
@@ -42,6 +43,8 @@ export interface EconConfig {
   line?: string
   /** mặc định TIME_SCALE (tốc độ game hiện tại); 1 = như trước khi game chạy nhanh gấp đôi, để so với số đo cũ */
   timeScale?: number
+  /** tính tin chợ cá (game/news.ts) của ngày ca câu: giá bán và hệ số cắn. Mặc định không, như trước khi có tin */
+  news?: boolean
 }
 
 export interface EconResult {
@@ -68,9 +71,9 @@ export interface EconResult {
 }
 
 /** Bán hay thả theo "Tự chọn" cho một rọng. */
-function autoSettle(kept: readonly KeptFish[], locId: string) {
-  const rel = kept.filter((f) => autoFate(f, locId) === 'release')
-  const sold = kept.filter((f) => autoFate(f, locId) === 'sell').reduce((a, f) => a + saleValueAt(f, locId), 0)
+function autoSettle(kept: readonly KeptFish[], locId: string, day?: string) {
+  const rel = kept.filter((f) => autoFate(f, locId, day) === 'release')
+  const sold = kept.filter((f) => autoFate(f, locId, day) === 'sell').reduce((a, f) => a + saleValueAt(f, locId, day), 0)
   return { autoSold: sold, autoXp: releaseXp(rel, locId), autoReleased: rel.length }
 }
 
@@ -121,6 +124,9 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
   const startHour = 8 + (seed % 9)
   const t0 = day + (startHour - 7) * 3_600_000 // giờ Việt Nam = UTC+7
   const weather = weatherFor(t0, loc, TZ)
+  // ngày ca câu là seed % 60 ngày kể từ 1/11/2026: 60 ca liền nhau đi qua đủ 60 ngày tin chợ cá
+  const newsDay = c.news ? dayKey(t0, TZ) : undefined
+  const biteMul = biteMulsOf(newsDay)
   const water = weather.waterTempC
   const timeScale = c.timeScale ?? TIME_SCALE
   const shiftMs = ticketMs(c.hours) * (timeScale / TIME_SCALE)
@@ -158,7 +164,7 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
     const power = powerForDistance(loc.castDistanceM, throwM, rod.castBonusM)
     let s: GameState = reduce(cfg, { ...initialState(t), casts: Math.floor(rng() * 1e6) }, { type: 'charge', t })
     const rel = t + Math.max(0.2, power) * CHARGE_FULL_MS
-    s = reduce(cfg, s, { type: 'release', t: rel, hour: hourAt(rel), setup: setupFor(p, loc, water, rel, weather.kind) })
+    s = reduce(cfg, s, { type: 'release', t: rel, hour: hourAt(rel), setup: setupFor(p, loc, water, rel, weather.kind, biteMul) })
     p = takeBait(p)
     uses++
     const bite = s.bite!
@@ -214,7 +220,7 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
       fish++
       grams += f.weightG
       kept.push({ speciesId: f.speciesId, weightG: f.weightG })
-      sold += salePrice(f.speciesId, f.weightG, loc.saleFactor)
+      sold += salePrice(f.speciesId, f.weightG, loc.saleFactor, newsDay)
     } else missed++
     t += REBAIT_MS
   }
@@ -234,7 +240,7 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
     catchXp: kept.reduce((a, f) => a + catchXp(f.weightG, false), 0),
     releaseXpOld: kept.reduce((a, f) => a + Math.max(1, Math.round(f.weightG / 300)), 0),
     releaseXp: releaseXp(kept, loc.id),
-    ...autoSettle(kept, loc.id),
+    ...autoSettle(kept, loc.id, newsDay),
   }
 }
 
@@ -305,3 +311,29 @@ export const ECON_SETUPS: readonly Omit<EconConfig, 'hours' | 'style'>[] = [
   { locId: 'ben_song_lang', recipeId: 'cam_thom', chum: 'bottom' },
   { locId: 'ho_nui_may', recipeId: 'tram_chua', chum: 'column', rig: 'lung_10', hook: 'luoi_8' },
 ]
+
+/**
+ * Tin chợ cá làm thu nhập trung bình theo tháng đổi bao nhiêu, tính thẳng từ bảng loài (không mô phỏng ca câu):
+ * mỗi loài của hồ góp vào thu nhập theo trọng số loài × cân điển hình × giá; hệ số trung bình của tháng là trung
+ * bình hệ số giá theo tin qua mọi ngày trong tháng, có trọng số như trên. Bỏ qua hệ số cắn và "Tự chọn" (đo bằng
+ * `npm run economy -- --news`). Trả về hệ số thu nhập (1 = như không có tin) của từng tháng trong năm `year`.
+ */
+export function newsIncomeByMonth(locId: string, year: number, priceMul: (speciesId: string, day: string) => number): number[] {
+  const loc = LOCATIONS.find((l) => l.id === locId)!
+  const share = loc.species.map((ls) => {
+    const sp = SPECIES.find((x) => x.id === ls.id)!
+    return { id: ls.id, w: sp.mustRelease ? 0 : ls.weight * sp.typicalG * sp.priceXuPerKg }
+  })
+  const total = share.reduce((a, x) => a + x.w, 0)
+  const out: number[] = []
+  for (let m = 0; m < 12; m++) {
+    const days = new Date(Date.UTC(year, m + 1, 0)).getUTCDate()
+    let sum = 0
+    for (let d = 1; d <= days; d++) {
+      const day = `${year}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+      sum += share.reduce((a, x) => a + x.w * priceMul(x.id, day), 0) / total
+    }
+    out.push(sum / days)
+  }
+  return out
+}

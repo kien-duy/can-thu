@@ -3786,6 +3786,27 @@ h2[tabindex='-1']:focus {
   margin: 0 0 6px;
   font-size: 15px;
 }
+/* tiêu đề bảng giá kèm nút "Báo hôm nay" (tin chợ cá, src/ui/NewsPaper.tsx) bên phải */
+.price-list__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.price-list__head .link {
+  white-space: nowrap;
+}
+/* mũi tên giá có tin chợ cá hôm nay */
+.price-list__news {
+  margin-left: 3px;
+  font-size: 11px;
+}
+.price-list__news--up {
+  color: var(--leaf);
+}
+.price-list__news--down {
+  color: var(--alert);
+}
 .price-list table {
   width: 100%;
   border-collapse: collapse;

@@ -431,3 +431,7 @@ Cả bảng (vé 1, 2, 4 giờ): hồ dịch vụ +1,5…+3,0 %, sông 0…+4,2 
 mỗi ca nên nhiễu lớn). Phần thêm ở sông chủ yếu từ cá chình hoa và cá bỗng; phần bớt ở hồ núi là do chặn cỡ thường
 của trắm đen dưới 20 kg (con 20–25 kg trước đây ra ~4 % lượt trắm đen cắn, nay thành huyền thoại). Đo riêng bằng
 cách tắt hết loài mới: hồ dịch vụ +1,7 %, sông +3,4 %, hồ núi 0 % là phần của cá mới.
+
+## Tin chợ cá (2026-12-03)
+
+Mỗi ngày 1–3 tin (`src/game/news.ts`, `content/news.json`) làm giá một loài hay một nhóm loài thường gặp lên tới +50 % hoặc xuống tới −30 % ở mọi hồ; "Vào mùa chép béo" còn làm chép cắn nhiều hơn 15 %. Giá theo ngày mở ca. Đo bằng `npm run economy -- --news --n 120`: cùng seed chạy hai lần, có tin và không tin, ngày ca là 60 ngày từ 1/11/2026 (vé 2 giờ, bán hết). Thu nhập cả hai tháng: hồ dịch vụ +0,8…+1,4 %, sông +0,9…+1,7 %, hồ núi +1,9…+2,6 %; theo từng tháng không tháng nào quá +3,1 %. Tính thẳng từ bảng loài cho từng tháng của 2027 (bỏ hệ số cắn): hồ dịch vụ −2,0…+1,1 %, sông −0,6…+2,9 %, hồ núi −0,2…+1,6 % (`newsIncomeByMonth`, unit test đòi dưới 5 % mọi tháng). "Tự chọn" ở hồ núi thêm ~5 % xu (giá lên thì bán những con trước đây thả) nhưng tổng xu + kinh nghiệm quy ra xu chỉ thêm ~2 %. Bảng đủ và danh sách hệ số: mục 13 trong TODO.md.

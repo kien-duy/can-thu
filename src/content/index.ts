@@ -7,6 +7,7 @@ import cosmeticsJson from '../../content/cosmetics.json'
 import creaturesJson from '../../content/creatures.json'
 import gearJson from '../../content/gear.json'
 import locationsJson from '../../content/locations.json'
+import newsJson from '../../content/news.json'
 import questsJson from '../../content/quests.json'
 import speciesJson from '../../content/species.json'
 import stallJson from '../../content/stall.json'
@@ -293,6 +294,27 @@ const QuestsSchema = z.object({
   recipePerDay: z.number().int().nonnegative().default(0),
   templates: z.array(QuestTemplateSchema).min(1) })
 
+/**
+ * Tin chợ cá (src/game/news.ts): mỗi ngày 1–3 mẫu, làm giá một loài hay một nhóm loài thường gặp lên xuống ở mọi hồ.
+ * priceMul từ 0,7 (−30 %) tới 1,5 (+50 %); biteMul (tuỳ chọn) làm loài đó cắn nhiều hơn chút. months: chỉ ra tin vào
+ * các tháng này (theo lịch dương), không ghi = quanh năm.
+ */
+const NewsTemplateSchema = z.object({
+  id,
+  species: z.array(id).min(1).max(3),
+  priceMul: z.number().min(0.7).max(1.5).refine((x) => x !== 1, 'priceMul: tin phải làm giá đổi'),
+  biteMul: z.number().min(1).max(1.2).optional(),
+  months: z.array(z.number().int().min(1).max(12)).min(1).optional(),
+  headline: text,
+  body: text,
+  en: en({ headline: text, body: text }),
+})
+const NewsSchema = z.object({
+  /** số tin mỗi ngày: từ, tới */
+  perDay: z.tuple([z.number().int().min(1), z.number().int().max(3)]),
+  templates: z.array(NewsTemplateSchema).min(1),
+})
+
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 
 /** Thành tích: mỗi bậc (đồng, bạc, vàng theo thứ tự) là một mốc `n` của một chỉ số; bậc có thể tặng danh hiệu hoặc đồ trang trí. */
@@ -337,6 +359,7 @@ export type Cosmetic = z.infer<typeof CosmeticSchema>
 export type CosmeticSlot = Cosmetic['slot']
 export type Creature = z.infer<typeof CreatureSchema>
 export type QuestTemplate = z.infer<typeof QuestTemplateSchema>
+export type NewsTemplate = z.infer<typeof NewsTemplateSchema>
 export type Species = z.infer<typeof SpeciesSchema>
 export type Seat = z.infer<typeof SeatSchema>
 export type Npc = z.infer<typeof NpcSchema>
@@ -357,6 +380,7 @@ export const BAIT = BaitSchema.parse(baitJson)
 export const GEAR = GearSchema.parse(gearJson)
 export const CREATURES: readonly Creature[] = z.array(CreatureSchema).parse(creaturesJson)
 export const QUESTS = QuestsSchema.parse(questsJson)
+export const NEWS = NewsSchema.parse(newsJson)
 export const ACHIEVEMENTS: readonly Achievement[] = z.object({ achievements: z.array(AchievementSchema).min(1) }).parse(achievementsJson).achievements
 export const STALL = StallSchema.parse(stallJson)
 export const COSMETICS: readonly Cosmetic[] = z.object({ items: z.array(CosmeticSchema).min(1) }).parse(cosmeticsJson).items
@@ -398,6 +422,19 @@ for (const q of QUESTS.templates) {
     if (!r.for.includes(q.species)) throw new Error(`content: nhiệm vụ ${q.id}: bài ${r.id} không dành cho ${q.species}`)
     if (!LOCATIONS.find((l) => l.id === q.location)!.species.some((s) => s.id === q.species)) throw new Error(`content: nhiệm vụ ${q.id}: ${q.species} không có ở ${q.location}`)
   }
+}
+{
+  const newsIds = new Set<string>()
+  for (const n of NEWS.templates) {
+    if (newsIds.has(n.id)) throw new Error(`content: tin ${n.id} bị trùng id`)
+    newsIds.add(n.id)
+    for (const s of n.species) {
+      if (!speciesById.has(s)) throw new Error(`content: tin ${n.id} trỏ tới loài không có: ${s}`)
+      // tin chợ chỉ đụng loài thường gặp, để cá hiếm không thành mỏ vàng (kế hoạch bước 9, 2026-12-03)
+      if (speciesById.get(s)!.rarity !== 'common' || speciesById.get(s)!.mustRelease) throw new Error(`content: tin ${n.id} đụng loài hiếm ${s}`)
+    }
+  }
+  if (NEWS.perDay[0] > NEWS.perDay[1]) throw new Error('content: news.perDay từ > tới')
 }
 {
   const cosmeticIds = new Set<string>()
