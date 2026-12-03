@@ -43,6 +43,8 @@ import type { ModelId, PropId } from './scene3d/models'
 import { sceneColour } from './scene3d/people'
 import { NpcCharacter, PlayerAngler, VICTORY_MS } from './scene3d/people3d'
 import { APPLIED, SeatWalkDirector, watchSeatChanges, WALK_RT, WhileSeated } from './scene3d/seatWalk3d'
+import { THIEF_EYE, THIEF_LOOK_AT } from './scene3d/thieves'
+import { Ducks3D, Thieves3D } from './scene3d/thieves3d'
 import { type PropPlacement, SNACK_MODEL, stallFor, stallLayout, stallPose } from './scene3d/stall'
 import { Stall3D } from './scene3d/stall3d'
 import { FAR_BANK_Y, type Land, LAND_BOTTOM, lakeLand, lakeSurfaceAt, NEAR_BANK_Y, type Pose, type SeatKind, seatKindsOf, seatPose, type Surface, visitorAnchor, WATER_Y } from './scene3d/terrain'
@@ -1618,13 +1620,18 @@ function defaultPose(out: { pos: THREE.Vector3; look: THREE.Vector3; zoom: numbe
   // trận kéo: về góc ngồi câu cả khi đang bật góc rộng (ở góc rộng cần khuất sau bảng kéo cá)
   const wide = wideView(prefs.wide, game.phase)
   const close = !wide && (w === 'nibbling' || w === 'window')
+  // kẻ trộm cá đang tới, đang tha cá (scene3d/thieves.ts): lùi lên cao cho thấy cả thùng cá cạnh ghế lẫn phao. Cá
+  // rỉa thì vẫn ghé phao; trận kéo giữ góc kéo cá như cũ
+  const thief = !wide && !close && game.phase !== 'fighting' && game.phase !== 'landable' && useGame.getState().thieves.some((r) => r.spawnAt <= now)
   if (wide) out.pos.copy(WIDE)
   else if (close) out.pos.set(0.5, 1.0, -d + 3.2)
+  else if (thief) out.pos.set(...THIEF_EYE)
   else out.pos.copy(SEAT)
   if (wide) out.look.set(0, 0, -16)
   else if (close) out.look.set(FLOAT_X, 0.05, -d)
+  else if (thief) out.look.set(...THIEF_LOOK_AT)
   else out.look.set(...seatLook(cfg.location.castDistanceM))
-  out.zoom = wide || close ? 1 : SEAT_ZOOM
+  out.zoom = wide || close || thief ? 1 : SEAT_ZOOM
   return out
 }
 
@@ -2093,6 +2100,9 @@ export function Scene3D() {
         <PlayerSeatProps theme={theme} />
         <Snack3D theme={theme} />
         <PlayerUmbrella theme={theme} />
+        {/* kẻ trộm cá tới thùng cạnh ghế, vịt bơi trước mặt (scene3d/thieves.ts) */}
+        <Thieves3D theme={theme} />
+        <Ducks3D theme={theme} />
       </WhileSeated>
       <Chum3D quality={quality} night={night} />
       <WhileSeated gear>

@@ -98,7 +98,8 @@ export class LocalRepository implements GameRepository {
     this.update((d) => {
       const c = d.catches.find((x) => x.id === id)
       // loài Sách Đỏ không bán được (như server/game.ts setCatchFate)
-      if (c) c.fate = fate === 'sold' && mustRelease(c.speciesId) ? 'released' : fate
+      // con bị kẻ trộm cá lấy thì không đổi được nữa (cũng như server)
+      if (c && c.fate !== 'stolen') c.fate = fate === 'sold' && mustRelease(c.speciesId) ? 'released' : fate
     })
   }
 

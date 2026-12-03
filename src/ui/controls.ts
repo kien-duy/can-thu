@@ -81,6 +81,16 @@ export function useKeyboard() {
         if (e.code === 'Space' && spaceGame) e.preventDefault()
         return
       }
+      // Q: đuổi kẻ trộm cá (sim/thieves.ts). Chạy cả khi đang mở bảng (thanh hành động bị inert, nút không bấm được)
+      // và trong trận kéo; không đụng Space, A/D, E
+      if (e.code === 'KeyQ') {
+        const s = useGame.getState()
+        if (s.booted && s.session && !s.shiftOver && s.chaseThief()) {
+          noteKeyUse()
+          e.preventDefault()
+        }
+        return
+      }
       if (overlayOpen()) return
       // đếm phím tắt đã dùng: quen tay rồi thì dòng phím tắt dưới nút chính tự ẩn
       const side = STEER_KEYS[e.code]

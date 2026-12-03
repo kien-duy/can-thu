@@ -1,6 +1,8 @@
-// Hai tiếng báo, khác hẳn nhau để nghe là biết không cần nhìn:
+// Ba tiếng báo, khác hẳn nhau để nghe là biết không cần nhìn:
 // - cá vờn mồi ("nibble"): hai tiếng "lóc tóc" trầm, ngắn, như phao gõ mặt nước. Báo "để ý đi", không gấp.
 // - cá cắn ("window", lúc giật được): ba nốt chuông đi lên, to và sáng, kèm một tiếng vút. Báo "giật ngay".
+// - kẻ trộm cá ("thief", mèo, cò, gấu, gấu mèo đang mò tới thùng cá): còi "ò e ò e" sóng vuông, hai nốt xen nhau
+//   lên xuống, nghe như tiếng còi đuổi, không giống tiếng nước (vờn) hay tiếng chuông (cắn). Báo "ra đuổi đi".
 // Chỉ là dữ liệu (nốt, thời điểm, âm lượng) để test được; alerts.ts phát bằng Web Audio.
 import type { AlertKind } from './timer.worker'
 
@@ -38,8 +40,16 @@ const BITE: Note[] = [
   { at: 0, dur: 0.3, freq: 300, to: 900, gain: 0.3, type: 'triangle' },
 ]
 
+const THIEF: Note[] = [
+  // bốn nốt sóng vuông xen nhau Fa thăng 5 / Đô thăng 5 ("ò e ò e"), nhỏ hơn tiếng cắn vì sóng vuông nghe to hơn sine
+  { at: 0, dur: 0.12, freq: 740, gain: 0.32, type: 'square' },
+  { at: 0.15, dur: 0.12, freq: 554, gain: 0.32, type: 'square' },
+  { at: 0.3, dur: 0.12, freq: 740, gain: 0.32, type: 'square' },
+  { at: 0.45, dur: 0.16, freq: 554, gain: 0.32, type: 'square' },
+]
+
 export function toneFor(kind: AlertKind): Note[] {
-  return kind === 'nibble' ? NIBBLE : BITE
+  return kind === 'nibble' ? NIBBLE : kind === 'thief' ? THIEF : BITE
 }
 
 /** Tổng thời gian một tiếng báo, giây. */

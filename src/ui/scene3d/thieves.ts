@@ -1,0 +1,208 @@
+/**
+ * Kẻ trộm cá trong cảnh 3D (sim/thieves.ts) và vịt bơi cho đẹp: đường đi, dáng theo thời gian, hàm thuần (Scene3D chỉ
+ * đặt hình theo đây; thieves.test.ts kiểm chân luôn trên đất, vịt luôn trên nước). Hệ nhìn của chỗ ngồi (terrain.ts):
+ * người câu ở gần (0, 1,5), mép nước z = 1, thùng cá cạnh ghế ở ICE_BOX.
+ *
+ * - Mèo, gấu, gấu mèo đi dọc bờ gần từ bên phải (hoặc trái, nếu bên phải là nước) tới cạnh thùng; cò bay từ mặt hồ
+ *   trước mặt sà xuống mép nước cạnh thùng.
+ * - Bị đuổi: quay đầu chạy (bay) về chỗ cũ, nhỏ dần rồi biến mất. Lấy được cá: cúi vào thùng, ngậm cá chạy đi.
+ *   Thùng khoá chống được (hay thùng hết cá): cào cào một lúc rồi bỏ đi thong thả.
+ * - Lúc có kẻ trộm, góc ngồi câu lùi lên cao một chút cho thấy cả thùng cá lẫn phao (THIEF_EYE, Scene3D defaultPose).
+ */
+import type { ThiefRun } from '../../sim/thieves'
+import { CORRIDOR, ICE_BOX } from './layout'
+import { groundAt, NEAR_BANK_Y, type SeatKind, surfaceAt, type Theme, WATER_Y } from './terrain'
+
+export type ThiefLook = 'meo' | 'co' | 'gau' | 'gau_meo'
+export const THIEF_LOOKS: readonly ThiefLook[] = ['meo', 'co', 'gau', 'gau_meo']
+export const isThiefLook = (v: string): v is ThiefLook => (THIEF_LOOKS as readonly string[]).includes(v)
+
+/** Góc ngồi câu lúc có kẻ trộm: lùi ra sau, lên cao, ngó xuống bên phải cho thấy thùng cá (vẫn thấy phao). */
+export const THIEF_EYE: readonly [number, number, number] = [2.3, 3.5, 5.2]
+export const THIEF_LOOK_AT: readonly [number, number, number] = [1, 0, -0.6]
+
+/** Nửa thân (m), cho chỗ đứng cạnh thùng không chạm thùng. */
+const HALF: Record<ThiefLook, number> = { meo: 0.22, co: 0.18, gau: 0.75, gau_meo: 0.28 }
+
+type P3 = readonly [number, number, number]
+const lerp = (a: number, b: number, u: number) => a + (b - a) * u
+const clamp01 = (u: number) => Math.min(1, Math.max(0, u))
+const ease = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u))
+
+export type Ground3 = (x: number, z: number) => number
+/** Mặt đất ở (x, z) hệ nhìn; chỗ nước thì lấy mặt bậc câu (con vật không đi xuống nước). */
+export function thiefGround(theme: Theme, seat: SeatKind): Ground3 {
+  return (x, z) => Math.max(NEAR_BANK_Y, surfaceAt(theme, x, z, seat))
+}
+
+/** Chỗ đứng cạnh thùng của con thứ i trong đợt (đợt đông thì đứng quây quanh thùng). */
+export function boxSpot(kind: ThiefLook, i: number): [number, number] {
+  const right = ICE_BOX.x + ICE_BOX.w / 2 + HALF[kind] + 0.05
+  const spots: [number, number][] = [
+    [right, ICE_BOX.z],
+    [ICE_BOX.x + 0.1, ICE_BOX.z + ICE_BOX.d / 2 + HALF[kind] + 0.05],
+    [right + 0.15, ICE_BOX.z - 0.35],
+    [right + 0.25, ICE_BOX.z + 0.45],
+  ]
+  const s = spots[i % spots.length]!
+  // cò đứng ở mép nước trước thùng (lội được)
+  return kind === 'co' ? [s[0] + 0.1, Math.min(s[1], 1.1) - i * 0.1] : s
+}
+
+/** Chỗ xuất hiện (và chạy về): bờ gần bên phải nếu đó là đất, không thì bên trái; cò bay từ mặt hồ trước mặt. */
+export function thiefStart(kind: ThiefLook, theme: Theme, seat: SeatKind, i: number): P3 {
+  if (kind === 'co') return [-3 - i * 0.8, 3.4, -6 - i]
+  // dọc mép nước trước mặt camera trước (thấy rõ cả đường đi), xa bờ hơn nếu chỗ đó không có đất
+  for (const x of [6, -6, 4.5, -4.5]) {
+    for (const z of [1.35, 1.8, 2.4]) {
+      const zz = z + (i % 2) * 0.3
+      if (pathOnLand(theme, seat, [x, zz], boxSpot(kind, i))) return [x, 0, zz]
+    }
+  }
+  return [6, 0, 1.8 + (i % 2) * 0.3]
+}
+
+/** Đường thẳng từ a tới b toàn đất (bài kiểm tra và chọn phía xuất hiện). */
+export function pathOnLand(theme: Theme, seat: SeatKind, a: readonly [number, number], b: readonly [number, number]): boolean {
+  for (let k = 0; k <= 12; k++) {
+    const u = k / 12
+    if (groundAt(theme, lerp(a[0], b[0], u), lerp(a[1], b[1], u), seat).kind !== 'land') return false
+  }
+  return true
+}
+
+export type ThiefAction = 'walk' | 'run' | 'fiddle' | 'grab' | 'fly' | 'stand'
+export interface ThiefPose {
+  x: number
+  y: number
+  z: number
+  /** hướng mặt (đầu model hướng +z) */
+  ry: number
+  action: ThiefAction
+  /** đang ngậm (cầm) cá */
+  carry: boolean
+  /** 0..1, nhỏ dần lúc đi khuất */
+  scale: number
+  /** cò: đang bay (vỗ cánh) */
+  flying: boolean
+}
+
+const heading = (ax: number, az: number, bx: number, bz: number) => Math.atan2(bx - ax, bz - az)
+
+/** Dáng lúc đang tới (chưa bị đuổi, chưa lấy cá) ở thời điểm t. */
+function comingPose(r: ThiefRun, t: number, start: P3, end: readonly [number, number], ground: Ground3, kind: ThiefLook): ThiefPose {
+  const u = clamp01((t - r.spawnAt) / Math.max(1, r.arriveAt - r.spawnAt))
+  const x = lerp(start[0], end[0], u)
+  const z = lerp(start[2], end[1], u)
+  if (kind === 'co') {
+    // bay vồng từ trên mặt hồ xuống, 85 % đầu bay, rồi đáp
+    const y = u < 1 ? lerp(start[1], ground(end[0], end[1]), ease(u)) + Math.sin(Math.PI * u) * 0.8 : ground(end[0], end[1])
+    return { x, y, z, ry: u < 1 ? heading(start[0], start[2], end[0], end[1]) : -Math.PI / 2, action: u < 0.92 ? 'fly' : 'fiddle', carry: false, scale: 1, flying: u < 0.92 }
+  }
+  if (u >= 1) return { x: end[0], y: ground(end[0], end[1]), z: end[1], ry: heading(end[0], end[1], ICE_BOX.x, ICE_BOX.z), action: 'fiddle', carry: false, scale: 1, flying: false }
+  return { x, y: ground(x, z), z, ry: heading(start[0], start[2], end[0], end[1]), action: 'walk', carry: false, scale: 1, flying: false }
+}
+
+/**
+ * Dáng của một kẻ trộm lúc t (null = chưa hiện ra hay đã đi khuất). `i`: thứ tự trong đợt (chỗ đứng quanh thùng).
+ */
+export function thiefPose(r: ThiefRun, t: number, i: number, theme: Theme, seat: SeatKind, calm = false): ThiefPose | null {
+  if (!isThiefLook(r.kind) || t < r.spawnAt) return null
+  const kind = r.kind
+  const ground = thiefGround(theme, seat)
+  const start = thiefStart(kind, theme, seat, i)
+  const end = boxSpot(kind, i)
+  if (r.state === 'coming' || r.actedAt === undefined || r.doneAt === undefined) return comingPose(r, t, start, end, ground, kind)
+  const from = comingPose(r, r.actedAt, start, end, ground, kind)
+  const u = clamp01((t - r.actedAt) / Math.max(1, r.doneAt - r.actedAt))
+  if (u >= 1) return null
+  const fade = calm ? 1 : 1 - ease(clamp01((u - 0.8) / 0.2))
+  // lấy cá: 35 % đầu cúi vào thùng, sau đó ngậm cá chạy; chịu thua: cào thùng 40 % rồi đi thong thả
+  const hold = r.state === 'stealing' ? 0.35 : r.state === 'failed' ? 0.4 : 0
+  if (u < hold) return { ...from, action: r.state === 'stealing' ? 'grab' : 'fiddle', carry: false, scale: 1, flying: false }
+  const v = ease((u - hold) / (1 - hold))
+  const carry = r.state === 'stealing'
+  if (kind === 'co') {
+    const away: P3 = [5, 5.5, -9]
+    const x = lerp(from.x, away[0], v)
+    const z = lerp(from.z, away[2], v)
+    return { x, y: lerp(from.y, away[1], v), z, ry: heading(from.x, from.z, away[0], away[2]), action: 'fly', carry, scale: fade, flying: true }
+  }
+  const x = lerp(from.x, start[0], v)
+  const z = lerp(from.z, start[2], v)
+  return { x, y: ground(x, z), z, ry: heading(from.x, from.z, start[0], start[2]), action: r.state === 'failed' ? 'walk' : 'run', carry, scale: fade, flying: false }
+}
+
+// ---------------------------------------------------------------- vịt
+
+export interface DuckSpot {
+  cx: number
+  cz: number
+  r: number
+  /** rad/giây, âm = bơi ngược chiều kim đồng hồ */
+  speed: number
+  phase: number
+  /** chu kỳ lặn (giây) và lệch pha */
+  diveEvery: number
+  diveAt: number
+}
+
+function hash(s: string): number {
+  let h = 2166136261
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
+  return h >>> 0
+}
+
+/**
+ * Chỗ bơi của n con vịt ở chỗ ngồi này (hệ nhìn): vòng bơi nằm trọn trên nước, cách mép bờ, không cắt hành lang dây và
+ * phao (CORRIDOR). Tất định theo (hồ, chỗ ngồi).
+ */
+export function duckSpots(theme: Theme, seat: SeatKind, n: number): DuckSpot[] {
+  if (n <= 0) return []
+  const cands: [number, number][] = []
+  for (const z of [-7, -10, -13, -16, -19]) for (const x of [-10, -7.5, -5, -3, 3.5, 5.5, 8, 10.5]) cands.push([x, z])
+  const ok = cands.filter(([x, z]) => {
+    const r = 1.6
+    if (Math.abs(x - CORRIDOR.x) < CORRIDOR.half + r + 0.6) return false
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2
+      if (groundAt(theme, x + Math.cos(a) * r, z + Math.sin(a) * r, seat).kind !== 'water') return false
+    }
+    return groundAt(theme, x, z, seat).kind === 'water'
+  })
+  let h = hash(`${theme}/${seat}`)
+  const next = () => {
+    h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0
+    h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0
+    return (h >>> 0) / 4294967296
+  }
+  // trộn tất định rồi lấy n chỗ đầu (chỗ ít thì vịt bơi chung một vòng, lệch pha)
+  const pool = [...ok]
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(next() * (i + 1))
+    ;[pool[i], pool[j]] = [pool[j]!, pool[i]!]
+  }
+  if (pool.length === 0) return []
+  return Array.from({ length: n }, (_, i) => {
+    const [cx, cz] = pool[i % pool.length]!
+    return { cx, cz, r: 0.6 + next() * 0.8, speed: (0.04 + next() * 0.06) * (next() < 0.5 ? -1 : 1), phase: next() * Math.PI * 2 + i, diveEvery: 22 + next() * 26, diveAt: next() * 20 }
+  })
+}
+
+/** Lặn bao lâu (giây) mỗi lần. */
+export const DUCK_DIVE_S = 2.4
+
+/** Vịt ở giây el: vị trí trên mặt nước, hướng bơi, độ chúi khi lặn (0 = nổi, 1 = lặn hẳn). calm: không lặn, bơi chậm hơn. */
+export function duckAt(d: DuckSpot, el: number, calm = false): { x: number; y: number; z: number; ry: number; dive: number } {
+  const a = d.phase + el * d.speed * (calm ? 0.5 : 1)
+  const x = d.cx + Math.cos(a) * d.r
+  const z = d.cz + Math.sin(a) * d.r
+  // tiếp tuyến vòng bơi: đầu hướng theo chiều bơi
+  const ry = Math.atan2(-Math.sin(a) * Math.sign(d.speed), Math.cos(a) * Math.sign(d.speed))
+  let dive = 0
+  if (!calm) {
+    const k = (el + d.diveAt) % d.diveEvery
+    if (k < DUCK_DIVE_S) dive = Math.sin((Math.PI * k) / DUCK_DIVE_S)
+  }
+  return { x, y: WATER_Y + 0.03 - dive * 0.12, z, ry, dive }
+}

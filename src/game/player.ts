@@ -4,7 +4,7 @@
  * Lưu lên server ở cột jsonb `player_state.state` (xu và xp nằm ở cột riêng).
  */
 import { z } from 'zod'
-import { BAIT, floatOf, GEAR, hookOf, ingredientOf, type LiveBait, liveBaitOf, type Location, lineOf, rigOf, rodOf, STALL, type StallItem } from '../content'
+import { BAIT, boxOf, floatOf, GEAR, THIEVES, hookOf, ingredientOf, type LiveBait, liveBaitOf, type Location, lineOf, rigOf, rodOf, STALL, type StallItem } from '../content'
 import type { WeatherKind } from '../data/types'
 import type { Phase } from '../sim/game'
 import { seatOf, seatsOf } from '../sim/seat'
@@ -20,7 +20,8 @@ import { shortfallOf, shortfallXu } from './recipes'
 /**
  * Phiên bản cấu trúc bản lưu (trường `schema` trong blob). 1 = trước thành tích (không có trường này);
  * 2 = có thành tích, danh hiệu, đồ trang trí; 3 = có chỗ ngồi quanh hồ và món mua ở quán nước;
- * 4 = có độ bền cần và cành tre miễn phí; 5 = có mồi sống (hộp giun, tôm) và lựa chọn mồi móc.
+ * 4 = có độ bền cần và cành tre miễn phí; 5 = có mồi sống (hộp giun, tôm), lựa chọn mồi móc, và thùng đựng cá (chống kẻ
+ * trộm cá, content/thieves.json); hai nhánh cùng ra bản 5 trước khi lên site nên gộp chung một bản.
  * `parsePlayer` nâng bản cũ lên bản mới.
  */
 export const STATE_SCHEMA_VERSION = 5
@@ -68,6 +69,14 @@ export const CosmeticsStateSchema = z.object({
 })
 export type CosmeticsState = z.infer<typeof CosmeticsStateSchema>
 
+/** Thùng đựng cá: thùng xốp khởi đầu luôn có. */
+export const BoxStateSchema = z.object({ owned: z.array(z.string()), equipped: z.string() })
+export type BoxState = z.infer<typeof BoxStateSchema>
+function starterBoxState(): BoxState {
+  const id = boxOf(undefined).id
+  return { owned: [id], equipped: id }
+}
+
 const AxesZ = z.object({ fishy: z.number(), sweet: z.number(), sour: z.number(), loose: z.number() })
 
 export const PlayerStateSchema = z.object({
@@ -102,6 +111,8 @@ export const PlayerStateSchema = z.object({
   liveStock: z.record(z.string(), z.number().int().nonnegative()).catch({}),
   /** mồi móc đang dùng: HOOK_BOWL (chậu mồi trộn) hoặc id mồi sống */
   hookBait: z.string().catch(HOOK_BOWL),
+  /** thùng đựng cá đã mua và đang dùng (content/thieves.json boxes); bản lưu cũ: chỉ có thùng xốp */
+  box: BoxStateSchema.catch(starterBoxState()),
 })
 export type PlayerState = z.infer<typeof PlayerStateSchema>
 
@@ -135,6 +146,7 @@ export function newPlayer(): PlayerState {
     durability: {},
     liveStock: {},
     hookBait: HOOK_BOWL,
+    box: starterBoxState(),
   }
 }
 
@@ -154,7 +166,7 @@ function migrate(o: Record<string, unknown>, raw: unknown): Record<string, unkno
   const from = typeof raw === 'object' && raw && typeof (raw as { schema?: unknown }).schema === 'number' ? (raw as { schema: number }).schema : 1
   const m = withFreeRod(withHookDefaults(o))
   // bản 2 trở về trước: chưa có chỗ ngồi (ngồi chỗ mặc định, đúng như trước), chưa mua gì ở quán
-  const world = from < 3 ? { seats: {}, snack: null } : {}
+  const world = { ...(from < 3 ? { seats: {}, snack: null } : {}), ...(from < 5 ? { box: starterBoxState() } : {}) }
   // bản 4 trở về trước: chưa có mồi sống, móc mồi từ chậu như trước
   const live = from < 5 ? { liveStock: {}, hookBait: HOOK_BOWL } : {}
   if (from < 2) return { ...m, ...world, ...live, ach: { tiers: {}, stats: { ...EMPTY_STATS, bestG: {} } }, title: null, cosmetics: { owned: [], equipped: {} }, schema: STATE_SCHEMA_VERSION }
@@ -266,6 +278,26 @@ export function breakRod(p: PlayerState, rodId: string): PlayerState {
   const keep = rods.includes(p.equipped.rod) ? p.equipped.rod : strongestRod(rods)
   return { ...p, owned: { ...p.owned, rods }, equipped: { ...p.equipped, rod: keep }, durability: withoutKey(p.durability, rodId) }
 }
+
+// ---------------------------------------------------------------- thùng đựng cá
+
+/** Mua thùng đựng cá (Cửa hàng → Đồ nghề): mua xong dùng luôn. */
+export function buyBox(p: PlayerState, id: string): Op {
+  const item = THIEVES.boxes.find((b) => b.id === id)
+  if (!item) return fail(tr('err.noItem'))
+  if (p.box.owned.includes(id)) return fail(tr('err.owned'))
+  if (levelOf(p.xp) < item.minLevel) return fail(tr('err.level', { n: item.minLevel }))
+  if (p.coins < item.priceXu) return fail(tr('err.short', { n: item.priceXu - p.coins }))
+  return ok({ ...p, coins: p.coins - item.priceXu, box: { owned: [...p.box.owned, id], equipped: id } })
+}
+
+export function equipBox(p: PlayerState, id: string): Op {
+  if (!p.box.owned.includes(id)) return fail(tr('err.notOwned'))
+  return ok({ ...p, box: { ...p.box, equipped: id } })
+}
+
+/** Thùng đang dùng (id lạ thì về thùng xốp). */
+export const boxIn = (p: PlayerState) => boxOf(p.box.owned.includes(p.box.equipped) ? p.box.equipped : undefined)
 
 // ---------------------------------------------------------------- độ bền cần
 

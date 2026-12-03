@@ -1,6 +1,6 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand'
 import { Alerts } from '../alerts/alerts'
-import { CREATURES, type LiveBait, type Location, LOCATIONS, locationOf, rodOf, SPECIES, speciesOf } from '../content'
+import { CREATURES, type LiveBait, type Location, LOCATIONS, locationOf, rodOf, SPECIES, speciesOf, THIEVES, thiefKindOf } from '../content'
 import {
   type Account,
   type CatchRecord,
@@ -19,6 +19,7 @@ import { catchRarity, isTrophy } from '../sim/rarity'
 import { createRng } from '../sim/rng'
 import { fightWear } from '../sim/wear'
 import { nextVisit, type Visit } from '../sim/wildlife'
+import * as T from '../sim/thieves'
 import { seatedLocation, seatOf, seatWaterTempC } from '../sim/seat'
 import { localHour, weatherFor } from '../sim/world'
 import { GAME_HOUR_MS, TIME_SCALE } from '../sim/speed'
@@ -31,7 +32,7 @@ import { advanceQuests, bowlRecipeId, dailyQuests, type Quest, type QuestEvent }
 import * as K from './keepnet'
 import { biteMulsOf, dayKey } from './news'
 import * as P from './player'
-import { errorText, isLang, kgNum, nm, setLang, t as tr, tc, ticketLength } from '../i18n'
+import { errorText, isLang, kg as kgText, kgNum, nm, setLang, t as tr, tc, ticketLength } from '../i18n'
 import { deviceDefaults, parsePrefs, type Prefs, readDevice } from './prefs'
 import { noteFightStart, noteShiftStart } from './tips'
 import { type VisitorWhere, whereOf } from './visitorWhere'
@@ -146,6 +147,15 @@ interface Store {
   /** lời hàng xóm đang hiện (bong bóng) và vài lời gần nhất (xem lại ở sơ đồ hồ) */
   chat?: ChatMsg
   chatLog: ChatMsg[]
+  /** kẻ trộm cá đang trong cảnh (sim/thieves.ts): đang tới, đang chạy, đang tha cá đi */
+  thieves: T.ThiefRun[]
+  /** đợt kẻ trộm kế tiếp; undefined = chưa hẹn (thùng chưa có cá, hoặc đợt đang diễn ra) */
+  thiefWave?: T.Wave
+  /** đợt đang diễn ra (thứ tự đợt), chưa tổng kết */
+  thiefActive?: number
+  /** số con của đợt kế tiếp (leo thang sau mỗi lần trộm được) và số đợt đã có trong ca */
+  thiefSize: number
+  thiefWaves: number
 
   boot(): Promise<void>
   dispatch(e: GameEvent): void
@@ -195,6 +205,8 @@ interface Store {
   /** hỏi chuyện một hàng xóm (người chơi bấm, nên trả lời ngay) */
   askNpc(npcId: string): void
   sayNpc(who: string, text: string): void
+  /** Đuổi một kẻ trộm (con gần lấy cá nhất). Trả về false nếu không có con nào để đuổi. */
+  chaseThief(): boolean
 }
 
 const location0 = LOCATIONS[0]!
@@ -224,6 +236,9 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
   sightings: [],
   visits: 0,
   chatLog: [],
+  thieves: [],
+  thiefSize: 1,
+  thiefWaves: 0,
 
   async boot() {
     const { repo } = get()
@@ -290,6 +305,7 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     if (session && !shiftOver) {
       tickWildlife(t)
       tickNeighbours(t)
+      tickThieves(t)
     }
   },
 
@@ -365,7 +381,7 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
       plannedEndAt: paid && hours !== null ? now + hours * HOUR_MS : undefined,
       weather: weatherFor(now, loc),
     }
-    set({ player: r.state, session, keepnet: [], shiftOver: false, shiftStats: emptyStats(), game: initialState(now), cfg: { ...get().cfg, location: seatedFor(r.state, loc.id) }, visitor: undefined, nextVisit: undefined, chat: undefined, chatLog: [] })
+    set({ player: r.state, session, keepnet: [], shiftOver: false, shiftStats: emptyStats(), game: initialState(now), cfg: { ...get().cfg, location: seatedFor(r.state, loc.id) }, visitor: undefined, nextVisit: undefined, chat: undefined, chatLog: [], ...NO_THIEVES })
     scheduleSave(0)
     noteShiftStart()
     try {
@@ -385,8 +401,10 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
   endShiftEarly() {
     const busy = get().game.phase === 'fighting' || get().game.phase === 'landable'
     if (busy) return void get().toast(tr('store.busyLeave'), 'error')
-    set({ shiftOver: true })
+    // kẻ trộm đang tới thì bỏ đi; quay lại câu (resumeShift) thì hẹn đợt mới từ đầu
+    set({ shiftOver: true, ...NO_THIEVES })
     get().alerts.clear()
+    get().alerts.scheduleThieves([])
   },
 
   resumeShift() {
@@ -418,7 +436,8 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     const outcome = keepnet.length === 0 ? 'abandoned' : r.released.length === 0 ? 'sold' : r.sold.length === 0 ? 'released' : 'mixed'
     const profit = session.kind === 'paid_shift' && r.sold.length > 0 && earned > session.ticketCoins
     const next = A.noteShift(next0, { minutes: (Date.now() - session.startedAt) / 60_000, earned, released: r.released.length, profit })
-    set({ player: next, session: undefined, keepnet: [], shiftOver: false, shiftStats: emptyStats(), game: initialState(Date.now()), visitor: undefined, nextVisit: undefined })
+    set({ player: next, session: undefined, keepnet: [], shiftOver: false, shiftStats: emptyStats(), game: initialState(Date.now()), visitor: undefined, nextVisit: undefined, ...NO_THIEVES })
+    get().alerts.scheduleThieves([])
     if (profit) questEvent({ type: 'profit_shift' })
     scheduleSave(0)
     const net = earned - session.ticketCoins
@@ -531,6 +550,17 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     get().sayNpc(nm(npc), line.text)
   },
 
+  chaseThief() {
+    const { thieves, session, shiftOver } = get()
+    if (!session || shiftOver) return false
+    const t = Date.now()
+    const r = T.nextToChase(thieves, t)
+    if (!r) return false
+    get().alerts.unlockAudio()
+    set({ thieves: thieves.map((x) => (x.id === r.id ? T.chase(x, t, THIEVES.rules, THIEF_WALK_SCALE) : x)) })
+    return true
+  },
+
   sayNpc(who, text) {
     const msg: ChatMsg = { id: ++toastId, who, text, at: Date.now() }
     set((s) => ({ chat: msg, chatLog: [...s.chatLog.slice(-7), msg] }))
@@ -618,6 +648,11 @@ export function canResumeShift(session: Pick<SessionRecord, 'plannedEndAt'> | un
   return !session.plannedEndAt || session.plannedEndAt > now
 }
 
+// Worker báo động kẻ trộm (kể cả lúc tab ẩn, vòng lặp bị bóp): xử lý ngay để đợt hiện ra đúng giờ
+useGame.getState().alerts.onFire = (kind) => {
+  if (kind === 'thief') useGame.getState().tick(Date.now(), typeof document !== 'undefined' && document.hidden)
+}
+
 // Chế độ test (?fast=1): cho e2e đọc mốc thời gian của lượt câu, để không phụ thuộc tốc độ vẽ của máy test.
 if (FAST) (globalThis as unknown as { __canThu?: typeof useGame }).__canThu = useGame
 
@@ -696,6 +731,98 @@ function tickWildlife(t: number) {
 }
 
 let wildlifeRetryAt = 0
+
+// ---------------------------------------------------------------- kẻ trộm cá
+
+/** ?fast=1: đợt cách nhau 20–40 giây thay vì 20–40 phút, đi tới thùng 7–13 giây (thử nhanh, e2e) */
+const THIEF_GAP_SCALE = FAST ? 1 / 60 : 1
+const THIEF_WALK_SCALE = FAST ? 1 / 3 : 1
+const NO_THIEVES = { thieves: [] as T.ThiefRun[], thiefWave: undefined, thiefActive: undefined, thiefSize: 1, thiefWaves: 0 }
+
+/** Người chơi đang không nhìn cảnh câu: tab ẩn, chế độ văn phòng, hay đang mở một bảng (kẻ trộm đi chậm lại). */
+function thiefAway(st: Store): boolean {
+  return (typeof document !== 'undefined' && document.hidden) || st.view === 'office' || st.panel !== null
+}
+
+const thiefRng = (sessionId: string, n: number, salt: number) => createRng(hashStr(sessionId) + n * 7919 + salt)
+
+/**
+ * Kẻ trộm cá (sim/thieves.ts): hẹn đợt khi thùng có cá, hiện đợt khi tới giờ, lấy cá khi tới hạn mà chưa bị đuổi,
+ * tổng kết đợt (leo thang hay về một con) khi mọi con đã đi. Trận kéo cá không làm chúng dừng lại (chủ dự án chốt
+ * 2026-12-03): trong trận vẫn có nút "Đuổi", con cá đang kéo chưa vào thùng nên không bị lấy.
+ */
+function tickThieves(t: number) {
+  const st = useGame.getState()
+  const { session } = st
+  if (!session) return
+  const kindId = THIEVES.locations[session.locationId]
+  const kind = kindId ? thiefKindOf(kindId) : undefined
+  if (!kind) return
+  const R = THIEVES.rules
+  const box = P.boxIn(st.player)
+  const name = nm(kind)
+  const stealable = (list: readonly CatchRecord[]) => T.pickVictim(list, K.mustRelease)
+  let { thieves, keepnet, thiefWave, thiefActive, thiefSize, thiefWaves } = st
+  const before = thieves
+  // người chơi vừa thôi nhìn: con đang tới đi chậm lại
+  if (thiefAway(st) && thieves.some((r) => r.state === 'coming' && !r.slowed)) thieves = thieves.map((r) => T.slowDown(r, t, R))
+  // tới hạn mà chưa bị đuổi: lấy con cá nhẹ nhất (hoặc chịu thua)
+  const stolen: { r: T.ThiefRun; fish: CatchRecord }[] = []
+  thieves = thieves.map((r) => {
+    if (r.state !== 'coming' || t < r.deadline) return r
+    const fish = r.blocked ? undefined : stealable(keepnet)
+    const next = T.act(r, t, fish, R, THIEF_WALK_SCALE)
+    if (next.state === 'stealing' && fish) {
+      keepnet = keepnet.filter((c) => c.id !== fish.id)
+      stolen.push({ r: next, fish })
+    } else st.toast(tr(r.blocked ? 'thief.blocked' : 'thief.empty', { who: name }), 'ok', { icon: 'creature' })
+    return next
+  })
+  // đợt đang diễn ra mà không còn con nào đang tới: tổng kết, hẹn đợt sau
+  if (thiefActive !== undefined && !thieves.some((r) => r.wave === thiefActive && r.state === 'coming')) {
+    const mine = thieves.filter((r) => r.wave === thiefActive)
+    const size = T.nextSize(mine, thiefSize, R)
+    if (!mine.some((r) => r.state === 'stealing') && mine.some((r) => r.state === 'fleeing')) st.toast(tr('thief.cleared'), 'ok', { icon: 'creature' })
+    thiefSize = size
+    thiefActive = undefined
+    thiefWave = undefined
+    for (const s of stolen) {
+      const sp = speciesOf(s.fish.speciesId)
+      const text = `${tr(`thief.stole.${kind.id}` as 'thief.stole.meo', { fish: nm(sp).toLowerCase(), kg: kgText(s.fish.weightG, 1) })}${size > 1 ? ` ${tr('thief.more', { n: size })}` : ''}`
+      st.toast(text, 'error', { icon: 'creature' })
+    }
+    stolen.length = 0
+  }
+  for (const s of stolen) {
+    const sp = speciesOf(s.fish.speciesId)
+    st.toast(tr(`thief.stole.${kind.id}` as 'thief.stole.meo', { fish: nm(sp).toLowerCase(), kg: kgText(s.fish.weightG, 1) }), 'error', { icon: 'creature' })
+  }
+  // hẹn đợt kế tiếp khi thùng có cá trộm được (đếm từ lúc này: con cá đầu tiên, hay lúc tổng kết đợt trước)
+  if (thiefWave === undefined && thiefActive === undefined && stealable(keepnet)) {
+    thiefWave = T.nextWave(thiefRng(session.id, thiefWaves, 104_729), t, thiefSize, thiefWaves, R, THIEF_GAP_SCALE)
+    thiefWaves++
+    st.alerts.scheduleThieves(T.boxEffect(box, kind.id).blocked ? [] : [{ at: thiefWave.at }], name)
+  }
+  // tới giờ đợt: hiện ra (thùng hết cá thì để lần sau)
+  if (thiefWave && t >= thiefWave.at) {
+    const wave = thiefWave
+    thiefWave = undefined
+    if (stealable(keepnet)) {
+      const runs = T.spawnWave(thiefRng(session.id, wave.n, 15_485_863), wave, kind.id, box, R, thiefAway(st), THIEF_WALK_SCALE)
+      thieves = [...thieves, ...runs]
+      thiefActive = wave.n
+      const who = name.toLowerCase()
+      st.toast(wave.size > 1 ? tr('thief.comingN', { n: wave.size, who }) : tr('thief.coming', { who: name }), 'error', { short: tr('thief.comingShort', { who: name }), icon: 'creature' })
+    }
+  }
+  // xong hẳn (đã chạy khỏi cảnh): bỏ khỏi danh sách
+  thieves = thieves.filter((r) => r.doneAt === undefined || t < r.doneAt)
+  // mỗi khung hình đều chạy: không đổi gì thì không set (không vẽ lại HUD)
+  const same = thieves.length === before.length && thieves.every((r, i) => r === before[i])
+  if (same && keepnet === st.keepnet && thiefWave === st.thiefWave && thiefActive === st.thiefActive && thiefSize === st.thiefSize && thiefWaves === st.thiefWaves) return
+  useGame.setState({ thieves: same ? before : thieves, keepnet, thiefWave, thiefActive, thiefSize, thiefWaves })
+  for (const c of st.keepnet) if (!keepnet.includes(c)) void st.repo.setCatchFate(c.id, 'stolen').catch(() => undefined)
+}
 
 const WHERE_KEY = {
   rod: 'visitor.where.rod',

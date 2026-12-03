@@ -107,6 +107,20 @@ if (args.includes('--release')) {
   process.exit(0)
 }
 
+if (args.includes('--thieves')) {
+  // kẻ trộm cá (src/sim/thieves.ts), thùng xốp: con tới mỗi giờ, cá bị lấy mỗi giờ, xu mất, phần tiền bán bị mất
+  console.log(`${n} ca mỗi cấu hình, vé 2 giờ, thùng xốp. Mỗi giờ thật.`)
+  console.log('| Cấu hình | Kiểu | bán/h | kẻ trộm/h | cá mất/h | xu mất/h | phần tiền bán mất |')
+  console.log('|---|---|---:|---:|---:|---:|---:|')
+  for (const s of ECON_SETUPS) {
+    for (const [style, name] of STYLES) {
+      const a = econAverage({ ...s, hours: 2, style, timeScale }, n)
+      console.log(`| ${LABEL[s.locId] ?? s.locId} | ${name} | ${f0(a.soldPerHour)} | ${f1(a.thievesPerHour)} | ${f1(a.stolenPerHour)} | ${f1(a.stolenXuPerHour)} | ${pct(a.stolenShare)} |`)
+    }
+  }
+  process.exit(0)
+}
+
 console.log(`${n} ca mỗi cấu hình${free ? ', không tính vé' : ''}${timeScale ? ', tốc độ cũ (timeScale 1)' : ''}. Số liệu mỗi giờ thật.`)
 console.log('| Cấu hình | Vé | Kiểu | cá/ca | cá/h | kg/h | bán/h | vé/h | mồi/h | sửa/h | **lãi/h** | lãi/ca | lỡ | lỗ |')
 console.log('|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|')

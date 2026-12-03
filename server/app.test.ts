@@ -358,6 +358,22 @@ describe('hết ca: bán con này, thả con kia', () => {
     expect((await ended(s.id)).earnedCoins).toBe(18)
   })
 
+  it('cá bị kẻ trộm lấy: ghi "stolen", không bán lại được, không tính tiền; sổ tay vẫn đếm', async () => {
+    const b = browser()
+    await b.req('POST', '/session')
+    const s = shift()
+    await b.req('POST', '/sessions', s)
+    const gone = fish(s.id, { weightG: 1000, caughtAt: NOW - 5 * 60_000 })
+    await b.req('POST', '/catches', gone)
+    expect((await b.req('PATCH', `/catches/${gone.id}`, { fate: 'stolen' })).status).toBe(200)
+    expect((await b.req('PATCH', `/catches/${gone.id}`, { fate: 'sold' })).status).toBe(200)
+    expect(await fateOf(gone.id)).toBe('stolen')
+    await b.req('POST', `/sessions/${s.id}/end`, { endedAt: NOW, outcome: 'sold', earnedCoins: 18 })
+    expect((await ended(s.id)).earnedCoins).toBe(0)
+    const hb = (await b.req('GET', '/handbook')).json as unknown as { speciesId: string; totalCaught: number }[]
+    expect(hb.find((h) => h.speciesId === 'ro_phi_den')?.totalCaught).toBe(1)
+  })
+
   it('loài Sách Đỏ: xin bán thì ghi là thả (không trả lỗi, để hàng đợi offline không kẹt), không tính tiền', async () => {
     redBook()
     const b = browser()
