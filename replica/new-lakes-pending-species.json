@@ -1,0 +1,35 @@
+{
+  "_note": "Loài sẽ thêm vào hồ lúc gộp nhánh cá mới (hong_vy, tra, me_vinh, tai_tuong) với nhánh cần độ H + hai hồ mới (2026-12-03). Nhánh hồ chưa có các loài này nên content/locations.json chưa ghi (schema báo lỗi loài không có). Lúc gộp: thêm từng mục vào mảng species của hồ (giữ thứ tự trọng số giảm dần), thêm tilt vào các chỗ ngồi, chạy npm run economy rồi chỉnh lại vé hai hồ mới và XP_TO_XU (src/game/keepnet.ts) nếu thu nhập lệch quá 10 %. weightG phải nằm trong khoảng cân của loài; nếu loài tra có cân tối đa dưới 15 kg thì ở Hồ Vực Rồng dùng khoảng [12000, cân tối đa] hoặc nâng cân tối đa của loài (cá tra thật tới 40 kg). Cá lóc: nhánh cá mới đổi thành cá thường (common), khi đó mới thêm vào Hồ Đầm Sen được (luật: loài hiếm chỉ ở một hồ, src/sim/rarity.test.ts).",
+  "ho_dam_sen": {
+    "species": [
+      { "id": "tra", "weight": 2, "weightG": [3000, 15000], "typicalG": 6000 },
+      { "id": "tai_tuong", "weight": 1, "weightG": [3000, 8000], "typicalG": 4000 },
+      { "id": "loc", "weight": 0.6, "weightG": [3000, 5000], "typicalG": 3500 }
+    ],
+    "seatTilt": {
+      "mang_nuoc": { "tra": 1.4 },
+      "bai_sen": { "tai_tuong": 1.6, "loc": 2 },
+      "long_ho": { "tra": 1.2 }
+    }
+  },
+  "ho_vuc_rong": {
+    "species": [
+      { "id": "hong_vy", "weight": 1.5, "weightG": [15000, 45000], "typicalG": 22000 },
+      { "id": "tra", "weight": 1, "weightG": [15000, 40000], "typicalG": 18000 }
+    ],
+    "seatTilt": {
+      "chan_vach": { "hong_vy": 1.8 },
+      "ong_bom": { "tra": 1.4, "hong_vy": 0.8 }
+    },
+    "after": "rodH [12, 25] và chữ \"Cá 15–45 kg\" tự đúng khi có hồng vỹ 45 kg (game/lakeFit.ts lấy cân lớn nhất của loài thường)."
+  },
+  "ho_dong_xanh": {
+    "species": [{ "id": "me_vinh", "weight": 1.5, "weightG": [100, 1000], "typicalG": 300 }],
+    "seatTilt": { "cong_nuoc": { "me_vinh": 1.3 } },
+    "after": "Mọi loài ở Hồ Đồng Xanh phải dưới 3 kg (src/sim/lakeSize.test.ts). Nếu tai tượng cũng thả ở đây thì ghi weightG [500, 3000]."
+  },
+  "ben_song_lang": {
+    "species": [{ "id": "me_vinh", "weight": 1 }],
+    "seatTilt": { "cua_lach": { "me_vinh": 1.3 } }
+  }
+}

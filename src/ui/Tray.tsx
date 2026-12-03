@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { AXES, BAIT, floatOf, GEAR, hookOf, ingredientOf, lineOf, locationOf, rodOf, speciesOf } from '../content'
+import { AXES, BAIT, floatOf, GEAR, hookOf, ingredientOf, lineOf, locationOf, type Rod, rodOf, speciesOf } from '../content'
 import { bowlLabel, CUSTOM_BOWL_VI } from '../game/labels'
+import { rodNote, rodTitle } from '../game/lakeFit'
 import * as P from '../game/player'
 import { recipeFit, shouldConfirmMix, type TrayRecipe } from '../game/recipes'
 import { useGame } from '../game/store'
@@ -366,7 +367,10 @@ function GearTab() {
   const fl = floatOf(player.equipped.float)
   const hook = hookOf(player.equipped.hook)
   const toast = useGame((s) => s.toast)
+  const locId = useGame((s) => s.session?.locationId)
   const t = useT()
+  // cần đang lắp không hợp cỡ cá của hồ đang câu: chỉ nhắc, không chặn
+  const fitNote = locId ? rodNote(rod, locationOf(locId)) : null
   const repair = (rodId: string) => {
     if (apply((p) => P.repairRod(p, rodId))) toast(t('shop.repaired', { rod: nm(rodOf(rodId)) }))
   }
@@ -386,6 +390,11 @@ function GearTab() {
           {t('gear.risk')}
         </p>
       )}
+      {fitNote && (
+        <p className="warn small" role="note" data-testid="rod-fit-note">
+          {fitNote}
+        </p>
+      )}
       {groups.map((g) => (
         <section key={g.kind}>
           <h3>{g.title}</h3>
@@ -396,7 +405,7 @@ function GearTab() {
                 <ItemRow
                   key={i.id}
                   art={<GearArt kind={g.kind} item={i} checked={g.cur === i.id} />}
-                  title={nm(i)}
+                  title={g.kind === 'rods' ? rodTitle(i as Rod) : nm(i)}
                   meta={
                     <>
                       <GearStats kind={g.kind} item={i} />

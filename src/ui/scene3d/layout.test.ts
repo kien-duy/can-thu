@@ -8,7 +8,7 @@ import { SPECIES } from '../../content'
 import type { SeatKind } from './terrain'
 import { ANIMAL_MODELS, CHARACTER_MODELS, FISH_MODELS, MODELS, PROP_MODELS } from './models'
 
-const THEMES: Theme[] = ['fee_pond', 'river', 'mountain']
+const THEMES: Theme[] = ['fee_pond', 'river', 'mountain', 'lotus', 'quarry']
 const SEATS: SeatKind[] = ['open', 'inlet', 'shade', 'deep', 'reeds']
 const PUBLIC = resolve(import.meta.dirname, '../../../public')
 
@@ -94,7 +94,7 @@ describe('ô dù của người chơi', () => {
     const { PLAYER_UMBRELLA: u } = await import('./layout')
     const { groundAt, seatKindsOf } = await import('./terrain')
     const { SEAT_EYE } = await import('./cast')
-    for (const th of ['fee_pond', 'river', 'mountain'] as const)
+    for (const th of ['fee_pond', 'river', 'mountain', 'lotus', 'quarry'] as const)
       for (const k of seatKindsOf(th)) expect(groundAt(th, u.x, u.z, k).kind, `${th} ${k}`).toBe('land')
     // tán ô (bán kính r) nằm sau camera góc ngồi câu hoặc lệch hẳn sang trái, không lấn hành lang dây và phao
     expect(u.z - u.r).toBeGreaterThan(SEAT_EYE[2] - 0.5)

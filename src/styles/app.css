@@ -1245,6 +1245,16 @@ h2[tabindex='-1']:focus {
 .loc-card--mountain {
   background: linear-gradient(160deg, #6f8a78, #123c52 70%);
 }
+.loc-card--lotus {
+  background: linear-gradient(160deg, #5f9a6e, #2a5a4e 60%, #8a4a64);
+}
+.loc-card--quarry {
+  background: linear-gradient(160deg, #7c7c74, #2a3a40 60%, #0c2a36);
+}
+/* cỡ cá và cần nên dùng của hồ ("Cá 3–15 kg · cần 5–10H") */
+.loc-card__fit {
+  opacity: 0.9;
+}
 .loc-card.is-active {
   border-color: var(--primary);
   box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--primary);
@@ -1637,9 +1647,21 @@ h2[tabindex='-1']:focus {
     max-height: 100%;
     padding: 16px;
   }
+  /* năm chỗ câu: một hàng trượt ngang, thấy đủ ba thẻ (và mép thẻ thứ tư), để nút vé vẫn ở màn đầu */
   .loc-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - 12px) / 3.2);
     gap: 6px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    overscroll-behavior-x: contain;
+    /* chừa chỗ cho viền thẻ đang chọn (box-shadow 4 px), không bị cắt */
+    padding: 4px;
+    margin: 8px -4px;
+  }
+  .loc-row > .loc-card {
+    scroll-snap-align: start;
   }
   .loc-card {
     min-height: 92px;

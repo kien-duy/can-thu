@@ -93,7 +93,8 @@ describe('lưỡi câu: tuột lưỡi', () => {
       if (p.weightG <= 6000 && play(p.speciesId, p.weightG, seed, 'luoi_5').unhooked) tornBig++
     }
     expect(torn / n).toBeLessThanOrEqual(0.25)
-    expect(torn / n).toBeGreaterThan(0.1) // lưỡi to vẫn đáng mua
+    // Hồ Đồng Xanh nay chỉ có cá dưới 3 kg (2026-12-03), nên cá 2–3 kg chỉ tuột chừng 1 con trong 15; lưỡi to đáng mua ở Hồ Đầm Sen
+    expect(torn / n).toBeGreaterThan(0.03)
     expect(tornBig).toBe(0)
   })
   it('lưỡi số 3 với chép 5 kg hay tuột; lưỡi số 5 thì không bao giờ', () => {

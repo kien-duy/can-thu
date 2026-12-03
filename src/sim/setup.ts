@@ -28,6 +28,8 @@ export interface Setup {
   lineStrength?: number
   /** cần đang lắp, để biết cần nào gãy */
   rodId?: string
+  /** độ H của cần đang lắp (sim/rodFit.ts); không có = coi như cần vừa mọi cỡ cá */
+  ratingH?: number
   castBonusM: number
   /** độ đậm của ổ mồi xả ở chỗ đang câu, 0..1 (đã tính phân rã). Bản cũ: chỉ một số, coi là ổ đáy (xem chum.ts) */
   chum?: number

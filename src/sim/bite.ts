@@ -3,6 +3,7 @@ import { between, createRng, type Rng, weighted } from './rng'
 import { chumFit, chumLevelsOf, DROP_BITE_SEC, dropBiteChance, NO_CHUM } from './chum'
 import { baitOffsetCm, dissolveMs, type Setup, signalScale, speciesWeight, waitFactor } from './setup'
 import { huntFactor, normalMaxG, rollTrophy } from './rarity'
+import { rodFit } from './rodFit'
 
 /**
  * Kế hoạch một lượt cá cắn câu, tính ngay lúc quăng.
@@ -98,13 +99,27 @@ export function hourFactor(s: Species, hour: number): number {
   return s.activeHours.includes(hour) ? 1.8 : 1
 }
 
-/** Cân nặng lệch về phía cỡ thường gặp, thỉnh thoảng mới có con lớn. */
-export function sampleWeight(rng: Rng, s: Species): number {
+/** Loài này ở một hồ: trọng số và (tuỳ chọn) khoảng cân, cỡ thường riêng của hồ (content/locations.json). */
+export type LakeSpecies = Location['species'][number]
+
+/**
+ * Khoảng cân và cỡ thường của loài ở một hồ: hồ ghi weightG thì dùng khoảng đó (nằm trong khoảng của loài), không thì
+ * khoảng của loài. Cỡ thường: typicalG của hồ, hoặc cỡ thường của loài kẹp vào khoảng (loài nhỏ hơn cả sàn của hồ thì
+ * lấy 1/4 khoảng). max là cân tối đa của cỡ thường (dưới hạng khủng, sim/rarity.ts).
+ */
+export function weightRange(s: Species, entry?: Pick<LakeSpecies, 'weightG' | 'typicalG'>): { min: number; typical: number; max: number } {
+  const [lo, hi] = entry?.weightG ?? s.weightG
+  const max = Math.min(hi, normalMaxG(s))
+  const typical = entry?.typicalG ?? (s.typicalG < lo ? lo + 0.25 * (max - lo) : Math.min(s.typicalG, max))
+  return { min: lo, typical, max }
+}
+
+/** Cân nặng lệch về phía cỡ thường gặp, thỉnh thoảng mới có con lớn. `entry` = loài ở hồ đang câu (có thể có khoảng cân riêng). */
+export function sampleWeight(rng: Rng, s: Species, entry?: Pick<LakeSpecies, 'weightG' | 'typicalG'>): number {
   // loài có hạng cỡ khủng (trắm đen): cỡ thường chặn dưới mốc khủng, con khủng rút riêng (sim/rarity.ts rollTrophy)
-  const [min] = s.weightG
-  const max = normalMaxG(s)
+  const { min, typical, max } = weightRange(s, entry)
   const u = rng()
-  const skewed = u < 0.85 ? (u / 0.85) * (s.typicalG - min) * 1.4 + min : s.typicalG + ((u - 0.85) / 0.15) * (max - s.typicalG)
+  const skewed = u < 0.85 ? (u / 0.85) * (typical - min) * 1.4 + min : typical + ((u - 0.85) / 0.15) * (max - typical)
   return Math.round(Math.min(max, Math.max(min, skewed)))
 }
 
@@ -207,9 +222,13 @@ export function planSpeciesBite(
   const dissolveAt = o.settledAt + (o.setup ? dissolveMs(o.setup.bait) : 600_000) * Math.max(scale, 0.25)
   const empty = nibbleStart >= dissolveAt
   // cân nặng rút trước các đợt rỉa lại, để cùng seed vẫn ra đúng con cá như trước khi có nhiều đợt
-  const normalG = sampleWeight(rng, species)
+  const entry = loc.species.find((x) => x.id === species.id)
+  const normalG = sampleWeight(rng, species, entry)
   // chỉ loài có hạng cỡ khủng mới rút thêm một số: cùng seed, các loài khác ra y như trước
-  const weightG = rollTrophy(rng, species, o.hour, loc, o.setup) ?? normalG
+  const weightG = rollTrophy(rng, species, o.hour, loc, o.setup, entry?.weightG?.[1]) ?? normalG
+  // cần quá cứng so với con cá: phao báo nhỏ đi (sim/rodFit.ts). Áp sau khi rút số, nên cùng seed vẫn ra đúng con cá
+  const stiff = o.setup?.ratingH ? rodFit(o.setup.ratingH, weightG).signalMul : 1
+  if (stiff !== 1) for (const w of twitches) w.amp *= stiff
   const rounds: BiteRound[] = [{ nibbleStart, strikeOpen, strikeClose: strikeOpen + windowMs }]
   while (!empty && rounds.length < REBITE.maxRounds) {
     if (rng() < REBITE.spookChance) break
@@ -231,7 +250,7 @@ export function planSpeciesBite(
     rounds,
     speciesId: species.id,
     weightG,
-    signal: { kind: species.bite.signal.kind, amp: species.bite.signal.amp * amp },
+    signal: { kind: species.bite.signal.kind, amp: species.bite.signal.amp * amp * stiff },
     twitches,
     ...(beat ? { beat } : {}),
   }

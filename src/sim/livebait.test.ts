@@ -69,7 +69,7 @@ describe('hệ số mồi: mồi trộn và mồi sống', () => {
       let sum = 0
       for (let h = 0; h < 24; h++) {
         const odds = biteOdds(pond, SPECIES, h, s)
-        for (const id of ['loc', 'tre', 'hong_vy']) sum += odds.get(id)! / 24
+        for (const id of ['loc', 'tre']) sum += (odds.get(id) ?? 0) / 24 // hồng vỹ chuyển sang Hồ Vực Rồng
       }
       return sum
     }
@@ -80,6 +80,6 @@ describe('hệ số mồi: mồi trộn và mồi sống', () => {
     expect(mixed).toBeLessThan(0.01)
     expect(live).toBeGreaterThan(mixed * 30)
     // cá ăn cỏ, ăn lọc không bao giờ cắn mồi sống
-    for (let h = 0; h < 24; h++) for (const id of ['tram_co', 'me_hoa', 'me_vinh']) expect(biteOdds(pond, SPECIES, h, withLive(giun)).get(id)).toBe(0)
+    for (let h = 0; h < 24; h++) for (const id of ['me_vinh']) expect(biteOdds(pond, SPECIES, h, withLive(giun)).get(id)).toBe(0) // trắm cỏ, mè hoa đã sang Hồ Đầm Sen
   })
 })

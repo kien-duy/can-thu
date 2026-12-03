@@ -34,7 +34,11 @@ import { errorText, isLang, kgNum, nm, setLang, t as tr, tc, ticketLength } from
 import { deviceDefaults, parsePrefs, type Prefs, readDevice } from './prefs'
 import { noteFightStart, noteShiftStart } from './tips'
 import { type VisitorWhere, whereOf } from './visitorWhere'
+import { rodNote } from './lakeFit'
 import { ScreenAwake, wantAwake } from './wakeLock'
+
+/** cặp hồ + cần đã nhắc "cần không hợp" lúc vào ca (nhắc một lần mỗi cặp trong lần mở game này) */
+const rodNoted = new Set<string>()
 
 const params = new URLSearchParams(location.search)
 /** `?fast=1`: thu nhỏ thời gian (để test, để thử nhanh): 1 "giờ" vé = 60 giây. `?seed=n`: lượt câu tái hiện được. */
@@ -367,7 +371,13 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     } catch (e) {
       set({ repoError: tr('store.shiftSaveFail', { why: errText(e) }) })
     }
-    get().toast(paid ? tr('store.shiftPaid', { d: ticketLength(hours ?? 0), loc: nm(loc) }) : tr('store.shiftFree', { loc: nm(loc) }))
+    const hello = paid ? tr('store.shiftPaid', { d: ticketLength(hours ?? 0), loc: nm(loc) }) : tr('store.shiftFree', { loc: nm(loc) })
+    // cần không hợp cỡ cá của hồ: nhắc một lần cho mỗi cặp hồ + cần trong lần mở game này (game/lakeFit.ts), không chặn
+    const fit = rodNote(rodOf(r.state.equipped.rod), loc)
+    const key = `${loc.id}/${r.state.equipped.rod}`
+    const warn = fit && !rodNoted.has(key)
+    if (warn) rodNoted.add(key)
+    get().toast(warn ? `${hello} ${fit}` : hello)
   },
 
   endShiftEarly() {

@@ -22,7 +22,9 @@ const STYLES: [PlayStyle, string][] = [
 const LABEL: Record<string, string> = {
   ho_dong_xanh: 'Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy',
   ben_song_lang: 'Bến sông làng, cấp 2, cám thơm, xả đáy',
-  ho_nui_may: 'Hồ núi Mây, cấp 4, ngô chua, lửng, lưỡi 8, xả cột',
+  ho_dam_sen: 'Hồ Đầm Sen, cấp 3, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột',
+  ho_nui_may: 'Hồ núi Mây, cấp 4, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột',
+  ho_vuc_rong: 'Hồ Vực Rồng, cấp 4, cần 15H, dây 2.5, mồi mè chua, lửng, lưỡi 8, xả cột',
 }
 const f0 = (x: number) => Math.round(x).toLocaleString('vi-VN')
 const f1 = (x: number) => (Math.round(x * 10) / 10).toLocaleString('vi-VN')

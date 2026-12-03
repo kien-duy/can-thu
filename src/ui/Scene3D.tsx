@@ -63,6 +63,10 @@ const THEME = {
   fee_pond: { deep: '#1f5a6b', shallow: '#3f8a8f', ground: '#6f8f4e', fog: '#dfe9ee' },
   river: { deep: '#2f5a5a', shallow: '#5f8a7a', ground: '#6b8f45', fog: '#e6ead8' },
   mountain: { deep: '#123c52', shallow: '#2f6f86', ground: '#3f6b3a', fog: '#cfdbe0' },
+  // hồ sen: nước nông, xanh rêu ngả nâu; bờ cỏ tươi
+  lotus: { deep: '#2a5a4e', shallow: '#5f8a66', ground: '#6a9048', fog: '#e2ebe0' },
+  // moong đá: nước sâu, xanh đen; bờ đá xám
+  quarry: { deep: '#0c2a36', shallow: '#1f5260', ground: '#6f7268', fog: '#d6dcdc' },
 } as const
 
 const isNight = (h: number) => h < 5 || h >= 19
@@ -433,7 +437,7 @@ function primitiveFor(id: ModelId, items: Placement[]): ReactNode {
 /** Màu khối đất theo kiểu mặt đất (scene3d/terrain.ts). */
 function surfaceColour(theme: Theme, s: Surface) {
   if (s === 'paved') return '#9a968c' // bờ đắp lát đá của hồ dịch vụ
-  if (s === 'rock') return '#5f6b58' // bờ đá lẫn cỏ của hồ núi
+  if (s === 'rock') return theme === 'quarry' ? '#7c7c74' : '#5f6b58' // bờ đá lẫn cỏ của hồ núi; đá xám trơ của moong
   return THEME[theme].ground
 }
 

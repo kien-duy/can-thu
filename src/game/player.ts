@@ -519,6 +519,7 @@ export function setupFor(p: PlayerState, loc: Location, waterTempC: number, t = 
     rodStrength: rod.strength,
     lineStrength: line.strength,
     rodId: rod.id,
+    ratingH: rod.ratingH,
     castBonusM: rod.castBonusM,
     chum: t ? chumLevel(p, loc.id, t) : 0,
     chumLevels: t ? chumLevels(p, loc.id, t) : { bottom: 0, column: 0 },

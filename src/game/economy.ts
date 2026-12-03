@@ -298,10 +298,16 @@ export function econAverage(c: EconConfig, n = 100): EconAverage {
 
 /**
  * Cấu hình đo chuẩn của mỗi địa điểm (như các bảng trong replica/economy.md): hồ dịch vụ đồ cấp 1, mồi rô phi, xả đáy;
- * sông cấp 2, cám thơm, xả đáy; hồ núi cấp 4, ngô chua, câu lửng, lưỡi số 8, xả cột. Cần tre, dây 1.0 khởi đầu.
+ * sông cấp 2, cám thơm, xả đáy (cần tre, dây 1.0 khởi đầu). Hồ Đầm Sen cấp 3: cần cứng 5m4 (10H), dây 2.5, lưỡi số 8,
+ * ngô chua, câu lửng, xả cột. Hồ núi Mây cấp 4: cần cứng 5m4, dây 2.5, ngô chua, câu lửng, lưỡi số 8, xả cột (trước
+ * 2026-12-03 đo bằng cần tre, dây 1.0: khi cần có độ H thì cần tre 3H ở hồ cá 2–12 kg mất nhiều cá, không còn là cách
+ * người cấp 4 câu). Hồ Vực Rồng cấp 4: cần lực 6m3 (15H, cần to nhất mua được ở cấp 4), dây 2.5, lưỡi số 8, mồi mè chua,
+ * câu lửng, xả cột.
  */
 export const ECON_SETUPS: readonly Omit<EconConfig, 'hours' | 'style'>[] = [
   { locId: 'ho_dong_xanh', recipeId: 'ro_phi', chum: 'bottom' },
   { locId: 'ben_song_lang', recipeId: 'cam_thom', chum: 'bottom' },
-  { locId: 'ho_nui_may', recipeId: 'tram_chua', chum: 'column', rig: 'lung_10', hook: 'luoi_8' },
+  { locId: 'ho_dam_sen', recipeId: 'tram_chua', chum: 'column', rig: 'lung_10', hook: 'luoi_8', rod: 'can_cung_54', line: 'day_25' },
+  { locId: 'ho_nui_may', recipeId: 'tram_chua', chum: 'column', rig: 'lung_10', hook: 'luoi_8', rod: 'can_cung_54', line: 'day_25' },
+  { locId: 'ho_vuc_rong', recipeId: 'me_toi', chum: 'column', rig: 'lung_10', hook: 'luoi_8', rod: 'can_luc_63', line: 'day_25' },
 ]

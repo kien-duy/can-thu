@@ -42,6 +42,8 @@ function hookRate(id: string, who: Player): number {
  * (phao chỉ nháy 0,15–0,3 nấc), người trung bình dính trọn vẹn trừ mương (81%); theo trọng số loài từng hồ:
  */
 const AVERAGE_BEFORE: Record<string, number> = { ho_dong_xanh: 1.0, ben_song_lang: 0.938, ho_nui_may: 1.0 }
+/** hồ mới (2026-12-03) chỉ có cá to, không có mương, diếc: người trung bình dính như hồ núi */
+const AVERAGE_NEW = 1.0
 /**
  * 2026-12-01, chủ dự án chốt nới khựng của diếc 0,55 s → 0,6 s. Đo 1500 lượt, diếc trước → sau: người giật sớm
  * 33 % → 59 %, người trung bình 70 % → 81 %, giật bừa 61 % → 66 %, người giỏi 100 %. Người trung bình theo trọng số
@@ -160,7 +162,7 @@ describe('tập tính ăn mồi từng loài', () => {
     for (const l of LOCATIONS) {
       const tot = l.species.reduce((a, s) => a + s.weight, 0)
       const avg = l.species.reduce((a, s) => a + s.weight * rate[s.id]!.average!, 0) / tot
-      expect(avg / AVERAGE_BEFORE[l.id]!, l.id).toBeGreaterThan(0.9)
+      expect(avg / (AVERAGE_BEFORE[l.id] ?? AVERAGE_NEW), l.id).toBeGreaterThan(0.9)
     }
   })
 })

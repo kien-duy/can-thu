@@ -431,3 +431,37 @@ Cả bảng (vé 1, 2, 4 giờ): hồ dịch vụ +1,5…+3,0 %, sông 0…+4,2 
 mỗi ca nên nhiễu lớn). Phần thêm ở sông chủ yếu từ cá chình hoa và cá bỗng; phần bớt ở hồ núi là do chặn cỡ thường
 của trắm đen dưới 20 kg (con 20–25 kg trước đây ra ~4 % lượt trắm đen cắn, nay thành huyền thoại). Đo riêng bằng
 cách tắt hết loài mới: hồ dịch vụ +1,7 %, sông +3,4 %, hồ núi 0 % là phần của cá mới.
+
+## Cần theo độ H, hồ chia theo cỡ cá (2026-12-03)
+
+Cần có độ H (`ratingH`, content/gear.json), `src/sim/rodFit.ts` đưa cân nặng thật của con cá vào trận kéo: cá nặng hơn
+sức cần (`rodMaxG`: 750 g mỗi H tới 4H, rồi thêm 2 kg mỗi H; 3H 2,25 kg, 6H 7 kg, 10H 15 kg, 25H 45 kg) thì sức chịu
+của cần giảm (× (sức ÷ cân)^0,5, sàn 0,4) và mỗi nhịp cá vùng chạy có 12 % × (cân ÷ sức − 1) cơ hội gãy cần / đứt
+thẻo (trần 35 %); cá nhẹ hơn 1/10 sức cần thì phao báo nhỏ đi tới 35 % và nhịp vùng đầu có tới 15 % cơ hội tuột cá.
+Hồ Đồng Xanh chỉ còn cá dưới 3 kg (bỏ trắm cỏ, mè hoa); sông có thêm đuôi cá to (chép tới 12 kg, lăng tới 15 kg, trắm
+cỏ, trắm đen hiếm); thêm Hồ Đầm Sen (cá 3–15 kg) và Hồ Vực Rồng (cá 15–40 kg). Hồ có `weightG` riêng cho loài trong
+locations.json (sim/bite.ts `weightRange`); hồ núi Mây ghi lại đúng cân tối đa cũ nên y như trước.
+
+Cấu hình đo (`ECON_SETUPS`): hồ núi Mây nay đo bằng cần cứng 5m4 (10H) và dây 2.5 thay cho cần tre, dây 1.0 (người cấp 4
+không câu cá 2–12 kg bằng cần 3H nữa); Hồ Đầm Sen cấp 3 cần 10H, dây 2.5, lưỡi 8, ngô chua, lửng, xả cột; Hồ Vực Rồng
+cấp 4 cần 15H (to nhất mua được ở cấp 4), dây 2.5, lưỡi 8, mồi mè chua, lửng, xả cột.
+
+`npm run economy` (100 ca), lãi mỗi giờ thật, vé 2 giờ, trước (HEAD 83ed79d) → sau:
+
+| Hồ | vé 2 giờ | chăm | nửa idle nhanh | nửa idle | cá/giờ (chăm) | kg/giờ |
+|---|---:|---:|---:|---:|---:|---:|
+| Hồ Đồng Xanh | 40 | 664 → 609 | 554 → 527 | 469 → 444 | 62 → 64 | 36 → 33 |
+| Bến sông làng | 25 | 465 → 409 | 319 → 281 | 172 → 143 | 59 → 54 | 17 → 16 |
+| Hồ Đầm Sen (mới) | 170 | 679 | 547 | 370 | 46 | 272 |
+| Hồ núi Mây | 70 | 709 → 679 | 489 → 471 | 232 → 231 | 46 → 44 | 114 → 108 |
+| Hồ Vực Rồng (mới) | 210 | 761 | 462 | 189 | 40 | 786 |
+
+- Hồ Đồng Xanh −8 %: mất trắm cỏ, mè hoa (cá đắt nhất hồ), chép chặn 3 kg. Sông −12 %: chép, lăng, trắm to trên cần
+  tre 3H hay gãy, đứt (lỡ 9 → 17 %); người chơi cấp 2 mua cần carbon 6H thì đỡ. Hồ núi Mây −4 % vì đổi cấu hình đo.
+- Hai hồ mới: cá nặng gấp 8 và 24 lần Hồ Đồng Xanh mỗi giờ nên `saleFactor` thấp (0,15 và 0,08: chủ hồ mua lại cá to
+  giá rẻ) và vé đắt (170 và 210 xu vé 2 giờ). Người chăm: Đầm Sen 1,11 lần Hồ Đồng Xanh, Vực Rồng 1,25 lần (cấp 4,
+  ngang hồ núi Mây 1,12). Nửa idle ở Vực Rồng chỉ 0,25 lần người chăm (lỡ 60 %, 4 % số ca lỗ), như hồ núi Mây.
+- Vé 4 giờ mỗi giờ bằng 0,75–0,76 lần vé 1 giờ, như ba hồ cũ.
+- Kinh nghiệm: cá to nên `catchXp` (1 điểm mỗi 100 g) rất nhiều: Đầm Sen ~2.700, Vực Rồng ~7.900 mỗi giờ thật (Hồ
+  Đồng Xanh 330). Tỉ giá "Tự chọn" (`XP_TO_XU`): Đầm Sen 0,36, Vực Rồng 0,15 xu mỗi điểm.
+- Giá vé tính trên giá cá gốc (`salePrice`), chưa có biến động giá theo ngày.

@@ -202,7 +202,7 @@ export async function endSession(db: DB, userId: string, id: string, e: z.infer<
  * Gắn cờ đáng ngờ (vẫn lưu, vẫn vào sổ tay, không lên bảng xếp hạng), xem server/plausible.ts:
  *   too_fast      lên bờ sớm hơn thời gian kéo tối thiểu kể từ con cá trước (hoặc từ lúc mở ca),
  *                 hoặc con cá kế sau (đã ghi trước, hàng đợi offline gửi lệch thứ tự) tới quá sớm sau con này;
- *   shift_weight  tổng cân trong ca vượt 40 kg + 300 kg mỗi giờ đã câu;
+ *   shift_weight  tổng cân trong ca vượt 90 kg + 300 kg mỗi giờ đã câu;
  *   unknown_seat  client gửi chỗ ngồi không có ở địa điểm đó (thường là bản client cũ, nên không từ chối).
  *
  * Loài Sách Đỏ (mustRelease) gửi lên với fate 'sold' thì ghi thành 'released' (không bán được, xem setCatchFate).
@@ -227,8 +227,11 @@ export async function recordCatch(db: DB, userId: string, c: z.infer<typeof catc
   }
   const sp = speciesById.get(c.speciesId)
   if (!sp) throw new GameError('unknown_species')
-  if (c.weightG < sp.weightG[0] || c.weightG > sp.weightG[1]) throw new GameError('weight_out_of_range')
-  if (!locationById.get(s.locationId)?.species.some((x) => x.id === sp.id)) throw new GameError('species_not_in_location')
+  const here = locationById.get(s.locationId)?.species.find((x) => x.id === sp.id)
+  // hồ có khoảng cân riêng cho loài (hồ cá nhỏ, hồ cá khủng): kiểm theo khoảng của hồ, gồm cả con khủng
+  const [lo, hi] = here?.weightG ?? sp.weightG
+  if (c.weightG < lo || c.weightG > hi) throw new GameError('weight_out_of_range')
+  if (!here) throw new GameError('species_not_in_location')
   const [{ recent } = { recent: 0 }] = await db
     .select({ recent: sql<number>`count(*)::int` })
     .from(catches)

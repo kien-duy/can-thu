@@ -10,7 +10,7 @@
     "typicalG": 450,
     "lengthWeight": {
       "a": 0.01698,
-      "b": 3.00
+      "b": 3.0
     },
     "summary": "Cá ăn tạp, khoẻ, sinh sản nhanh; loài quen thuộc nhất ở hồ dịch vụ miền Bắc lẫn miền Nam.",
     "facts": [
@@ -166,7 +166,7 @@
     "scientific": "Cyprinus carpio",
     "weightG": [
       300,
-      6000
+      20000
     ],
     "typicalG": 1400,
     "lengthWeight": {
@@ -326,7 +326,7 @@
     "scientific": "Ctenopharyngodon idella",
     "weightG": [
       800,
-      10000
+      40000
     ],
     "typicalG": 2500,
     "lengthWeight": {
@@ -406,12 +406,12 @@
     "scientific": "Hypophthalmichthys nobilis",
     "weightG": [
       1000,
-      12000
+      40000
     ],
     "typicalG": 3000,
     "lengthWeight": {
       "a": 0.00977,
-      "b": 3.10
+      "b": 3.1
     },
     "summary": "Cá đầu to, ăn lọc sinh vật phù du ở tầng giữa; câu bằng mồi tơi, rã thành đám mây.",
     "facts": [
@@ -571,7 +571,7 @@
     "typicalG": 800,
     "lengthWeight": {
       "a": 0.03162,
-      "b": 3.00
+      "b": 3.0
     },
     "summary": "Cá gốc Nam Mỹ được nuôi rộng ở Việt Nam; thân dẹp tròn, răng chắc, cắn mồi dứt khoát.",
     "facts": [
@@ -965,7 +965,7 @@
     "scientific": "Hemibagrus sp.",
     "weightG": [
       500,
-      8000
+      15000
     ],
     "typicalG": 1800,
     "lengthWeight": {
@@ -1157,7 +1157,7 @@
     "typicalG": 2000,
     "lengthWeight": {
       "a": 0.00891,
-      "b": 3.10
+      "b": 3.1
     },
     "summary": "Cá ăn lọc thực vật phù du, thân bạc, hay nhảy vọt khỏi mặt nước khi bị động; nuôi nhiều ở hồ chứa.",
     "facts": [
@@ -2282,7 +2282,7 @@
   },
   {
     "id": "hong_vy",
-    "rarity": "rare",
+    "rarity": "common",
     "nameVi": "Cá hồng vỹ",
     "scientific": "Phractocephalus hemioliopterus",
     "weightG": [
@@ -2374,7 +2374,7 @@
     "scientific": "Pangasianodon hypophthalmus",
     "weightG": [
       1000,
-      15000
+      40000
     ],
     "typicalG": 2500,
     "lengthWeight": {

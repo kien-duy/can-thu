@@ -158,9 +158,9 @@ describe('bảng xếp hạng', () => {
   it('tổng cân một ca vượt trần thì các con vượt bị gắn cờ', async () => {
     const app = server()
     const a = await player(app, 'ho_nui_may', clock - 6 * MIN)
-    for (let i = 0; i < 4; i++) await a.fish({ speciesId: 'tram_den', weightG: 25_000, caughtAt: clock - 4 * MIN + i * MIN })
-    // phút thứ 2–5 của ca (game x2: 600 kg mỗi giờ thật): trần 60, 70, 80, 90 kg, nên con thứ tư (tổng 100 kg) bị gắn cờ
-    expect((await a.board('board=weight&period=week')).me?.value).toBe(75_000)
+    for (let i = 0; i < 5; i++) await a.fish({ speciesId: 'tram_den', weightG: 35_000, caughtAt: clock - 4 * MIN + i * MIN })
+    // phút thứ 2–6 của ca (sàn 90 kg, game x2: 600 kg mỗi giờ thật): trần 110, 120, 130, 140, 150 kg, nên con thứ năm (tổng 175 kg) bị gắn cờ
+    expect((await a.board('board=weight&period=week')).me?.value).toBe(140_000)
   })
 
   it('chỗ ngồi: đúng thì nhận, không gửi cũng nhận, chỗ lạ thì gắn cờ', async () => {

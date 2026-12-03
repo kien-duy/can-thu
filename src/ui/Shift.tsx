@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
-import { LOCATIONS, locationOf, speciesOf } from '../content'
+import { LOCATIONS, locationOf, rodOf, speciesOf } from '../content'
+import { lakeFitText, rodNote, rodTitle } from '../game/lakeFit'
 import { canFishAt, levelOf } from '../game/player'
 import { type Fate, fateOf, isRare, isTrophy, mustRelease, pickAll, priceList, releaseXpOf, saleValueAt, settle, xpToXuAt } from '../game/keepnet'
 import { canResumeShift, HOUR_MS, kg, useGame } from '../game/store'
@@ -103,13 +104,16 @@ export function ShiftPicker() {
                 <span className="art-loc__text">
                   <span className="loc-card__kind">{t(`kind.${l.kind}`)}</span>
                   <strong>{nm(l)}</strong>
+                  <span className="small loc-card__fit" data-testid={`fit-${l.id}`}>
+                    {lakeFitText(l)}
+                  </span>
                   <span className="small">{locked ? t('pick.locked', { n: l.minLevel }) : l.tickets.length ? t('pick.from', { price: xu(Math.min(...l.tickets.map((x) => x.priceXu))) }) : t('pick.freeNote')}</span>
                 </span>
               </button>
             )
           })}
         </div>
-        <Blurb key={loc.id} text={tc(loc, 'summary')} name={nm(loc)} />
+        <Blurb text={tc(loc, 'summary')} name={nm(loc)} />
         <p className="muted">{t('pick.today', { ...weatherNow(w, localHour(now)), water: num(w.waterTempC, { max: 1 }), n: loc.species.length })}</p>
         {!open ? (
           <p className="warn">{t('pick.needLevel', { n: loc.minLevel, level })}</p>
@@ -147,9 +151,24 @@ export function ShiftPicker() {
             {t('pick.go', { loc: nm(loc) })}
           </button>
         )}
+        <RodHint locId={loc.id} rodId={player.equipped.rod} />
         <PriceTable key={loc.id} locId={loc.id} />
       </section>
     </div>
+  )
+}
+
+/** Cỡ cá, cần nên dùng của hồ đang chọn và cần đang lắp; cần không hợp thì nhắc (không chặn, vẫn mua vé được). */
+function RodHint({ locId, rodId }: { locId: string; rodId: string }) {
+  const t = useT()
+  const loc = locationOf(locId)
+  const rod = rodOf(rodId)
+  const note = rodNote(rod, loc)
+  return (
+    <p className={note ? 'warn small' : 'muted small'} data-testid="pick-rod">
+      {lakeFitText(loc)}. {t('pick.rodNow', { rod: rodTitle(rod) })}
+      {note && <> {note}</>}
+    </p>
   )
 }
 
@@ -216,7 +235,11 @@ function PriceTable({ locId }: { locId: string }) {
  * Câu đầu dừng ở dấu chấm đầu tiên có khoảng trắng theo sau.
  */
 function Blurb({ text, name }: { text: string; name: string }) {
-  const [open, setOpen] = useState(false)
+  // mở rộng gắn với đúng đoạn mô tả đang hiện: đổi hồ thì tự thu gọn lại. Không dùng key đổi theo hồ: thẻ <p> cũ có lúc
+  // không được gỡ khỏi trang, đổi hồ mấy lần là chồng mấy đoạn mô tả (thấy khi chụp màn chọn hồ 2026-12-03)
+  const [openFor, setOpenFor] = useState<string | null>(null)
+  const open = openFor === text
+  const setOpen = (v: boolean) => setOpenFor(v ? text : null)
   const t = useT()
   const cut = text.search(/[.!?](\s|$)/)
   const head = cut < 0 ? text : text.slice(0, cut + 1)
@@ -305,7 +328,7 @@ export function ShiftSummary() {
                     const sp = speciesOf(c.speciesId)
                     const red = mustRelease(c.speciesId)
                     const fate = fateOf(c, fates[c.id])
-                    const tags = [isRare(c.speciesId, locId) && !red ? t('sum.rare') : '', isTrophy(c.speciesId, c.weightG) ? t('sum.trophy') : ''].filter(Boolean)
+                    const tags = [isRare(c.speciesId, locId) && !red ? t('sum.rare') : '', isTrophy(c.speciesId, c.weightG, locId) ? t('sum.trophy') : ''].filter(Boolean)
                     const choose = (f: Fate) => setFates((x) => ({ ...x, [c.id]: f }))
                     return (
                       <tr key={c.id} data-testid="keep-row" data-fate={fate} data-species={c.speciesId}>
