@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { boxOf, THIEVES } from '../content'
 import { createRng } from './rng'
-import { act, boxEffect, chase, nextSize, nextToChase, nextWave, pickVictim, slowDown, spawnWave, type ThiefRun } from './thieves'
+import { act, boxEffect, CALM_FLEE_MS, CALM_GRAB_MS, CALM_HOLD_CAP_MS, chase, GRAB_MS, HOLD_CAP_MS, nextSize, nextToChase, nextWave, pickVictim, slowDown, spawnWave, thiefOnStage, thiefPhase, type ThiefRun } from './thieves'
 
 const R = THIEVES.rules
 const MIN = 60_000
@@ -119,5 +119,81 @@ describe('đuổi, trộm, leo thang', () => {
     expect(nextSize(rs.map((r) => chase(r, 1, R)), 3, R)).toBe(1)
     // chỉ gặp thùng khoá (failed) cũng tính là không trộm được
     expect(nextSize([act(rs[0]!, 1, undefined, R)], 2, R)).toBe(1)
+  })
+})
+
+describe('chạy đi sau khi lấy cá, bị đuổi (để thấy được trên màn)', () => {
+  const one = () => spawnWave(createRng(6), { at: 0, size: 1, n: 0 }, 'meo', boxOf('thung_xop'), R, false)[0]!
+  const fish = { id: 'x', speciesId: 'diec', weightG: 240 }
+
+  it('lấy cá: cúi vào thùng GRAB_MS, rồi chạy đi mang cá 2–2,5 s, rồi khuất; không thu nhỏ ở ?fast=1', () => {
+    const r = one()
+    const t0 = r.deadline
+    for (const scale of [1, 1 / 3]) {
+      const s = act(r, t0, fish, R, scale)
+      expect(s.state).toBe('stealing')
+      expect(s.fish).toEqual(fish)
+      expect(s.fleeAt).toBe(t0 + GRAB_MS)
+      const flee = s.doneAt! - s.fleeAt!
+      expect(flee).toBeGreaterThanOrEqual(2000)
+      expect(flee).toBeLessThanOrEqual(2500)
+      expect(thiefPhase(s, t0 + GRAB_MS / 2).phase).toBe('grab')
+      expect(thiefPhase(s, t0 + GRAB_MS + 10).phase).toBe('fleeing')
+      expect(thiefPhase(s, s.doneAt! - 10).phase).toBe('fleeing')
+      expect(thiefPhase(s, s.doneAt!).phase).toBe('gone')
+      expect(thiefPhase(s, (s.fleeAt! + s.doneAt!) / 2).u).toBeCloseTo(0.5, 6)
+    }
+    expect(thiefPhase(r, t0).phase).toBe('coming')
+  })
+
+  it('bị đuổi: chạy ngay, 2–2,5 s; giảm chuyển động thì ngắn hơn', () => {
+    const r = one()
+    const c = chase(r, 100, R)
+    expect(c.fleeAt).toBe(100)
+    expect(thiefPhase(c, 101).phase).toBe('fleeing')
+    expect(c.doneAt! - 100).toBeGreaterThanOrEqual(2000)
+    expect(c.doneAt! - 100).toBeLessThanOrEqual(2500)
+    const calm = chase(r, 100, R, true)
+    expect(calm.doneAt! - 100).toBe(CALM_FLEE_MS)
+    const s = act(r, r.deadline, fish, R, 1, true)
+    expect(s.fleeAt! - r.deadline).toBe(CALM_GRAB_MS)
+    expect(s.doneAt! - s.actedAt!).toBeLessThan(act(r, r.deadline, fish, R).doneAt! - r.deadline)
+  })
+
+  it('thùng khoá (chịu thua): vẫn như trước, cào thùng rồi bỏ đi trong grabSec', () => {
+    const [r] = spawnWave(createRng(1), { at: 0, size: 1, n: 0 }, 'meo', boxOf('thung_khoa'), R, false)
+    const f = act(r!, r!.deadline, fish, R)
+    expect(f.doneAt! - f.actedAt!).toBe(R.grabSec * 1000)
+    expect(thiefPhase(f, f.actedAt! + 100).phase).toBe('grab')
+    expect(thiefPhase(f, f.doneAt! - 100).phase).toBe('fleeing')
+  })
+
+  it('còn trên sân khấu: đang tới (đã hiện ra), đang cúi, đang chạy; khuất hết thì thôi', () => {
+    const r = one()
+    expect(thiefOnStage([r], r.spawnAt - 1)).toBe(false)
+    expect(thiefOnStage([r], r.spawnAt)).toBe(true)
+    const s = act(r, r.deadline, fish, R)
+    expect(thiefOnStage([s], r.deadline + 10)).toBe(true)
+    expect(thiefOnStage([s], s.doneAt! - 10)).toBe(true)
+    expect(thiefOnStage([s], s.doneAt!)).toBe(false)
+    expect(thiefOnStage([], 0)).toBe(false)
+  })
+
+  it('đợt đông: mỗi con chạy riêng, giữ tới con cuối; quá HOLD_CAP_MS sau lúc con cuối bắt đầu chạy thì thôi', () => {
+    const rs = spawnWave(createRng(5), { at: 0, size: 3, n: 2 }, 'meo', boxOf('thung_xop'), R, false)
+    const t = rs[2]!.spawnAt + 1
+    const a = chase(rs[0]!, t, R)
+    // con 0 đã chạy khuất nhưng còn con đang tới: vẫn giữ
+    expect(thiefOnStage([a, rs[1]!, rs[2]!], a.doneAt! + 1)).toBe(true)
+    const b = chase(rs[1]!, t + 1500, R)
+    const c = act(rs[2]!, t + 2000, fish, R)
+    const all = [a, b, c]
+    expect(thiefOnStage(all, a.doneAt! + 1)).toBe(true) // b, c còn đang chạy
+    expect(thiefOnStage(all, Math.max(b.doneAt!, c.doneAt!))).toBe(false)
+    // đuôi dài (dữ liệu lạ): không giữ quá HOLD_CAP_MS sau lúc con cuối bắt đầu chạy
+    const long = { ...b, doneAt: b.fleeAt! + 10_000 }
+    expect(thiefOnStage([long], b.fleeAt! + HOLD_CAP_MS - 1)).toBe(true)
+    expect(thiefOnStage([long], b.fleeAt! + HOLD_CAP_MS)).toBe(false)
+    expect(thiefOnStage([long], b.fleeAt! + CALM_HOLD_CAP_MS, true)).toBe(false)
   })
 })

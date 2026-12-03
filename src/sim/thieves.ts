@@ -36,6 +36,8 @@ export interface ThiefRun {
   state: ThiefState
   /** lúc đổi sang fleeing / stealing / failed */
   actedAt?: number
+  /** lúc bắt đầu chạy (bay) đi: bị đuổi thì ngay actedAt, lấy cá thì sau lúc cúi vào thùng ngậm cá (thiefPhase) */
+  fleeAt?: number
   /** lúc rời hẳn cảnh (xoá khỏi danh sách) */
   doneAt?: number
   /** thùng khoá chống được loài này: tới nơi cũng không lấy được gì */
@@ -99,10 +101,24 @@ export function nextToChase(runs: readonly ThiefRun[], t: number): ThiefRun | un
   return runs.filter((r) => r.state === 'coming' && r.spawnAt <= t).sort((a, b) => a.deadline - b.deadline)[0]
 }
 
+/**
+ * Chạy đi sau khi bị đuổi hay lấy được cá (chủ dự án muốn thấy kẻ trộm tha cá chạy mất, 2026-12-03): chỉ để vẽ, nên
+ * không thu nhỏ ở ?fast=1. Lấy cá: cúi vào thùng ngậm cá GRAB_MS rồi chạy fleeSec; bị đuổi: chạy fleeSec ngay. Giảm
+ * chuyển động: đứng yên mờ dần, ngắn hơn (CALM_*).
+ */
+export const GRAB_MS = 700
+export const CALM_GRAB_MS = 300
+export const CALM_FLEE_MS = 900
+/** camera giữ khung thùng cá tối đa bấy lâu sau lúc con cuối cùng của đợt bắt đầu chạy */
+export const HOLD_CAP_MS = 3000
+export const CALM_HOLD_CAP_MS = 1500
+
+const fleeMs = (rules: ThiefRules, calm: boolean) => (calm ? CALM_FLEE_MS : rules.fleeSec * SEC)
+
 /** Đuổi một con: nó quay đầu chạy (bay) đi. Mỗi lần bấm đuổi một con, đợt đông thì phải bấm nhiều lần. */
-export function chase(r: ThiefRun, t: number, rules: ThiefRules, scale = 1): ThiefRun {
+export function chase(r: ThiefRun, t: number, rules: ThiefRules, calm = false): ThiefRun {
   if (r.state !== 'coming') return r
-  return { ...r, state: 'fleeing', actedAt: t, doneAt: t + rules.fleeSec * SEC * Math.max(scale, 0.4) }
+  return { ...r, state: 'fleeing', actedAt: t, fleeAt: t, doneAt: t + fleeMs(rules, calm) }
 }
 
 export interface Stealable {
@@ -122,12 +138,52 @@ export function pickVictim<F extends Stealable>(fish: readonly F[], isProtected:
   return best
 }
 
-/** Tới hạn mà không bị đuổi: lấy được `fish` (stealing) hoặc chịu thua (failed: thùng khoá, hoặc thùng hết cá). */
-export function act(r: ThiefRun, t: number, fish: Stealable | undefined, rules: ThiefRules, scale = 1): ThiefRun {
+/**
+ * Tới hạn mà không bị đuổi: lấy được `fish` (stealing: ngậm cá rồi chạy đi, xem chase) hoặc chịu thua (failed: thùng
+ * khoá, hoặc thùng hết cá: cào thùng grabSec rồi bỏ đi; `scale` thu nhỏ ở chế độ thử nhanh như trước).
+ */
+export function act(r: ThiefRun, t: number, fish: Stealable | undefined, rules: ThiefRules, scale = 1, calm = false): ThiefRun {
   if (r.state !== 'coming') return r
-  const done = t + rules.grabSec * SEC * Math.max(scale, 0.4)
-  if (r.blocked || !fish) return { ...r, state: 'failed', actedAt: t, doneAt: done }
-  return { ...r, state: 'stealing', actedAt: t, doneAt: done, fish: { id: fish.id, speciesId: fish.speciesId, weightG: fish.weightG } }
+  if (r.blocked || !fish) {
+    const done = t + rules.grabSec * SEC * Math.max(scale, 0.4)
+    return { ...r, state: 'failed', actedAt: t, fleeAt: t + (done - t) * 0.4, doneAt: done }
+  }
+  const fleeAt = t + (calm ? CALM_GRAB_MS : GRAB_MS)
+  return { ...r, state: 'stealing', actedAt: t, fleeAt, doneAt: fleeAt + fleeMs(rules, calm), fish: { id: fish.id, speciesId: fish.speciesId, weightG: fish.weightG } }
+}
+
+export type ThiefPhase = 'coming' | 'grab' | 'fleeing' | 'gone'
+
+/**
+ * Kẻ trộm đang làm gì lúc t, và đã đi được bao nhiêu phần của đoạn đó (`u`, 0..1): đang tới (cả lúc loay hoay mở thùng),
+ * cúi vào thùng (lấy cá, hay cào thùng khoá), chạy đi (mang cá nếu có `fish`), hoặc đã khuất. Cảnh 3D và mặt cắt 2D
+ * vẽ theo đây.
+ */
+export function thiefPhase(r: ThiefRun, t: number): { phase: ThiefPhase; u: number } {
+  if (r.state === 'coming' || r.actedAt === undefined || r.doneAt === undefined) return { phase: 'coming', u: 0 }
+  if (t >= r.doneAt) return { phase: 'gone', u: 1 }
+  const fleeAt = r.fleeAt ?? r.actedAt
+  if (t < fleeAt) return { phase: 'grab', u: Math.max(0, (t - r.actedAt) / Math.max(1, fleeAt - r.actedAt)) }
+  return { phase: 'fleeing', u: (t - fleeAt) / Math.max(1, r.doneAt - fleeAt) }
+}
+
+/**
+ * Còn kẻ trộm cần khung hình thùng cá không: có con đang tới (đã hiện ra), hoặc có con đang cúi vào thùng / chạy đi mà
+ * chưa quá HOLD_CAP_MS kể từ lúc con cuối cùng bắt đầu chạy (đợt đông: mỗi con chạy riêng, camera đợi con cuối).
+ * Cá rỉa, cá cắn, trận kéo vẫn được ưu tiên: xem thiefCamera ở ui/scene3d/thieves.ts.
+ */
+export function thiefOnStage(runs: readonly ThiefRun[], t: number, calm = false): boolean {
+  let lastFlee = -Infinity
+  let live = false
+  for (const r of runs) {
+    if (r.spawnAt > t) continue
+    if (r.state === 'coming') return true
+    const p = thiefPhase(r, t).phase
+    if (p === 'gone') continue
+    live = true
+    lastFlee = Math.max(lastFlee, r.fleeAt ?? r.actedAt ?? t)
+  }
+  return live && t < lastFlee + (calm ? CALM_HOLD_CAP_MS : HOLD_CAP_MS)
 }
 
 /**

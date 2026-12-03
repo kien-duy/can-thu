@@ -1,11 +1,12 @@
-import type { ThiefRun } from '../sim/thieves'
+import { type ThiefRun, thiefPhase } from '../sim/thieves'
 import type { SceneLayout } from './crossSection'
 
 /**
  * Kẻ trộm cá (sim/thieves.ts) và vịt trong mặt cắt 2D: vị trí, dáng theo thời gian, thuần và tất định; `ui/Thief2D.tsx`
  * chỉ vẽ. Thùng cá đặt dưới đất sau lưng người câu (bên trái ghế, xa nước); mèo, gấu, gấu mèo đi từ mép trái màn
- * vào, cò bay từ trên trời phía hồ sà xuống. Bị đuổi: quay đầu chạy (bay) đi; lấy được cá: ngậm cá chạy đi.
- * Giảm chuyển động (calm): không nhún nhảy, không vỗ cánh; vẫn đi tới, đi khỏi (đó là thông tin).
+ * vào, cò bay từ trên trời phía hồ sà xuống. Bị đuổi: quay đầu chạy (bay) đi; lấy được cá: cúi vào thùng rồi ngậm
+ * (cầm) cá chạy đi về mép trái, cò bay lên cao về phía hồ (sim/thieves.ts thiefPhase: cúi, chạy bao lâu).
+ * Giảm chuyển động (calm): không nhún nhảy, không vỗ cánh; vẫn đi tới (đó là thông tin), lúc đi khỏi thì đứng yên mờ dần.
  */
 
 export interface Thief2D {
@@ -56,15 +57,16 @@ export function thief2d(r: ThiefRun, i: number, l: SceneLayout, t: number, calm 
     const arrived = t >= r.arriveAt
     return { x: p.x, y: p.y, face: heron && !arrived ? -1 : 1, step: arrived ? 0 : wob(90), dig: arrived ? (calm ? 0.5 : 0.5 + Math.sin(t / 140) * 0.5) : 0, flying: p.flying, carry: false, alpha: 1 }
   }
+  const ph = thiefPhase(r, t)
+  if (ph.phase === 'gone') return null
   const from = at(r.actedAt)
-  const u = clamp01((t - r.actedAt) / Math.max(1, r.doneAt - r.actedAt))
-  if (u >= 1) return null
-  const hold = r.state === 'stealing' ? 0.35 : r.state === 'failed' ? 0.4 : 0
-  if (u < hold) return { x: from.x, y: from.y, face: 1, step: 0, dig: r.state === 'stealing' ? 1 : 0.5, flying: false, carry: false, alpha: 1 }
-  const v = ease((u - hold) / (1 - hold))
-  const alpha = 1 - ease(clamp01((u - 0.8) / 0.2))
+  if (ph.phase === 'grab') return { x: from.x, y: from.y, face: 1, step: 0, dig: r.state === 'stealing' ? 1 : 0.5, flying: false, carry: false, alpha: 1 }
+  const u = ph.u
   const carry = r.state === 'stealing'
-  if (heron) return { x: lerp(from.x, l.bankX + 160 * k, v), y: lerp(from.y, l.waterY - 240 * k, v), face: 1, step: 0, dig: 0, flying: true, carry, alpha }
+  if (calm) return { x: from.x, y: from.y, face: 1, step: 0, dig: 0, flying: false, carry, alpha: 1 - u }
+  const v = ease(u)
+  const alpha = 1 - ease(clamp01((u - 0.8) / 0.2))
+  if (heron) return { x: lerp(from.x, l.bankX + 160 * k, v), y: lerp(from.y, l.waterY - 240 * k, ease(clamp01(u / 0.7))), face: 1, step: 0, dig: 0, flying: true, carry, alpha }
   return { x: lerp(from.x, start.x, v), y: ground, face: -1, step: wob(55), dig: 0, flying: false, carry, alpha }
 }
 

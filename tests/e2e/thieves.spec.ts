@@ -83,6 +83,26 @@ async function deadlineNow(page: Page, ms = 300) {
   }, ms)
 }
 
+/** Như deadlineNow, trả về lúc tới hạn (giờ trang). */
+async function deadlineAt(page: Page, ms: number): Promise<number> {
+  await deadlineNow(page, ms)
+  return page.evaluate((ms) => Date.now() + ms, ms)
+}
+
+/** Đợi tới mốc `ms` sau `t0` (giờ trang) rồi chụp. */
+async function shotAt(page: Page, t0: number, ms: number, path: string) {
+  const wait = await page.evaluate(({ t0, ms }) => t0 + ms - Date.now(), { t0, ms })
+  if (wait > 0) await page.waitForTimeout(wait)
+  await page.screenshot({ path })
+  if (process.env.SHOT_LOG) console.log(path.split('/').pop(), await page.evaluate((t0) => Date.now() - t0, t0))
+}
+
+/**
+ * Các mốc chụp lúc lấy cá chạy đi (ms sau lúc tới hạn): đang cúi vào thùng, chạy, chạy xa, sắp khuất. Chụp ảnh WebGL
+ * mất ~0,5 s nên khung hình thật trễ hơn mốc một chút.
+ */
+const FLEE_FRAMES = [150, 800, 1500, 2200]
+
 test('kẻ trộm tới, bấm "Đuổi mèo" thì nó chạy đi, cá trong thùng còn nguyên; đợt sau về một con', async ({ page }) => {
   await seed(page)
   await waveNow(page)
@@ -223,7 +243,10 @@ test.describe('360 px', () => {
   })
 })
 
-/** Ảnh để xem bằng mắt (chỉ khi đặt THIEF_SHOTS): từng loại kẻ trộm đang tới ở 3D, đợt 3 con, vịt, mặt cắt 2D. */
+/**
+ * Ảnh để xem bằng mắt (chỉ khi đặt THIEF_SHOTS): từng loại kẻ trộm đang tới ở 3D, đợt 3 con, lúc tha cá chạy đi
+ * (`-run-<ms>`), lúc bị đuổi chạy đi (`-chased-<ms>`), camera lượn về (`-after`), vịt, mặt cắt 2D.
+ */
 test.describe('ảnh', () => {
   test.skip(!SHOTS, 'chỉ chụp khi đặt THIEF_SHOTS')
   test.setTimeout(120_000)
@@ -261,10 +284,33 @@ test.describe('ảnh', () => {
         })
         await page.waitForTimeout(1200)
         await page.screenshot({ path: `${SHOTS}/${kind}-${w}x${h}-at-box.png` })
-        // không đuổi: lấy cá chạy đi
-        await deadlineNow(page, 100)
-        await page.waitForTimeout(600)
-        await page.screenshot({ path: `${SHOTS}/${kind}-${w}x${h}-stealing.png` })
+        // không đuổi: cúi vào thùng lấy cá, rồi tha cá chạy (bay) đi. Chụp theo giờ thật kể từ lúc tới hạn (chụp ảnh
+        // WebGL mất vài trăm ms nên đợi tới đúng mốc rồi mới chụp)
+        const name = `${kind}-${w}x${h}${kind === 'meo' && w === 1280 ? '-wave3' : ''}`
+        const t0 = await deadlineAt(page, 100)
+        // đợt sau (leo thang, ?fast=1 chỉ vài giây; thùng hết cá thì không có) để lùi xa, cho thấy camera lượn về
+        await expect.poll(async () => (await state(page)).thieves.every((r) => r.state !== 'coming')).toBe(true)
+        await page.evaluate(() => {
+          const s = (globalThis as unknown as { __canThu: { getState(): St; setState(p: Partial<St>): void } }).__canThu
+          const w = s.getState().thiefWave
+          if (w) s.setState({ thiefWave: { ...w, at: Date.now() + 600_000 } })
+        })
+        for (const ms of FLEE_FRAMES) await shotAt(page, t0, ms, `${SHOTS}/${name}-run-${ms}.png`)
+        // camera lượn về góc ngồi câu sau khi con cuối chạy khuất
+        await shotAt(page, t0, 4600, `${SHOTS}/${name}-after.png`)
+        expect((await state(page)).thieves).toHaveLength(0)
+        // bị đuổi cũng thấy chạy đi (không có cá). Đợt 3 con lấy hết cá trong thùng: bỏ qua phần này
+        if ((await state(page)).keepnet.length === 0) return
+        await waveNow(page, 1)
+        await page.evaluate((kind) => {
+          const s = (globalThis as unknown as { __canThu: { getState(): St; setState(p: Partial<St>): void } }).__canThu
+          const t = Date.now()
+          s.setState({ thieves: s.getState().thieves.map((r) => ({ ...r, kind, spawnAt: t - 12000, arriveAt: t - 1500, deadline: t + 60_000 })) })
+        }, kind)
+        await page.waitForTimeout(1500)
+        const c0 = await page.evaluate(() => Date.now())
+        await page.getByTestId('chase-thief').click()
+        for (const ms of [500, 1400]) await shotAt(page, c0, ms, `${SHOTS}/${name}-chased-${ms}.png`)
       })
     }
   }
@@ -291,5 +337,15 @@ test.describe('ảnh', () => {
     await page.setViewportSize({ width: 375, height: 812 })
     await page.waitForTimeout(800)
     await page.screenshot({ path: `${SHOTS}/cross-section-2d-375.png` })
+    // tha cá chạy đi: con cá đúng màu loài bị lấy (diếc)
+    await page.evaluate(() => {
+      const s = (globalThis as unknown as { __canThu: { getState(): St; setState(p: Partial<St>): void } }).__canThu
+      const t = Date.now()
+      s.setState({ thieves: s.getState().thieves.map((r) => ({ ...r, spawnAt: t - 12000, arriveAt: t - 2000, deadline: t + 60_000 })) })
+    })
+    const t0 = await deadlineAt(page, 100)
+    await expect(page.locator('[data-testid=thief-2d][data-phase=fleeing]').first()).toBeVisible()
+    await expect(page.getByTestId('thief-fish-2d').first()).toHaveAttribute('data-back', '#7f8a78')
+    for (const ms of FLEE_FRAMES) await shotAt(page, t0, ms, `${SHOTS}/cross-section-2d-375-run-${ms}.png`)
   })
 })

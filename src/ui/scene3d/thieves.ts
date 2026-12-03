@@ -5,11 +5,15 @@
  *
  * - Mèo, gấu, gấu mèo đi dọc bờ gần từ bên phải (hoặc trái, nếu bên phải là nước) tới cạnh thùng; cò bay từ mặt hồ
  *   trước mặt sà xuống mép nước cạnh thùng.
- * - Bị đuổi: quay đầu chạy (bay) về chỗ cũ, nhỏ dần rồi biến mất. Lấy được cá: cúi vào thùng, ngậm cá chạy đi.
- *   Thùng khoá chống được (hay thùng hết cá): cào cào một lúc rồi bỏ đi thong thả.
- * - Lúc có kẻ trộm, góc ngồi câu lùi lên cao một chút cho thấy cả thùng cá lẫn phao (THIEF_EYE, Scene3D defaultPose).
+ * - Bị đuổi: quay đầu chạy (bay) đi rồi mờ dần. Lấy được cá: cúi vào thùng, ngậm (cầm) con cá đúng màu loài bị lấy
+ *   rồi chạy đi: mèo chạy dọc bờ, cò vỗ cánh bay lên xa dần trên mặt hồ, gấu lạch bạch đi nặng nề, gấu mèo lủi nhanh.
+ *   Thùng khoá chống được (hay thùng hết cá): cào cào một lúc rồi bỏ đi thong thả. Giảm chuyển động: đứng yên mờ dần.
+ * - Lúc có kẻ trộm (cả lúc chạy đi, thiefCamera), góc ngồi câu lùi lên cao cho thấy cả thùng cá lẫn phao (THIEF_EYE,
+ *   Scene3D defaultPose); cá rỉa, cá cắn, trận kéo vẫn được ưu tiên như cũ.
  */
-import type { ThiefRun } from '../../sim/thieves'
+import type { Phase, WaitStatus } from '../../sim/game'
+import { type ThiefRun, thiefOnStage, thiefPhase } from '../../sim/thieves'
+import { fishLook, type FishTint } from './fish'
 import { CORRIDOR, ICE_BOX } from './layout'
 import { groundAt, NEAR_BANK_Y, type SeatKind, surfaceAt, type Theme, WATER_Y } from './terrain'
 
@@ -83,6 +87,8 @@ export interface ThiefPose {
   carry: boolean
   /** 0..1, nhỏ dần lúc đi khuất */
   scale: number
+  /** 0..1, mờ dần lúc đi khuất (giảm chuyển động: chỉ mờ, không chạy) */
+  alpha: number
   /** cò: đang bay (vỗ cánh) */
   flying: boolean
 }
@@ -97,14 +103,27 @@ function comingPose(r: ThiefRun, t: number, start: P3, end: readonly [number, nu
   if (kind === 'co') {
     // bay vồng từ trên mặt hồ xuống, 85 % đầu bay, rồi đáp
     const y = u < 1 ? lerp(start[1], ground(end[0], end[1]), ease(u)) + Math.sin(Math.PI * u) * 0.8 : ground(end[0], end[1])
-    return { x, y, z, ry: u < 1 ? heading(start[0], start[2], end[0], end[1]) : -Math.PI / 2, action: u < 0.92 ? 'fly' : 'fiddle', carry: false, scale: 1, flying: u < 0.92 }
+    return { x, y, z, ry: u < 1 ? heading(start[0], start[2], end[0], end[1]) : -Math.PI / 2, action: u < 0.92 ? 'fly' : 'fiddle', carry: false, scale: 1, alpha: 1, flying: u < 0.92 }
   }
-  if (u >= 1) return { x: end[0], y: ground(end[0], end[1]), z: end[1], ry: heading(end[0], end[1], ICE_BOX.x, ICE_BOX.z), action: 'fiddle', carry: false, scale: 1, flying: false }
-  return { x, y: ground(x, z), z, ry: heading(start[0], start[2], end[0], end[1]), action: 'walk', carry: false, scale: 1, flying: false }
+  if (u >= 1) return { x: end[0], y: ground(end[0], end[1]), z: end[1], ry: heading(end[0], end[1], ICE_BOX.x, ICE_BOX.z), action: 'fiddle', carry: false, scale: 1, alpha: 1, flying: false }
+  return { x, y: ground(x, z), z, ry: heading(start[0], start[2], end[0], end[1]), action: 'walk', carry: false, scale: 1, alpha: 1, flying: false }
+}
+
+/** Cò bay đi: vòng lên cao, ra xa trên mặt hồ (vẫn trong khung hình góc kẻ trộm phần lớn đường bay). */
+const HERON_AWAY: P3 = [1.6, 1.5, -6]
+/** Phần đường về chỗ xuất hiện mà mỗi loài chạy được trong lúc chạy đi (gấu chậm, gấu mèo lủi nhanh) */
+const FLEE_REACH: Record<ThiefLook, number> = { meo: 0.85, co: 1, gau: 0.75, gau_meo: 0.9 }
+/** Dáng đi lúc chạy: nhịp bước (rad/giây) và độ nhún (m) */
+export const GAIT: Record<ThiefLook, { walk: number; run: number; bob: number }> = {
+  meo: { walk: 8, run: 15, bob: 0.03 },
+  co: { walk: 6, run: 6, bob: 0 },
+  gau: { walk: 5, run: 6, bob: 0.09 },
+  gau_meo: { walk: 9, run: 22, bob: 0.02 },
 }
 
 /**
  * Dáng của một kẻ trộm lúc t (null = chưa hiện ra hay đã đi khuất). `i`: thứ tự trong đợt (chỗ đứng quanh thùng).
+ * calm (giảm chuyển động): lúc đi khỏi thì đứng yên mờ dần thay vì chạy.
  */
 export function thiefPose(r: ThiefRun, t: number, i: number, theme: Theme, seat: SeatKind, calm = false): ThiefPose | null {
   if (!isThiefLook(r.kind) || t < r.spawnAt) return null
@@ -112,25 +131,50 @@ export function thiefPose(r: ThiefRun, t: number, i: number, theme: Theme, seat:
   const ground = thiefGround(theme, seat)
   const start = thiefStart(kind, theme, seat, i)
   const end = boxSpot(kind, i)
-  if (r.state === 'coming' || r.actedAt === undefined || r.doneAt === undefined) return comingPose(r, t, start, end, ground, kind)
+  const ph = thiefPhase(r, t)
+  if (ph.phase === 'coming' || r.actedAt === undefined) return comingPose(r, t, start, end, ground, kind)
+  if (ph.phase === 'gone') return null
   const from = comingPose(r, r.actedAt, start, end, ground, kind)
-  const u = clamp01((t - r.actedAt) / Math.max(1, r.doneAt - r.actedAt))
-  if (u >= 1) return null
-  const fade = calm ? 1 : 1 - ease(clamp01((u - 0.8) / 0.2))
-  // lấy cá: 35 % đầu cúi vào thùng, sau đó ngậm cá chạy; chịu thua: cào thùng 40 % rồi đi thong thả
-  const hold = r.state === 'stealing' ? 0.35 : r.state === 'failed' ? 0.4 : 0
-  if (u < hold) return { ...from, action: r.state === 'stealing' ? 'grab' : 'fiddle', carry: false, scale: 1, flying: false }
-  const v = ease((u - hold) / (1 - hold))
   const carry = r.state === 'stealing'
+  // lấy cá: cúi vào thùng; chịu thua: cào thùng
+  if (ph.phase === 'grab') return { ...from, action: r.state === 'stealing' ? 'grab' : 'fiddle', carry: false, scale: 1, alpha: 1, flying: false }
+  const u = ph.u
+  if (calm) return { ...from, action: 'stand', carry, scale: 1, alpha: 1 - u, flying: false }
+  const alpha = 1 - ease(clamp01((u - 0.8) / 0.2))
   if (kind === 'co') {
-    const away: P3 = [5, 5.5, -9]
-    const x = lerp(from.x, away[0], v)
-    const z = lerp(from.z, away[2], v)
-    return { x, y: lerp(from.y, away[1], v), z, ry: heading(from.x, from.z, away[0], away[2]), action: 'fly', carry, scale: fade, flying: true }
+    // vỗ cánh lấy đà lên trước, rồi mới lướt ra xa
+    const up = ease(u)
+    const out = u
+    const x = lerp(from.x, HERON_AWAY[0], out)
+    const z = lerp(from.z, HERON_AWAY[2], out)
+    return { x, y: lerp(from.y, HERON_AWAY[1], up), z, ry: heading(from.x, from.z, HERON_AWAY[0], HERON_AWAY[2]), action: 'fly', carry, scale: 1, alpha, flying: true }
   }
-  const x = lerp(from.x, start[0], v)
-  const z = lerp(from.z, start[2], v)
-  return { x, y: ground(x, z), z, ry: heading(from.x, from.z, start[0], start[2]), action: r.state === 'failed' ? 'walk' : 'run', carry, scale: fade, flying: false }
+  // chạy về phía chỗ xuất hiện: tăng tốc từ chỗ đứng (u²) cho thấy rõ lúc quay đầu bỏ chạy
+  const reach = FLEE_REACH[kind]
+  const tx = lerp(from.x, start[0], reach)
+  const tz = lerp(from.z, start[2], reach)
+  const v = r.state === 'failed' ? ease(u) : u * (2 - u) * 0.35 + u * u * 0.65
+  const x = lerp(from.x, tx, v)
+  const z = lerp(from.z, tz, v)
+  return { x, y: ground(x, z), z, ry: heading(from.x, from.z, tx, tz), action: r.state === 'failed' ? 'walk' : 'run', carry, scale: 1, alpha, flying: false }
+}
+
+/**
+ * Camera có giữ góc kẻ trộm (THIEF_EYE) không: khi còn kẻ trộm đang tới hay đang chạy đi (sim thiefOnStage, tối đa
+ * HOLD_CAP_MS sau lúc con cuối bắt đầu chạy). Cá rỉa, cá cắn, trận kéo cá luôn được ưu tiên ngay: kẻ trộm chạy đi
+ * ngoài khung hình cũng được, không bao giờ để người chơi lỡ con cá.
+ */
+export function thiefCamera(runs: readonly ThiefRun[], t: number, phase: Phase, wait: WaitStatus | undefined, calm = false): boolean {
+  if (phase === 'fighting' || phase === 'landable') return false
+  if (wait === 'nibbling' || wait === 'window') return false
+  return thiefOnStage(runs, t, calm)
+}
+
+/** Con cá kẻ trộm đang tha (đúng loài, màu như cá vớt lên ở fish.ts), null nếu không lấy được gì. */
+export function carryLook(r: Pick<ThiefRun, 'state' | 'fish'>): { speciesId: string; tint: FishTint; lengthM: number } | null {
+  if (r.state !== 'stealing' || !r.fish) return null
+  const look = fishLook(r.fish.speciesId, r.fish.weightG)
+  return { speciesId: r.fish.speciesId, tint: look.tint, lengthM: look.lengthM }
 }
 
 // ---------------------------------------------------------------- vịt

@@ -7,11 +7,13 @@ import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { fovFor } from '../../game/camera'
 import { createRng } from '../../sim/rng'
-import { spawnWave } from '../../sim/thieves'
+import { act, chase, spawnWave } from '../../sim/thieves'
+import type { WaitStatus } from '../../sim/game'
+import { fishLook } from './fish'
 import { boxOf, THIEVES } from '../../content'
 import { CORRIDOR, ICE_BOX } from './layout'
 import { groundAt, seatKindsOf, type Theme } from './terrain'
-import { boxSpot, DUCK_DIVE_S, duckAt, duckSpots, pathOnLand, THIEF_EYE, THIEF_LOOK_AT, THIEF_LOOKS, thiefPose, thiefStart } from './thieves'
+import { boxSpot, carryLook, DUCK_DIVE_S, duckAt, duckSpots, pathOnLand, THIEF_EYE, THIEF_LOOK_AT, THIEF_LOOKS, thiefCamera, thiefPose, thiefStart } from './thieves'
 
 const THEMES: Theme[] = ['fee_pond', 'river', 'mountain']
 
@@ -41,12 +43,84 @@ describe('đường đi của kẻ trộm', () => {
     expect(thiefPose(run, -1, 0, 'fee_pond', 'open')).toBeNull()
     expect(thiefPose(run, (run.spawnAt + run.arriveAt) / 2, 0, 'fee_pond', 'open')?.action).toBe('walk')
     expect(thiefPose(run, run.arriveAt + 10, 0, 'fee_pond', 'open')?.action).toBe('fiddle')
-    const fled = { ...run, state: 'fleeing' as const, actedAt: run.arriveAt, doneAt: run.arriveAt + 2500 }
+    const fled = chase(run, run.arriveAt, THIEVES.rules)
     expect(thiefPose(fled, run.arriveAt + 1000, 0, 'fee_pond', 'open')?.action).toBe('run')
-    expect(thiefPose(fled, run.arriveAt + 2600, 0, 'fee_pond', 'open')).toBeNull()
-    const stole = { ...run, state: 'stealing' as const, actedAt: run.deadline, doneAt: run.deadline + 3000, fish: { id: 'a', speciesId: 'diec', weightG: 200 } }
-    expect(thiefPose(stole, run.deadline + 500, 0, 'fee_pond', 'open')?.action).toBe('grab')
+    expect(thiefPose(fled, fled.doneAt! + 1, 0, 'fee_pond', 'open')).toBeNull()
+    const stole = act(run, run.deadline, { id: 'a', speciesId: 'diec', weightG: 200 }, THIEVES.rules)
+    expect(thiefPose(stole, run.deadline + 300, 0, 'fee_pond', 'open')?.action).toBe('grab')
+    expect(thiefPose(stole, run.deadline + 300, 0, 'fee_pond', 'open')?.carry).toBe(false)
     expect(thiefPose(stole, run.deadline + 2000, 0, 'fee_pond', 'open')?.carry).toBe(true)
+    expect(thiefPose(stole, stole.doneAt!, 0, 'fee_pond', 'open')).toBeNull()
+  })
+
+  for (const theme of THEMES)
+    it(`${theme}: lấy cá rồi chạy (bay) xa khỏi thùng, mờ dần ở cuối; thú vẫn trên đất`, () => {
+      for (const seat of seatKindsOf(theme))
+        for (const kind of THIEF_LOOKS) {
+          const [r] = spawnWave(createRng(2), { at: 0, size: 1, n: 0 }, kind, boxOf('thung_xop'), THIEVES.rules, false)
+          const s = act(r!, r!.deadline, { id: 'a', speciesId: 'diec', weightG: 240 }, THIEVES.rules)
+          const at = thiefPose(s, s.fleeAt! - 1, 0, theme, seat)!
+          let prev = 0
+          for (let k = 1; k < 10; k++) {
+            const t = s.fleeAt! + ((s.doneAt! - s.fleeAt!) * k) / 10
+            const p = thiefPose(s, t, 0, theme, seat)!
+            expect(p.carry, `${kind} mang cá`).toBe(true)
+            const d = Math.hypot(p.x - at.x, p.y - at.y, p.z - at.z)
+            expect(d, `${kind} ${theme}/${seat} xa dần`).toBeGreaterThanOrEqual(prev - 1e-9)
+            prev = d
+            if (kind === 'co') expect(p.flying).toBe(true)
+            else expect(groundAt(theme, p.x, p.z, seat).kind, `${kind} trên đất`).toBe('land')
+          }
+          expect(prev, kind).toBeGreaterThan(2)
+          expect(thiefPose(s, s.fleeAt! + 50, 0, theme, seat)!.alpha).toBe(1)
+          expect(thiefPose(s, s.doneAt! - 50, 0, theme, seat)!.alpha).toBeLessThan(0.2)
+        }
+    })
+
+  it('giảm chuyển động: không chạy, đứng yên mờ dần, vẫn thấy con cá', () => {
+    const [r] = spawnWave(createRng(2), { at: 0, size: 1, n: 0 }, 'meo', boxOf('thung_xop'), THIEVES.rules, false)
+    const s = act(r!, r!.deadline, { id: 'a', speciesId: 'diec', weightG: 240 }, THIEVES.rules, 1, true)
+    const a = thiefPose(s, s.fleeAt! + 10, 0, 'fee_pond', 'open', true)!
+    const b = thiefPose(s, s.doneAt! - 10, 0, 'fee_pond', 'open', true)!
+    expect([b.x, b.z]).toEqual([a.x, a.z])
+    expect(b.alpha).toBeLessThan(a.alpha)
+    expect(b.carry).toBe(true)
+  })
+
+  it('con cá đang tha đúng loài, đúng màu con bị lấy; bị đuổi hay thùng khoá thì không có cá', () => {
+    const [r] = spawnWave(createRng(2), { at: 0, size: 1, n: 0 }, 'gau', boxOf('thung_xop'), THIEVES.rules, false)
+    for (const [speciesId, weightG] of [['diec', 240], ['dieu_hong', 610], ['chep', 1800]] as const) {
+      const s = act(r!, r!.deadline, { id: 'a', speciesId, weightG }, THIEVES.rules)
+      const c = carryLook(s)!
+      expect(c.speciesId).toBe(speciesId)
+      expect(c.tint).toEqual(fishLook(speciesId, weightG).tint)
+    }
+    expect(carryLook(chase(r!, 1, THIEVES.rules))).toBeNull()
+    expect(carryLook(act(r!, r!.deadline, undefined, THIEVES.rules))).toBeNull()
+    expect(carryLook(r!)).toBeNull()
+  })
+})
+
+describe('camera lúc kẻ trộm chạy đi', () => {
+  const [r] = spawnWave(createRng(2), { at: 0, size: 1, n: 0 }, 'meo', boxOf('thung_xop'), THIEVES.rules, false)
+  const s = act(r!, r!.deadline, { id: 'a', speciesId: 'diec', weightG: 240 }, THIEVES.rules)
+  const mid = (s.fleeAt! + s.doneAt!) / 2
+
+  it('giữ góc thùng cá trong lúc chạy đi, rồi thôi khi khuất', () => {
+    expect(thiefCamera([s], mid, 'waiting', 'quiet')).toBe(true)
+    expect(thiefCamera([s], mid, 'ready', undefined)).toBe(true)
+    expect(thiefCamera([s], mid, 'result', undefined)).toBe(true)
+    expect(thiefCamera([s], s.doneAt!, 'waiting', 'quiet')).toBe(false)
+    expect(thiefCamera([chase(r!, 10, THIEVES.rules)], 1000, 'waiting', 'quiet')).toBe(true)
+  })
+
+  it('nhường ngay cho cá rỉa, cá cắn, trận kéo', () => {
+    for (const w of ['nibbling', 'window'] as WaitStatus[]) expect(thiefCamera([s], mid, 'waiting', w)).toBe(false)
+    expect(thiefCamera([s], mid, 'fighting', undefined)).toBe(false)
+    expect(thiefCamera([s], mid, 'landable', undefined)).toBe(false)
+    // đang tới cũng vậy
+    expect(thiefCamera([r!], r!.arriveAt, 'waiting', 'window')).toBe(false)
+    expect(thiefCamera([r!], r!.arriveAt, 'waiting', 'quiet')).toBe(true)
   })
 })
 

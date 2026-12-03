@@ -1,6 +1,8 @@
 import { box2d, duck2d, thief2d } from '../game/crossSectionThieves'
 import type { SceneLayout } from '../game/crossSection'
-import type { ThiefRun } from '../sim/thieves'
+import { type ThiefRun, thiefPhase } from '../sim/thieves'
+import type { FishTint } from './scene3d/fish'
+import { carryLook } from './scene3d/thieves'
 
 /**
  * Mặt cắt 2D: thùng cá sau lưng người câu, kẻ trộm cá (mèo, cò, gấu, gấu mèo) và vịt trên mặt hồ. Hình đơn giản bằng
@@ -17,8 +19,20 @@ export function FishBox2D({ l, locked, lidded }: { l: SceneLayout; locked: boole
   )
 }
 
-function Shape({ kind, step, dig, flying, carry, calm }: { kind: string; step: number; dig: number; flying: boolean; carry: boolean; calm: boolean }) {
-  const fish = (x: number, y: number, s = 1) => carry && <ellipse cx={x} cy={y} rx={7 * s} ry={2.6 * s} fill="#c9d2c8" stroke="#7d8a7d" strokeWidth={0.6} />
+/** Con cá đang tha: thân hai màu (lưng, bụng) và đuôi màu vây, đúng loài bị lấy (scene3d/fish.ts). Đầu cá hướng +x. */
+function CarriedFish({ x, y, s, tint }: { x: number; y: number; s: number; tint: FishTint }) {
+  return (
+    <g data-testid="thief-fish-2d" data-back={tint.back} transform={`translate(${x} ${y}) scale(${s})`}>
+      <path d="M-7 0 L-11 -3.6 L-11 3.6 Z" fill={tint.fin} />
+      <ellipse cx={0} cy={0} rx={7.5} ry={2.9} fill={tint.belly} stroke={tint.back} strokeWidth={0.5} />
+      <path d="M-7 -0.4 Q 0 -3.8 7.4 -0.4 Z" fill={tint.back} />
+      <circle cx={4.6} cy={-0.6} r={0.7} fill="#111" />
+    </g>
+  )
+}
+
+function Shape({ kind, step, dig, flying, carry, calm, tint }: { kind: string; step: number; dig: number; flying: boolean; carry: boolean; calm: boolean; tint: FishTint }) {
+  const fish = (x: number, y: number, s = 1) => carry && <CarriedFish x={x} y={y} s={s} tint={tint} />
   const lift = -step * 2
   switch (kind) {
     case 'meo':
@@ -98,6 +112,8 @@ function Shape({ kind, step, dig, flying, carry, calm }: { kind: string; step: n
   }
 }
 
+const GREY: FishTint = { back: '#7d8a7d', belly: '#c9d2c8', fin: '#9aa79a' }
+
 export function Thieves2D({ runs, l, t, calm }: { runs: readonly ThiefRun[]; l: SceneLayout; t: number; calm: boolean }) {
   const order = new Map<number, number>()
   return (
@@ -108,8 +124,8 @@ export function Thieves2D({ runs, l, t, calm }: { runs: readonly ThiefRun[]; l: 
         const p = thief2d(r, i, l, t, calm)
         if (!p) return null
         return (
-          <g key={r.id} data-testid="thief-2d" data-kind={r.kind} data-state={r.state} opacity={p.alpha.toFixed(2)} transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${(p.face * l.k).toFixed(3)} ${l.k.toFixed(3)})`}>
-            <Shape kind={r.kind} step={p.step} dig={p.dig} flying={p.flying} carry={p.carry} calm={calm} />
+          <g key={r.id} data-testid="thief-2d" data-kind={r.kind} data-state={r.state} data-phase={thiefPhase(r, t).phase} opacity={p.alpha.toFixed(2)} transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${(p.face * l.k).toFixed(3)} ${l.k.toFixed(3)})`}>
+            <Shape kind={r.kind} step={p.step} dig={p.dig} flying={p.flying} carry={p.carry} calm={calm} tint={carryLook(r)?.tint ?? GREY} />
           </g>
         )
       })}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { boxOf, THIEVES } from '../content'
 import { createRng } from '../sim/rng'
-import { spawnWave } from '../sim/thieves'
+import { act, chase, spawnWave } from '../sim/thieves'
 import { sceneLayout } from './crossSection'
 import { box2d, duck2d, thief2d } from './crossSectionThieves'
 
@@ -30,13 +30,29 @@ describe('mặt cắt 2D: kẻ trộm cá, vịt', () => {
   it('bị đuổi thì chạy đi rồi biến mất; lấy được cá thì ngậm cá', () => {
     const l = FRAMES[0]!
     const [r] = spawnWave(createRng(3), { at: 0, size: 1, n: 0 }, 'meo', boxOf('thung_xop'), THIEVES.rules, false)
-    const fled = { ...r!, state: 'fleeing' as const, actedAt: r!.arriveAt, doneAt: r!.arriveAt + 2000 }
+    const fled = chase(r!, r!.arriveAt, THIEVES.rules)
     const mid = thief2d(fled, 0, l, r!.arriveAt + 1000)!
     expect(mid.face).toBe(-1)
     expect(mid.x).toBeLessThan(thief2d(r!, 0, l, r!.arriveAt + 10)!.x)
-    expect(thief2d(fled, 0, l, r!.arriveAt + 2100)).toBeNull()
-    const stole = { ...r!, state: 'stealing' as const, actedAt: r!.arriveAt, doneAt: r!.arriveAt + 3000 }
-    expect(thief2d(stole, 0, l, r!.arriveAt + 2000)!.carry).toBe(true)
+    expect(thief2d(fled, 0, l, fled.doneAt! + 1)).toBeNull()
+    const stole = act(r!, r!.arriveAt, { id: 'a', speciesId: 'diec', weightG: 240 }, THIEVES.rules)
+    expect(thief2d(stole, 0, l, r!.arriveAt + 100)!.dig).toBe(1)
+    expect(thief2d(stole, 0, l, r!.arriveAt + 100)!.carry).toBe(false)
+    const run = thief2d(stole, 0, l, stole.fleeAt! + 1200)!
+    expect(run.carry).toBe(true)
+    expect(run.face).toBe(-1)
+    expect(run.alpha).toBe(1)
+  })
+
+  it('giảm chuyển động: lấy cá xong đứng yên mờ dần, không chạy', () => {
+    const l = FRAMES[1]!
+    const [r] = spawnWave(createRng(3), { at: 0, size: 1, n: 0 }, 'co', boxOf('thung_xop'), THIEVES.rules, false)
+    const s = act(r!, r!.arriveAt, { id: 'a', speciesId: 'diec', weightG: 240 }, THIEVES.rules, 1, true)
+    const a = thief2d(s, 0, l, s.fleeAt! + 10, true)!
+    const b = thief2d(s, 0, l, s.doneAt! - 10, true)!
+    expect([b.x, b.y]).toEqual([a.x, a.y])
+    expect(b.alpha).toBeLessThan(0.1)
+    expect(b.carry).toBe(true)
   })
 
   it('vịt bơi trên mặt nước giữa bờ và mép phải, tránh phao; giảm chuyển động thì không lặn', () => {

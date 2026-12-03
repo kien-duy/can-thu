@@ -43,7 +43,7 @@ import type { ModelId, PropId } from './scene3d/models'
 import { sceneColour } from './scene3d/people'
 import { NpcCharacter, PlayerAngler, VICTORY_MS } from './scene3d/people3d'
 import { APPLIED, SeatWalkDirector, watchSeatChanges, WALK_RT, WhileSeated } from './scene3d/seatWalk3d'
-import { THIEF_EYE, THIEF_LOOK_AT } from './scene3d/thieves'
+import { THIEF_EYE, THIEF_LOOK_AT, thiefCamera } from './scene3d/thieves'
 import { Ducks3D, Thieves3D } from './scene3d/thieves3d'
 import { type PropPlacement, SNACK_MODEL, stallFor, stallLayout, stallPose } from './scene3d/stall'
 import { Stall3D } from './scene3d/stall3d'
@@ -1620,9 +1620,10 @@ function defaultPose(out: { pos: THREE.Vector3; look: THREE.Vector3; zoom: numbe
   // trận kéo: về góc ngồi câu cả khi đang bật góc rộng (ở góc rộng cần khuất sau bảng kéo cá)
   const wide = wideView(prefs.wide, game.phase)
   const close = !wide && (w === 'nibbling' || w === 'window')
-  // kẻ trộm cá đang tới, đang tha cá (scene3d/thieves.ts): lùi lên cao cho thấy cả thùng cá cạnh ghế lẫn phao. Cá
-  // rỉa thì vẫn ghé phao; trận kéo giữ góc kéo cá như cũ
-  const thief = !wide && !close && game.phase !== 'fighting' && game.phase !== 'landable' && useGame.getState().thieves.some((r) => r.spawnAt <= now)
+  // kẻ trộm cá đang tới, đang tha cá chạy đi (scene3d/thieves.ts thiefCamera): lùi lên cao cho thấy cả thùng cá cạnh
+  // ghế lẫn phao, giữ tới lúc con cuối chạy khuất (tối đa 3 s) rồi lượn về. Cá rỉa, cá cắn thì vẫn ghé phao ngay; trận
+  // kéo giữ góc kéo cá như cũ
+  const thief = !wide && thiefCamera(useGame.getState().thieves, now, game.phase, w, prefersReducedMotion())
   if (wide) out.pos.copy(WIDE)
   else if (close) out.pos.set(0.5, 1.0, -d + 3.2)
   else if (thief) out.pos.set(...THIEF_EYE)

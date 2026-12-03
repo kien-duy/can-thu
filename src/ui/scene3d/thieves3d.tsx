@@ -14,7 +14,8 @@ import { seatOf } from '../../sim/seat'
 import type { ThiefRun } from '../../sim/thieves'
 import { localHour } from '../../sim/world'
 import type { SeatKind, Theme } from './terrain'
-import { duckAt, duckSpots, isThiefLook, type ThiefLook, thiefPose } from './thieves'
+import type { FishTint } from './fish'
+import { carryLook, duckAt, duckSpots, GAIT, isThiefLook, type ThiefLook, thiefPose } from './thieves'
 
 const box = (size: [number, number, number], colour: string, pos: [number, number, number] = [0, 0, 0], rot?: [number, number, number]) => (
   <mesh position={pos} rotation={rot}>
@@ -35,7 +36,7 @@ function Leg({ at, len, w, colour, legRef }: { at: [number, number, number]; len
 type Parts = { legs: THREE.Group[]; head: THREE.Group | null; tail: THREE.Group | null; wings: THREE.Group[]; fish: THREE.Group | null }
 
 /** Thân từng loài (đầu hướng +z, gốc ở chỗ chân chạm đất). */
-function Body({ kind, parts }: { kind: ThiefLook; parts: Parts }) {
+function Body({ kind, parts, tint, len }: { kind: ThiefLook; parts: Parts; tint: FishTint; len: number }) {
   const leg = (i: number) => (g: THREE.Group | null) => {
     if (g) parts.legs[i] = g
   }
@@ -45,12 +46,20 @@ function Body({ kind, parts }: { kind: ThiefLook; parts: Parts }) {
   const wing = (i: number) => (g: THREE.Group | null) => {
     if (g) parts.wings[i] = g
   }
-  const fishMesh = (at: [number, number, number], s: number) => (
-    <group ref={fish} position={at} visible={false}>
-      {box([0.05 * s, 0.09 * s, 0.24 * s], '#c9d2c8', [0, 0, 0])}
-      {box([0.02 * s, 0.1 * s, 0.07 * s], '#9aa79a', [0, 0, -0.14 * s])}
-    </group>
-  )
+  // con cá đang tha: khối cá nằm ngang trong miệng (tay), màu lưng, bụng, vây đúng loài bị lấy (fish.ts)
+  const fishMesh = (at: [number, number, number], s: number) => {
+    const k = s * len
+    return (
+      <group ref={fish} position={at} visible={false}>
+        {box([0.2 * k, 0.045 * k, 0.05 * k], tint.back, [0, 0.022 * k, 0])}
+        {box([0.19 * k, 0.04 * k, 0.048 * k], tint.belly, [0, -0.02 * k, 0])}
+        {box([0.05 * k, 0.03 * k, 0.052 * k], tint.back, [0.08 * k, 0.012 * k, 0])}
+        {box([0.06 * k, 0.1 * k, 0.02 * k], tint.fin, [-0.12 * k, 0, 0])}
+        {box([0.06 * k, 0.025 * k, 0.015 * k], tint.fin, [0, 0.055 * k, 0])}
+        {box([0.012 * k, 0.012 * k, 0.054 * k], '#111111', [0.075 * k, 0.025 * k, 0])}
+      </group>
+    )
+  }
   switch (kind) {
     case 'meo': {
       const fur = '#9a7b55'
@@ -171,41 +180,72 @@ function Body({ kind, parts }: { kind: ThiefLook; parts: Parts }) {
   }
 }
 
+const NO_FISH: FishTint = { back: '#6f7a78', belly: '#d6dad6', fin: '#7f8684' }
+
 function Thief({ run, index, theme, seat }: { run: ThiefRun; index: number; theme: Theme; seat: SeatKind }) {
   const g = useRef<THREE.Group>(null)
   const parts = useMemo<Parts>(() => ({ legs: [], head: null, tail: null, wings: [], fish: null }), [])
+  const mats = useRef<{ list: THREE.Material[]; alpha: number } | null>(null)
   const calm = useMemo(() => prefersReducedMotion(), [])
   const kind = run.kind as ThiefLook
+  // con cá bị lấy: Thieves3D vẽ lại khi run đổi sang stealing (có fish), nên tô màu theo loài ngay lúc đó
+  const carried = carryLook(run)
+  const len = carried ? Math.min(1.5, Math.max(0.85, carried.lengthM / 0.24)) : 1
+  const gait = GAIT[kind]
   useFrame(({ clock }) => {
     const grp = g.current
     if (!grp) return
     // đọc bản mới nhất trong store (đuổi, lấy cá đổi run mà component không cần vẽ lại)
     const r = useGame.getState().thieves.find((x) => x.id === run.id) ?? run
     const pose = thiefPose(r, Date.now(), index, theme, seat, calm)
-    grp.visible = !!pose
+    grp.visible = !!pose && pose.alpha > 0.01
     if (!pose) return
     const el = clock.elapsedTime
     const moving = pose.action === 'walk' || pose.action === 'run'
-    const pace = pose.action === 'run' ? 14 : 8
-    const bob = !calm && moving ? Math.abs(Math.sin(el * pace)) * (kind === 'gau' ? 0.05 : 0.025) : 0
+    const pace = pose.action === 'run' ? gait.run : gait.walk
+    const bob = !calm && moving ? Math.abs(Math.sin(el * pace)) * (pose.action === 'run' ? gait.bob : gait.bob * 0.8) : 0
     grp.position.set(pose.x, pose.y + bob, pose.z)
-    grp.rotation.set(0, pose.ry, 0)
+    // gấu chạy lạch bạch: thân lắc qua lắc lại
+    const roll = !calm && moving && kind === 'gau' ? Math.sin(el * pace) * 0.07 : 0
+    grp.rotation.set(0, pose.ry, roll)
     grp.scale.setScalar(Math.max(0.01, pose.scale))
+    // mờ dần lúc đi khuất: mỗi khối có vật liệu riêng (box), chỉ bật trong suốt khi cần
+    if (!mats.current) {
+      const list: THREE.Material[] = []
+      grp.traverse((o) => {
+        if (o instanceof THREE.Mesh) list.push(o.material as THREE.Material)
+      })
+      mats.current = { list, alpha: 1 }
+    }
+    if (Math.abs(mats.current.alpha - pose.alpha) > 0.005) {
+      for (const m of mats.current.list) {
+        if (m.transparent !== pose.alpha < 1) {
+          m.transparent = pose.alpha < 1
+          m.needsUpdate = true
+        }
+        m.opacity = pose.alpha
+      }
+      mats.current.alpha = pose.alpha
+    }
     parts.legs.forEach((l, i) => {
-      l.rotation.x = calm || !moving ? 0 : Math.sin(el * pace + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * 0.6
+      l.rotation.x = calm || !moving ? 0 : Math.sin(el * pace + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * (kind === 'gau' ? 0.45 : 0.6)
     })
     if (parts.head) {
-      // cào thùng: đầu cúi nhấp nhô; lấy cá: cúi hẳn vào thùng
-      const dip = pose.action === 'grab' ? 0.6 : pose.action === 'fiddle' && !calm ? 0.25 + Math.sin(el * 6) * 0.2 : 0
+      // cào thùng: đầu cúi nhấp nhô; lấy cá: cúi hẳn vào thùng; chạy mang cá: ngẩng lên cho thấy con cá
+      const dip = pose.action === 'grab' ? 0.6 : pose.action === 'fiddle' && !calm ? 0.25 + Math.sin(el * 6) * 0.2 : pose.carry ? -0.15 : 0
       parts.head.rotation.x = dip
     }
     if (parts.tail && !calm) parts.tail.rotation.y = Math.sin(el * (moving ? 10 : 3)) * 0.4
-    for (const [i, w] of parts.wings.entries()) w.rotation.z = (i ? -1 : 1) * (pose.flying ? (calm ? 0.4 : Math.sin(el * 7) * 0.8) : 1.35)
-    if (parts.fish) parts.fish.visible = pose.carry
+    for (const [i, w] of parts.wings.entries()) w.rotation.z = (i ? -1 : 1) * (pose.flying ? (calm ? 0.4 : Math.sin(el * (pose.carry ? 9 : 7)) * 0.8) : 1.35)
+    if (parts.fish) {
+      parts.fish.visible = pose.carry
+      // cá giãy trong miệng
+      if (pose.carry && !calm) parts.fish.rotation.z = Math.sin(el * 11) * 0.25
+    }
   })
   return (
     <group ref={g} visible={false}>
-      <Body kind={kind} parts={parts} />
+      <Body kind={kind} parts={parts} tint={carried?.tint ?? NO_FISH} len={len} />
     </group>
   )
 }

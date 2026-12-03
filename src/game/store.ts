@@ -25,6 +25,7 @@ import { localHour, weatherFor } from '../sim/world'
 import { GAME_HOUR_MS, TIME_SCALE } from '../sim/speed'
 import { countResult, emptyStats, parseStats, type ShiftStats } from './shiftStats'
 import * as A from './achievements'
+import { prefersReducedMotion } from './cameraView'
 import { cosmeticOf } from './cosmetics'
 import * as N from './neighbours'
 import { type TrayRecipe, type TrayRecipeInput, trayRecipeOf } from './recipes'
@@ -557,7 +558,7 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     const r = T.nextToChase(thieves, t)
     if (!r) return false
     get().alerts.unlockAudio()
-    set({ thieves: thieves.map((x) => (x.id === r.id ? T.chase(x, t, THIEVES.rules, THIEF_WALK_SCALE) : x)) })
+    set({ thieves: thieves.map((x) => (x.id === r.id ? T.chase(x, t, THIEVES.rules, prefersReducedMotion()) : x)) })
     return true
   },
 
@@ -771,7 +772,7 @@ function tickThieves(t: number) {
   thieves = thieves.map((r) => {
     if (r.state !== 'coming' || t < r.deadline) return r
     const fish = r.blocked ? undefined : stealable(keepnet)
-    const next = T.act(r, t, fish, R, THIEF_WALK_SCALE)
+    const next = T.act(r, t, fish, R, THIEF_WALK_SCALE, prefersReducedMotion())
     if (next.state === 'stealing' && fish) {
       keepnet = keepnet.filter((c) => c.id !== fish.id)
       stolen.push({ r: next, fish })
