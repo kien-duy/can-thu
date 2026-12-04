@@ -25,7 +25,7 @@ import { NewsPaper, useNewsAutoOpen } from './ui/NewsPaper'
 import { claimableCount, QuestsPanel } from './ui/QuestsPanel'
 import { SceneLoader } from './ui/SceneLoader'
 import { SettingsPanel } from './ui/SettingsPanel'
-import { ShiftPicker, ShiftSummary } from './ui/Shift'
+import { BrowseBar, ShiftPicker, ShiftSummary } from './ui/Shift'
 import { Shop } from './ui/Shop'
 import { Tray } from './ui/Tray'
 import { Tutorial } from './ui/Tutorial'
@@ -79,6 +79,7 @@ export function App() {
   const repoKind = useGame((s) => s.repo.kind)
   const panel = useGame((s) => s.panel)
   const booted = useGame((s) => s.booted)
+  const browsing = useGame((s) => s.browsing)
   const inShift = useGame((s) => !!s.session)
   const shiftOver = useGame((s) => s.shiftOver)
   const paidShift = useGame((s) => s.session?.kind === 'paid_shift')
@@ -146,7 +147,7 @@ export function App() {
     }
   }, [])
 
-  const blocked = booted && (!inShift || shiftOver || panel !== null)
+  const blocked = booted && ((!inShift && !browsing) || shiftOver || panel !== null)
   // layout effect: chạy trước khi hộp thoại vừa đóng trả focus về nút đã mở nó (useDialogFocus), lúc đó nút phải hết inert
   useLayoutEffect(() => {
     const root = appRef.current
@@ -321,7 +322,8 @@ export function App() {
           {t('app.backToSeat')}
         </button>
       )}
-      <ActionBar />
+      {/* đang xem đồ (chưa vào ca): thay thanh nút câu bằng một nút mở lại màn chọn hồ */}
+      {booted && !inShift && browsing ? <BrowseBar /> : <ActionBar />}
       {/* đang ôm đồ đi đổi chỗ: phủ cả màn (chặn quăng câu), chạm hay bấm đâu cũng tới nơi ngay */}
       {scene3d && seatWalk === 'walking' && (
         <button type="button" className="walk-skip" data-testid="seat-walk-skip" onPointerDown={() => useSeatWalk.getState().skip()} onClick={() => useSeatWalk.getState().skip()}>
@@ -332,7 +334,7 @@ export function App() {
       <Toasts />
       <CatchCard />
       <UpdateToast />
-      {booted && !inShift && <ShiftPicker />}
+      {booted && !inShift && !browsing && <ShiftPicker />}
       {shiftOver && <ShiftSummary />}
       {panel === 'handbook' && <Handbook />}
       {panel === 'tray' && <Tray />}

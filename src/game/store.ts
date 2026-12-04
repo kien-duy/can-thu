@@ -120,6 +120,11 @@ interface Store {
   journal: CatchRecord[]
   panel: Panel
   /**
+   * Đóng màn chọn hồ mà chưa vào ca, chỉ để xem đồ nghề, sổ tay, nhiệm vụ, cửa hàng, bảng xếp hạng (góp ý 2026-12-04:
+   * trước đây muốn xem phải mua vé). Không lưu: mở game lại vẫn hiện màn chọn hồ. Vào ca thì tự tắt.
+   */
+  browsing: boolean
+  /**
    * Bài mồi chọn sẵn khi mở Chuẩn bị bằng openTrayWithRecipe (bảng Chuẩn bị đọc rồi xoá); `id` đổi mỗi lần gọi để
    * gọi lại cùng bài vẫn chọn lại. null = mở tab Mồi mà không chọn bài nào (id bài lạ).
    */
@@ -166,6 +171,8 @@ interface Store {
   tick(t: number, paused?: boolean): void
   setView(v: ViewMode): void
   openPanel(p: Panel): void
+  /** true: đóng màn chọn hồ để xem đồ (chưa vào ca); false: mở lại màn chọn hồ */
+  setBrowsing(on: boolean): void
   /**
    * Mở Chuẩn bị ở tab Mồi với một bài được chọn sẵn (dòng bài đó được đánh dấu, cuộn tới; chậu tự trộn thì điền sẵn
    * số muỗng vào phần Tự trộn). Chưa trộn gì: người chơi tự bấm bài đó để trộn (hỏi lại nếu chậu đang dùng còn nhiều).
@@ -235,6 +242,7 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
   handbook: [],
   journal: [],
   panel: null,
+  browsing: false,
   notifyPrompt: false,
   toasts: [],
   alerts: new Alerts(() => nm(useGame.getState().cfg.location)),
@@ -337,6 +345,10 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     get().openPanel('shop')
   },
 
+  setBrowsing(on) {
+    set({ browsing: on })
+  },
+
   openPanel(p) {
     set(p === 'tray' ? { panel: p } : { panel: p, trayRecipe: undefined })
     if (p === 'account' || p === 'leaderboard') void get().refreshAccount()
@@ -388,7 +400,7 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
       plannedEndAt: paid && hours !== null ? now + hours * HOUR_MS : undefined,
       weather: weatherFor(now, loc),
     }
-    set({ player: r.state, session, keepnet: [], shiftOver: false, shiftStats: emptyStats(), game: initialState(now), cfg: { ...get().cfg, location: seatedFor(r.state, loc.id) }, visitor: undefined, nextVisit: undefined, chat: undefined, chatLog: [], ...NO_THIEVES })
+    set({ player: r.state, session, browsing: false, keepnet: [], shiftOver: false, shiftStats: emptyStats(), game: initialState(now), cfg: { ...get().cfg, location: seatedFor(r.state, loc.id) }, visitor: undefined, nextVisit: undefined, chat: undefined, chatLog: [], ...NO_THIEVES })
     scheduleSave(0)
     noteShiftStart()
     try {

@@ -16,6 +16,24 @@ import { useGoogleEnabled } from './AccountPanel'
 import { useDialogFocus } from './dialog'
 import { LangSwitch } from './SettingsPanel'
 
+/**
+ * Thay thanh nút câu khi đang xem đồ (đã đóng màn chọn hồ, chưa vào ca): các nút trên (Chuẩn bị, Sổ tay, Nhiệm vụ,
+ * Cửa hàng, Thêm → bảng xếp hạng, tài khoản) dùng được như thường; nút này mở lại màn chọn hồ.
+ */
+export function BrowseBar() {
+  const t = useT()
+  return (
+    <div className="action action--browse">
+      <p className="action__hint" data-testid="browse-note">
+        {t('pick.browseNote')}
+      </p>
+      <button type="button" className="action__button" data-testid="browse-go" onClick={() => useGame.getState().setBrowsing(false)}>
+        {t('pick.browseGo')}
+      </button>
+    </div>
+  )
+}
+
 /** Chọn chỗ câu (S03 làm lại): mỗi địa điểm một thẻ, vé theo giờ ở cả ba chỗ (chỗ nào không bán vé thì câu tự do). */
 export function ShiftPicker() {
   const player = useGame((s) => s.player)
@@ -49,7 +67,16 @@ export function ShiftPicker() {
   }
   return (
     <div className="overlay" inert={covered}>
-      <section className="dialog dialog--wide" role="dialog" aria-modal="true" aria-labelledby={id}>
+      <section
+        className="dialog dialog--wide"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={id}
+        onKeyDown={(e) => {
+          // Esc: đóng màn chọn hồ, chỉ xem đồ (chưa vào ca); nút "Chọn hồ câu" ở dưới mở lại
+          if (e.key === 'Escape' && !e.defaultPrevented) useGame.getState().setBrowsing(true)
+        }}
+      >
         <div className="dialog__head">
           <h2 id={id} ref={head} tabIndex={-1}>
             {t('pick.title')}
@@ -61,6 +88,11 @@ export function ShiftPicker() {
         </div>
         <p className="muted">
           {t('pick.have')} <strong data-testid="coins">{xu(player.coins)}</strong> · {t('hud.level', { n: level })}
+          {' · '}
+          {/* chỉ ghé xem đồ nghề, cửa hàng, nhiệm vụ, bảng xếp hạng mà không mua vé (góp ý 2026-12-04) */}
+          <button type="button" className="link" data-testid="picker-browse" onClick={() => useGame.getState().setBrowsing(true)}>
+            {t('pick.browse')}
+          </button>
           {guest && google && (
             <>
               {' · '}
