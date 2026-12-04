@@ -5,6 +5,7 @@ import { type Lang, LANGS, useT } from '../i18n'
 import { IconInfo } from './icons/Icon'
 import { Sheet } from './Sheet'
 import { wakeLockSupported } from '../game/wakeLock'
+import { pipSupported } from '../game/pip'
 
 type Opt<K extends keyof Prefs> = { v: Prefs[K]; label: string; note?: string }
 
@@ -189,6 +190,18 @@ export function SettingsPanel() {
             hint={t('set.awakeHint')}
             k="keepAwake"
             testId="set-awake"
+            options={[
+              { v: true, label: t('set.on') },
+              { v: false, label: t('set.off') },
+            ]}
+          />
+        )}
+        {pipSupported() && (
+          <Choice
+            label={t('set.pipAuto')}
+            hint={t('set.pipAutoHint')}
+            k="pipAuto"
+            testId="set-pip-auto"
             options={[
               { v: true, label: t('set.on') },
               { v: false, label: t('set.off') },

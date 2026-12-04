@@ -1,4 +1,4 @@
-import { Component, lazy, type ReactNode, Suspense, useEffect, useLayoutEffect, useRef } from 'react'
+import { Component, lazy, type ReactNode, Suspense, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { locationOf } from './content'
 import { orbitAllowed } from './game/camera'
 import { useCamView } from './game/cameraView'
@@ -15,7 +15,7 @@ import { CrossSection } from './ui/CrossSection'
 import { useGameLoop, useKeyboard } from './ui/controls'
 import { FightPad } from './ui/FightPad'
 import { FloatView } from './ui/FloatView'
-import { IconBook, IconCube, IconExit, IconInfo, IconMap, IconMore, IconNews, IconOffice, IconOrbit, IconPodium, IconPrep, IconQuest, IconSeat, IconSection, IconShop, IconSliders, IconTrophy, IconUser, IconWide } from './ui/icons'
+import { IconBook, IconCube, IconExit, IconInfo, IconMap, IconMore, IconNews, IconOffice, IconOrbit, IconPip, IconPodium, IconPrep, IconQuest, IconSeat, IconSection, IconShop, IconSliders, IconTrophy, IconUser, IconWide } from './ui/icons'
 import { Handbook } from './ui/Handbook'
 import { HowToPlay } from './ui/HowToPlay'
 import { ActionBar, NotifyPrompt, StatusCard, Toasts, UpdateToast, useSoundTip } from './ui/Hud'
@@ -29,12 +29,33 @@ import { ShiftPicker, ShiftSummary } from './ui/Shift'
 import { Shop } from './ui/Shop'
 import { Tray } from './ui/Tray'
 import { Tutorial } from './ui/Tutorial'
+import { PipView } from './ui/PipView'
+import { pipSupported } from './game/pip'
 
 /**
  * Phần trang nằm sau hộp thoại (màn chọn chỗ, tờ "Hết ca", các bảng): đặt `inert` khi có hộp thoại mở, để Tab, chạm
  * và trình đọc màn hình không lọt ra phía sau. Thẻ hướng dẫn, thẻ "Câu được!" và thông báo không nằm trong danh sách.
  */
 const BEHIND = [':scope > .topbar', ':scope > .action', ':scope > .float-slot', ':scope > .scene', ':scope > .fight-pad', ':scope > .cam-back'].join(', ')
+
+/** Trình duyệt có cửa sổ nổi (Document Picture-in-Picture: Chrome, Edge máy tính); không có thì ẩn nút. */
+const PIP = pipSupported()
+
+/**
+ * Màn rộng hơn bố cục điện thoại (≥ 641 px). Thanh trên ở bố cục điện thoại chỉ có năm ô; cửa sổ nổi chỉ có trên máy
+ * tính nên cửa sổ trình duyệt hẹp như điện thoại thì không hiện nút (khỏi đẩy menu "Thêm" ra ngoài màn).
+ */
+const WIDE = '(min-width: 641px)'
+function useWide(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const mq = matchMedia(WIDE)
+      mq.addEventListener('change', cb)
+      return () => mq.removeEventListener('change', cb)
+    },
+    () => matchMedia(WIDE).matches,
+  )
+}
 
 const Scene3D = lazy(() => import('./ui/Scene3D').then((m) => ({ default: m.Scene3D })))
 
@@ -65,6 +86,8 @@ export function App() {
   const fightStyle = useGame((s) => s.prefs.fightStyle)
   const scene = useGame((s) => s.prefs.scene)
   const claimable = useGame(claimableCount)
+  const pipOpen = useGame((s) => s.pipOpen)
+  const wideScreen = useWide()
   const camMode = useCamView((s) => s.mode)
   const anglerVisible = useCamView((s) => s.anglerVisible)
   const anglerStool = useCamView((s) => s.anglerStool)
@@ -203,6 +226,20 @@ export function App() {
             <IconShop />
             <span className="sr-only">{t('app.shop')}</span>
           </button>
+          {/* cửa sổ nổi: đang mở thì bấm lần nữa để đóng */}
+          {PIP && (wideScreen || pipOpen) && (
+            <button
+              type="button"
+              className="ghost ico-btn ico-btn--icon"
+              onClick={() => void useGame.getState().togglePip()}
+              data-testid="open-pip"
+              title={t('pip.open')}
+              aria-pressed={pipOpen}
+            >
+              <IconPip />
+              <span className="sr-only">{t('pip.open')}</span>
+            </button>
+          )}
           <details className="more">
             <summary className="ghost ico-btn ico-btn--icon" data-testid="more" title={t('app.more')}>
               <IconMore />
@@ -309,6 +346,7 @@ export function App() {
       {panel === 'help' && <HowToPlay />}
       {panel === 'news' && <NewsPaper />}
       <Tutorial />
+      <PipView />
     </div>
   )
 }

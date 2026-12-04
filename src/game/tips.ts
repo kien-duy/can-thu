@@ -20,9 +20,11 @@ export interface Tips {
   shifts: number
   /** số trận kéo cá đã bắt đầu (tính lúc cá cắn câu, trận đang kéo cũng tính) */
   fights: number
+  /** đã gợi ý cửa sổ nổi (một lần, chỉ trên máy có Document Picture-in-Picture) */
+  pipTipped: boolean
 }
 
-export const DEFAULT_TIPS: Tips = { castCoached: false, prepOpened: false, soundTipOff: false, keyUses: 0, floatCollapsed: false, shifts: 0, fights: 0 }
+export const DEFAULT_TIPS: Tips = { castCoached: false, prepOpened: false, soundTipOff: false, keyUses: 0, floatCollapsed: false, shifts: 0, fights: 0, pipTipped: false }
 
 /** Câu được chừng này con thì thôi nhắc dò đáy (người chơi đã quen, nhắc nữa thành phiền). */
 export const SOUND_TIP_CATCHES = 3
@@ -47,6 +49,7 @@ export function parseTips(raw: unknown): Tips {
     floatCollapsed: bool(r.floatCollapsed),
     shifts: count(r.shifts),
     fights: count(r.fights),
+    pipTipped: bool(r.pipTipped),
   }
 }
 

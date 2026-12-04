@@ -31,6 +31,7 @@ export function FloatSvg({
   height = 320,
   colours = DEFAULT_LOOK.floatColours,
   skin = 'mac_dinh',
+  fit = 'meet',
 }: {
   pose: FloatPose
   label?: string
@@ -44,6 +45,8 @@ export function FloatSvg({
   colours?: readonly string[]
   /** id đồ trang trí đang dùng, cho data-float-skin */
   skin?: string
+  /** 'slice': phủ kín khung, cắt bớt trên dưới quanh mặt nước (cửa sổ nổi, ui/PipView.tsx); mặc định giữ trọn hình */
+  fit?: 'meet' | 'slice'
 }) {
   const waterY = 150
   const topY = waterY - (ABOVE - pose.sink) * SEG
@@ -54,7 +57,7 @@ export function FloatSvg({
   const cx = width / 2
   return (
     <figure className="float-view" data-alert={alert ? 'on' : 'off'} data-float-skin={skin} aria-label={tr('float.aria')} title={tr('float.marksTitle', { n: ABOVE })}>
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-hidden="true" style={{ width: '100%', height: '100%' }}>
+      <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio={fit === 'slice' ? 'xMidYMid slice' : undefined} role="img" aria-hidden="true" style={{ width: '100%', height: '100%' }}>
         <defs>
           <linearGradient id="fv-water" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="var(--water)" stopOpacity="0.55" />
