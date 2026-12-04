@@ -22,9 +22,11 @@ export interface Prefs {
   lang: Lang
   /** giữ màn hình sáng trong lúc đang có ca câu (Screen Wake Lock); mặc định bật trên điện thoại */
   keepAwake: boolean
+  /** tự mở cửa sổ nổi (game/pip.ts) khi đổi sang tab khác, nếu trình duyệt cho; chỉ có trên Chrome/Edge máy tính */
+  pipAuto: boolean
 }
 
-export const DEFAULT_PREFS: Prefs = { quality: 'medium', floatSize: 'm', sound: true, wide: false, xray: false, fightStyle: 'keys', scene: '3d', lang: 'vi', keepAwake: false }
+export const DEFAULT_PREFS: Prefs = { quality: 'medium', floatSize: 'm', sound: true, wide: false, xray: false, fightStyle: 'keys', scene: '3d', lang: 'vi', keepAwake: false, pipAuto: true }
 
 const pick = <T>(v: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(v as T) ? (v as T) : fallback)
 
@@ -106,5 +108,6 @@ export function parsePrefs(raw: unknown, defaults: Prefs = DEFAULT_PREFS): Prefs
     scene: pick(r.scene, ['3d', '2d'] as const, d.scene),
     lang: pick(r.lang, LANGS, d.lang),
     keepAwake: pick(r.keepAwake, [true, false], d.keepAwake),
+    pipAuto: pick(r.pipAuto, [true, false], d.pipAuto),
   }
 }

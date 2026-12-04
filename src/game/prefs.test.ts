@@ -12,7 +12,7 @@ describe('cài đặt kiểu kéo cá', () => {
 
   it('bản lưu cũ chưa có kiểu kéo: giữ nguyên các mục khác, kiểu kéo lấy mặc định', () => {
     const p = parsePrefs({ quality: 'low', floatSize: 'l', sound: false, wide: true, xray: true })
-    expect(p).toEqual({ quality: 'low', floatSize: 'l', sound: false, wide: true, xray: true, fightStyle: 'keys', scene: '3d', lang: 'vi', keepAwake: false })
+    expect(p).toEqual({ quality: 'low', floatSize: 'l', sound: false, wide: true, xray: true, fightStyle: 'keys', scene: '3d', lang: 'vi', keepAwake: false, pipAuto: true })
   })
 
   it('giữ kiểu rê đã chọn; giá trị lạ thì về mặc định', () => {

@@ -1,6 +1,6 @@
 // Báo động lúc cá vờn mồi, lúc cá cắn và lúc kẻ trộm cá mò tới thùng: ba tiếng khác hẳn nhau (tones.ts), phát cả khi đang nhìn game lẫn khi ở
 // tab khác. Ở tab/ứng dụng khác thì thêm: đổi tiêu đề tab và thông báo hệ thống nếu người chơi đã cho phép (xin quyền
-// sau con cá đầu tiên, không xin lúc mở game).
+// sau con cá đầu tiên, không xin lúc mở game). Cửa sổ nổi (game/pip.ts) đang mở thì không gửi thông báo hệ thống.
 // Timer nằm trong worker; tin nhắn từ worker tới trang không bị bóp như timer nên thông báo gửi từ trang.
 import { t } from '../i18n'
 import { showNotice } from '../pwa/register'
@@ -48,6 +48,13 @@ export class Alerts {
     this.notify = on
   }
 
+  /** cửa sổ nổi đang mở: người chơi thấy phao ở đó, nên không gửi thông báo hệ thống (khỏi báo hai lần); vẫn phát tiếng */
+  private pip = false
+
+  setPip(on: boolean) {
+    this.pip = on
+  }
+
   /** báo động của lượt câu (vờn, cắn) và của kẻ trộm cá giữ riêng, gửi gộp cho worker: hẹn cái này không xoá cái kia */
   private bites: { at: number; kind: AlertKind }[] = []
   private thieves: { at: number; kind: AlertKind }[] = []
@@ -87,7 +94,7 @@ export class Alerts {
     this.pending++
     if (kind === 'thief') return this.notice(t('alert.tabThief', { who: this.thiefName }), t('alert.thief', { who: this.thiefName }), t('alert.thiefBody'), 'can-thu-thief')
     document.title = kind === 'nibble' ? t('alert.tabNibble', { loc: this.locationName() }) : t('alert.tabBite', { brand: BASE_TITLE })
-    if (this.notify && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    if (this.notify && !this.pip && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
       // qua service worker nếu có (Chrome Android không cho `new Notification` trong trang), không thì cách cũ
       void showNotice(
         kind === 'nibble' ? t('alert.nibble') : t('alert.bite'),
@@ -107,7 +114,7 @@ export class Alerts {
   /** Đổi tiêu đề tab và gửi thông báo hệ thống (nếu đã cho phép). */
   private notice(title: string, head: string, body: string, tag: string) {
     document.title = title
-    if (!this.notify || typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+    if (!this.notify || this.pip || typeof Notification === 'undefined' || Notification.permission !== 'granted') return
     void showNotice(head, { body, tag, silent: true, icon: '/icons/icon-192.png' }, () => window.focus()).catch(() => undefined)
   }
 

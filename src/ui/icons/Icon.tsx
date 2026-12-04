@@ -377,3 +377,19 @@ export const IconArrowUp = (p: Props) => (
     <path d="M12 19.5V5M6.5 10.5 12 5l5.5 5.5" />
   </Svg>
 )
+
+/** Cửa sổ nổi: màn hình lớn có một khung nhỏ nổi ở góc dưới phải. */
+export const IconPip = (p: Props) => (
+  <Svg {...p}>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <rect x="12" y="11.5" width="7" height="5.5" rx="1" fill="currentColor" fillOpacity="0.25" />
+  </Svg>
+)
+
+/** Về game: mũi tên ra khỏi khung, chỉ về cửa sổ chính. */
+export const IconBack = (p: Props) => (
+  <Svg {...p}>
+    <path d="M14 5h5v5M19 5l-8 8" />
+    <path d="M17 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h4" />
+  </Svg>
+)

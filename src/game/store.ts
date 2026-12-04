@@ -35,10 +35,11 @@ import { biteMulsOf, dayKey } from './news'
 import * as P from './player'
 import { errorText, isLang, kg as kgText, kgNum, nm, setLang, t as tr, tc, ticketLength } from '../i18n'
 import { deviceDefaults, parsePrefs, type Prefs, readDevice } from './prefs'
-import { noteFightStart, noteShiftStart } from './tips'
+import { noteFightStart, noteShiftStart, setTips, useTips } from './tips'
 import { type VisitorWhere, whereOf } from './visitorWhere'
 import { rodNote } from './lakeFit'
 import { ScreenAwake, wantAwake } from './wakeLock'
+import { closePip, openPip, pipSupported, setAutoPip } from './pip'
 
 /** cặp hồ + cần đã nhắc "cần không hợp" lúc vào ca (nhắc một lần mỗi cặp trong lần mở game này) */
 const rodNoted = new Set<string>()
@@ -157,6 +158,8 @@ interface Store {
   /** số con của đợt kế tiếp (leo thang sau mỗi lần trộm được) và số đợt đã có trong ca */
   thiefSize: number
   thiefWaves: number
+  /** cửa sổ nổi (game/pip.ts, ui/PipView.tsx) đang mở */
+  pipOpen: boolean
 
   boot(): Promise<void>
   dispatch(e: GameEvent): void
@@ -208,6 +211,8 @@ interface Store {
   sayNpc(who: string, text: string): void
   /** Đuổi một kẻ trộm (con gần lấy cá nhất). Trả về false nếu không có con nào để đuổi. */
   chaseThief(): boolean
+  /** Mở cửa sổ nổi (gọi trong cử chỉ người dùng); đang mở thì đóng. */
+  togglePip(): Promise<void>
 }
 
 const location0 = LOCATIONS[0]!
@@ -240,6 +245,7 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
   thieves: [],
   thiefSize: 1,
   thiefWaves: 0,
+  pipOpen: false,
 
   async boot() {
     const { repo } = get()
@@ -397,6 +403,11 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     const warn = fit && !rodNoted.has(key)
     if (warn) rodNoted.add(key)
     get().toast(warn ? `${hello} ${fit}` : hello)
+    // máy có cửa sổ nổi (Chrome/Edge máy tính): chỉ một lần trên máy này
+    if (pipSupported() && !useTips.getState().pipTipped) {
+      setTips({ pipTipped: true })
+      get().toast(tr('pip.tip'), 'ok', { short: tr('pip.tipShort') })
+    }
   },
 
   endShiftEarly() {
@@ -562,6 +573,18 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     return true
   },
 
+  async togglePip() {
+    if (get().pipOpen) return closePip()
+    get().alerts.unlockAudio()
+    const win = await openPip(() => {
+      set({ pipOpen: false })
+      get().alerts.setPip(false)
+    })
+    if (!win) return
+    set({ pipOpen: true })
+    get().alerts.setPip(true)
+  },
+
   sayNpc(who, text) {
     const msg: ChatMsg = { id: ++toastId, who, text, at: Date.now() }
     set((s) => ({ chat: msg, chatLog: [...s.chatLog.slice(-7), msg] }))
@@ -649,9 +672,32 @@ export function canResumeShift(session: Pick<SessionRecord, 'plannedEndAt'> | un
   return !session.plannedEndAt || session.plannedEndAt > now
 }
 
+/**
+ * Người chơi không nhìn thấy cảnh câu: tab ẩn và không mở cửa sổ nổi. Lúc này trận kéo đứng yên (tick paused, không ai
+ * cầm cần). Cửa sổ nổi đang mở thì vẫn thấy phao, bấm được nút chính: game chạy như đang nhìn.
+ */
+export function lookingAway(st: Pick<Store, 'pipOpen'> = useGame.getState()): boolean {
+  return typeof document !== 'undefined' && document.hidden && !st.pipOpen
+}
+
 // Worker báo động kẻ trộm (kể cả lúc tab ẩn, vòng lặp bị bóp): xử lý ngay để đợt hiện ra đúng giờ
 useGame.getState().alerts.onFire = (kind) => {
-  if (kind === 'thief') useGame.getState().tick(Date.now(), typeof document !== 'undefined' && document.hidden)
+  if (kind === 'thief') useGame.getState().tick(Date.now(), lookingAway())
+}
+
+// Cửa sổ nổi tự bật khi đổi tab (Cài đặt → Tự mở cửa sổ nổi), chỉ trong lúc đang có ca. Chrome chỉ gọi khi trang đủ
+// điều kiện; không được thì người chơi vẫn bấm nút trên thanh trên.
+if (pipSupported()) {
+  let autoOn: boolean | undefined
+  const syncAuto = () => {
+    const s = useGame.getState()
+    const want = s.prefs.pipAuto && !!s.session && !s.shiftOver
+    if (want === autoOn) return
+    autoOn = want
+    setAutoPip(want ? () => void (useGame.getState().pipOpen || useGame.getState().togglePip()) : null)
+  }
+  useGame.subscribe(syncAuto)
+  syncAuto()
 }
 
 // Chế độ test (?fast=1): cho e2e đọc mốc thời gian của lượt câu, để không phụ thuộc tốc độ vẽ của máy test.
@@ -750,9 +796,12 @@ const AUTO_THIEVES = !FAST || (() => {
 const THIEF_WALK_SCALE = FAST ? 1 / 3 : 1
 const NO_THIEVES = { thieves: [] as T.ThiefRun[], thiefWave: undefined, thiefActive: undefined, thiefSize: 1, thiefWaves: 0 }
 
-/** Người chơi đang không nhìn cảnh câu: tab ẩn, chế độ văn phòng, hay đang mở một bảng (kẻ trộm đi chậm lại). */
+/**
+ * Người chơi đang không nhìn cảnh câu: tab ẩn (mà không mở cửa sổ nổi), chế độ văn phòng, hay đang mở một bảng (kẻ
+ * trộm đi chậm lại). Cửa sổ nổi đang mở thì thấy kẻ trộm và có nút "Đuổi" ngay đó, nên tab ẩn không còn là "không nhìn".
+ */
 function thiefAway(st: Store): boolean {
-  return (typeof document !== 'undefined' && document.hidden) || st.view === 'office' || st.panel !== null
+  return lookingAway(st) || st.view === 'office' || st.panel !== null
 }
 
 const thiefRng = (sessionId: string, n: number, salt: number) => createRng(hashStr(sessionId) + n * 7919 + salt)

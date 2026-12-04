@@ -1,0 +1,141 @@
+/* Cửa sổ nổi (ui/PipView.tsx): tài liệu riêng chép stylesheet của trang (game/pip.ts), rộng chừng 320 px nên các
+   luật điện thoại (max-width: 640px) cũng áp vào; luật ở đây đặt dưới .pip cho đủ đặc để thắng. */
+.pip {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.3 system-ui, sans-serif;
+}
+.pip__top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.pip__status {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-muted) 30%, transparent);
+  font-weight: 700;
+  overflow-wrap: normal;
+}
+.pip[data-tone='warn'] .pip__status {
+  background: color-mix(in srgb, var(--primary) 20%, var(--surface));
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+/* GIẬT!, vớt: nền đỏ chữ trắng, nhấp nháy; viền đỏ quanh cả cửa sổ */
+.pip[data-tone='alert'] {
+  box-shadow: inset 0 0 0 4px #b91c1c;
+}
+.pip[data-tone='alert'] .pip__status {
+  justify-content: center;
+  /* đỏ đậm cố định ở cả hai giao diện (như nút đuổi kẻ trộm): chữ trắng đọc được */
+  background: #b91c1c;
+  color: #fff;
+  box-shadow: none;
+  font-size: 22px;
+  letter-spacing: 0.04em;
+  animation: pip-flash 0.5s ease-in-out infinite alternate;
+}
+.pip[data-status='landable'] .pip__status {
+  font-size: 16px;
+  letter-spacing: 0;
+}
+@keyframes pip-flash {
+  to {
+    background: #ef4444;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pip[data-tone='alert'] .pip__status {
+    animation: none;
+  }
+}
+.pip .pip__back {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+}
+.pip__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-height: 0;
+}
+/* có cột bên phải (trận kéo, kẻ trộm, hết ca): phao thu lại thành cột hẹp */
+.pip__body[data-side='on'] {
+  grid-template-columns: 76px minmax(0, 1fr);
+}
+.pip__float {
+  min-height: 0;
+  min-width: 0;
+}
+.pip__float .float-view {
+  height: 100%;
+  box-shadow: none;
+}
+/* cột phao hẹp: chữ "2 nấc" không vừa, vạch nấc vẫn còn */
+.pip__body[data-side='on'] .float-view__marks text {
+  display: none;
+}
+.pip .float-view__status {
+  padding: 4px;
+}
+.pip__side[hidden] {
+  display: none;
+}
+.pip__side {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+}
+.pip__meters {
+  display: grid;
+  gap: 8px;
+}
+.pip__note {
+  margin: 0;
+}
+.pip .thief-chase {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px 10px;
+  font-size: 15px;
+  gap: 6px;
+}
+.pip__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pip .pip__primary {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 12px;
+  font-size: 18px;
+  white-space: nowrap;
+}
+.pip .fight__steer-btn {
+  flex: none;
+  width: 48px;
+  min-height: 52px;
+}

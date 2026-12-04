@@ -509,7 +509,7 @@ function Announcer() {
 }
 
 /** Máy cảm ứng (điện thoại, máy tính bảng): gợi ý không nhắc chuột và phím. */
-const TOUCH = readDevice().coarse
+export const TOUCH = readDevice().coarse
 
 function FightBars() {
   const f = useGame((s) => s.game.fight)!
@@ -544,7 +544,7 @@ function FightBars() {
 }
 
 /** Nút dòng cá: giữ để nghiêng cần, nhả ra cần về thẳng. `cue`: đây là nút cần bấm lúc này (viền sáng nhấp nháy). */
-function SteerButton({ side, active, cue }: { side: -1 | 1; active: boolean; cue: boolean }) {
+export function SteerButton({ side, active, cue }: { side: -1 | 1; active: boolean; cue: boolean }) {
   const release = () => steer(0)
   const label = side < 0 ? tr('fight.steerLeft') : tr('fight.steerRight')
   return (
@@ -574,7 +574,7 @@ function SteerButton({ side, active, cue }: { side: -1 | 1; active: boolean; cue
 }
 
 /** Thanh đo có icon thay nhãn chữ; tên thanh nằm ở aria-label (trình đọc màn hình) và title (tooltip). */
-function Meter({ label, icon, value, tone }: { label: string; icon: ReactNode; value: number; tone: 'leaf' | 'primary' | 'alert' }) {
+export function Meter({ label, icon, value, tone }: { label: string; icon: ReactNode; value: number; tone: 'leaf' | 'primary' | 'alert' }) {
   return (
     <div className="meter" title={label}>
       <span className="meter__icon">{icon}</span>
