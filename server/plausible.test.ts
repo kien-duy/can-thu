@@ -69,7 +69,7 @@ describe('thời gian kéo cá tối thiểu (chống gian lận)', () => {
     // đủ nhiều trận để có ý nghĩa, và sàn không quá lỏng (kiểu kéo nhanh nhất chạm gần tới sàn)
     expect(landed).toBeGreaterThan(1500)
     expect(tightest).toBeLessThan(3)
-  })
+  }, 60_000) // 39 loài × nhiều trận kéo: trên máy CI có lúc quá 5 s mặc định (run 47298393668)
 
   it('cá to cần lâu hơn cá nhỏ; con cá vô lý (25 kg lên bờ sau 1 giây) bị bắt', () => {
     const tram = speciesOf('tram_den')
