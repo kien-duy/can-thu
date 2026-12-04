@@ -97,7 +97,7 @@ export function playerLook(look: { shirt: string; hat: string; hatRim: string })
 }
 
 /** Mỗi cảnh pha nhẹ mọi màu về một tông chung, để áo quần không chói hơn cây cỏ đã tô lại (kit.tsx). */
-const SCENE_TONE: Record<Theme, string> = { fee_pond: '#7d8a6a', river: '#8a8462', mountain: '#6e7a78', lotus: '#7f8a6c', quarry: '#7a7a74' }
+const SCENE_TONE: Record<Theme, string> = { fee_pond: '#7d8a6a', river: '#8a8462', mountain: '#6e7a78', lotus: '#7f8a6c', quarry: '#7a7a74', amazon: '#6f7a5a' }
 export const sceneColour = (hex: string, theme: Theme) => mixHex(hex, SCENE_TONE[theme], 0.14)
 
 // ---------------------------------------------------------------- cỡ người, ghế, chỗ người chơi

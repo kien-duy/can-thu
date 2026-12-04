@@ -229,6 +229,24 @@ const LAKES: Record<Theme, LakeSpec> = {
     void _reeds
     return { ...m, seats: { ...seats, deep: { near: [1.5, -30.4], pad: NARROW } } }
   })(),
+  // Sông Amazon: sông rộng (~37 m) nước nâu đục giữa rừng mưa, chảy về đông. Bờ nam: bến gỗ (chỗ mặc định), gốc cây
+  // to ven rừng; bờ bắc (bờ bên kia, nơi thú ra uống nước): lạch rừng đổ ra, khúc sâu ở bờ lở. Không quán, không làng.
+  amazon: {
+    kind: 'river',
+    ctrl: [
+      [[-80, 1.2], [-62, 0.4], [-46, -1.4], [-33, -2.4], [-21, -1.6], [-10, -0.2], [0, 1], [9, 1.2], [18, 0.4], [27, -1.2], [38, -1.6], [52, -0.2], [66, 1], [80, 0.8]],
+      [[-80, -37], [-64, -38.4], [-48, -36.6], [-34, -35], [-24, -34.4], [-14, -35.6], [-6, -36.8], [2, -37.4], [10, -37], [18, -37.6], [26, -39], [36, -39.8], [50, -38.6], [66, -37.2], [80, -37.6]],
+    ],
+    surface: 'grass',
+    padSurface: 'grass',
+    seats: {
+      open: { edge: [0, 1], face: NORTH, pad: [-3.5, 4.5] },
+      inlet: { near: [-22, -34.4], pad: WIDE, spit: CULVERT_SPIT },
+      shade: { near: [27, -1.2], pad: WIDE, spit: TREE_SPIT },
+      deep: { near: [34, -39.6], pad: NARROW },
+    },
+    exit: [78, 4.6],
+  },
 }
 
 /** Kiểu chỗ ngồi có ở địa điểm này (mỗi kiểu một chỗ, khớp locations.json: scene-audit.test.ts kiểm). */

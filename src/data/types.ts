@@ -2,7 +2,7 @@
  * Cửa vào dữ liệu duy nhất. Game chỉ biết interface này; bản gọi server (server/app.ts) và bản lưu
  * trên máy đều cài cùng một interface.
  */
-export type WeatherKind = 'sunny' | 'cloudy' | 'rain' | 'storm' | 'fog'
+export type WeatherKind = 'sunny' | 'cloudy' | 'rain' | 'storm' | 'fog' | 'flood'
 
 export interface Weather {
   kind: WeatherKind

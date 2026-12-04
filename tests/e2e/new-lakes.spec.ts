@@ -20,11 +20,11 @@ async function seedAngler(page: Page, rod = 'can_san_khung') {
   }, rod)
 }
 
-test('màn chọn hồ có năm chỗ câu, mỗi thẻ ghi cỡ cá và cần nên dùng', async ({ page }) => {
+test('màn chọn hồ có sáu chỗ câu (tính cả Sông Amazon), mỗi thẻ ghi cỡ cá và cần nên dùng', async ({ page }) => {
   await page.goto('/?fast=1&seed=3&store=local')
   const cards = page.locator('.loc-row .loc-card')
-  await expect(cards).toHaveCount(5)
-  await expect(page.locator('.loc-row [data-art]')).toHaveCount(5)
+  await expect(cards).toHaveCount(6)
+  await expect(page.locator('.loc-row [data-art]')).toHaveCount(6)
   await expect(page.getByTestId('fit-ho_dong_xanh')).toHaveText('Cá dưới 3 kg · cần dưới 5H')
   await expect(page.getByTestId('fit-ho_dam_sen')).toHaveText('Cá 3–15 kg · cần 5–10H')
   await expect(page.getByTestId('fit-ho_vuc_rong')).toContainText('cần 12–25H')

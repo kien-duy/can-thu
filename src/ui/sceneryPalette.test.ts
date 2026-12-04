@@ -9,7 +9,7 @@ const dist = (a: string, b: string) => [0, 1, 2].reduce((s, i) => s + Math.abs(p
 
 describe('màu cảnh vật mặt cắt 2D (sceneryPalette)', () => {
   it('trời lấy thẳng bảng màu của cảnh 3D (skyPalette) theo giờ và thời tiết', () => {
-    for (const theme of ['fee_pond', 'river', 'mountain', 'lotus', 'quarry'] as const)
+    for (const theme of ['fee_pond', 'river', 'mountain', 'lotus', 'quarry', 'amazon'] as const)
       for (const [h, w] of [[8, 'sunny'], [17, 'sunny'], [21, 'sunny'], [10, 'rain'], [10, 'fog']] as const) expect(sceneryPalette(theme, h, w).sky).toEqual(skyPalette(theme, h, w))
   })
 
@@ -38,7 +38,7 @@ describe('màu cảnh vật mặt cắt 2D (sceneryPalette)', () => {
   })
 
   it('quán 2D cùng bên với quán 3D khi nhìn ra hồ từ chỗ ngồi', () => {
-    for (const theme of ['fee_pond', 'river', 'mountain', 'lotus', 'quarry'] as const)
+    for (const theme of ['fee_pond', 'river', 'mountain', 'lotus', 'quarry', 'amazon'] as const)
       for (const kind of seatKindsOf(theme)) {
         const side = stallSideFor(theme, kind)
         const s = stallFor(theme)
@@ -52,14 +52,14 @@ describe('màu cảnh vật mặt cắt 2D (sceneryPalette)', () => {
 
   it('màu bạt quán theo từng địa điểm như quán 3D', () => {
     const near = (theme: Theme) => dist(sceneryPalette(theme, 12, 'sunny').paint('tarp', 30), TARP_COLOUR[theme])
-    for (const t of ['fee_pond', 'river', 'mountain', 'lotus', 'quarry'] as const) expect(near(t), t).toBeLessThan(90)
+    for (const t of ['fee_pond', 'river', 'mountain', 'lotus', 'quarry', 'amazon'] as const) expect(near(t), t).toBeLessThan(90)
   })
 
   it('trời 2D nhạt như 3D: cùng công thức vòm trời, đỉnh khung ứng với mép trên khung 3D mặc định (sát chân trời)', () => {
     // mép trên khung 3D góc "Xem người câu" trên màn ngang chỉ ngẩng vài độ
     expect(SKY_TOP_UP).toBeGreaterThan(0.03)
     expect(SKY_TOP_UP).toBeLessThan(0.2)
-    for (const theme of ['fee_pond', 'river', 'mountain', 'lotus', 'quarry'] as const)
+    for (const theme of ['fee_pond', 'river', 'mountain', 'lotus', 'quarry', 'amazon'] as const)
       for (const hour of [8, 12, 18, 22])
         for (const weather of ['sunny', 'cloudy', 'rain'] as const) {
           const { zenith, horizon } = skyPalette(theme, hour, weather)

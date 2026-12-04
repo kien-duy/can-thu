@@ -4,9 +4,11 @@
  * người câu ở gần (0, 1,5), mép nước z = 1, thùng cá cạnh ghế ở ICE_BOX.
  *
  * - Mèo, gấu, gấu mèo đi dọc bờ gần từ bên phải (hoặc trái, nếu bên phải là nước) tới cạnh thùng; cò bay từ mặt hồ
- *   trước mặt sà xuống mép nước cạnh thùng.
+ *   trước mặt sà xuống mép nước cạnh thùng; cá sấu (Sông Amazon) nổi lên từ nước trước mặt bên phải, bò chậm lên bậc
+ *   câu tới cạnh thùng (đầu sát thùng, đuôi còn quét về phía nước).
  * - Bị đuổi: quay đầu chạy (bay) đi rồi mờ dần. Lấy được cá: cúi vào thùng, ngậm (cầm) con cá đúng màu loài bị lấy
- *   rồi chạy đi: mèo chạy dọc bờ, cò vỗ cánh bay lên xa dần trên mặt hồ, gấu lạch bạch đi nặng nề, gấu mèo lủi nhanh.
+ *   rồi chạy đi: mèo chạy dọc bờ, cò vỗ cánh bay lên xa dần trên mặt hồ, gấu lạch bạch đi nặng nề, gấu mèo lủi nhanh,
+ *   cá sấu ngậm cá trườn xuống nước rồi chìm dần (bị đuổi: quẫy đuôi trườn nhanh xuống nước, lặn mất).
  *   Thùng khoá chống được (hay thùng hết cá): cào cào một lúc rồi bỏ đi thong thả. Giảm chuyển động: đứng yên mờ dần.
  * - Lúc có kẻ trộm (cả lúc chạy đi, thiefCamera), góc ngồi câu lùi lên cao cho thấy cả thùng cá lẫn phao (THIEF_EYE,
  *   Scene3D defaultPose); cá rỉa, cá cắn, trận kéo vẫn được ưu tiên như cũ.
@@ -17,8 +19,10 @@ import { fishLook, type FishTint } from './fish'
 import { CORRIDOR, ICE_BOX } from './layout'
 import { groundAt, NEAR_BANK_Y, type SeatKind, surfaceAt, type Theme, WATER_Y } from './terrain'
 
-export type ThiefLook = 'meo' | 'co' | 'gau' | 'gau_meo'
-export const THIEF_LOOKS: readonly ThiefLook[] = ['meo', 'co', 'gau', 'gau_meo']
+export type ThiefLook = 'meo' | 'co' | 'gau' | 'gau_meo' | 'ca_sau'
+export const THIEF_LOOKS: readonly ThiefLook[] = ['meo', 'co', 'gau', 'gau_meo', 'ca_sau']
+/** Kẻ trộm từ dưới nước lên (cá sấu): xuất hiện, bỏ đi ở dưới nước, không đi trên đất suốt đường. */
+export const FROM_WATER: readonly ThiefLook[] = ['ca_sau']
 export const isThiefLook = (v: string): v is ThiefLook => (THIEF_LOOKS as readonly string[]).includes(v)
 
 /** Góc ngồi câu lúc có kẻ trộm: lùi ra sau, lên cao, ngó xuống bên phải cho thấy thùng cá (vẫn thấy phao). */
@@ -26,7 +30,12 @@ export const THIEF_EYE: readonly [number, number, number] = [2.3, 3.5, 5.2]
 export const THIEF_LOOK_AT: readonly [number, number, number] = [1, 0, -0.6]
 
 /** Nửa thân (m), cho chỗ đứng cạnh thùng không chạm thùng. */
-const HALF: Record<ThiefLook, number> = { meo: 0.22, co: 0.18, gau: 0.75, gau_meo: 0.28 }
+const HALF: Record<ThiefLook, number> = { meo: 0.22, co: 0.18, gau: 0.75, gau_meo: 0.28, ca_sau: 0.12 }
+/** Cá sấu nổi: lưng ngang mặt nước, thân chìm chừng này (m); chìm hẳn khi lặn mất. */
+export const CAIMAN_FLOAT = -0.06
+export const CAIMAN_DIVE = 0.45
+/** Mõm cá sấu dài chừng này (m) tính từ gốc model (sau đầu). */
+export const CAIMAN_SNOUT = 0.48
 
 type P3 = readonly [number, number, number]
 const lerp = (a: number, b: number, u: number) => a + (b - a) * u
@@ -34,8 +43,9 @@ const clamp01 = (u: number) => Math.min(1, Math.max(0, u))
 const ease = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u))
 
 export type Ground3 = (x: number, z: number) => number
-/** Mặt đất ở (x, z) hệ nhìn; chỗ nước thì lấy mặt bậc câu (con vật không đi xuống nước). */
-export function thiefGround(theme: Theme, seat: SeatKind): Ground3 {
+/** Mặt đất ở (x, z) hệ nhìn; chỗ nước thì lấy mặt bậc câu (con vật không đi xuống nước). Cá sấu: dưới nước thì nổi ngang mặt nước. */
+export function thiefGround(theme: Theme, seat: SeatKind, kind?: ThiefLook): Ground3 {
+  if (kind === 'ca_sau') return (x, z) => (groundAt(theme, x, z, seat).kind === 'water' ? WATER_Y + CAIMAN_FLOAT : surfaceAt(theme, x, z, seat))
   return (x, z) => Math.max(NEAR_BANK_Y, surfaceAt(theme, x, z, seat))
 }
 
@@ -50,12 +60,18 @@ export function boxSpot(kind: ThiefLook, i: number): [number, number] {
   ]
   const s = spots[i % spots.length]!
   // cò đứng ở mép nước trước thùng (lội được)
-  return kind === 'co' ? [s[0] + 0.1, Math.min(s[1], 1.1) - i * 0.1] : s
+  if (kind === 'co') return [s[0] + 0.1, Math.min(s[1], 1.1) - i * 0.1]
+  // cá sấu bò từ nước lên (gốc model ở sau đầu, mõm dài CAIMAN_SNOUT): đứng chéo, mõm chạm cạnh phải thùng, thân và
+  // đuôi chĩa về phía nước; con sau nằm xa thùng hơn dọc mép bậc câu
+  if (kind === 'ca_sau') return [ICE_BOX.x + ICE_BOX.w / 2 + 0.48 + i * 0.6, 1.08 + (i % 2) * 0.25]
+  return s
 }
 
 /** Chỗ xuất hiện (và chạy về): bờ gần bên phải nếu đó là đất, không thì bên trái; cò bay từ mặt hồ trước mặt. */
 export function thiefStart(kind: ThiefLook, theme: Theme, seat: SeatKind, i: number): P3 {
   if (kind === 'co') return [-3 - i * 0.8, 3.4, -6 - i]
+  // cá sấu: nổi lên ở mặt nước trước mặt bên phải (ngoài hành lang dây và phao), bò thẳng vào bậc câu
+  if (kind === 'ca_sau') return [2.4 + i * 0.6, WATER_Y + CAIMAN_FLOAT, -2.6 - i * 0.5]
   // dọc mép nước trước mặt camera trước (thấy rõ cả đường đi), xa bờ hơn nếu chỗ đó không có đất
   for (const x of [6, -6, 4.5, -4.5]) {
     for (const z of [1.35, 1.8, 2.4]) {
@@ -98,6 +114,18 @@ const heading = (ax: number, az: number, bx: number, bz: number) => Math.atan2(b
 /** Dáng lúc đang tới (chưa bị đuổi, chưa lấy cá) ở thời điểm t. */
 function comingPose(r: ThiefRun, t: number, start: P3, end: readonly [number, number], ground: Ground3, kind: ThiefLook): ThiefPose {
   const u = clamp01((t - r.spawnAt) / Math.max(1, r.arriveAt - r.spawnAt))
+  if (kind === 'ca_sau') {
+    // nổi lên từ dưới nước (20 % đầu), rồi bò chậm vào bờ tới cạnh thùng
+    const rise = ease(clamp01(u / 0.2))
+    const x = lerp(start[0], end[0], u)
+    const z = lerp(start[2], end[1], u)
+    const y = ground(x, z) - (1 - rise) * CAIMAN_DIVE
+    // 15 % cuối: xoay mõm vào thùng
+    const path = heading(start[0], start[2], end[0], end[1])
+    const atBox = heading(end[0], end[1], ICE_BOX.x, ICE_BOX.z)
+    const ry = lerp(path, atBox, ease(clamp01((u - 0.85) / 0.15)))
+    return { x, y, z, ry, action: u >= 1 ? 'fiddle' : 'walk', carry: false, scale: 1, alpha: Math.min(1, 0.25 + rise), flying: false }
+  }
   const x = lerp(start[0], end[0], u)
   const z = lerp(start[2], end[1], u)
   if (kind === 'co') {
@@ -112,13 +140,15 @@ function comingPose(r: ThiefRun, t: number, start: P3, end: readonly [number, nu
 /** Cò bay đi: vòng lên cao, ra xa trên mặt hồ (vẫn trong khung hình góc kẻ trộm phần lớn đường bay). */
 const HERON_AWAY: P3 = [1.6, 1.5, -6]
 /** Phần đường về chỗ xuất hiện mà mỗi loài chạy được trong lúc chạy đi (gấu chậm, gấu mèo lủi nhanh) */
-const FLEE_REACH: Record<ThiefLook, number> = { meo: 0.85, co: 1, gau: 0.75, gau_meo: 0.9 }
+const FLEE_REACH: Record<ThiefLook, number> = { meo: 0.85, co: 1, gau: 0.75, gau_meo: 0.9, ca_sau: 1 }
 /** Dáng đi lúc chạy: nhịp bước (rad/giây) và độ nhún (m) */
 export const GAIT: Record<ThiefLook, { walk: number; run: number; bob: number }> = {
   meo: { walk: 8, run: 15, bob: 0.03 },
   co: { walk: 6, run: 6, bob: 0 },
   gau: { walk: 5, run: 6, bob: 0.09 },
   gau_meo: { walk: 9, run: 22, bob: 0.02 },
+  // cá sấu: bò chậm, thân sát đất, không nhún
+  ca_sau: { walk: 3, run: 7, bob: 0 },
 }
 
 /**
@@ -128,7 +158,7 @@ export const GAIT: Record<ThiefLook, { walk: number; run: number; bob: number }>
 export function thiefPose(r: ThiefRun, t: number, i: number, theme: Theme, seat: SeatKind, calm = false): ThiefPose | null {
   if (!isThiefLook(r.kind) || t < r.spawnAt) return null
   const kind = r.kind
-  const ground = thiefGround(theme, seat)
+  const ground = thiefGround(theme, seat, kind)
   const start = thiefStart(kind, theme, seat, i)
   const end = boxSpot(kind, i)
   const ph = thiefPhase(r, t)
@@ -148,6 +178,15 @@ export function thiefPose(r: ThiefRun, t: number, i: number, theme: Theme, seat:
     const x = lerp(from.x, HERON_AWAY[0], out)
     const z = lerp(from.z, HERON_AWAY[2], out)
     return { x, y: lerp(from.y, HERON_AWAY[1], up), z, ry: heading(from.x, from.z, HERON_AWAY[0], HERON_AWAY[2]), action: 'fly', carry, scale: 1, alpha, flying: true }
+  }
+  if (kind === 'ca_sau') {
+    // trườn lùi về chỗ nổi lên (quay đầu ra nước), tới nước thì chìm dần rồi lặn mất; bị đuổi thì trườn nhanh hơn
+    const fast = r.state === 'fleeing'
+    const v = fast ? ease(clamp01(u / 0.7)) : ease(clamp01(u / 0.8))
+    const x = lerp(from.x, start[0], v)
+    const z = lerp(from.z, start[2], v)
+    const sink = ease(clamp01((u - (fast ? 0.55 : 0.65)) / 0.35)) * CAIMAN_DIVE
+    return { x, y: ground(x, z) - sink, z, ry: heading(from.x, from.z, start[0], start[2]), action: r.state === 'failed' ? 'walk' : 'run', carry, scale: 1, alpha, flying: false }
   }
   // chạy về phía chỗ xuất hiện: tăng tốc từ chỗ đứng (u²) cho thấy rõ lúc quay đầu bỏ chạy
   const reach = FLEE_REACH[kind]

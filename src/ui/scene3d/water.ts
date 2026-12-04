@@ -50,25 +50,27 @@ export type Wind = {
 }
 
 /** hồ trong thung lũng kín gió hơn, bến sông trống trải hơn */
-const SHELTER: Record<Theme, number> = { fee_pond: 0.85, river: 1, mountain: 0.7, lotus: 0.8, quarry: 0.55 }
+const SHELTER: Record<Theme, number> = { fee_pond: 0.85, river: 1, mountain: 0.7, lotus: 0.8, quarry: 0.55, amazon: 0.75 }
 const WEATHER_WIND: Record<WeatherKind, { strength: number; calm: number }> = {
   sunny: { strength: 0.55, calm: 0.42 },
   cloudy: { strength: 0.7, calm: 0.36 },
   rain: { strength: 0.85, calm: 0.25 },
   storm: { strength: 1, calm: 0.12 },
   fog: { strength: 0.3, calm: 0.55 },
+  flood: { strength: 0.95, calm: 0.18 },
 }
 
 export function windOf(theme: Theme, weather: WeatherKind): Wind {
   const w = WEATHER_WIND[weather]
   // gió thổi chéo từ bờ xa bên trái sang (hướng cố định, mỗi nơi lệch một chút cho khác nhau)
-  const a = theme === 'river' ? 0.25 : theme === 'mountain' ? -0.5 : theme === 'lotus' ? 0.9 : theme === 'quarry' ? -0.2 : 0.6
+  const a = theme === 'river' ? 0.25 : theme === 'mountain' ? -0.5 : theme === 'lotus' ? 0.9 : theme === 'quarry' ? -0.2 : theme === 'amazon' ? 0.4 : 0.6
   return {
     strength: w.strength * SHELTER[theme],
     calm: w.calm,
     dir: [Math.cos(a), Math.sin(a)],
     drift: 0.6 + w.strength * 0.8,
-    flow: theme === 'river' ? 0.45 : 0,
+    // Sông Amazon chảy chậm mà nặng; mưa lũ thì nước xiết gấp đôi (gỗ trôi nhanh hơn, riverLife.LOG_SPEED)
+    flow: theme === 'river' ? 0.45 : theme === 'amazon' ? (weather === 'flood' ? 1 : 0.5) : 0,
   }
 }
 
@@ -283,4 +285,17 @@ export function chumCloud(level: number, mode: 'bottom' | 'column' = 'bottom'): 
 /** Ổ đáy còn đậm thì thỉnh thoảng sủi bọt (cá xúm vào ăn): cứ chừng bấy nhiêu giây một bọt; ổ tan hẳn thì không. */
 export function chumBubbleEvery(level: number): number {
   return level < 0.03 ? Infinity : 0.6 + 2.4 * (1 - Math.min(1, level))
+}
+
+// ---------------------------------------------------------------- mực nước (mưa lũ)
+
+/**
+ * Mực nước đang vẽ, cao hơn WATER_Y bao nhiêu (m): 0 ngày thường, riverLife.FLOOD_RISE ngày mưa lũ. Scene3D đặt lúc
+ * đổi thời tiết; mặt nước, phao, dây, kẻ trộm dưới nước (cá sấu) đọc trong useFrame để nổi đúng mặt nước dâng.
+ */
+export const WATER_LEVEL = { y: 0 }
+
+/** Một vật đang ở độ cao y (ở mực nước thường) được nâng thêm bao nhiêu theo nước dâng: dưới nước nâng hết, lên tới mặt bờ (bankY) thì thôi. */
+export function liftAt(y: number, bankY: number, rise: number): number {
+  return rise * Math.min(1, Math.max(0, (bankY - y) / 0.1))
 }

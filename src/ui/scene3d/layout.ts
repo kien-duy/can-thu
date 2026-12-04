@@ -192,6 +192,8 @@ const TREES: Record<Theme, { far: ModelId[]; side: ModelId[] }> = {
   lotus: { far: ['tree_fat', 'tree_default', 'tree_palmTall', 'tree_oak', 'tree_fat'], side: ['tree_oak', 'tree_palmBend', 'tree_default'] },
   // moong đá: thông lưa thưa bám ghềnh
   quarry: { far: ['tree_pineRoundA', 'tree_pineTallA'], side: ['tree_pineRoundA'] },
+  // Sông Amazon: rừng mưa, cây tán rộng là chính, xen cọ
+  amazon: { far: ['tree_fat', 'tree_default', 'tree_oak', 'tree_palmTall', 'tree_fat', 'tree_oak'], side: ['tree_fat', 'tree_palmBend', 'tree_oak', 'tree_default'] },
 }
 
 const isBamboo = (m: ModelId) => m.startsWith('crops_bamboo')
@@ -220,6 +222,8 @@ const LILY_PATCHES: Record<Theme, { x: number; z: number; r: number; n: number }
   ],
   // moong đá: nước sâu, không có sen
   quarry: [],
+  // Sông Amazon: nước chảy, đục, không có sen (chủ dự án: trên sông chỉ có gỗ trôi và cá sấu)
+  amazon: [],
 }
 
 /**
@@ -338,6 +342,37 @@ export function sceneryModels(theme: Theme, quality: Quality): Placement[] {
     }
   }
 
+  if (theme === 'amazon') {
+    // rừng mưa: thêm hai vành cây cao tán rộng dày đặc sau hàng cây quanh sông, cây sát mép nước chìa tán ra mặt sông,
+    // cọ lá to và bụi rậm dưới tán, vài khúc gỗ đổ trên bờ. Dây leo, bạnh rễ dựng bằng khối (jungleExtras).
+    group('rainforest')
+    for (let i = 0; i < n(70); i++) {
+      const u = (i + rng() * 0.8) / n(70)
+      const [x, z] = off(u, 7 + rng() * 14)
+      put(t.far[i % t.far.length]!, x, z, 8 + rng() * 7, 1.25 + rng() * 0.35, 0, { tall: true })
+    }
+    group('river edge trees')
+    for (let i = 0; i < n(26); i++) {
+      const [x, z] = off(rng(), 1.6 + rng() * 2)
+      put(i % 3 === 1 ? 'tree_palmBend' : 'tree_fat', x, z, 5 + rng() * 4, 1.3, 0, { tall: true })
+    }
+    group('understory palms')
+    for (let i = 0; i < n(30); i++) {
+      const [x, z] = off(rng(), 4.5 + rng() * 8)
+      put('tree_palmBend', x, z, 1.8 + rng() * 1.4, 1.1, 0, { tall: true })
+    }
+    group('undergrowth')
+    for (let i = 0; i < n(40); i++) {
+      const [x, z] = off(rng(), 2.2 + rng() * 9)
+      put(i % 3 ? 'plant_bushLarge' : 'plant_bush', x, z, 0.9 + rng() * 0.9)
+    }
+    group('fallen log')
+    for (const u of [0.12, 0.33, 0.58, 0.81]) {
+      const [x, z] = off(u, 6.2)
+      put('log', x, z, 0.45)
+    }
+  }
+
   if (theme === 'quarry') {
     // vách moong: mỏm đá cao chen nhau sau lối đi quanh cả hồ, trừ khoảng bờ nam sau lưng chỗ ngồi mặc định
     group('quarry wall')
@@ -387,6 +422,59 @@ export function sceneryModels(theme: Theme, quality: Quality): Placement[] {
       }
   }
   return out
+}
+
+/**
+ * Bến gỗ Sông Amazon ở chỗ ngồi mặc định (hệ nhìn của chỗ đó; amazon3d.tsx dựng): sàn ván gác từ bậc đất ra mặt sông,
+ * cọc chân chìm dưới nước. Mép ngoài dừng trước hành lang dây (z = -0,5), mép phải chừa đường cá sấu trộm cá bò lên.
+ */
+export const JETTY = { x0: -1.5, x1: 1.4, zFront: -0.4, zBack: 3, plank: 0.3 } as const
+
+/** Bán kính tán (m) theo chiều cao model, nhân sx: dây leo rủ từ mép tán xuống (ước từ khối bao model Kenney). */
+const CROWN: Partial<Record<ModelId, number>> = { tree_fat: 0.34, tree_default: 0.3, tree_oak: 0.36, tree_palmTall: 0.3, tree_palmBend: 0.34 }
+
+/** Một sợi dây leo rủ (hệ hồ): đỉnh ở (x, top, z), dài len, xoay ry; một rễ bạnh: tấm dựng đứng chân cây. */
+export type Vine = { x: number; z: number; top: number; len: number; ry: number }
+export type Root = { x: number; z: number; y: number; h: number; len: number; ry: number }
+
+/**
+ * Dây leo rủ từ tán và rễ bạnh ở chân các cây rừng mưa (Sông Amazon; nơi khác không có), hệ hồ, tất định. Dây chỉ rủ
+ * ở chỗ không lấn hành lang dây và phao của chỗ ngồi nào (tán chìa ra mặt nước thì dây cũng rủ xuống nước, như thật);
+ * máy yếu ít dây hơn. Scene3D vẽ gộp mỗi loại một InstancedMesh.
+ */
+export function jungleExtras(theme: Theme, quality: Quality): { vines: Vine[]; roots: Root[] } {
+  if (theme !== 'amazon') return { vines: [], roots: [] }
+  const trees = sceneryModels(theme, quality).filter((p) => CROWN[p.m] !== undefined && p.h >= 4)
+  const rng = createRng(4049)
+  const per = quality === 'low' ? 1 : quality === 'medium' ? 3 : 4
+  const seats = lakeOf(theme).seats
+  const clear = (x: number, z: number) =>
+    seats.every((s) => {
+      const [lx, lz] = toView(s.pose, x, z)
+      return !(Math.abs(lx - CORRIDOR.x) < CORRIDOR.half + 0.6 && lz < CORRIDOR.zNear + 0.5 && lz > CORRIDOR.zFar - 1) && Math.hypot(lx, lz - 1.5) > 2.5
+    })
+  const vines: Vine[] = []
+  const roots: Root[] = []
+  for (const t of trees) {
+    const crown = CROWN[t.m]! * t.h * t.sx
+    const palm = t.m.startsWith('tree_palm')
+    for (let k = 0; k < (palm ? 1 : per); k++) {
+      const a = rng() * Math.PI * 2
+      const rr = crown * (0.45 + rng() * 0.45)
+      const x = t.x + Math.cos(a) * rr
+      const z = t.z + Math.sin(a) * rr
+      const top = t.y + t.h * (palm ? 0.8 : 0.55 + rng() * 0.1)
+      const len = Math.min(top - 0.25, t.h * (0.25 + rng() * 0.3))
+      if (clear(x, z)) vines.push({ x, z, top, len, ry: rng() * Math.PI })
+    }
+    if (!palm && t.h >= 7)
+      for (let k = 0; k < 3; k++) {
+        const a = (k / 3) * Math.PI * 2 + rng()
+        const len = 0.5 + t.h * 0.05
+        roots.push({ x: t.x + Math.cos(a) * len * 0.45, z: t.z + Math.sin(a) * len * 0.45, y: t.y, h: 0.35 + t.h * 0.06, len, ry: Math.PI / 2 - a })
+      }
+  }
+  return { vines, roots }
 }
 
 /**

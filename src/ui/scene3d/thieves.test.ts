@@ -12,7 +12,7 @@ import type { WaitStatus } from '../../sim/game'
 import { fishLook } from './fish'
 import { boxOf, THIEVES } from '../../content'
 import { CORRIDOR, ICE_BOX } from './layout'
-import { groundAt, seatKindsOf, type Theme } from './terrain'
+import { groundAt, seatKindsOf, type Theme, WATER_Y } from './terrain'
 import { boxSpot, carryLook, DUCK_DIVE_S, duckAt, duckSpots, pathOnLand, THIEF_EYE, THIEF_LOOK_AT, THIEF_LOOKS, thiefCamera, thiefPose, thiefStart } from './thieves'
 
 const THEMES: Theme[] = ['fee_pond', 'river', 'mountain']
@@ -22,7 +22,7 @@ describe('đường đi của kẻ trộm', () => {
     for (const seat of seatKindsOf(theme))
       it(`${theme}/${seat}: thú đi trên đất từ chỗ xuất hiện tới cạnh thùng`, () => {
         for (const kind of THIEF_LOOKS) {
-          if (kind === 'co') continue
+          if (kind === 'co' || kind === 'ca_sau') continue // cò bay tới; cá sấu bò từ dưới nước lên (thử riêng ở dưới)
           for (let i = 0; i < 4; i++) {
             const s = thiefStart(kind, theme, seat, i)
             expect(pathOnLand(theme, seat, [s[0], s[2]], boxSpot(kind, i)), `${kind} #${i} từ ${s.join(',')}`).toBe(true)
@@ -69,6 +69,7 @@ describe('đường đi của kẻ trộm', () => {
             expect(d, `${kind} ${theme}/${seat} xa dần`).toBeGreaterThanOrEqual(prev - 1e-9)
             prev = d
             if (kind === 'co') expect(p.flying).toBe(true)
+            else if (kind === 'ca_sau') continue
             else expect(groundAt(theme, p.x, p.z, seat).kind, `${kind} trên đất`).toBe('land')
           }
           expect(prev, kind).toBeGreaterThan(2)
@@ -98,6 +99,41 @@ describe('đường đi của kẻ trộm', () => {
     expect(carryLook(chase(r!, 1, THIEVES.rules))).toBeNull()
     expect(carryLook(act(r!, r!.deadline, undefined, THIEVES.rules))).toBeNull()
     expect(carryLook(r!)).toBeNull()
+  })
+})
+
+describe('cá sấu (Sông Amazon)', () => {
+  const [r] = spawnWave(createRng(3), { at: 0, size: 1, n: 0 }, 'ca_sau', boxOf('thung_xop'), THIEVES.rules, false)
+  for (const seat of seatKindsOf('amazon'))
+    it(`amazon/${seat}: nổi lên từ dưới nước, bò lên bờ tới cạnh thùng; lấy cá thì trườn về nước và lặn mất`, () => {
+      for (let i = 0; i < 3; i++) {
+        const s = thiefStart('ca_sau', 'amazon', seat, i)
+        expect(groundAt('amazon', s[0], s[2], seat).kind, `#${i} xuất phát dưới nước`).toBe('water')
+        expect(s[1]).toBeLessThan(WATER_Y)
+        const [bx, bz] = boxSpot('ca_sau', i)
+        expect(groundAt('amazon', bx, bz, seat).kind, `#${i} cạnh thùng trên bờ`).toBe('land')
+      }
+      const start = thiefPose(r!, r!.spawnAt + 1, 0, 'amazon', seat)!
+      expect(start.alpha).toBeLessThan(1) // còn dưới nước, đang nổi lên
+      const there = thiefPose(r!, r!.arriveAt + 10, 0, 'amazon', seat)!
+      expect(groundAt('amazon', there.x, there.z, seat).kind).toBe('land')
+      const s = act(r!, r!.deadline, { id: 'a', speciesId: 'diec', weightG: 240 }, THIEVES.rules)
+      expect(thiefPose(s, s.fleeAt! + 50, 0, 'amazon', seat)!.carry).toBe(true)
+      const gone = thiefPose(s, s.doneAt! - 30, 0, 'amazon', seat)!
+      expect(groundAt('amazon', gone.x, gone.z, seat).kind, 'về tới nước').toBe('water')
+      expect(gone.y).toBeLessThan(WATER_Y - 0.2) // lặn hẳn
+      // bị đuổi: cũng về nước, nhanh hơn lúc tha cá
+      const fled = chase(r!, r!.arriveAt + 10, THIEVES.rules)
+      const f = thiefPose(fled, fled.doneAt! - 30, 0, 'amazon', seat)!
+      expect(groundAt('amazon', f.x, f.z, seat).kind).toBe('water')
+    })
+  it('không vào hành lang dây và phao', () => {
+    for (let k = 0; k <= 20; k++) {
+      const t = r!.spawnAt + ((r!.arriveAt - r!.spawnAt) * k) / 20
+      const p = thiefPose(r!, t, 0, 'amazon', 'open')!
+      const inCorridor = Math.abs(p.x - CORRIDOR.x) < CORRIDOR.half && p.z < CORRIDOR.zNear && p.z > CORRIDOR.zFar
+      expect(inCorridor, `${p.x},${p.z}`).toBe(false)
+    }
   })
 })
 

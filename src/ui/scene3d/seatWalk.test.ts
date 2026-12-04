@@ -29,7 +29,7 @@ import {
 } from './seatWalk'
 import { lakeGroundAt, seatKindsOf, type Theme } from './terrain'
 
-const THEMES: Theme[] = ['fee_pond', 'river', 'mountain', 'lotus', 'quarry']
+const THEMES: Theme[] = ['fee_pond', 'river', 'mountain', 'lotus', 'quarry', 'amazon']
 const pairs = (th: Theme) => seatKindsOf(th).flatMap((a) => seatKindsOf(th).filter((b) => b !== a).map((b) => [a, b] as const))
 
 describe('seatRoute: lối đổi chỗ', () => {

@@ -31,6 +31,8 @@ export function weatherLabel(kind: SkyLook): string {
       return t('weather.storm')
     case 'fog':
       return t('weather.fog')
+    case 'flood':
+      return t('weather.flood')
   }
 }
 

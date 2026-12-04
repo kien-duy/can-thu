@@ -109,25 +109,39 @@ function banks(mid: P2[], half: number): [P2[], P2[]] {
   return [l, r]
 }
 
-/** Đa giác lòng sông chảy tiếp (bến sông làng), mỗi bên một đoạn. */
+/**
+ * Sông Amazon chảy tiếp: đường giữa và nửa bề rộng mỗi bên, khớp đúng hai đầu sông của terrain.ts ở x = ±80
+ * (trái: bờ nam z 1,2, bờ bắc -37; phải: 0,8 và -37,6). Bên trái uốn ra xa phía trước, bên phải uốn ra sau lưng.
+ */
+const AMAZON_LEFT = { half: 19.1, mid: [[-80, -17.9], [-100, -17.9], [-128, -22], [-156, -34], [-180, -58], [-196, -96], [-206, -150], [-211, -220], [-214, -320]] as P2[] }
+const AMAZON_RIGHT = { half: 19.2, mid: [[80, -18.4], [100, -18.4], [126, -11], [152, 2], [174, 26], [190, 60], [200, 108], [206, 170], [210, 250], [212, 340]] as P2[] }
+
+/** Đường giữa và nửa bề rộng của hai đoạn sông chảy tiếp [trái, phải]; hồ thì không có. */
+function reachesOf(theme: Theme): { mid: P2[]; half: number }[] {
+  if (theme === 'river') return [{ mid: RIVER_LEFT, half: RIVER_HALF }, { mid: RIVER_RIGHT, half: RIVER_HALF }]
+  if (theme === 'amazon') return [AMAZON_LEFT, AMAZON_RIGHT]
+  return []
+}
+
+/** Đa giác lòng sông chảy tiếp (bến sông làng, Sông Amazon), mỗi bên một đoạn. */
 export function riverReaches(theme: Theme): P2[][] {
-  if (theme !== 'river') return []
-  return [RIVER_LEFT, RIVER_RIGHT].map((mid) => {
-    const [l, r] = banks(mid, RIVER_HALF)
+  return reachesOf(theme).map(({ mid, half }) => {
+    const [l, r] = banks(mid, half)
     return [...l, ...r.reverse()]
   })
 }
 
-/** Lỗ của mặt đất nối dài: khung khu chơi, bến sông thì khoét thêm hai lòng sông chảy tiếp ở mép trái, mép phải. */
+/** Lỗ của mặt đất nối dài: khung khu chơi, sông thì khoét thêm hai lòng sông chảy tiếp ở mép trái, mép phải. */
 export function sheetHole(theme: Theme): P2[] {
   const { x0, x1, z0, z1 } = PLAY
-  if (theme !== 'river') return [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]
+  const rs = reachesOf(theme)
+  if (rs.length === 0) return [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]
   // đi quanh khung theo chiều kim đồng hồ nhìn từ trên (x phải, z xuống): bờ xa, mép phải, sau lưng, mép trái
-  const side = (mid: P2[]) => banks(mid, RIVER_HALF)
-  const [rl, rr] = side(RIVER_RIGHT) // chảy về +x: bờ trái (pháp tuyến quay sang -z… tuỳ chiều) — xếp theo z
+  const [L, R] = rs as [{ mid: P2[]; half: number }, { mid: P2[]; half: number }]
+  const [rl, rr] = banks(R.mid, R.half) // xếp hai bờ theo z ở mép khung
   const rFar = rl[0]![1] < rr[0]![1] ? rl : rr
   const rNear = rFar === rl ? rr : rl
-  const [ll, lr] = side(RIVER_LEFT)
+  const [ll, lr] = banks(L.mid, L.half)
   const lFar = ll[0]![1] < lr[0]![1] ? ll : lr
   const lNear = lFar === ll ? lr : ll
   return [[x0, z0], [x1, z0], ...rFar, ...[...rNear].reverse(), [x1, z1], [x0, z1], ...lNear, ...[...lFar].reverse()]
@@ -530,6 +544,49 @@ function mountain(c: Ctx, q: Quality) {
   }
 }
 
+/** Cây vượt tán rừng mưa: thân thẳng cao, tán xoè rộng dẹt (thấy nhô trên vòm rừng). Tán lấn vào khu chơi, mặt sông thì bỏ. */
+function emergent(c: Ctx, x: number, y: number, z: number, h: number, tag: string) {
+  const g = pick(c.rng, ['#2f5a34', '#3a6b3a', '#28502f', '#355f36', '#447a3e'])
+  const sx = 1.4 + c.rng() * 0.4
+  const ry = c.rng() * 3
+  if (!free(c, x, z, h * 0.3 * sx + 0.5)) return
+  c.out.push({ k: 'cyl', tag, x, y: y - 0.5, z, r: h * 0.035, h: h * 0.75, c: '#6a5a44' })
+  c.out.push({ k: 'blob', tag, x, y: y + h * 0.8, z, r: h * 0.3, sx, sy: 0.42, ry, c: g })
+}
+
+/**
+ * Sông Amazon: sông chảy tiếp hai phía, vòm rừng mưa kín bờ (một dải "đồi" thấp sẫm màu lá ngay sau khu chơi),
+ * cây vượt tán nhô lên trên vòm, cọ dọc hai bờ sông chảy tiếp; xa hơn là vòm rừng nhạt dần trong hơi nước.
+ * Không nhà, không ruộng, không dây điện.
+ */
+function amazon(c: Ctx, q: Quality) {
+  const D = backdropDetail(q)
+  const { rng } = c
+  c.water.push(...riverReaches('amazon'))
+  // vòm rừng gần: thấp, gợn, sát mép khu chơi (sau hàng cây của khu chơi), phía trước cao hơn chút
+  const canopy = ridge(c, 'rainforest canopy', 6, 4, 34, 13, 21, 96, '#22402a', '#355f36', (t) => 0.8 + 0.2 * frontness(t))
+  const n = Math.round(110 * D.density)
+  for (let i = 0; i < n; i++) {
+    const k = Math.floor(rng() * canopy.top.length)
+    const [x, y, z] = onSlope(canopy, k, 0.55 + rng() * 0.4)
+    if (!free(c, x, z, 3)) continue
+    emergent(c, x, y, z, 9 + rng() * 7, 'emergent trees')
+  }
+  // cọ, cây ven hai bờ sông chảy tiếp
+  for (const reach of c.water)
+    for (let i = 3; i < reach.length; i += q === 'low' ? 3 : 1) {
+      const [x, z] = reach[i]!
+      const dir = Math.atan2(z - CZ, x - CX)
+      const [ox, oz] = [x + Math.cos(dir) * 5, z + Math.sin(dir) * 5]
+      if (!free(c, ox, oz, 3)) continue
+      if (i % 3) emergent(c, ox, SHEET_Y, oz, 12 + rng() * 6, 'river forest')
+      else palm(c, ox, oz, 8 + rng() * 3, 'palm')
+    }
+  // vòm rừng xa, nhạt dần vào hơi nước
+  ridge(c, 'far canopy', 90, 40, 60, 16, 26, 64, '#3f5f48', '#5b7a62', (t) => 0.6 + 0.4 * frontness(t))
+  if (D.ridges >= 3) ridge(c, 'far canopy 2', 200, 60, 70, 18, 32, 48, '#6f8a80', '#8ea39a', (t) => 0.5 + 0.5 * frontness(t))
+}
+
 /** Mây trôi: vài cụm mây low-poly rải quanh trời, mỗi cụm vài khối dẹt. */
 function clouds(rng: Rng, n: number, theme: Theme): Cloud[] {
   return Array.from({ length: n }, (_, i) => {
@@ -552,7 +609,7 @@ function clouds(rng: Rng, n: number, theme: Theme): Cloud[] {
 
 const CACHE = new Map<string, Backdrop>()
 /** hồ mới dùng chung cách dựng phông với hồ cũ nhưng rút số khác, để làng, núi không y hệt; hồ cũ giữ nguyên số */
-const SALT: Record<Theme, number> = { fee_pond: 0, river: 0, mountain: 0, lotus: 17, quarry: 43 }
+const SALT: Record<Theme, number> = { fee_pond: 0, river: 0, mountain: 0, lotus: 17, quarry: 43, amazon: 71 }
 
 
 /** Phông xa của một địa điểm ở một mức đồ hoạ (tất định). */
@@ -566,9 +623,10 @@ export function backdropOf(theme: Theme, quality: Quality): Backdrop {
   // hồ sen ở làng như hồ dịch vụ; moong đá giữa đồi núi như hồ núi
   if (theme === 'fee_pond' || theme === 'lotus') feePond(c, quality)
   else if (theme === 'river') river(c, quality)
+  else if (theme === 'amazon') amazon(c, quality)
   else mountain(c, quality)
-  // đồi xa trong sương (hồ dịch vụ, bến sông, hồ sen): thấp, phía trước cao hơn sau lưng
-  if (!highland(theme)) {
+  // đồi xa trong sương (hồ dịch vụ, bến sông, hồ sen): thấp, phía trước cao hơn sau lưng; Amazon: đồng bằng rừng, không đồi
+  if (!highland(theme) && theme !== 'amazon') {
     const lowHills = (t: number) => 0.45 + 0.55 * frontness(t)
     ridge(c, 'far hills', 150, 45, 60, theme === 'river' ? 12 : 9, theme === 'river' ? 34 : 26, 56, '#5d7a62', '#7d9682', lowHills)
     if (D.ridges >= 3) ridge(c, 'far hills 2', 260, 60, 70, 22, 48, 48, '#7790a0', '#97a9b3', lowHills)
@@ -629,15 +687,16 @@ export type SkyPalette = {
   fogFar: number
 }
 
-const HORIZON: Record<Theme, string> = { fee_pond: '#dfe9ee', river: '#e6ead8', mountain: '#cfdbe0', lotus: '#e2ebe0', quarry: '#d6dcdc' }
+const HORIZON: Record<Theme, string> = { fee_pond: '#dfe9ee', river: '#e6ead8', mountain: '#cfdbe0', lotus: '#e2ebe0', quarry: '#d6dcdc', amazon: '#dfe4cf' }
 
 export function skyPalette(theme: Theme, hour: number, weather: WeatherLook): SkyPalette {
   const phase = skyPhase(hour)
   const grey = weather !== 'sunny'
-  const dark = weather === 'rain' || weather === 'storm'
+  const dark = weather === 'rain' || weather === 'storm' || weather === 'flood'
   // hồ núi sáng sớm luôn có sương (như trước: tầm nhìn 45 m)
   const misty = weather === 'fog' || (theme === 'mountain' && hour < 8 && phase !== 'night')
-  const fogFar = misty ? 45 : weather === 'storm' ? 90 : weather === 'rain' ? 120 : phase === 'night' ? 200 : 260
+  // mưa lũ: mưa nặng hạt, trắng xoá, tầm nhìn ngắn nhất (vẫn thấy bờ bên kia ~40 m)
+  const fogFar = misty ? 45 : weather === 'flood' ? 80 : weather === 'storm' ? 90 : weather === 'rain' ? 120 : phase === 'night' ? 200 : 260
   const base = { fogNear: misty ? 12 : 25, fogFar }
   if (phase === 'night') {
     return { phase, zenith: '#050b12', horizon: grey ? '#1a242b' : '#16242e', glow: '#16242e', glowAmt: 0, sunI: 0.05, ambI: 0.09, sunColour: '#9fb0d8', cloud: grey ? '#2a343c' : '#24303c', ...base }
@@ -647,7 +706,7 @@ export function skyPalette(theme: Theme, hour: number, weather: WeatherLook): Sk
     return { phase, zenith: '#5b6f9a', horizon: '#f0c593', glow: '#ffb070', glowAmt: 0.85, sunI: 0.75, ambI: 0.45, sunColour: '#ffc890', cloud: '#f2c7a6', ...base }
   }
   if (grey) {
-    const horizon = weather === 'fog' ? '#d3d8d6' : weather === 'storm' ? '#9aa3a6' : dark ? '#b7bfbe' : '#c9d0cf'
+    const horizon = weather === 'fog' ? '#d3d8d6' : weather === 'storm' ? '#9aa3a6' : weather === 'flood' ? '#a3aaa4' : dark ? '#b7bfbe' : '#c9d0cf'
     return { phase, zenith: dark ? '#7f8a91' : '#93a2ab', horizon, glow: '#ffffff', glowAmt: weather === 'cloudy' ? 0.12 : 0, sunI: dark ? 0.35 : 0.5, ambI: 0.62, sunColour: '#f4f4f0', cloud: dark ? '#9aa1a4' : '#e4e7e7', ...base }
   }
   return { phase, zenith: '#5f9fd0', horizon: HORIZON[theme], glow: '#fff3d6', glowAmt: 0.55, sunI: 1, ambI: 0.55, sunColour: '#fff6e8', cloud: '#ffffff', ...base }

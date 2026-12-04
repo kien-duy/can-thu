@@ -54,7 +54,7 @@ describe('hàng xóm ngồi đâu', () => {
 
 describe('lời nói chuyện tự phát: không bao giờ dồn dập', () => {
   it('tối đa một lời mỗi CHAT_GAP_MS, hai lời liền nhau cách ít nhất 40 % khoảng đó', () => {
-    for (const loc of LOCATIONS) {
+    for (const loc of LOCATIONS.filter((l) => l.npcs?.length)) { // nơi không có ai (Sông Amazon) thì không có chuyện
       const from = N.chatBucketAt(DAY_START, clock)
       const to = N.chatBucketAt(DAY_START + 24 * H, clock)
       const events = []
@@ -79,7 +79,7 @@ describe('lời nói chuyện tự phát: không bao giờ dồn dập', () => {
 
 describe('cá hàng xóm câu được', () => {
   it('toàn loài có ở hồ, cân trong khoảng của loài, tất định', () => {
-    for (const loc of LOCATIONS) {
+    for (const loc of LOCATIONS.filter((l) => l.npcs?.length)) {
       const from = DAY_START + 6 * H
       const list = N.npcCatchesBetween(loc, from, from + 8 * H, clock)
       expect(list.length).toBeGreaterThan(10)

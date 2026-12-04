@@ -87,6 +87,18 @@ const SKY: Record<LocTheme, SkySpec> = {
     lamps: [[52, 70]],
     glint: { x: 150, ys: [84, 92, 102, 116] },
   },
+  amazon: {
+    day: ['#a7c4b8', '#e8ead2'],
+    sun: { at: [128, 22], r: 9, fill: '#fbe6b0', opacity: 0.9 },
+    lowSun: [124, 50],
+    moon: [132, 18],
+    clouds: [
+      [96, 12, 0.8],
+      [150, 26, 0.6],
+    ],
+    lamps: [[200, 104]],
+    glint: { x: 126, ys: [76, 82, 90, 100] },
+  },
 }
 
 const STARS: readonly Pt[] = [
@@ -526,7 +538,102 @@ function Quarry() {
   )
 }
 
-const SCENE: Record<LocTheme, () => ReactElement> = { fee_pond: FeePond, river: River, mountain: Mountain, lotus: LotusLake, quarry: Quarry }
+/** Cây rừng mưa: thân cao thẳng, tán rộng nhiều tầng, dây leo rủ xuống từ tán. */
+function JungleTree({ x, y, s, tone }: { x: number; y: number; s: number; tone: number }) {
+  const leaf = ['#2f5a34', '#3a6b3a', '#28502f'][tone % 3]
+  const lit = ['#4a7d42', '#558a48', '#3f7038'][tone % 3]
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      <polygon points="-1.6,0 1.6,0 1,-34 -1,-34" fill="#5a4630" />
+      <polygon points="-1.6,0 -5,2 -1,-6" fill="#4a3826" />
+      <polygon points="1.6,0 5,2 1,-6" fill="#4a3826" />
+      <polygon points="-18,-34 -10,-46 6,-50 20,-42 22,-32 4,-28 -14,-28" fill={leaf} />
+      <polygon points="-10,-46 6,-50 2,-40 -8,-38" fill={lit} />
+      <polygon points="-14,-38 -24,-30 -10,-26" fill={leaf} />
+      <path d="M-12 -30 Q-13 -18 -11 -8 M8 -29 Q9 -16 7 -4 M16 -32 Q18 -24 16 -16" stroke="#3f6b2e" strokeWidth={0.8} fill="none" />
+    </g>
+  )
+}
+
+/** Cọ lá to: thân mảnh, tàu lá xoè rủ. */
+function Palm({ x, y, s }: { x: number; y: number; s: number }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      <path d="M0 0 Q2 -12 -1 -24" stroke="#6b5a3a" strokeWidth={1.6} fill="none" />
+      <polygon points="-1,-24 -16,-20 -10,-26" fill="#3f7a3a" />
+      <polygon points="-1,-24 14,-19 9,-26" fill="#4a8a40" />
+      <polygon points="-1,-24 -8,-14 -4,-24" fill="#356a34" />
+      <polygon points="-1,-24 6,-13 3,-24" fill="#3f7a3a" />
+      <polygon points="-1,-24 -3,-34 2,-30" fill="#4a8a40" />
+    </g>
+  )
+}
+
+/** Sông Amazon: sông rộng nước nâu đục, rừng mưa rậm và dây leo kín hai bờ, khúc gỗ trôi, cá sấu nổi mắt, bến gỗ. */
+function Amazon() {
+  const far: readonly (readonly [number, number, number])[] = [
+    [10, 66, 0.7], [34, 64, 0.85], [60, 66, 0.65], [86, 63, 0.8], [112, 66, 0.6], [138, 64, 0.75], [164, 66, 0.7], [190, 63, 0.85], [216, 65, 0.7], [238, 64, 0.8],
+  ]
+  return (
+    <>
+      {/* rừng xa trong hơi nước */}
+      <polygon points="0,58 20,50 44,54 70,46 96,52 124,44 150,50 178,45 204,52 240,46 240,70 0,70" fill="#6f8f6a" />
+      {/* bờ bên kia: rặng cây rừng mưa kín bờ */}
+      {far.map(([x, y, s], i) => (
+        <JungleTree key={i} x={x} y={y} s={s} tone={i} />
+      ))}
+      <polygon points="0,64 240,62 240,70 0,72" fill="#3a5a30" />
+      {/* sông rộng nước nâu đục */}
+      <polygon points="0,70 240,68 240,140 0,140" fill="#7a5f3c" />
+      <polygon points="0,70 240,68 240,78 0,80" fill="#8f7550" />
+      <polygon points="40,96 120,92 140,102 60,106" fill="#6a5133" opacity={0.6} />
+      <g className="art-anim-flow" stroke="#c9b48a" strokeWidth={0.9} strokeLinecap="round" fill="none" opacity={0.55} strokeDasharray="10 16">
+        <path d="M0 84 Q120 80 240 80" />
+        <path d="M0 100 Q120 94 240 92" />
+        <path d="M0 118 Q110 110 240 106" />
+      </g>
+      {/* khúc gỗ trôi */}
+      <g className="art-anim-bob">
+        <polygon points="70,86 104,84 106,88 72,90" fill="#4e3a26" />
+        <polygon points="70,86 104,84 103,85.5 71,87.5" fill="#6b5236" />
+        <circle cx="104.5" cy="86" r="2" fill="#8a6c46" />
+      </g>
+      {/* cá sấu: lưng gồ, mắt và mũi nhô trên mặt nước */}
+      <g transform="translate(150 98)">
+        <polygon points="-16,1 18,0 22,2 -14,3" fill="#3f4630" />
+        {[-10, -5, 0, 5, 10].map((dx) => (
+          <polygon key={dx} points={`${dx - 1.5},1 ${dx},-1.5 ${dx + 1.5},1`} fill="#4c553a" />
+        ))}
+        <circle cx="16" cy="-0.5" r="1.4" fill="#4c553a" />
+        <circle cx="16.3" cy="-0.9" r="0.5" fill="#e0c060" />
+        <ellipse cx="0" cy="3.5" rx="22" ry="1.6" fill="none" stroke="#c9b48a" strokeWidth={0.6} opacity={0.6} />
+      </g>
+      {/* bờ bên này: cây to, dây leo rủ, cọ lá to, bụi rậm */}
+      <polygon points="0,30 0,140 30,140 26,104 18,80 12,56" fill="#2a4a2c" />
+      <polygon points="0,20 30,26 40,40 26,52 6,48 0,40" fill="#2f5a34" />
+      <polygon points="8,24 30,26 22,36" fill="#3f7038" />
+      <path d="M14 40 Q16 70 12 100 M24 44 Q27 66 25 88 M34 42 Q36 56 33 70" stroke="#3f6b2e" strokeWidth={1} fill="none" />
+      <polygon points="240,24 240,140 214,140 220,100 226,70 230,44" fill="#2a4a2c" />
+      <polygon points="240,16 206,24 198,40 214,50 236,46" fill="#2f5a34" />
+      <polygon points="232,20 206,24 216,34" fill="#3f7038" />
+      <path d="M222 40 Q220 68 224 96 M210 44 Q207 60 210 78" stroke="#3f6b2e" strokeWidth={1} fill="none" />
+      <Palm x={36} y={128} s={1.1} />
+      <Palm x={206} y={124} s={0.9} />
+      <polygon points="0,120 22,112 44,120 52,140 0,140" fill="#355f30" />
+      <polygon points="190,124 214,114 240,118 240,140 196,140" fill="#355f30" />
+      {/* bến gỗ người chơi ngồi, cần vươn ra sông */}
+      <polygon points="150,132 222,126 230,140 146,140" fill="#7a5a38" />
+      <polygon points="150,132 222,126 222,128 150,134" fill="#9a7650" />
+      <rect x="156" y="132" width="2" height="8" fill="#4e3a26" />
+      <rect x="214" y="127" width="2" height="13" fill="#4e3a26" />
+      <line x1="196" y1="130" x2="124" y2="100" stroke="#1e2a2f" strokeWidth={1} />
+      <line x1="124" y1="100" x2="124" y2="110" stroke="#ece6da" strokeWidth={0.4} opacity={0.8} />
+      <Float x={124} y={112} />
+    </>
+  )
+}
+
+const SCENE: Record<LocTheme, () => ReactElement> = { fee_pond: FeePond, river: River, mountain: Mountain, lotus: LotusLake, quarry: Quarry, amazon: Amazon }
 
 /** Ổ khoá đặt lên ảnh bìa của chỗ chưa mở. */
 export function LockBadge() {

@@ -59,6 +59,7 @@ const PALETTE: Record<Theme, Record<string, string>> = {
   river: { leafsGreen: '#567f38', leafsDark: '#456f3c', grass: '#6b8f3a', woodBark: '#5b4630', woodBarkDark: '#4a3826', woodInner: '#a08a62', dirt: '#7a6f5c', stone: '#8a8c86', _defaultMat: '#8a8c86', colorRed: '#e89ab0' },
   mountain: { leafsGreen: '#3f6b3a', leafsDark: '#33593a', grass: '#4f7444', woodBark: '#4f3f2e', woodBarkDark: '#45372a', woodInner: '#9a8662', dirt: '#6e706a', stone: '#7f8580', _defaultMat: '#7f8580', colorRed: '#e89ab0' },
   lotus: { leafsGreen: '#4f8a3e', leafsDark: '#3f6b3a', grass: '#5f8a40', woodBark: '#5b4630', woodBarkDark: '#4a3826', woodInner: '#a08a62', dirt: '#7d776a', stone: '#8a8c86', _defaultMat: '#8a8c86', colorRed: '#f08fb0' },
+  amazon: { leafsGreen: '#3f6f36', leafsDark: '#2c5230', grass: '#4a7a36', woodBark: '#5a4a36', woodBarkDark: '#4a3c2c', woodInner: '#9a8662', dirt: '#5e4e36', stone: '#7a7a70', _defaultMat: '#7a7a70', colorRed: '#e89ab0' },
   quarry: { leafsGreen: '#4a6a3a', leafsDark: '#3a5634', grass: '#5e6e4c', woodBark: '#4f3f2e', woodBarkDark: '#45372a', woodInner: '#9a8662', dirt: '#77746a', stone: '#8c8b84', _defaultMat: '#8c8b84', colorRed: '#e89ab0' },
 }
 /** Màu riêng của vài model, đè lên bảng chung. */

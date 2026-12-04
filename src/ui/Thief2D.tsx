@@ -5,7 +5,7 @@ import type { FishTint } from './scene3d/fish'
 import { carryLook } from './scene3d/thieves'
 
 /**
- * Mặt cắt 2D: thùng cá sau lưng người câu, kẻ trộm cá (mèo, cò, gấu, gấu mèo) và vịt trên mặt hồ. Hình đơn giản bằng
+ * Mặt cắt 2D: thùng cá sau lưng người câu, kẻ trộm cá (mèo, cò, gấu, gấu mèo, cá sấu) và vịt trên mặt hồ. Hình đơn giản bằng
  * SVG, vị trí ở game/crossSectionThieves.ts. Hình vẽ trong đơn vị gốc (nhân k), gốc ở chỗ chân chạm đất.
  */
 export function FishBox2D({ l, locked, lidded }: { l: SceneLayout; locked: boolean; lidded: boolean }) {
@@ -85,6 +85,28 @@ function Shape({ kind, step, dig, flying, carry, calm, tint }: { kind: string; s
           ))}
         </g>
       )
+    case 'ca_sau': {
+      // cá sấu: thân dài sát đất, vảy lưng gồ, mõm dài quay sang phải (+x), đuôi quẫy theo step; đớp thì há mõm
+      const wag = step * 10
+      const jaw = dig * 9
+      return (
+        <g>
+          <path d={`M-14 -4 Q -30 ${-5 + wag * 0.3} -46 ${-2 + wag}`} stroke="#4c553a" strokeWidth={5} fill="none" strokeLinecap="round" />
+          <ellipse cx={0} cy={-5} rx={16} ry={5} fill="#4c553a" />
+          <path d="M-12 -9 l2 -3 l2 3 M-5 -10 l2 -3 l2 3 M2 -10 l2 -3 l2 3 M9 -9 l2 -3 l2 3" stroke="#39412b" strokeWidth={1.2} fill="none" />
+          <g transform={`rotate(${-jaw} 14 -5)`}>
+            <path d="M12 -9 L30 -6 L31 -4 L12 -4 Z" fill="#4c553a" />
+            <circle cx={16} cy={-9} r={2} fill="#4c553a" />
+            <circle cx={16.4} cy={-9.4} r={0.8} fill="#d8b84a" />
+            {fish(28, -3, 0.8)}
+          </g>
+          <path d="M12 -4 L30 -4 L29 -2 L12 -2 Z" fill="#8a8460" />
+          {[-10, -5, 6, 11].map((x, i) => (
+            <rect key={x} x={x} y={-1.5} width={3} height={2 + (i % 2 ? step : -step) * 0.8} fill="#3f4630" />
+          ))}
+        </g>
+      )
+    }
     case 'co':
       return flying ? (
         <g>

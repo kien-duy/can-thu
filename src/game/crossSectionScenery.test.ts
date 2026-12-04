@@ -3,7 +3,7 @@ import { sceneLayout, type SceneLayout } from './crossSection'
 import { farBankX, lilyPad2d } from './crossSectionVisitors'
 import { clouds, crossSectionScenery, FAR_GROUND, FAR_SLOTS, farSlotX, LAYERS, moonAt, rainStreaks, stallX, stars, sunAt } from './crossSectionScenery'
 
-const THEMES = ['fee_pond', 'river', 'mountain', 'lotus', 'quarry'] as const
+const THEMES = ['fee_pond', 'river', 'mountain', 'lotus', 'quarry', 'amazon'] as const
 const FRAMES = [sceneLayout(375, 812), sceneLayout(1280, 800), sceneLayout(812, 375)]
 const paints = (theme: (typeof THEMES)[number], f = FRAMES[1]!) => new Set(crossSectionScenery(theme, f, 1).batches.map((b) => b.paint))
 

@@ -38,6 +38,7 @@ const WEATHER: Record<ReturnType<typeof skyAt>, ArtWeather> = {
   rain: 'rain',
   storm: 'rain',
   fog: 'fog',
+  flood: 'rain',
 }
 
 export function artLook(hour: number, kind: WeatherKind): ArtLook {
@@ -46,7 +47,8 @@ export function artLook(hour: number, kind: WeatherKind): ArtLook {
   const weather = WEATHER[skyAt(kind, h)]
   const fair = weather === 'fair'
   const night = time === 'night'
-  const rain = weather === 'rain' ? (kind === 'storm' ? 26 : 16) : 0
+  // mưa lũ (Sông Amazon): mưa nặng hạt, dày nhất
+  const rain = weather === 'rain' ? (kind === 'flood' ? 34 : kind === 'storm' ? 26 : 16) : 0
   return {
     time,
     weather,

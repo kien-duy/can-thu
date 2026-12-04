@@ -33,7 +33,7 @@ export const AXES = ['fishy', 'sweet', 'sour', 'loose'] as const
 /** Độ hiếm của loài (src/sim/rarity.ts). Thường gặp không ghi; hiếm ~1 %, rất hiếm ~0,1 %, huyền thoại ≤ 0,01 % số lượt cá cắn ở hồ. */
 export const RARITIES = ['common', 'rare', 'very_rare', 'legendary'] as const
 export type Rarity = (typeof RARITIES)[number]
-const weatherKind = z.enum(['sunny', 'cloudy', 'rain', 'storm', 'fog'])
+const weatherKind = z.enum(['sunny', 'cloudy', 'rain', 'storm', 'fog', 'flood'])
 /** Cách ăn của loài (SpeciesSchema.diet). */
 export const DIETS = ['omnivore', 'predator', 'grazer'] as const
 export type Diet = (typeof DIETS)[number]
@@ -149,7 +149,7 @@ export const SpeciesSchema = z.object({
 const hexColour = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 
 /** Cảnh của địa điểm (3D, 2D, tranh): hồ dịch vụ, sông, hồ núi, hồ sen (Đầm Sen), hồ đá (Vực Rồng). */
-export const THEMES = ['fee_pond', 'river', 'mountain', 'lotus', 'quarry'] as const
+export const THEMES = ['fee_pond', 'river', 'mountain', 'lotus', 'quarry', 'amazon'] as const
 export type LocTheme = (typeof THEMES)[number]
 
 /**
@@ -318,7 +318,7 @@ export const CreatureSchema = z.object({
   visual: z.enum(['butterfly', 'dragonfly', 'firefly', 'bird', 'kingfisher', 'buffalo', 'duck', 'deer', 'monkey', 'frog']),
   locations: z.array(id).min(1),
   hours: z.array(z.number().int().min(0).max(23)).min(1),
-  weathers: z.array(z.enum(['sunny', 'cloudy', 'rain', 'storm', 'fog'])).min(1),
+  weathers: z.array(weatherKind).min(1),
   weight: z.number().positive(),
   note: z.string().min(1),
   en: enNameNote,

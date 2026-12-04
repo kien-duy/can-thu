@@ -32,6 +32,8 @@ import { localHour } from '../sim/world'
 import type { WeatherKind } from '../data/types'
 import { riverReaches, skyPalette, type SkyPalette } from './scene3d/backdrop'
 import { SkyAndBackdrop } from './scene3d/backdrop3d'
+import { Jetty, JungleExtras, Rain3D, RiverLife3D } from './scene3d/amazon3d'
+import { FLOOD_RISE } from '../game/riverLife'
 import { reachGeometry } from './scene3d/backdropMesh'
 import { CAST_FLIGHT_MS, castFlight, FIGHT_FISH_M, fightFish, fightHeading, FLOAT_X, SEAT_EYE, SEAT_ZOOM, seatLook } from './scene3d/cast'
 import { rodLook, type RodLook, shownRodId, TWIG_LEAVES } from './scene3d/rodLook'
@@ -50,7 +52,7 @@ import { Stall3D } from './scene3d/stall3d'
 import { FAR_BANK_Y, type Land, LAND_BOTTOM, lakeLand, lakeSurfaceAt, NEAR_BANK_Y, type Pose, type SeatKind, seatKindsOf, seatPose, type Surface, visitorAnchor, WATER_Y } from './scene3d/terrain'
 import { fireflyAt, FLYER_SCALE, flyerPose, FROG_PAD, isFlyer, MONKEY_SCALE, visitorPose } from './scene3d/visitors'
 import { npcTarget } from './scene3d/walkways'
-import { addRing, CHUM_BED_BALLS, CHUM_FLIGHT_S, type ChumBall, chumBallAt, chumBalls, chumBubbleEvery, chumCloud, fightRing, RING_SLOTS, type RingSource, ringUniforms, SHORE_BOX, SHORE_MAX, shoreField, WATER_TIERS, windOf } from './scene3d/water'
+import { addRing, CHUM_BED_BALLS, CHUM_FLIGHT_S, type ChumBall, chumBallAt, chumBalls, chumBubbleEvery, chumCloud, fightRing, RING_SLOTS, type RingSource, ringUniforms, SHORE_BOX, SHORE_MAX, shoreField, WATER_LEVEL, WATER_TIERS, windOf } from './scene3d/water'
 
 /**
  * ?debug=scene: vẽ viền đất, vòng chân mỗi vật (xanh: đúng chỗ, đỏ: sai theo scene3d/audit.ts) và hành lang dây,
@@ -69,7 +71,12 @@ const THEME = {
   lotus: { deep: '#2a5a4e', shallow: '#5f8a66', ground: '#6a9048', fog: '#e2ebe0' },
   // moong đá: nước sâu, xanh đen; bờ đá xám
   quarry: { deep: '#0c2a36', shallow: '#1f5260', ground: '#6f7268', fog: '#d6dcdc' },
+  // Sông Amazon: nước nâu đục phù sa; bờ rừng mưa xanh sẫm
+  amazon: { deep: '#3a2e1c', shallow: '#7a6040', ground: '#4f6a34', fog: '#d8dccb' },
 } as const
+
+/** Mưa lũ: nước còn đục, vàng nâu hơn (dâng cao, xem WATER_LEVEL). */
+const FLOOD_WATER = { deep: '#4a3820', shallow: '#8e7048' } as const
 
 const isNight = (h: number) => h < 5 || h >= 19
 
@@ -302,7 +309,7 @@ const MOON_LIGHT_DIR = new THREE.Vector3(-40, 60, -80).normalize()
  * bảng bờ tra theo hệ hồ qua uViewToLake, dòng sông chảy theo hướng thật của sông dù ngồi bờ nào.
  */
 function Water({ theme, hour, quality, palette, weather, seat }: { theme: Theme; hour: number; quality: Quality; palette: SkyPalette; weather: WeatherKind; seat: SeatKind }) {
-  const t = THEME[theme]
+  const t = useMemo(() => (weather === 'flood' ? { ...THEME[theme], ...FLOOD_WATER } : THEME[theme]), [theme, weather])
   const tier = WATER_TIERS[quality]
   const night = isNight(hour)
   const shore = useMemo(() => shoreTexture(theme), [theme])
@@ -311,7 +318,7 @@ function Water({ theme, hour, quality, palette, weather, seat }: { theme: Theme;
     const wind = windOf(theme, weather)
     return {
       uTime: { value: 0 },
-      uFlow: { value: theme === 'river' ? 1 : 0 },
+      uFlow: { value: theme === 'river' || theme === 'amazon' ? (weather === 'flood' ? 1.8 : 1) : 0 },
       uDeep: { value: new THREE.Color(t.deep) },
       uShallow: { value: new THREE.Color(t.shallow) },
       // mặt nước phản chiếu chân trời (cùng màu sương, scene3d/backdrop.ts) và đỉnh trời khi gợn nghiêng lên
@@ -354,14 +361,16 @@ function Water({ theme, hour, quality, palette, weather, seat }: { theme: Theme;
     uniforms.uRings.value.forEach((r, i) => r.fromArray(ringBuf, i * 4))
   })
   const mat = <shaderMaterial key={quality} vertexShader={waterVert} fragmentShader={waterFrag} uniforms={uniforms} defines={defines} />
+  // mưa lũ: cả mặt nước dâng lên (WATER_LEVEL), vẫn thấp hơn mặt bờ
+  const rise = weather === 'flood' ? FLOOD_RISE : 0
   return (
     <>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -25]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, rise, -25]}>
         <planeGeometry args={[160, 70, tier.segs, tier.segs / 2]} />
         {mat}
       </mesh>
       {reach && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} geometry={reach}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, rise, 0]} geometry={reach}>
           <shaderMaterial key={quality} vertexShader={waterVert} fragmentShader={waterFrag} uniforms={uniforms} defines={defines} />
         </mesh>
       )}
@@ -581,7 +590,7 @@ const tipArr = (): [number, number, number] => [ROD_TIP.x, ROD_TIP.y, ROD_TIP.z]
  */
 function floatTop(game: GameState, now: number, out: THREE.Vector3) {
   const pose = floatPose(game, now)
-  out.set(FLOAT_X, (2 - pose.sink) * SEG + 0.02, -(game.cast?.distanceM ?? 7))
+  out.set(FLOAT_X, (2 - pose.sink) * SEG + 0.02 + WATER_LEVEL.y, -(game.cast?.distanceM ?? 7))
   let airborne = false
   if (pose.visible && game.cast) {
     const f = castFlight(tipArr(), [out.x, out.y, out.z], now - game.cast.at)
@@ -636,7 +645,7 @@ function Float({ night }: { night: boolean }) {
     if (r) {
       const age = el - last.current.ringAt
       r.visible = pose.visible && !airborne && age < 1.2
-      r.position.set(FLOAT_X, 0.02, -d)
+      r.position.set(FLOAT_X, 0.02 + WATER_LEVEL.y, -d)
       r.scale.setScalar(0.4 + age * 1.8)
       ;(r.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.6 - age * 0.5)
     }
@@ -644,7 +653,7 @@ function Float({ night }: { night: boolean }) {
     if (sp) {
       const age = el - last.current.splashAt
       sp.visible = pose.visible && age < 0.5
-      sp.position.set(FLOAT_X, 0.04, -d)
+      sp.position.set(FLOAT_X, 0.04 + WATER_LEVEL.y, -d)
       sp.scale.setScalar(0.7 + age * 2.4)
       ;(sp.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.85 * (1 - age / 0.5))
     }
@@ -1396,7 +1405,7 @@ function SeatProps({ theme }: { theme: Theme }) {
       .filter((k) => (k === 'shade' || k === 'reeds') === built)
       .map((k) => (
         <AtPose key={k} pose={seatPose(theme, k)}>
-          <SeatPropsPrimitive kind={k} />
+          <SeatPropsPrimitive kind={k} theme={theme} />
         </AtPose>
       ))
   return (
@@ -1408,7 +1417,7 @@ function SeatProps({ theme }: { theme: Theme }) {
 }
 
 /** Chỗ ngồi dựng bằng khối: cống, cọc tre luôn dùng; tán cây và lau chỉ khi model không tải được. */
-function SeatPropsPrimitive({ kind }: { kind: Seat['kind'] }) {
+function SeatPropsPrimitive({ kind, theme }: { kind: Seat['kind']; theme: Theme }) {
   if (kind === 'shade') {
     return (
       <group>
@@ -1457,7 +1466,8 @@ function SeatPropsPrimitive({ kind }: { kind: Seat['kind'] }) {
       <group position={[CULVERT.x, CULVERT.y, CULVERT.z]}>
         <mesh rotation={[0, 0, Math.PI / 2]}>
           <cylinderGeometry args={[CULVERT.r, CULVERT.r, CULVERT.len, 10, 1, true]} />
-          <meshStandardMaterial color="#8f949a" side={THREE.DoubleSide} flatShading />
+          {/* Sông Amazon: lạch rừng chảy ra qua một thân cây rỗng nằm ngang thay cho ống cống bê tông */}
+          <meshStandardMaterial color={theme === 'amazon' ? '#5a4630' : '#8f949a'} side={THREE.DoubleSide} flatShading />
         </mesh>
         <mesh position={[CULVERT.foamX, WATER_Y + 0.05 - CULVERT.y, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <circleGeometry args={[CULVERT.foamR, 16]} />
@@ -2061,6 +2071,10 @@ export function Scene3D() {
   const sunDir = useMemo(() => sunPosition(night ? 12 : hour), [night, hour])
   const grey = weather !== 'sunny'
   const rodRoot = useRef<THREE.Group>(null)
+  // mưa lũ: mặt nước dâng (phao, dây, cá sấu đọc WATER_LEVEL trong useFrame)
+  useLayoutEffect(() => {
+    WATER_LEVEL.y = weather === 'flood' ? FLOOD_RISE : 0
+  }, [weather])
   return (
     <Canvas
       className="scene"
@@ -2091,7 +2105,12 @@ export function Scene3D() {
         <SeatProps theme={theme} />
         <Neighbours3D theme={theme} quality={quality} />
         <Stall theme={theme} night={night} />
+        {theme === 'amazon' && <JungleExtras quality={quality} />}
+        {theme === 'amazon' && <Jetty />}
       </LakeWorld>
+      {/* Sông Amazon: gỗ trôi, cá sấu bơi ngoài xa, thú ra bờ bên kia (hệ nhìn, game/riverLife.ts) */}
+      {theme === 'amazon' && <RiverLife3D seat={shownSeat} weather={weather} quality={quality} covered={covered} />}
+      {weather === 'flood' && <Rain3D quality={quality} />}
       {/* đêm: ánh trăng xanh nhạt sáng hơn trước để còn đọc được bờ, người, cần; vẫn tối hẳn so với ngày */}
       <hemisphereLight args={[night ? '#5a6c96' : palette.horizon, night ? '#2c3a2c' : '#3f6b3a', night ? 0.75 : 0.8]} />
       <directionalLight position={night ? MOON_DIR : sunDir} intensity={night ? 0.5 : grey ? 1.15 : palette.phase === 'dusk' ? 1.3 : 1.6} color={night ? '#c6d4f2' : palette.sunColour} castShadow={quality === 'high'} />

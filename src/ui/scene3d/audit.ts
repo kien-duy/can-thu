@@ -18,7 +18,7 @@ import { FAR_BANK_Y, groundAt, lakeGroundAt, lakeSurfaceAt, NEAR_BANK_Y, type Se
 import { isWalker, visitorPose, WALKER_RULES } from './visitors'
 import { npcSeatSpot, walkLines } from './walkways'
 
-export const THEMES: readonly Theme[] = ['fee_pond', 'river', 'mountain', 'lotus', 'quarry']
+export const THEMES: readonly Theme[] = ['fee_pond', 'river', 'mountain', 'lotus', 'quarry', 'amazon']
 export const QUALITIES: readonly Quality[] = ['low', 'medium', 'high']
 
 /** Sai số độ cao cho phép (m): lệch hơn là thấy lơ lửng hay lún. */

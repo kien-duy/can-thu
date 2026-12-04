@@ -1,6 +1,6 @@
 /* eslint-disable react-hooks/immutability -- R3F: cập nhật đối tượng three trong useFrame là cách dùng chuẩn */
 /**
- * Kẻ trộm cá (mèo, cò, gấu, gấu mèo) và vịt bơi trong cảnh 3D: dựng bằng khối như các sinh vật khác (Scene3D.tsx),
+ * Kẻ trộm cá (mèo, cò, gấu, gấu mèo, cá sấu) và vịt bơi trong cảnh 3D: dựng bằng khối như các sinh vật khác (Scene3D.tsx),
  * không tải model mới. Đường đi, dáng ở thieves.ts (hàm thuần, có test); ở đây chỉ đặt hình mỗi khung hình.
  * Hệ nhìn của chỗ ngồi: Scene3D đặt cả hai trong WhileSeated, nên lúc ôm đồ đổi chỗ thì ẩn đi như thùng cá.
  */
@@ -13,7 +13,8 @@ import { useGame } from '../../game/store'
 import { seatOf } from '../../sim/seat'
 import type { ThiefRun } from '../../sim/thieves'
 import { localHour } from '../../sim/world'
-import type { SeatKind, Theme } from './terrain'
+import { NEAR_BANK_Y, type SeatKind, type Theme } from './terrain'
+import { liftAt, WATER_LEVEL } from './water'
 import type { FishTint } from './fish'
 import { carryLook, duckAt, duckSpots, GAIT, isThiefLook, type ThiefLook, thiefPose } from './thieves'
 
@@ -156,6 +157,51 @@ function Body({ kind, parts, tint, len }: { kind: ThiefLook; parts: Parts; tint:
         </>
       )
     }
+    case 'ca_sau': {
+      // cá sấu caiman: thân dài thấp, vảy lưng gồ thành hàng, mõm dài, mắt vàng nhô; gốc ở sau đầu, thân đuôi về -z
+      const hide = '#4c553a'
+      const ridge = '#39412b'
+      const belly = '#8a8460'
+      return (
+        <>
+          {box([0.38, 0.15, 0.82], hide, [0, 0.1, -0.5])}
+          {box([0.3, 0.04, 0.78], belly, [0, 0.03, -0.5])}
+          {[-0.18, -0.36, -0.54, -0.72].map((z) => (
+            <group key={z}>
+              {box([0.05, 0.05, 0.08], ridge, [-0.08, 0.2, z])}
+              {box([0.05, 0.05, 0.08], ridge, [0.08, 0.2, z])}
+            </group>
+          ))}
+          <group ref={head} position={[0, 0.12, -0.06]}>
+            {box([0.26, 0.12, 0.2], hide, [0, 0, 0.04])}
+            {box([0.17, 0.07, 0.34], hide, [0, -0.02, 0.3])}
+            {box([0.16, 0.03, 0.32], belly, [0, -0.065, 0.29])}
+            {box([0.04, 0.02, 0.02], '#2a2e20', [0, 0.02, 0.46])}
+            {box([0.06, 0.06, 0.06], ridge, [-0.08, 0.075, 0.04])}
+            {box([0.06, 0.06, 0.06], ridge, [0.08, 0.075, 0.04])}
+            {box([0.02, 0.025, 0.01], '#d8b84a', [-0.08, 0.085, 0.075])}
+            {box([0.02, 0.025, 0.01], '#d8b84a', [0.08, 0.085, 0.075])}
+            {fishMesh([0, -0.03, 0.4], 1.1)}
+          </group>
+          <group ref={tail} position={[0, 0.09, -0.9]}>
+            {box([0.22, 0.11, 0.34], hide, [0, 0, -0.16])}
+            {box([0.15, 0.09, 0.34], hide, [0, -0.01, -0.48])}
+            {box([0.08, 0.07, 0.3], hide, [0, -0.02, -0.78])}
+            {[-0.1, -0.3, -0.5, -0.7].map((z) => box([0.04, 0.06, 0.07], ridge, [0, 0.06, z]))}
+          </group>
+          {(
+            [
+              [-0.21, 0.08, -0.22],
+              [0.21, 0.08, -0.22],
+              [-0.21, 0.08, -0.76],
+              [0.21, 0.08, -0.76],
+            ] as [number, number, number][]
+          ).map((at, i) => (
+            <Leg key={i} at={at} len={0.08} w={0.08} colour={hide} legRef={leg(i)} />
+          ))}
+        </>
+      )
+    }
     case 'co': {
       return (
         <group position={[0, 0.62, 0]}>
@@ -204,7 +250,8 @@ function Thief({ run, index, theme, seat }: { run: ThiefRun; index: number; them
     const moving = pose.action === 'walk' || pose.action === 'run'
     const pace = pose.action === 'run' ? gait.run : gait.walk
     const bob = !calm && moving ? Math.abs(Math.sin(el * pace)) * (pose.action === 'run' ? gait.bob : gait.bob * 0.8) : 0
-    grp.position.set(pose.x, pose.y + bob, pose.z)
+    // mưa lũ: con dưới nước (cá sấu) nổi theo mặt nước dâng, lên bờ thì thôi
+    grp.position.set(pose.x, pose.y + bob + liftAt(pose.y, NEAR_BANK_Y, WATER_LEVEL.y), pose.z)
     // gấu chạy lạch bạch: thân lắc qua lắc lại
     const roll = !calm && moving && kind === 'gau' ? Math.sin(el * pace) * 0.07 : 0
     grp.rotation.set(0, pose.ry, roll)
@@ -228,14 +275,16 @@ function Thief({ run, index, theme, seat }: { run: ThiefRun; index: number; them
       mats.current.alpha = pose.alpha
     }
     parts.legs.forEach((l, i) => {
-      l.rotation.x = calm || !moving ? 0 : Math.sin(el * pace + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * (kind === 'gau' ? 0.45 : 0.6)
+      l.rotation.x = calm || !moving ? 0 : Math.sin(el * pace + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * (kind === 'gau' ? 0.45 : kind === 'ca_sau' ? 0.9 : 0.6)
     })
     if (parts.head) {
       // cào thùng: đầu cúi nhấp nhô; lấy cá: cúi hẳn vào thùng; chạy mang cá: ngẩng lên cho thấy con cá
       const dip = pose.action === 'grab' ? 0.6 : pose.action === 'fiddle' && !calm ? 0.25 + Math.sin(el * 6) * 0.2 : pose.carry ? -0.15 : 0
-      parts.head.rotation.x = dip
+      // cá sấu: không cúi đầu (sát đất sẵn) mà ngóc mõm lên, đớp xuống
+      parts.head.rotation.x = kind === 'ca_sau' ? (pose.action === 'grab' ? -0.35 + Math.sin(el * 18) * 0.15 : pose.action === 'fiddle' && !calm ? -0.12 + Math.sin(el * 3) * 0.1 : 0) : dip
     }
-    if (parts.tail && !calm) parts.tail.rotation.y = Math.sin(el * (moving ? 10 : 3)) * 0.4
+    // cá sấu bị đuổi: quẫy đuôi mạnh lúc trườn xuống nước; bò thì đuôi đung đưa chậm
+    if (parts.tail && !calm) parts.tail.rotation.y = kind === 'ca_sau' ? Math.sin(el * (pose.action === 'run' && !pose.carry ? 14 : moving ? 4 : 1.5)) * (pose.action === 'run' && !pose.carry ? 0.7 : 0.25) : Math.sin(el * (moving ? 10 : 3)) * 0.4
     for (const [i, w] of parts.wings.entries()) w.rotation.z = (i ? -1 : 1) * (pose.flying ? (calm ? 0.4 : Math.sin(el * (pose.carry ? 9 : 7)) * 0.8) : 1.35)
     if (parts.fish) {
       parts.fish.visible = pose.carry

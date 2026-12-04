@@ -1251,6 +1251,9 @@ h2[tabindex='-1']:focus {
 .loc-card--quarry {
   background: linear-gradient(160deg, #7c7c74, #2a3a40 60%, #0c2a36);
 }
+.loc-card--amazon {
+  background: linear-gradient(160deg, #3a5a30, #4e3a26 60%, #7a5f3c);
+}
 /* cỡ cá và cần nên dùng của hồ ("Cá 3–15 kg · cần 5–10H") */
 .loc-card__fit {
   opacity: 0.9;

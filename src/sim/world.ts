@@ -56,7 +56,7 @@ export function skyAt(kind: WeatherKind, hour: number): SkyLook {
 }
 
 /** Chênh lệch ngày đêm của nhiệt độ không khí (°C): trời nắng chênh nhiều, mưa chênh ít. */
-const AIR_SWING_C: Record<WeatherKind, number> = { sunny: 8, cloudy: 5, fog: 5, rain: 3, storm: 4 }
+const AIR_SWING_C: Record<WeatherKind, number> = { sunny: 8, cloudy: 5, fog: 5, rain: 3, storm: 4, flood: 3 }
 const AIR_LOW_HOUR = 5
 const AIR_PEAK_HOUR = 14
 

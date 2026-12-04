@@ -47,7 +47,7 @@ const LAYER = { position: 'absolute', inset: 0, display: 'block', width: '100%',
 
 function SceneryImpl({ theme, frame, hour, weather, calm, stallSide, stallName, neighbours }: Props) {
   const { w, h, waterY, k } = frame
-  const scene = useMemo(() => crossSectionScenery(theme, frame, stallSide), [theme, frame, stallSide])
+  const scene = useMemo(() => crossSectionScenery(theme, frame, stallSide, weather === 'flood'), [theme, frame, stallSide, weather])
   const pal = useMemo(() => sceneryPalette(theme, hour, weather), [theme, hour, weather])
   const cloudPaths = useMemo(() => clouds(theme, frame, pal.overcast), [theme, frame, pal.overcast])
   const starPath = useMemo(() => (pal.clearNight ? stars(frame) : ''), [frame, pal.clearNight])

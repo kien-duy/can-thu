@@ -81,7 +81,7 @@ describe('mặt nước 3D (water.ts)', () => {
     const w = 256
     const h = 112
     const cw = (SHORE_BOX.x1 - SHORE_BOX.x0) / w
-    for (const theme of ['fee_pond', 'river', 'mountain', 'lotus', 'quarry'] as const) {
+    for (const theme of ['fee_pond', 'river', 'mountain', 'lotus', 'quarry', 'amazon'] as const) {
       {
         const f = shoreField(theme, w, h)
         for (let j = 3; j < h; j += 7) {

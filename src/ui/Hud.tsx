@@ -60,6 +60,8 @@ function SkyIcon({ look }: { look: SkyLook }) {
       return <IconStorm size={16} />
     case 'fog':
       return <IconFog size={16} />
+    case 'flood':
+      return <IconStorm size={16} />
   }
 }
 

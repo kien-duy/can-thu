@@ -3,7 +3,7 @@ import type { WeatherKind } from '../../data/types'
 import { isNightHour } from '../../sim/world'
 import { artLook } from './look'
 
-const KINDS: WeatherKind[] = ['sunny', 'cloudy', 'rain', 'storm', 'fog']
+const KINDS: WeatherKind[] = ['sunny', 'cloudy', 'rain', 'storm', 'fog', 'flood']
 
 describe('ảnh bìa chỗ câu theo giờ và thời tiết', () => {
   it('ngày nắng: 9h mặt trời cao, giữ màu gốc của tranh', () => {
