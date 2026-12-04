@@ -1,4 +1,4 @@
-// In bảng thu nhập theo giờ thật của ba hồ (replica/economy.md), đo bằng src/game/economy.ts.
+// In bảng thu nhập theo giờ thật của mọi hồ (replica/economy.md), đo bằng src/game/economy.ts.
 //
 //   npm run economy                 100 ca mỗi cấu hình, giá vé đang có trong content/locations.json
 //   npm run economy -- --n 40       ít ca hơn cho nhanh
@@ -29,10 +29,10 @@ const STYLES: [PlayStyle, string][] = [
 ]
 const LABEL: Record<string, string> = {
   ho_dong_xanh: 'Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy',
-  ben_song_lang: 'Bến sông làng, cấp 2, cám thơm, xả đáy',
+  ben_song_lang: 'Bến sông làng, cấp 2, cần 6H, cám thơm, xả đáy',
   ho_dam_sen: 'Hồ Đầm Sen, cấp 3, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột',
   ho_nui_may: 'Hồ núi Mây, cấp 4, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột',
-  ho_vuc_rong: 'Hồ Vực Rồng, cấp 4, cần 15H, dây 2.5, mồi mè chua, lửng, lưỡi 8, xả cột',
+  ho_vuc_rong: 'Hồ Vực Rồng, cấp 5, cần 18H, dây 2.5, mồi mè chua, lửng, lưỡi 8, xả cột',
   song_amazon: 'Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả',
 }
 const f0 = (x: number) => Math.round(x).toLocaleString('vi-VN')

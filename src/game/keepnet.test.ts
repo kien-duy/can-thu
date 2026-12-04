@@ -116,7 +116,7 @@ describe('bán và thả từng con', () => {
 
   it('con không có lựa chọn thì bán (như trước); hệ số giá của hồ được tính', () => {
     const a = fish('chep', 2000)
-    expect(settle([a], {}, RIVER)).toMatchObject({ earned: 51, xp: 0 }) // 30 × 2 × 0,85
+    expect(settle([a], {}, RIVER)).toMatchObject({ earned: 54, xp: 0 }) // 30 × 2 × 0,9
   })
 
   it('bán hết, thả hết, tự chọn cho cả rọng', () => {

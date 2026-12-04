@@ -74,7 +74,7 @@ test('ca tự do ở sông mở từ trước khi sông bán vé: chơi tiếp, 
   await expect(app(page)).toHaveAttribute('data-shift', 'over')
   await expect(page.getByRole('dialog', { name: 'Về thôi' })).toContainText('Lái cá ở chợ trả')
   await page.getByTestId('sell').click()
-  await expect(page.getByTestId('hud-coins')).toHaveText('551 xu') // chép 30 xu/kg × 2 kg × 0,85
+  await expect(page.getByTestId('hud-coins')).toHaveText('554 xu') // chép 30 xu/kg × 2 kg × 0,9
   // ca mới ở sông: chỉ có vé
   await page.getByTestId('loc-ben_song_lang').click()
   await expect(page.getByTestId('go-free')).toHaveCount(0)

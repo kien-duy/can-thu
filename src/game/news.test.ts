@@ -85,7 +85,7 @@ describe('giá bán theo tin', () => {
     const mul = priceMulOf('chep', up)
     expect(salePrice('chep', 2000, 1, up)).toBe(Math.round(30 * 2 * mul))
     expect(salePrice('chep', 2000, 1)).toBe(60)
-    expect(saleValueAt({ speciesId: 'chep', weightG: 2000 }, 'ben_song_lang', up)).toBe(Math.round(30 * 2 * 0.85 * mul))
+    expect(saleValueAt({ speciesId: 'chep', weightG: 2000 }, 'ben_song_lang', up)).toBe(Math.round(30 * 2 * 0.9 * mul))
     expect(saleValueAt({ speciesId: 'ro_phi_den', weightG: 1000 }, 'ho_dong_xanh', down)).toBe(Math.round(18 * priceMulOf('ro_phi_den', down)))
     for (const loc of LOCATIONS) {
       for (const day of [up, down]) {

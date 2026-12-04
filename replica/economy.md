@@ -532,3 +532,184 @@ Mô hình tính thêm cho hồ này (`src/game/economy.ts`):
 Chăm 2 giờ ra 1.523 xu/h (nhắm ~1.400; 1 giờ 1.635, 4 giờ 1.434), khoảng gấp đôi hồ trả nhiều nhất (Vực Rồng 766), cho cấp 7–8 mua đồ 14.000–22.000 xu. Tiền đi ra nặng: sửa cần ~411 xu/h, mồi ~142, thẻo và cần ~117. Nửa idle chỉ ~11 % so với chăm (cá vờn lâu, cửa sổ giật ngắn, không "Giờ!": bỏ lỡ 87 % lượt cắn); "nửa idle nhanh" ~43 %. Chưa tới mục tiêu nửa idle ~40 %: muốn đạt thì phải đổi mô hình nửa idle chung, ghi 🙋 ở mục 17 TODO.md.
 
 Tìm thấy khi đo: tính tiền mua lại cần gãy cho cả Hồ Vực Rồng thì chăm 2 giờ ở đó còn khoảng −1.928 xu/h; bảng cũ chưa bao giờ tính khoản này. Mô hình tạm chỉ tính ở hồ có `snapCostXu`; ghi 🙋 ở mục 17 TODO.md.
+
+
+## Cân bằng lại 6 hồ (2026-12-04)
+
+Chủ dự án chốt: "hồ càng cao càng lãi". Người chơi phàn nàn Hồ Vực Rồng vé đắt nhất mà câu được ít cá nhất (38 con/h, nửa idle lỡ 66 % lượt cá cắn). Mục tiêu lãi ròng mỗi giờ thật của người chăm, vé 2 giờ (±10 %): Bến sông làng ~550 (rẻ, "gacha", thấp hơn Đồng Xanh một chút), Hồ Đồng Xanh ~600, Hồ núi Mây ~800, Hồ Đầm Sen ~950, Hồ Vực Rồng ~1.200, Sông Amazon ~1.600 (đổi từ ~1.400 cùng ngày, vì đồ nghề ở đó đắt). Nửa idle ít nhất ~40 % người chăm ở mọi hồ trừ Sông Amazon (cố ý không có tiếng báo lúc cá cắn thật; chỉ cần không lỗ trung bình). Đo bằng `npm run economy` (100 ca mỗi cấu hình) và `npm run economy -- --release`.
+
+### Mô hình chi phí nhất quán
+
+Trước đây bảng chỉ tính tiền mua lại cần gãy ở hồ có `snapCostXu` (Sông Amazon). Giờ tính ở mọi hồ (`src/game/economy.ts`, cột "thẻo, cần/h" và `rodBreaksPerHour`). Tính vào với cấu hình cũ (40 ca, vé 2 giờ, chăm / nửa idle nhanh / nửa idle):
+
+| Hồ | cấu hình cũ | lãi/h cũ (không tính cần gãy) | lãi/h khi tính cần gãy | gãy cần/h | tiền cần/h |
+|---|---|---:|---:|---:|---:|
+| Hồ Đồng Xanh | cần tre 3H | 635 / 537 / 430 | 628 / 532 / 419 | 0,10 | 20 |
+| Bến sông làng | cần tre 3H | 420 / 300 / 143 | 338 / 250 / 103 | 0,35 | 70 |
+| Hồ Đầm Sen | cần cứng 10H | 623 / 479 / 274 | 619 / 488 / 284 | 0 | 0 |
+| Hồ núi Mây | cần cứng 10H | 677 / 466 / 238 | 641 / 480 / 259 | 0,03 | 55 |
+| Hồ Vực Rồng | cần lực 15H | 766 / 397 / 109 | −1.928 / −1.841 / −1.345 | 0,60 | 2.700 |
+
+Nguyên nhân ở Vực Rồng: cá 15–45 kg vượt sức cần 15H (`rodMaxG(15)` = 25 kg), cần yếu nên gãy trước dây 2.5 (`brokenPart`). Đo các cần trong khoảng 12–25H của hồ: 12H gãy 1,9 lần/h (−5.291 xu/h), 15H 0,6, 18H và 25H không gãy (dây đứt trước, chỉ mất thẻo). Không tăng thu để bù, mà đổi cấu hình đo sang cần khỏe 7m2 18H (cấp 5, 6.200 xu). Bến sông làng: cần tre 3H gãy vì cá trên 2,25 kg, đổi sang cần carbon 4m5 6H (cấp 2, 800 xu): gãy 0,01 lần/h. Hai hồ kia giữ cấu hình. Việc 12–15H vẫn ghi "hợp" ở Vực Rồng mà gãy nhiều: mục 🙋 trong TODO.md.
+
+### Số đã đổi
+
+| Hồ | trước | sau |
+|---|---|---|
+| Hồ Đồng Xanh | (không đổi) | |
+| Bến sông làng | `saleFactor` 0,85; `waitSec` 30–120 | 0,9; 20–90 |
+| Hồ Đầm Sen | `saleFactor` 0,15 | 0,2 |
+| Hồ núi Mây | `saleFactor` 0,4; `waitSec` 45–160 | 0,44; 35–130 |
+| Hồ Vực Rồng | `saleFactor` 0,08; `waitSec` 55–180; vé 120 / 210 / 360 | 0,1; 35–120; vé 110 / 190 / 330 |
+| Sông Amazon | `biteRateMul` 1,2 | 1,22 |
+| Cấu hình đo | Bến: cần tre 3H; Vực Rồng: cần 15H | Bến: cần 6H; Vực Rồng: cần 18H |
+| `XP_TO_XU` (đo lại) | Bến 2,5; Đầm Sen 0,36; núi Mây 0,8; Vực Rồng 0,15 | 2,8; 0,49; 0,86; 0,18 |
+| `SHIFT_KG_PER_HOUR` (máy chủ) | 300 kg mỗi giờ game | 600 |
+
+Không đổi giá cá theo loài, trọng số loài, cách cá cắn lại (`REBITE`). `waitSec` là đòn bẩy chính cho nửa idle: người nửa idle nhìn phao 30 s sau khi quăng; cá tới trong lúc đó thì không lỡ. Ở Vực Rồng cá tới sau 55–180 s nên gần như lượt nào cũng tới lúc người chơi đã đi (lỡ 65 %); 35–120 s thì lỡ 38 %. Cá ăn dày hơn mà người chăm chỉ thêm ~7 con/h (38,6 → 45,3) vì trận kéo cá 15–45 kg chiếm phần lớn thời gian.
+
+Máy chủ: trần cân mỗi ca (`server/plausible.ts`) 300 kg + 300 kg mỗi giờ game thì ca chăm ở Vực Rồng vượt trần (ca may nhất trong 200 ca, vé 2 giờ: 1.045 kg, trần 900 kg; trước khi đổi cũng đã sát trần). Nâng lên 600 kg mỗi giờ game: ca may nhất còn 62–75 % trần ở vé 1/2/4 giờ. Trần xu của ca (`server/game.ts`) tính theo `saleFactor` của hồ nên tự theo số mới. Màn chọn hồ ghi "Vé từ …" theo dữ liệu (`Shift.tsx`), nên Vực Rồng tự ghi "Vé từ 110 xu".
+
+### Trước và sau (vé 2 giờ, lãi/h; chăm / nửa idle nhanh / nửa idle; nửa idle so với chăm)
+
+| Hồ (cấp mở) | mục tiêu | trước | sau | nửa idle / chăm: trước → sau |
+|---|---:|---|---|---|
+| Bến sông làng (2) | ~550 | 420 / 300 / 143 | 552 / 462 / 341 | 34 % → 62 % |
+| Hồ Đồng Xanh (1) | ~600 | 635 / 537 / 430 | 611 / 521 / 414 | 68 % → 68 % |
+| Hồ núi Mây (4) | ~800 | 677 / 466 / 238 | 808 / 651 / 415 | 35 % → 51 % |
+| Hồ Đầm Sen (2) | ~950 | 623 / 479 / 274 | 931 / 733 / 452 | 44 % → 49 % |
+| Hồ Vực Rồng (4) | ~1.200 | 766 / 397 / 109 | 1.226 / 1.023 / 772 | 14 % → 63 % |
+| Sông Amazon (7) | ~1.600 | 1.523 / 653 / 162 | 1.623 / 706 / 165 | 11 % → 10 % |
+
+"Trước" là bảng cũ (chưa tính cần gãy ngoài Sông Amazon). Thứ tự theo mục tiêu chủ dự án đưa; Hồ Đầm Sen mở ở cấp 2 mà lãi hơn Hồ núi Mây mở ở cấp 4 (mục 🙋). Unit test `src/game/economy.test.ts` "cân bằng 6 hồ" (30 ca) kiểm thứ tự, khoảng ±15 % mục tiêu và nửa idle ≥ 35 %.
+
+### Kinh nghiệm mỗi giờ (kinh nghiệm câu cá, chưa tính thưởng loài mới; chăm / nửa idle nhanh / nửa idle)
+
+| Hồ | trước | sau | chăm: gấp mấy lần hồ đứng trước (theo thứ tự lãi) |
+|---|---|---|---:|
+| Bến sông làng | 195 / 142 / 80 | 239 / 202 / 158 | |
+| Hồ Đồng Xanh | 335 / 291 / 241 | 335 / 291 / 241 | 1,4 |
+| Hồ núi Mây | 1.077 / 802 / 469 | 1.198 / 976 / 674 | 3,6 |
+| Hồ Đầm Sen | 2.516 / 2.047 / 1.444 | 2.516 / 2.047 / 1.444 | 2,1 |
+| Hồ Vực Rồng | 7.620 / 4.958 / 2.809 | 9.001 / 7.739 / 6.210 | 3,6 |
+| Sông Amazon | 827 / 411 / 129 | 867 / 432 / 134 | 0,1 |
+
+Kinh nghiệm theo cân (`catchXp` = cân / 100 g), nên hồ cá to cho rất nhiều: Vực Rồng gấp ~27 lần Đồng Xanh, Sông Amazon (cá to nhưng thưa) chỉ bằng một phần mười Vực Rồng. Chưa đổi (đổi là đổi nhịp lên cấp của cả game, và kéo theo `XP_TO_XU`, "Tự chọn"); đề xuất ở mục 🙋 TODO.md: hệ số kinh nghiệm theo hồ.
+
+### Bảng trước (`npm run economy`, 100 ca, mô hình cũ)
+
+| Cấu hình | Vé | Kiểu | cá/ca | cá/h | kg/h | bán/h | vé/h | mồi/h | sửa/h | thẻo, cần/h | **lãi/h** | lãi/ca | lỡ | lỗ |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 1 h (25 xu) | chăm | 30,8 | 61,7 | 33 | 754 | 50 | 52 | 35 | 0 | **617** | 308 | 11 % | 0 % |
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 1 h (25 xu) | nửa idle nhanh | 26,5 | 53,1 | 29,6 | 672 | 50 | 51 | 32 | 0 | **539** | 269 | 21 % | 0 % |
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 1 h (25 xu) | nửa idle | 22,6 | 45,1 | 24,7 | 551 | 50 | 49 | 27 | 0 | **424** | 212 | 29 % | 4 % |
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 2 h (40 xu) | chăm | 61,6 | 61,6 | 33,3 | 758 | 40 | 48 | 34 | 0 | **635** | 635 | 10 % | 0 % |
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 2 h (40 xu) | nửa idle nhanh | 52,5 | 52,5 | 28,9 | 654 | 40 | 47 | 30 | 0 | **537** | 537 | 21 % | 0 % |
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 2 h (40 xu) | nửa idle | 43,8 | 43,8 | 23,9 | 540 | 40 | 45 | 25 | 0 | **430** | 430 | 29 % | 5 % |
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 4 h (75 xu) | chăm | 123,9 | 62 | 33,6 | 763 | 38 | 47 | 33 | 0 | **646** | 1.291 | 9 % | 0 % |
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 4 h (75 xu) | nửa idle nhanh | 105,1 | 52,5 | 28,7 | 648 | 38 | 45 | 29 | 0 | **537** | 1.074 | 20 % | 0 % |
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 4 h (75 xu) | nửa idle | 87,5 | 43,7 | 23,9 | 539 | 38 | 43 | 25 | 0 | **433** | 867 | 29 % | 6 % |
+| Bến sông làng, cấp 2, cám thơm, xả đáy | 1 h (15 xu) | chăm | 26,7 | 53,4 | 15,3 | 490 | 30 | 36 | 25 | 0 | **400** | 200 | 18 % | 0 % |
+| Bến sông làng, cấp 2, cám thơm, xả đáy | 1 h (15 xu) | nửa idle nhanh | 19,2 | 38,3 | 11,6 | 368 | 30 | 34 | 19 | 0 | **285** | 143 | 36 % | 1 % |
+| Bến sông làng, cấp 2, cám thơm, xả đáy | 1 h (15 xu) | nửa idle | 11,7 | 23,4 | 6,6 | 220 | 30 | 32 | 12 | 0 | **146** | 73 | 56 % | 3 % |
+| Bến sông làng, cấp 2, cám thơm, xả đáy | 2 h (25 xu) | chăm | 53,4 | 53,4 | 15,9 | 502 | 25 | 33 | 23 | 0 | **420** | 420 | 17 % | 0 % |
+| Bến sông làng, cấp 2, cám thơm, xả đáy | 2 h (25 xu) | nửa idle nhanh | 38,6 | 38,6 | 11,7 | 374 | 25 | 32 | 18 | 0 | **300** | 300 | 35 % | 0 % |
+| Bến sông làng, cấp 2, cám thơm, xả đáy | 2 h (25 xu) | nửa idle | 22,4 | 22,4 | 6,5 | 208 | 25 | 29 | 11 | 0 | **143** | 143 | 57 % | 3 % |
+| Bến sông làng, cấp 2, cám thơm, xả đáy | 4 h (45 xu) | chăm | 107 | 53,5 | 16,1 | 507 | 23 | 32 | 17 | 0 | **435** | 870 | 16 % | 0 % |
+| Bến sông làng, cấp 2, cám thơm, xả đáy | 4 h (45 xu) | nửa idle nhanh | 76,8 | 38,4 | 11,7 | 369 | 23 | 30 | 15 | 0 | **302** | 604 | 35 % | 0 % |
+| Bến sông làng, cấp 2, cám thơm, xả đáy | 4 h (45 xu) | nửa idle | 43,9 | 21,9 | 6,4 | 204 | 23 | 28 | 9 | 0 | **145** | 289 | 57 % | 2 % |
+| Hồ Đầm Sen, cấp 3, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 1 h (95 xu) | chăm | 21,9 | 43,8 | 247,9 | 909 | 190 | 38 | 95 | 0 | **587** | 293 | 11 % | 0 % |
+| Hồ Đầm Sen, cấp 3, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 1 h (95 xu) | nửa idle nhanh | 18 | 36 | 202,3 | 757 | 190 | 37 | 78 | 0 | **451** | 226 | 25 % | 0 % |
+| Hồ Đầm Sen, cấp 3, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 1 h (95 xu) | nửa idle | 12,8 | 25,5 | 145,5 | 542 | 190 | 36 | 56 | 0 | **260** | 130 | 44 % | 2 % |
+| Hồ Đầm Sen, cấp 3, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 2 h (170 xu) | chăm | 44,1 | 44,1 | 251,6 | 925 | 170 | 37 | 95 | 0 | **623** | 623 | 10 % | 0 % |
+| Hồ Đầm Sen, cấp 3, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 2 h (170 xu) | nửa idle nhanh | 36,3 | 36,3 | 204,7 | 763 | 170 | 36 | 78 | 0 | **479** | 479 | 24 % | 0 % |
+| Hồ Đầm Sen, cấp 3, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 2 h (170 xu) | nửa idle | 25,4 | 25,4 | 144,4 | 534 | 170 | 35 | 55 | 0 | **274** | 274 | 44 % | 2 % |
+| Hồ Đầm Sen, cấp 3, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 4 h (290 xu) | chăm | 88,5 | 44,3 | 252,5 | 929 | 145 | 36 | 95 | 0 | **653** | 1.306 | 9 % | 0 % |
+| Hồ Đầm Sen, cấp 3, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 4 h (290 xu) | nửa idle nhanh | 72,8 | 36,4 | 204,9 | 759 | 145 | 35 | 78 | 0 | **500** | 1.000 | 23 % | 0 % |
+| Hồ Đầm Sen, cấp 3, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 4 h (290 xu) | nửa idle | 49,5 | 24,8 | 140,4 | 516 | 145 | 34 | 53 | 0 | **283** | 567 | 45 % | 1 % |
+| Hồ núi Mây, cấp 4, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 1 h (40 xu) | chăm | 21,9 | 43,9 | 106,2 | 829 | 80 | 38 | 61 | 0 | **650** | 325 | 12 % | 0 % |
+| Hồ núi Mây, cấp 4, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 1 h (40 xu) | nửa idle nhanh | 16,5 | 33 | 79,5 | 613 | 80 | 37 | 46 | 0 | **449** | 225 | 32 % | 0 % |
+| Hồ núi Mây, cấp 4, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 1 h (40 xu) | nửa idle | 9,6 | 19,3 | 48,7 | 379 | 80 | 35 | 28 | 0 | **236** | 118 | 56 % | 6 % |
+| Hồ núi Mây, cấp 4, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 2 h (70 xu) | chăm | 43,9 | 43,9 | 107,6 | 843 | 70 | 37 | 60 | 0 | **677** | 677 | 11 % | 0 % |
+| Hồ núi Mây, cấp 4, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 2 h (70 xu) | nửa idle nhanh | 33,1 | 33,1 | 80,2 | 617 | 70 | 36 | 46 | 0 | **466** | 466 | 30 % | 0 % |
+| Hồ núi Mây, cấp 4, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 2 h (70 xu) | nửa idle | 18,8 | 18,8 | 46,9 | 369 | 70 | 34 | 27 | 0 | **238** | 238 | 56 % | 2 % |
+| Hồ núi Mây, cấp 4, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 4 h (120 xu) | chăm | 88,4 | 44,2 | 108,9 | 846 | 60 | 36 | 60 | 0 | **689** | 1.379 | 10 % | 0 % |
+| Hồ núi Mây, cấp 4, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 4 h (120 xu) | nửa idle nhanh | 66,1 | 33 | 79,5 | 614 | 60 | 35 | 45 | 0 | **474** | 947 | 30 % | 0 % |
+| Hồ núi Mây, cấp 4, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 4 h (120 xu) | nửa idle | 37,5 | 18,7 | 46,4 | 361 | 60 | 33 | 26 | 0 | **242** | 483 | 56 % | 1 % |
+| Hồ Vực Rồng, cấp 4, cần 15H, dây 2.5, mồi mè chua, lửng, lưỡi 8, xả cột | 1 h (120 xu) | chăm | 19,2 | 38,4 | 755,5 | 1.112 | 240 | 46 | 119 | 0 | **706** | 353 | 14 % | 0 % |
+| Hồ Vực Rồng, cấp 4, cần 15H, dây 2.5, mồi mè chua, lửng, lưỡi 8, xả cột | 1 h (120 xu) | nửa idle nhanh | 12,6 | 25,1 | 496 | 726 | 240 | 47 | 85 | 0 | **354** | 177 | 46 % | 2 % |
+| Hồ Vực Rồng, cấp 4, cần 15H, dây 2.5, mồi mè chua, lửng, lưỡi 8, xả cột | 1 h (120 xu) | nửa idle | 7,4 | 14,7 | 288,7 | 426 | 240 | 45 | 50 | 0 | **91** | 46 | 66 % | 25 % |
+| Hồ Vực Rồng, cấp 4, cần 15H, dây 2.5, mồi mè chua, lửng, lưỡi 8, xả cột | 2 h (210 xu) | chăm | 38,6 | 38,6 | 762 | 1.120 | 210 | 45 | 99 | 0 | **766** | 766 | 12 % | 0 % |
+| Hồ Vực Rồng, cấp 4, cần 15H, dây 2.5, mồi mè chua, lửng, lưỡi 8, xả cột | 2 h (210 xu) | nửa idle nhanh | 25,1 | 25,1 | 495,8 | 727 | 210 | 46 | 74 | 0 | **397** | 397 | 46 % | 1 % |
+| Hồ Vực Rồng, cấp 4, cần 15H, dây 2.5, mồi mè chua, lửng, lưỡi 8, xả cột | 2 h (210 xu) | nửa idle | 14,3 | 14,3 | 280,9 | 406 | 210 | 43 | 44 | 0 | **109** | 109 | 66 % | 19 % |
+| Hồ Vực Rồng, cấp 4, cần 15H, dây 2.5, mồi mè chua, lửng, lưỡi 8, xả cột | 4 h (360 xu) | chăm | 77,5 | 38,8 | 766,2 | 1.136 | 180 | 44 | 78 | 0 | **833** | 1.667 | 11 % | 0 % |
+| Hồ Vực Rồng, cấp 4, cần 15H, dây 2.5, mồi mè chua, lửng, lưỡi 8, xả cột | 4 h (360 xu) | nửa idle nhanh | 50,1 | 25 | 495,2 | 726 | 180 | 45 | 68 | 0 | **433** | 866 | 45 % | 1 % |
+| Hồ Vực Rồng, cấp 4, cần 15H, dây 2.5, mồi mè chua, lửng, lưỡi 8, xả cột | 4 h (360 xu) | nửa idle | 28 | 14 | 277,1 | 403 | 180 | 42 | 43 | 0 | **137** | 275 | 66 % | 6 % |
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 1 h (0 xu) | chăm | 7,1 | 14,1 | 87,1 | 2.358 | 0 | 144 | 447 | 132 | **1.635** | 818 | 31 % | 18 % |
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 1 h (0 xu) | nửa idle nhanh | 3,5 | 7 | 44,9 | 1.159 | 0 | 115 | 246 | 66 | **733** | 366 | 59 % | 22 % |
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 1 h (0 xu) | nửa idle | 1 | 2 | 15,5 | 386 | 0 | 110 | 73 | 15 | **187** | 94 | 87 % | 56 % |
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 2 h (0 xu) | chăm | 14,3 | 14,3 | 82,7 | 2.193 | 0 | 142 | 411 | 117 | **1.523** | 1.523 | 30 % | 6 % |
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 2 h (0 xu) | nửa idle nhanh | 7,1 | 7,1 | 41,1 | 1.075 | 0 | 113 | 227 | 81 | **653** | 653 | 57 % | 13 % |
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 2 h (0 xu) | nửa idle | 2 | 2 | 12,9 | 350 | 0 | 108 | 64 | 17 | **162** | 162 | 87 % | 45 % |
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 4 h (0 xu) | chăm | 28,2 | 14,1 | 80,4 | 2.127 | 0 | 141 | 413 | 140 | **1.434** | 2.867 | 30 % | 1 % |
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 4 h (0 xu) | nửa idle nhanh | 13,9 | 7 | 39,5 | 1.057 | 0 | 112 | 211 | 75 | **659** | 1.318 | 57 % | 9 % |
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 4 h (0 xu) | nửa idle | 4,1 | 2 | 12,1 | 326 | 0 | 107 | 63 | 21 | **135** | 270 | 87 % | 37 % |
+
+### Bảng sau (`npm run economy`, 100 ca)
+
+| Cấu hình | Vé | Kiểu | cá/ca | cá/h | kg/h | bán/h | vé/h | mồi/h | sửa/h | thẻo, cần/h | **lãi/h** | lãi/ca | lỡ | lỗ |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 1 h (25 xu) | chăm | 30,8 | 61,7 | 33 | 754 | 50 | 52 | 35 | 36 | **581** | 290 | 11 % | 0 % |
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 1 h (25 xu) | nửa idle nhanh | 26,5 | 53,1 | 29,6 | 672 | 50 | 51 | 32 | 16 | **523** | 261 | 21 % | 0 % |
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 1 h (25 xu) | nửa idle | 22,6 | 45,1 | 24,7 | 551 | 50 | 49 | 27 | 16 | **408** | 204 | 29 % | 5 % |
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 2 h (40 xu) | chăm | 61,6 | 61,6 | 33,3 | 758 | 40 | 48 | 34 | 24 | **611** | 611 | 10 % | 0 % |
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 2 h (40 xu) | nửa idle nhanh | 52,5 | 52,5 | 28,9 | 654 | 40 | 47 | 30 | 16 | **521** | 521 | 21 % | 0 % |
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 2 h (40 xu) | nửa idle | 43,8 | 43,8 | 23,9 | 540 | 40 | 45 | 25 | 16 | **414** | 414 | 29 % | 5 % |
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 4 h (75 xu) | chăm | 123,9 | 62 | 33,6 | 763 | 38 | 47 | 33 | 25 | **621** | 1.241 | 9 % | 0 % |
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 4 h (75 xu) | nửa idle nhanh | 105,1 | 52,5 | 28,7 | 648 | 38 | 45 | 29 | 13 | **524** | 1.048 | 20 % | 0 % |
+| Hồ Đồng Xanh, đồ cấp 1, mồi rô phi, xả đáy | 4 h (75 xu) | nửa idle | 87,5 | 43,7 | 23,9 | 539 | 38 | 43 | 25 | 12 | **421** | 843 | 29 % | 6 % |
+| Bến sông làng, cấp 2, cần 6H, cám thơm, xả đáy | 1 h (15 xu) | chăm | 29,9 | 59,8 | 19 | 644 | 30 | 40 | 40 | 16 | **518** | 259 | 21 % | 1 % |
+| Bến sông làng, cấp 2, cần 6H, cám thơm, xả đáy | 1 h (15 xu) | nửa idle nhanh | 25 | 50 | 17,1 | 578 | 30 | 39 | 34 | 16 | **459** | 230 | 32 % | 1 % |
+| Bến sông làng, cấp 2, cần 6H, cám thơm, xả đáy | 1 h (15 xu) | nửa idle | 20,5 | 41,1 | 13 | 437 | 30 | 37 | 28 | 16 | **326** | 163 | 40 % | 2 % |
+| Bến sông làng, cấp 2, cần 6H, cám thơm, xả đáy | 2 h (25 xu) | chăm | 59,8 | 59,8 | 19,8 | 662 | 25 | 37 | 40 | 8 | **552** | 552 | 20 % | 1 % |
+| Bến sông làng, cấp 2, cần 6H, cám thơm, xả đáy | 2 h (25 xu) | nửa idle nhanh | 49,6 | 49,6 | 16,8 | 564 | 25 | 36 | 33 | 8 | **462** | 462 | 31 % | 1 % |
+| Bến sông làng, cấp 2, cần 6H, cám thơm, xả đáy | 2 h (25 xu) | nửa idle | 40 | 40 | 13,1 | 435 | 25 | 34 | 27 | 8 | **341** | 341 | 40 % | 1 % |
+| Bến sông làng, cấp 2, cần 6H, cám thơm, xả đáy | 4 h (45 xu) | chăm | 120 | 60 | 20,3 | 676 | 23 | 36 | 39 | 16 | **563** | 1.126 | 19 % | 1 % |
+| Bến sông làng, cấp 2, cần 6H, cám thơm, xả đáy | 4 h (45 xu) | nửa idle nhanh | 99,5 | 49,7 | 16,7 | 558 | 23 | 35 | 33 | 12 | **456** | 912 | 30 % | 0 % |
+| Bến sông làng, cấp 2, cần 6H, cám thơm, xả đáy | 4 h (45 xu) | nửa idle | 79,9 | 40 | 13,1 | 430 | 23 | 33 | 26 | 12 | **336** | 672 | 40 % | 0 % |
+| Hồ Đầm Sen, cấp 3, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 1 h (95 xu) | chăm | 21,9 | 43,8 | 247,9 | 1.213 | 190 | 38 | 95 | 0 | **890** | 445 | 11 % | 0 % |
+| Hồ Đầm Sen, cấp 3, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 1 h (95 xu) | nửa idle nhanh | 18 | 36 | 202,3 | 1.009 | 190 | 37 | 78 | 0 | **703** | 352 | 25 % | 0 % |
+| Hồ Đầm Sen, cấp 3, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 1 h (95 xu) | nửa idle | 12,8 | 25,5 | 145,5 | 722 | 190 | 36 | 56 | 0 | **440** | 220 | 44 % | 1 % |
+| Hồ Đầm Sen, cấp 3, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 2 h (170 xu) | chăm | 44,1 | 44,1 | 251,6 | 1.233 | 170 | 37 | 95 | 0 | **931** | 931 | 10 % | 0 % |
+| Hồ Đầm Sen, cấp 3, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 2 h (170 xu) | nửa idle nhanh | 36,3 | 36,3 | 204,7 | 1.018 | 170 | 36 | 78 | 0 | **733** | 733 | 24 % | 0 % |
+| Hồ Đầm Sen, cấp 3, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 2 h (170 xu) | nửa idle | 25,4 | 25,4 | 144,4 | 712 | 170 | 35 | 55 | 0 | **452** | 452 | 44 % | 1 % |
+| Hồ Đầm Sen, cấp 3, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 4 h (290 xu) | chăm | 88,5 | 44,3 | 252,5 | 1.239 | 145 | 36 | 95 | 0 | **963** | 1.926 | 9 % | 0 % |
+| Hồ Đầm Sen, cấp 3, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 4 h (290 xu) | nửa idle nhanh | 72,8 | 36,4 | 204,9 | 1.011 | 145 | 35 | 78 | 0 | **753** | 1.506 | 23 % | 0 % |
+| Hồ Đầm Sen, cấp 3, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 4 h (290 xu) | nửa idle | 49,5 | 24,8 | 140,4 | 688 | 145 | 34 | 53 | 0 | **455** | 911 | 45 % | 1 % |
+| Hồ núi Mây, cấp 4, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 1 h (40 xu) | chăm | 24,3 | 48,5 | 116,7 | 1.005 | 80 | 40 | 67 | 0 | **818** | 409 | 12 % | 0 % |
+| Hồ núi Mây, cấp 4, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 1 h (40 xu) | nửa idle nhanh | 19,6 | 39,2 | 96,6 | 819 | 80 | 39 | 55 | 0 | **644** | 322 | 26 % | 0 % |
+| Hồ núi Mây, cấp 4, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 1 h (40 xu) | nửa idle | 13,7 | 27,3 | 69 | 611 | 80 | 37 | 39 | 0 | **454** | 227 | 44 % | 0 % |
+| Hồ núi Mây, cấp 4, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 2 h (70 xu) | chăm | 48,6 | 48,6 | 119,7 | 1.028 | 70 | 39 | 66 | 44 | **808** | 808 | 10 % | 2 % |
+| Hồ núi Mây, cấp 4, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 2 h (70 xu) | nửa idle nhanh | 39,3 | 39,3 | 97,5 | 835 | 70 | 38 | 54 | 22 | **651** | 651 | 25 % | 1 % |
+| Hồ núi Mây, cấp 4, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 2 h (70 xu) | nửa idle | 26,8 | 26,8 | 67,4 | 580 | 70 | 36 | 37 | 22 | **415** | 415 | 44 % | 1 % |
+| Hồ núi Mây, cấp 4, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 4 h (120 xu) | chăm | 97,7 | 48,8 | 120,1 | 1.028 | 60 | 38 | 67 | 33 | **830** | 1.659 | 10 % | 3 % |
+| Hồ núi Mây, cấp 4, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 4 h (120 xu) | nửa idle nhanh | 79,1 | 39,6 | 97,6 | 841 | 60 | 37 | 55 | 11 | **678** | 1.356 | 24 % | 1 % |
+| Hồ núi Mây, cấp 4, cần 10H, dây 2.5, ngô chua, lửng, lưỡi 8, xả cột | 4 h (120 xu) | nửa idle | 54 | 27 | 67,1 | 573 | 60 | 36 | 37 | 11 | **429** | 857 | 44 % | 1 % |
+| Hồ Vực Rồng, cấp 5, cần 18H, dây 2.5, mồi mè chua, lửng, lưỡi 8, xả cột | 1 h (110 xu) | chăm | 22,7 | 45,4 | 898,5 | 1.648 | 220 | 50 | 195 | 0 | **1.183** | 592 | 12 % | 0 % |
+| Hồ Vực Rồng, cấp 5, cần 18H, dây 2.5, mồi mè chua, lửng, lưỡi 8, xả cột | 1 h (110 xu) | nửa idle nhanh | 19,4 | 38,7 | 768,5 | 1.408 | 220 | 51 | 166 | 0 | **971** | 485 | 27 % | 0 % |
+| Hồ Vực Rồng, cấp 5, cần 18H, dây 2.5, mồi mè chua, lửng, lưỡi 8, xả cột | 1 h (110 xu) | nửa idle | 15,8 | 31,7 | 623,1 | 1.146 | 220 | 50 | 136 | 0 | **740** | 370 | 38 % | 0 % |
+| Hồ Vực Rồng, cấp 5, cần 18H, dây 2.5, mồi mè chua, lửng, lưỡi 8, xả cột | 2 h (190 xu) | chăm | 45,3 | 45,3 | 900,1 | 1.659 | 190 | 48 | 195 | 0 | **1.226** | 1.226 | 11 % | 0 % |
+| Hồ Vực Rồng, cấp 5, cần 18H, dây 2.5, mồi mè chua, lửng, lưỡi 8, xả cột | 2 h (190 xu) | nửa idle nhanh | 39 | 39 | 773,9 | 1.429 | 190 | 49 | 166 | 0 | **1.023** | 1.023 | 25 % | 0 % |
+| Hồ Vực Rồng, cấp 5, cần 18H, dây 2.5, mồi mè chua, lửng, lưỡi 8, xả cột | 2 h (190 xu) | nửa idle | 31,5 | 31,5 | 621 | 1.145 | 190 | 48 | 135 | 0 | **772** | 772 | 38 % | 0 % |
+| Hồ Vực Rồng, cấp 5, cần 18H, dây 2.5, mồi mè chua, lửng, lưỡi 8, xả cột | 4 h (330 xu) | chăm | 90,8 | 45,4 | 902,7 | 1.669 | 165 | 47 | 194 | 0 | **1.262** | 2.524 | 10 % | 0 % |
+| Hồ Vực Rồng, cấp 5, cần 18H, dây 2.5, mồi mè chua, lửng, lưỡi 8, xả cột | 4 h (330 xu) | nửa idle nhanh | 77,1 | 38,6 | 765,4 | 1.412 | 165 | 48 | 164 | 0 | **1.035** | 2.070 | 26 % | 0 % |
+| Hồ Vực Rồng, cấp 5, cần 18H, dây 2.5, mồi mè chua, lửng, lưỡi 8, xả cột | 4 h (330 xu) | nửa idle | 62,3 | 31,2 | 616,3 | 1.132 | 165 | 47 | 133 | 0 | **787** | 1.573 | 38 % | 0 % |
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 1 h (0 xu) | chăm | 7,2 | 14,4 | 90,9 | 2.416 | 0 | 145 | 446 | 126 | **1.699** | 849 | 32 % | 18 % |
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 1 h (0 xu) | nửa idle nhanh | 3,6 | 7,3 | 45,9 | 1.175 | 0 | 116 | 257 | 75 | **728** | 364 | 58 % | 22 % |
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 1 h (0 xu) | nửa idle | 1 | 2,1 | 15,6 | 386 | 0 | 112 | 75 | 15 | **185** | 92 | 87 % | 55 % |
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 2 h (0 xu) | chăm | 14,6 | 14,6 | 86,7 | 2.303 | 0 | 142 | 418 | 120 | **1.623** | 1.623 | 30 % | 5 % |
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 2 h (0 xu) | nửa idle nhanh | 7,4 | 7,4 | 43,2 | 1.140 | 0 | 115 | 237 | 83 | **706** | 706 | 57 % | 13 % |
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 2 h (0 xu) | nửa idle | 2,2 | 2,2 | 13,4 | 357 | 0 | 109 | 66 | 17 | **165** | 165 | 87 % | 44 % |
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 4 h (0 xu) | chăm | 28,9 | 14,5 | 84,2 | 2.213 | 0 | 141 | 426 | 142 | **1.503** | 3.006 | 30 % | 1 % |
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 4 h (0 xu) | nửa idle nhanh | 14,6 | 7,3 | 41,9 | 1.122 | 0 | 114 | 221 | 77 | **711** | 1.422 | 57 % | 10 % |
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 4 h (0 xu) | nửa idle | 4,2 | 2,1 | 12,6 | 344 | 0 | 108 | 66 | 23 | **147** | 294 | 87 % | 38 % |

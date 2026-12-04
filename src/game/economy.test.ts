@@ -75,14 +75,14 @@ describe('mô phỏng thu nhập (economy.ts)', () => {
     }
   })
 
-  it('Sông Amazon (chủ dự án chốt 2026-12-04, mục tiêu đổi cùng ngày): người chăm lãi ~1.400 xu mỗi giờ thật, vé 0, chi phí nặng', () => {
+  it('Sông Amazon (chủ dự án chốt 2026-12-04, mục tiêu đổi cùng ngày, rồi ~1.600 lúc cân bằng lại 6 hồ): vé 0, chi phí nặng', () => {
     const amazon = ECON_SETUPS.find((x) => x.locId === 'song_amazon')!
     const busy = econAverage({ ...amazon, hours: 2, style: 'diligent' }, 30)
     const idle = econAverage({ ...amazon, hours: 2, style: 'idle' }, 40)
     expect(busy.ticketPerHour).toBe(0)
-    expect(busy.netPerHour).toBeGreaterThan(1150)
-    expect(busy.netPerHour).toBeLessThan(1700)
-    // nửa idle vẫn lãi, kém xa người chăm (mục tiêu ~40 % chưa đạt: TODO.md mục 🙋)
+    expect(busy.netPerHour).toBeGreaterThan(1300)
+    expect(busy.netPerHour).toBeLessThan(1900)
+    // nửa idle vẫn lãi, kém xa người chăm (cố ý: không có tiếng báo lúc cá cắn thật)
     expect(idle.netPerHour).toBeGreaterThan(0)
     expect(idle.netPerHour).toBeLessThan(busy.netPerHour)
     // chi phí của nơi này có thật: mồi sống, sửa cần, buộc lại thẻo, mua lại cần
@@ -91,12 +91,48 @@ describe('mô phỏng thu nhập (economy.ts)', () => {
     expect(busy.gearPerHour).toBeGreaterThan(0)
   })
 
-  it('hồ núi Mây không còn gấp rưỡi hồ dịch vụ với người chơi chăm; sông kém hồ dịch vụ', () => {
-    const net = (i: number) => econAverage({ ...ECON_SETUPS[i]!, hours: 2, style: 'diligent' }, 12).netPerHour
-    const [pond, river, mountain] = [net(0), net(1), net(2)]
-    expect(mountain / pond).toBeLessThan(1.25)
-    expect(mountain / pond).toBeGreaterThan(0.9)
-    expect(river / pond).toBeLessThan(0.85)
-    expect(river / pond).toBeGreaterThan(0.5)
+})
+
+/**
+ * Cân bằng lại 6 hồ (chủ dự án chốt 2026-12-04: "hồ càng cao càng lãi"; replica/economy.md). Lãi ròng mỗi giờ thật của
+ * người chơi chăm, vé 2 giờ, nhắm: Bến sông làng ~550 (rẻ, "gacha", thấp hơn Đồng Xanh một chút), Hồ Đồng Xanh ~600,
+ * Hồ núi Mây ~800, Hồ Đầm Sen ~950, Hồ Vực Rồng ~1.200, Sông Amazon ~1.600. Nửa idle ít nhất ~40 % người chăm, trừ
+ * Sông Amazon (cố ý không có tiếng báo lúc cá cắn thật): ở đó chỉ cần không lỗ trung bình.
+ */
+describe('cân bằng 6 hồ (economy.ts, số ca nhỏ)', () => {
+  const ORDER = ['ben_song_lang', 'ho_dong_xanh', 'ho_nui_may', 'ho_dam_sen', 'ho_vuc_rong', 'song_amazon'] as const
+  const TARGET: Record<(typeof ORDER)[number], number> = { ben_song_lang: 550, ho_dong_xanh: 600, ho_nui_may: 800, ho_dam_sen: 950, ho_vuc_rong: 1200, song_amazon: 1600 }
+  const N = 30
+  const setupOf = (id: string) => ECON_SETUPS.find((x) => x.locId === id)!
+  const busy = Object.fromEntries(ORDER.map((id) => [id, econAverage({ ...setupOf(id), hours: 2, style: 'diligent' }, N).netPerHour]))
+
+  it('mọi hồ đều có trong cấu hình đo', () => {
+    expect([...ORDER].sort()).toEqual(LOCATIONS.map((l) => l.id).sort())
+  })
+
+  it('người chăm, vé 2 giờ: lãi tăng dần theo hồ, mỗi hồ trong khoảng ±15 % mục tiêu (±10 % với 100 ca)', () => {
+    for (let i = 1; i < ORDER.length; i++) expect(busy[ORDER[i]!]!, `${ORDER[i - 1]} < ${ORDER[i]}`).toBeGreaterThan(busy[ORDER[i - 1]!]!)
+    for (const id of ORDER) {
+      expect(busy[id]!, id).toBeGreaterThan(TARGET[id] * 0.85)
+      expect(busy[id]!, id).toBeLessThan(TARGET[id] * 1.15)
+    }
+  })
+
+  it('nửa idle ít nhất 35 % người chăm ở mọi hồ trừ Sông Amazon; Sông Amazon nửa idle không lỗ trung bình', () => {
+    for (const id of ORDER) {
+      const idle = econAverage({ ...setupOf(id), hours: 2, style: 'idle' }, id === 'song_amazon' ? 60 : N).netPerHour
+      if (id === 'song_amazon') expect(idle, id).toBeGreaterThan(0)
+      else expect(idle / busy[id]!, id).toBeGreaterThan(0.35)
+    }
+  })
+
+  it('cấu hình đo dùng cần hợp hồ (khoảng H của hồ) và không gãy cần ở Hồ Vực Rồng', () => {
+    for (const s of ECON_SETUPS) {
+      const loc = locOf(s.locId)
+      const h = GEAR.rods.find((r) => r.id === (s.rod ?? GEAR.starter.rod))!.ratingH
+      if (loc.rodH) expect(h, s.locId).toBeGreaterThanOrEqual(loc.rodH[0])
+      if (loc.rodH) expect(h, s.locId).toBeLessThanOrEqual(loc.rodH[1])
+    }
+    expect(econAverage({ ...setupOf('ho_vuc_rong'), hours: 2, style: 'diligent' }, N).rodBreaksPerHour).toBe(0)
   })
 })

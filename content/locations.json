@@ -252,7 +252,7 @@
     "nameVi": "Bến sông làng",
     "kind": "river",
     "minLevel": 2,
-    "saleFactor": 0.85,
+    "saleFactor": 0.9,
     "theme": "river",
     "summary": "Khúc sông hiền chảy qua làng, bờ tre, bãi cỏ trâu ra uống nước. Phần lớn là cá nhỏ, thỉnh thoảng dính chép, lăng, trắm cỡ vừa, hiếm hoi mới có con thật to. Vé ngồi bến rẻ hơn hồ dịch vụ; cá bán cho lái cá ở chợ, giá cũng thấp hơn. Lăng, ngạnh ăn về đêm.",
     "bottomDepthCm": 240,
@@ -261,8 +261,8 @@
       11
     ],
     "waitSec": [
-      30,
-      120
+      20,
+      90
     ],
     "tickets": [
       {
@@ -484,7 +484,7 @@
     "nameVi": "Hồ Đầm Sen",
     "kind": "fee_pond",
     "minLevel": 2,
-    "saleFactor": 0.15,
+    "saleFactor": 0.2,
     "rodH": [
       5,
       10
@@ -714,7 +714,7 @@
     "nameVi": "Hồ núi Mây",
     "kind": "mountain_lake",
     "minLevel": 4,
-    "saleFactor": 0.4,
+    "saleFactor": 0.44,
     "rodH": [
       6,
       12
@@ -727,8 +727,8 @@
       13
     ],
     "waitSec": [
-      45,
-      160
+      35,
+      130
     ],
     "tickets": [
       {
@@ -913,7 +913,7 @@
     "nameVi": "Hồ Vực Rồng",
     "kind": "fee_pond",
     "minLevel": 4,
-    "saleFactor": 0.08,
+    "saleFactor": 0.1,
     "rodH": [
       12,
       25
@@ -926,21 +926,21 @@
       12
     ],
     "waitSec": [
-      55,
-      180
+      35,
+      120
     ],
     "tickets": [
       {
         "hours": 1,
-        "priceXu": 120
+        "priceXu": 110
       },
       {
         "hours": 2,
-        "priceXu": 210
+        "priceXu": 190
       },
       {
         "hours": 4,
-        "priceXu": 360
+        "priceXu": 330
       }
     ],
     "species": [
@@ -1130,7 +1130,7 @@
       150000
     ],
     "alertStyle": "wild",
-    "biteRateMul": 1.2,
+    "biteRateMul": 1.22,
     "legendaryMul": 5,
     "wearMul": 3,
     "leaderWearMul": 1.8,

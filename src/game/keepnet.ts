@@ -19,9 +19,11 @@ import { priceMulOf } from './news'
  * và 363 kinh nghiệm mỗi giờ thật (2,1), Bến sông làng 524 và 207 (2,5), Hồ núi Mây 886 và 1126 (0,8: cá nặng nên
  * nhiều kinh nghiệm, lái cá trả rẻ). Nghĩa là thả một con bình thường không bao giờ lợi hơn bán; chỉ cá rẻ so với cân
  * (cá con, loài rẻ) hoặc được thưởng (hiếm, khủng) mới đáng thả. Sông Amazon 2.193 xu và 827 kinh nghiệm (2,7; đo
- * 2026-12-04). Hồ chưa đo: 2. Xem mục 🙋 trong TODO.md.
+ * 2026-12-04). Đo lại sau khi cân bằng lại 6 hồ (2026-12-04, giá chủ hồ mua lại và nhịp cá ăn đổi): Bến sông làng 662 xu
+ * và 239 kinh nghiệm (2,8; trước 2,5), Hồ Đầm Sen 1.233 và 2.516 (0,49; trước 0,36), Hồ núi Mây 1.028 và 1.198 (0,86;
+ * trước 0,8), Hồ Vực Rồng 1.659 và 9.001 (0,18; trước 0,15). Hồ chưa đo: 2. Xem mục 🙋 trong TODO.md.
  */
-export const XP_TO_XU: Readonly<Record<string, number>> = { ho_dong_xanh: 2, ben_song_lang: 2.5, ho_dam_sen: 0.36, ho_nui_may: 0.8, ho_vuc_rong: 0.15, song_amazon: 2.7 }
+export const XP_TO_XU: Readonly<Record<string, number>> = { ho_dong_xanh: 2, ben_song_lang: 2.8, ho_dam_sen: 0.49, ho_nui_may: 0.86, ho_vuc_rong: 0.18, song_amazon: 2.7 }
 export const xpToXuAt = (locId: string): number => XP_TO_XU[locId] ?? 2
 
 /** Kinh nghiệm khi thả một con (`releaseXpOf`). Trước 2026-12-02: max(1, round(gam / 300)), không thưởng gì thêm. */

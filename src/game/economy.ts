@@ -65,8 +65,10 @@ export interface EconResult {
   ticket: number
   bait: number
   repair: number
-  /** buộc lại thẻo, lưỡi sau mỗi lần mất thẻo (snapCost, hồ có `snapCostXu`) và mua lại cần bị gãy */
+  /** buộc lại thẻo, lưỡi sau mỗi lần mất thẻo (snapCost, hồ có `snapCostXu`) và mua lại cần bị gãy (mọi hồ) */
   gear: number
+  /** số lần gãy cần */
+  rodBreaks: number
   net: number
   bites: number
   missed: number
@@ -234,6 +236,7 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
   let missed = 0
   let repairs = 0
   let gear = 0
+  let rodBreaks = 0
   let hooks = 0
   const kept: (KeptFish & { at: number })[] = []
   let t = t0
@@ -313,9 +316,10 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
     if (s.phase === 'landable') s = reduce(cfg, s, { type: 'net', t: t + 500 })
     if (s.result) gear += snapCost({ ...p, coins: Number.MAX_SAFE_INTEGER }, loc, s.result).paid
     if (s.result?.kind === 'rod_broke') {
-      // cần gãy: mua lại đúng cần đó (cần tre bẻ ven bờ thì không tốn), mồi, thẻo đi theo cá
-      // chỉ tính ở hồ có `snapCostXu` (Sông Amazon) để bảng cũ đo lại vẫn ra như trước; hồ khác: TODO.md mục 🙋
-      if (loc.snapCostXu !== undefined && !isFreeRod(p.equipped.rod)) gear += rod.priceXu
+      // cần gãy: mua lại đúng cần đó ở mọi hồ (cần tre bẻ ven bờ thì không tốn), mồi, thẻo đi theo cá.
+      // Trước 2026-12-04 chỉ tính ở hồ có `snapCostXu` (Sông Amazon), nên Vực Rồng gãy cần mà bảng không trừ tiền
+      rodBreaks++
+      if (!isFreeRod(p.equipped.rod)) gear += rod.priceXu
       p = { ...p, durability: {} }
     } else if (s.fight) {
       const w = wearRod(p, p.equipped.rod, fightWear(s.fight, loc.wearMul ?? 1) + (s.result?.kind === 'caiman_cut' ? s.result.cutWear : 0))
@@ -350,6 +354,7 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
     bait,
     repair,
     gear,
+    rodBreaks,
     net: sold - ticket - bait - repair - gear,
     bites,
     missed,
@@ -372,6 +377,8 @@ export interface EconAverage {
   baitPerHour: number
   repairPerHour: number
   gearPerHour: number
+  /** số lần gãy cần mỗi giờ thật */
+  rodBreaksPerHour: number
   netPerHour: number
   /** lãi trung bình mỗi ca */
   netPerShift: number
@@ -398,7 +405,7 @@ export interface EconAverage {
 
 /** Trung bình qua `n` ca (seed 1..n). */
 export function econAverage(c: EconConfig, n = 100): EconAverage {
-  const sum = { ms: 0, fish: 0, kg: 0, sold: 0, ticket: 0, bait: 0, repair: 0, gear: 0, net: 0, bites: 0, missed: 0, catchXp: 0, releaseXpOld: 0, releaseXp: 0, autoSold: 0, autoXp: 0, autoReleased: 0, stolen: 0, stolenXu: 0, thieves: 0 }
+  const sum = { ms: 0, fish: 0, kg: 0, sold: 0, ticket: 0, bait: 0, repair: 0, gear: 0, rodBreaks: 0, net: 0, bites: 0, missed: 0, catchXp: 0, releaseXpOld: 0, releaseXp: 0, autoSold: 0, autoXp: 0, autoReleased: 0, stolen: 0, stolenXu: 0, thieves: 0 }
   let losses = 0
   for (let seed = 1; seed <= n; seed++) {
     const r = simulateEconShift(c, seed)
@@ -414,6 +421,7 @@ export function econAverage(c: EconConfig, n = 100): EconAverage {
     baitPerHour: sum.bait / h,
     repairPerHour: sum.repair / h,
     gearPerHour: sum.gear / h,
+    rodBreaksPerHour: sum.rodBreaks / h,
     netPerHour: sum.net / h,
     netPerShift: sum.net / n,
     fishPerShift: sum.fish / n,
@@ -434,19 +442,21 @@ export function econAverage(c: EconConfig, n = 100): EconAverage {
 
 /**
  * Cấu hình đo chuẩn của mỗi địa điểm (như các bảng trong replica/economy.md): hồ dịch vụ đồ cấp 1, mồi rô phi, xả đáy;
- * sông cấp 2, cám thơm, xả đáy (cần tre, dây 1.0 khởi đầu). Hồ Đầm Sen cấp 3: cần cứng 5m4 (10H), dây 2.5, lưỡi số 8,
+ * sông cấp 2, cám thơm, xả đáy, cần carbon 4m5 (6H, mua được ở cấp 2; trước 2026-12-04 đo bằng cần tre 3H khởi đầu:
+ * khi tính tiền cần gãy ở mọi hồ thì cần tre gãy 0,35 lần mỗi giờ vì cá trên 2,25 kg), dây 1.0. Hồ Đầm Sen cấp 3: cần cứng 5m4 (10H), dây 2.5, lưỡi số 8,
  * ngô chua, câu lửng, xả cột. Hồ núi Mây cấp 4: cần cứng 5m4, dây 2.5, ngô chua, câu lửng, lưỡi số 8, xả cột (trước
  * 2026-12-03 đo bằng cần tre, dây 1.0: khi cần có độ H thì cần tre 3H ở hồ cá 2–12 kg mất nhiều cá, không còn là cách
- * người cấp 4 câu). Hồ Vực Rồng cấp 4: cần lực 6m3 (15H, cần to nhất mua được ở cấp 4), dây 2.5, lưỡi số 8, mồi mè chua,
- * câu lửng, xả cột. Sông Amazon cấp 8: cần quái vật 50H, dây 6.0, lưỡi số 12, tôm sống (mồi sống: piranha tới rỉa nhiều
+ * người cấp 4 câu). Hồ Vực Rồng: cần khỏe 7m2 (18H, cấp 5), dây 2.5, lưỡi số 8, mồi mè chua, câu lửng, xả cột (trước
+ * 2026-12-04 đo bằng cần lực 6m3 15H: cá 15–45 kg vượt sức cần 25 kg nên gãy 0,6 lần mỗi giờ, 2.700 xu/h tiền mua lại
+ * cần; với cần 18H thì dây 2.5 đứt trước, không gãy cần). Sông Amazon cấp 8: cần quái vật 50H, dây 6.0, lưỡi số 12, tôm sống (mồi sống: piranha tới rỉa nhiều
  * hơn), không xả mồi; tính cả tiền buộc lại thẻo (snapCostXu) và mua lại cần gãy.
  */
 export const ECON_SETUPS: readonly Omit<EconConfig, 'hours' | 'style'>[] = [
   { locId: 'ho_dong_xanh', recipeId: 'ro_phi', chum: 'bottom' },
-  { locId: 'ben_song_lang', recipeId: 'cam_thom', chum: 'bottom' },
+  { locId: 'ben_song_lang', recipeId: 'cam_thom', chum: 'bottom', rod: 'can_carbon_45' },
   { locId: 'ho_dam_sen', recipeId: 'tram_chua', chum: 'column', rig: 'lung_10', hook: 'luoi_8', rod: 'can_cung_54', line: 'day_25' },
   { locId: 'ho_nui_may', recipeId: 'tram_chua', chum: 'column', rig: 'lung_10', hook: 'luoi_8', rod: 'can_cung_54', line: 'day_25' },
-  { locId: 'ho_vuc_rong', recipeId: 'me_toi', chum: 'column', rig: 'lung_10', hook: 'luoi_8', rod: 'can_luc_63', line: 'day_25' },
+  { locId: 'ho_vuc_rong', recipeId: 'me_toi', chum: 'column', rig: 'lung_10', hook: 'luoi_8', rod: 'can_khoe_72', line: 'day_25' },
   { locId: 'song_amazon', recipeId: 'me_toi', chum: null, hook: 'luoi_12', rod: 'can_quai_vat_30', line: 'day_60', live: 'tom_song' },
 ]
 

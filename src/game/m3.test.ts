@@ -31,12 +31,14 @@ describe('mồi rã', () => {
     expect(loose.dissolveAt).toBeLessThan(firm.dissolveAt)
     let empties = 0
     const rng = createRng(5)
+    // hồ chờ lâu (hồ núi Mây trước khi cân bằng lại 2026-12-04: cá tới sau 45–160 s)
+    const slow = { ...mountain, waitSec: [45, 160] as [number, number] }
     for (let i = 0; i < 400; i++) {
       const bait = mixAxes(BAIT.recipes.find((r) => r.id === 'me_trang_toi')!.scoops) // bài hợp mè trắng, mồi tơi rã nhanh
-      const p = planSpeciesBite(rng, mountain, SPECIES, { castAt: 0, settledAt: 0, hour: 12, setup: setup({ bait, depthCm: mountain.bottomDepthCm - 10, rig: rigOf('lung_10') }) })
+      const p = planSpeciesBite(rng, slow, SPECIES, { castAt: 0, settledAt: 0, hour: 12, setup: setup({ bait, depthCm: mountain.bottomDepthCm - 10, rig: rigOf('lung_10') }) })
       if (p.empty) empties++
     }
-    expect(empties).toBeGreaterThan(0) // hồ núi chờ lâu: có lượt mồi rã trước
+    expect(empties).toBeGreaterThan(0) // hồ chờ lâu: có lượt mồi rã trước
     expect(empties).toBeLessThan(200) // mồi hợp thì phần lớn lượt vẫn có cá
   })
   it('lượt không có cá: phao nổi dần, giật là "chưa có cá", để lâu thì báo mồi rã', () => {

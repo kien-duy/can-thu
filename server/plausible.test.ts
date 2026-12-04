@@ -78,11 +78,11 @@ describe('thời gian kéo cá tối thiểu (chống gian lận)', () => {
     expect(minFightMs(speciesOf('muong'), 30)).toBeGreaterThan(500)
   })
 
-  it('trần cân nặng mỗi ca: 300 kg đầu ca (đủ hai con gần tối đa ở Sông Amazon), thêm 300 kg mỗi giờ game (game x2: 30 phút thật)', () => {
+  it('trần cân nặng mỗi ca: 300 kg đầu ca (đủ hai con gần tối đa ở Sông Amazon), thêm 600 kg mỗi giờ game (game x2: 30 phút thật)', () => {
     expect(GAME_SPEED).toBe(2)
     expect(shiftWeightCapG(0)).toBe(300_000)
-    expect(shiftWeightCapG(30 * 60_000)).toBe(600_000)
-    expect(shiftWeightCapG(15 * 60_000)).toBe(450_000)
+    expect(shiftWeightCapG(30 * 60_000)).toBe(900_000)
+    expect(shiftWeightCapG(15 * 60_000)).toBe(600_000)
     // ca ngắn may mắn ở Sông Amazon: hai con 150 kg liền nhau vẫn lọt trần
     const amazonMax = Math.max(...SPECIES.filter((s) => locationOf('song_amazon').species.some((x) => x.id === s.id)).map((s) => s.weightG[1]))
     expect(shiftWeightCapG(0)).toBeGreaterThanOrEqual(2 * amazonMax)

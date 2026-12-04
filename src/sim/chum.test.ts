@@ -222,13 +222,19 @@ describe('hai kiểu xả mồi: hàm thuần', () => {
  *   Hồ núi Mây, lửng 10 cm, mè trắng    22,0 / 13,9 / 13,9;  20,3 / 16,2 / 13,6
  *
  * Sai kiểu thấp hơn không xả chút ít chỉ vì mất mấy giây ném mồi.
+ *
+ * 2026-12-04, cân bằng lại 6 hồ: cá ở Bến sông làng tới sau 20–90 s (trước 30–120), hồ núi Mây 35–130 s (trước 45–160),
+ * nên mốc "trước" của hai hồ này đo lại bằng xả đúng kiểu (đúng kiểu / sai kiểu / không xả; lệch ổ 2 / 4 m):
+ *
+ *   Bến sông làng, nằm đáy, cám thơm    38,9 / 31,6 / 32,4;  36,9 / 32,1
+ *   Hồ núi Mây, lửng 10 cm, mè trắng    24,2 / 18,0 / 18,2;  22,6 / 17,8
  */
 describe('hai kiểu xả mồi: cân bằng một ca', () => {
   const cases: { name: string; c: Omit<ShiftConfig, 'mode'>; right: 'bottom' | 'column'; before: number }[] = [
     { name: 'Hồ Đồng Xanh, nằm đáy', c: { locId: 'ho_dong_xanh', recipeId: 'ro_phi', rigId: 'can4_cau2', offsetCm: 0 }, right: 'bottom', before: 35.8 },
     { name: 'Hồ Đồng Xanh, lửng', c: { locId: 'ho_dong_xanh', recipeId: 'ro_phi', rigId: 'lung_10', offsetCm: -10 }, right: 'column', before: 30.6 },
-    { name: 'Bến sông làng, nằm đáy', c: { locId: 'ben_song_lang', recipeId: 'cam_thom', rigId: 'can4_cau2', offsetCm: 0 }, right: 'bottom', before: 33.7 },
-    { name: 'Hồ núi Mây, lửng', c: { locId: 'ho_nui_may', recipeId: 'me_trang_toi', rigId: 'lung_10', offsetCm: -10 }, right: 'column', before: 20.0 },
+    { name: 'Bến sông làng, nằm đáy', c: { locId: 'ben_song_lang', recipeId: 'cam_thom', rigId: 'can4_cau2', offsetCm: 0 }, right: 'bottom', before: 38.9 },
+    { name: 'Hồ núi Mây, lửng', c: { locId: 'ho_nui_may', recipeId: 'me_trang_toi', rigId: 'lung_10', offsetCm: -10 }, right: 'column', before: 24.2 },
   ]
   for (const k of cases) {
     it(`${k.name}: xả đúng kiểu ≈ trước (±15 %), sai kiểu ≈ không xả, quăng lệch ổ 4 m ≈ không xả`, { timeout: 30_000 }, () => {

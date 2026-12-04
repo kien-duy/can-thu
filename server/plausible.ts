@@ -40,7 +40,9 @@ export function minFightMs(sp: Species, weightG: number, castMinM = 0): number {
 
 /**
  * Tổng cân nặng một ca: tối đa SHIFT_KG_FLOOR kg + SHIFT_KG_PER_HOUR kg cho mỗi giờ game đã câu.
- * Người chơi chăm ở hồ núi Mây trung bình 60 kg/giờ game (replica/economy.md); sàn 300 kg cho phép ca ngắn may mắn ở
+ * Người chơi chăm ở Hồ Vực Rồng (cá 15–45 kg, cân bằng lại 2026-12-04: cá ăn dày hơn) trung bình ~450 kg/giờ game, ca
+ * may nhất trong 200 ca đo ~520 kg/giờ game (replica/economy.md), nên 600 kg mỗi giờ game (trước 2026-12-04: 300, ca
+ * chăm ở Vực Rồng vượt trần). Sàn 300 kg cho phép ca ngắn may mắn ở
  * Sông Amazon (cá tới 150 kg, 2026-12-04) dính liền hai con gần tối đa (trước đó 90 kg cho Hồ Vực Rồng, cá 15–40 kg;
  * trước nữa 40 kg, cho hai con trắm đen 20 kg).
  * Game nhanh gấp GAME_SPEED (src/sim/speed.ts): cá tới rỉa nhanh gấp đôi, nên một giờ thật được tới
@@ -48,7 +50,7 @@ export function minFightMs(sp: Species, weightG: number, castMinM = 0): number {
  * Thời gian kéo cá tối thiểu (minFightMs) không đổi theo GAME_SPEED: trận kéo không nhanh lên.
  */
 export const SHIFT_KG_FLOOR = 300
-export const SHIFT_KG_PER_HOUR = 300
+export const SHIFT_KG_PER_HOUR = 600
 
 export function shiftWeightCapG(elapsedMs: number): number {
   return Math.round((SHIFT_KG_FLOOR + (SHIFT_KG_PER_HOUR * Math.max(0, elapsedMs)) / GAME_HOUR_MS) * 1000)
