@@ -120,8 +120,6 @@ export const SpeciesSchema = z.object({
    * signal.kind: 'sink'/'rise' = đè/nâng gọn rồi đứng, 'slow_sink'/'slow_rise' = lún/nâng dần hết cửa sổ,
    * 'dart' = chìm vụt rồi trả ngay khi cửa sổ đóng. signal.beats (chỉ với 'sway'): cá ăn theo nhịp, phao nâng
    * rồi khựng `beats` lần; chỉ giật lúc phao khựng mới dính, windowSec khi đó là độ dài mỗi lần khựng.
-   * Cửa sổ giật người chơi gặp dài hơn windowSec STRIKE_GRACE_SEC (strikeWindowSec trong sim/bite.ts); nhịp ngắn
-   * hơn lần khựng thật thì sim tự nới nhịp.
    */
   bite: z
     .object({

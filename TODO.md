@@ -339,13 +339,9 @@ Kế hoạch đã duyệt 2026-12-03. Chủ dự án chốt: giữ cần cũ, g�
 
   Mất rất ít vì kẻ trộm lấy con nhẹ nhất. Người bỏ máy đi hẳn (không ai đuổi) thì khác: đợt đầu sau ~30 phút, sau đó cứ ~6 phút một đợt 2, 3, 4, 4... con, nên một giờ vắng mất chừng 10–15 con nhỏ nhất (ước tính, chưa đo). Cần chủ dự án chọn: giữ vậy (thùng khoá là lối thoát ở hồ có mèo, cò), hay chặn trần số con bị lấy mỗi ca, hay chỉ leo thang khi người chơi đang mở game. Chưa trả lời: có nên thêm nhiệm vụ ngày / thành tích "đuổi được N kẻ trộm" không; thùng có nên hiện trong Chuẩn bị không (giờ chỉ ở Cửa hàng)
 
-## 15. Góp ý 2026-12-04: thời gian giật +1 s
+## 15. Góp ý 2026-12-04: thời gian giật +1 s (đã bỏ)
 
-- [x] Góp ý 2026-12-04: thời gian giật +1 s (chủ dự án chốt 2026-12-04: người chơi ở tab khác không kịp quay lại giật; xong 2026-12-04): `STRIKE_GRACE_SEC` = 1 và `strikeWindowSec(loài)` = `windowSec` + 1 s trong `src/sim/bite.ts`, dùng cho cửa sổ giật và mỗi lần khựng của cá ăn theo nhịp; cửa sổ mọi loài 0,6–2,0 → 1,6–3,0 s, `content/species.json` giữ nguyên; `?fast=1` vẫn không thu nhỏ. Diếc: lần khựng 1,6 s dài hơn nhịp dung dinh 0,95–1,15 s nên nhịp nới thành lần khựng + `MIN_BEAT_LIFT_MS` (1 s) = 2,6 s, không còn khoảng nâng âm. Mô hình kinh tế tính cả người quay lại giữa cửa sổ (`strikeChance`, `src/game/economy.ts`). Unit test `src/sim/strikeWindow.test.ts`
-- [ ] 🙋 Duyệt thu nhập sau khi cửa sổ giật dài thêm 1 s (đo 2026-12-04, `npm run economy`, 100 ca, vé 2 giờ; bảng đủ ở `replica/economy.md` mục "Cửa sổ giật dài thêm 1 s"). Lãi mỗi giờ thật (chăm / nửa idle nhanh / nửa idle), trước → sau:
-  - Hồ Đồng Xanh 633 / 535 / 428 → 631 / 538 / 431; Bến sông làng 413 / 295 / 141 → 412 / 301 / 143; Hồ Đầm Sen 623 / 479 / 274 → 623 / 496 / 283; Hồ núi Mây 676 / 466 / 238 → 675 / 498 / 241; Hồ Vực Rồng 721 / 379 / 99 → 721 / 433 / 100
-  - Người chăm không đổi; nửa idle nhanh +1…+14 % (nhiều nhất ở Vực Rồng, lỡ cắn 46 → 41 %), một phần do mô hình nay tính người quay lại giữa cửa sổ; nửa idle trong mức nhiễu. Không chỉnh giá vé hay giá cá
-  - Diếc chậm nhịp hẳn: phao dung dinh 0,95–1,15 s → 2,6 s mỗi nhịp, mọi lượt như nhau (trước mỗi lượt rút một nhịp). Giật bừa trong cửa sổ vẫn hụt chừng 30 %; người giật ngay khi phao báo (0,2–0,7 s) nay luôn dính (trước hụt khoảng 20 %). Nếu muốn nhịp nhanh hơn: `MIN_BEAT_LIFT_MS` 0,4 s cho nhịp 2 s nhưng giật bừa chỉ hụt 13 %, diếc hết còn là cá phải giật đúng nhịp; hoặc giảm `windowSec` của diếc trong `content/species.json`
+- [x] Đã làm rồi bỏ cùng ngày 2026-12-04: chủ dự án đổi ý, giữ cửa sổ giật như cũ (0,6–2,0 s theo `windowSec` từng loài). Bản đã làm (commit 6a8da26, revert ngay sau): `STRIKE_GRACE_SEC` = 1 trong `src/sim/bite.ts`, diếc phải nới nhịp dung dinh lên 2,6 s, thu nhập nửa idle nhanh +1…+14 %. Cửa sổ nổi (mục 16) thay cho việc kéo dài cửa sổ giật
 
 ## 16. Góp ý 2026-12-04: cửa sổ nổi
 

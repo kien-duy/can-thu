@@ -15,7 +15,7 @@
  * Chỉ dùng cho test cân bằng và scripts/economy.ts; game không gọi tới.
  */
 import { BAIT, boxOf, GEAR, LOCATIONS, rodOf, SPECIES, THIEVES } from '../content'
-import { type BitePlan, type BiteRound, roundsOf } from '../sim/bite'
+import { roundsOf } from '../sim/bite'
 import { CHUM, type ChumMode, chumThrowM } from '../sim/chum'
 import { CHARGE_FULL_MS, type GameConfig, type GameState, initialState, LEAVE_AFTER_MS, powerForDistance, reduce } from '../sim/game'
 import { between, createRng } from '../sim/rng'
@@ -150,20 +150,6 @@ const STYLE: Record<PlayStyle, { accuracy: number; watchMs: number; reactMs: rea
 }
 /** móc mồi, quăng lại / gỡ cá, móc mồi */
 const REBAIT_MS = 6_000
-
-/**
- * Lúc sớm nhất, kể từ lúc người chơi sẵn sàng (`ready`), cá ở đợt r đang ngậm mồi chắc: đầu cửa sổ giật, hoặc ngay
- * `ready` nếu quay lại giữa cửa sổ; cá ăn theo nhịp thì đầu lần khựng kế tiếp. null = cửa sổ đợt này đã đóng.
- * Quay lại giữa cửa sổ là lúc cửa sổ dài thêm (STRIKE_GRACE_SEC, sim/bite.ts) có ích cho người đang ở tab khác.
- */
-export function strikeChance(plan: BitePlan, r: BiteRound, ready: number): number | null {
-  if (ready <= r.strikeOpen) return r.strikeOpen
-  if (!plan.beat) return ready < r.strikeClose ? ready : null
-  const { periodMs, pauseMs, count } = plan.beat
-  const k = Math.floor((ready - r.strikeOpen) / periodMs)
-  if (k < count && ready - r.strikeOpen - k * periodMs < pauseMs) return ready
-  return k + 1 < count ? r.strikeOpen + (k + 1) * periodMs : null
-}
 const THROW_MS: Record<ChumMode, number> = { bottom: 4_000, column: 8_000 }
 const TZ = 'Asia/Ho_Chi_Minh'
 /** player.useBait không phải React hook (lint nhầm vì tên bắt đầu bằng "use") */
@@ -275,21 +261,17 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
     const rounds = roundsOf(bite)
     const watching = rounds[0]!.nibbleStart <= s.cast!.settledAt + st.watchMs
     const back = watching ? -Infinity : rounds[0]!.nibbleStart + between(rng, st.reactMs[0], st.reactMs[1])
-    // người chơi sẵn sàng giật 300 ms sau khi quay lại; quay lại giữa cửa sổ giật vẫn kịp
-    const round = rounds.find((r) => strikeChance(bite, r, back + 300) !== null)
-    const chance = round ? strikeChance(bite, round, back + 300)! : Infinity
+    const round = rounds.find((r) => r.strikeOpen >= back + 300)
     const lastClose = rounds[rounds.length - 1]!.strikeClose
-    if (!round || chance > end) {
+    if (!round || round.strikeOpen > end) {
       // cá bỏ đi trước khi người chơi quay lại (hoặc hết vé trước lúc cá ăn thật)
       missed++
       t = Math.max(back, lastClose + LEAVE_AFTER_MS) + REBAIT_MS
       continue
     }
-    // còn lại bao lâu từ lúc có cơ hội tới hết cửa sổ (cá ăn theo nhịp: hết lần khựng)
-    const leftMs = bite.beat ? bite.beat.pauseMs - ((chance - round.strikeOpen) % bite.beat.periodMs) : round.strikeClose - chance
+    const windowMs = round.strikeClose - round.strikeOpen
     const good = rng() < st.accuracy
-    // giật hỏng: đang nhìn từ trước thì giật sớm lúc cá còn rỉa, quay lại giữa cửa sổ thì giật chậm quá
-    const at = good ? chance + Math.min(300, leftMs / 2) : chance === round.strikeOpen ? round.strikeOpen - 400 : round.strikeClose + 50
+    const at = good ? round.strikeOpen + Math.min(300, windowMs / 2) : round.strikeOpen - 400
     s = reduce(cfg, s, { type: 'tick', t: Math.min(at, s.cast!.settledAt) })
     s = reduce(cfg, s, { type: 'tick', t: at })
     s = reduce(cfg, s, { type: 'strike', t: at })
