@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BAIT, GEAR, LOCATIONS } from '../content'
-import { bowlCostXu, ECON_SETUPS, econAverage, simulateEconShift } from './economy'
+import { bowlCostXu, ECON_SETUPS, econAverage, simulateEconShift, strikeChance } from './economy'
 import { newPlayer, START_COINS } from './player'
 
 const locOf = (id: string) => LOCATIONS.find((l) => l.id === id)!
@@ -71,5 +71,25 @@ describe('mô phỏng thu nhập (economy.ts)', () => {
     expect(mountain / pond).toBeGreaterThan(0.9)
     expect(river / pond).toBeLessThan(0.85)
     expect(river / pond).toBeGreaterThan(0.5)
+  })
+})
+
+/** Người quay lại giữa cửa sổ giật vẫn kịp (cửa sổ dài thêm 1 s, góp ý 2026-12-04). */
+describe('strikeChance', () => {
+  const r = { nibbleStart: 0, strikeOpen: 10_000, strikeClose: 12_600 }
+  it('cá thường: tới trước thì đợi cửa sổ mở, tới giữa thì giật ngay, tới sau thì lỡ', () => {
+    const p = { castAt: 0, ...r }
+    expect(strikeChance(p, r, 5_000)).toBe(10_000)
+    expect(strikeChance(p, r, 11_000)).toBe(11_000)
+    expect(strikeChance(p, r, 12_600)).toBeNull()
+  })
+  it('cá ăn theo nhịp: tới lúc phao nhún thì đợi lần khựng kế tiếp; qua lần khựng cuối là lỡ', () => {
+    const beat = { periodMs: 2_600, pauseMs: 1_600, count: 3 }
+    const rr = { ...r, strikeClose: 10_000 + 2 * 2_600 + 1_600 }
+    const p = { castAt: 0, ...rr, beat }
+    expect(strikeChance(p, rr, 11_000)).toBe(11_000)
+    expect(strikeChance(p, rr, 12_000)).toBe(12_600)
+    expect(strikeChance(p, rr, 15_500)).toBe(15_500)
+    expect(strikeChance(p, rr, 16_900)).toBeNull()
   })
 })

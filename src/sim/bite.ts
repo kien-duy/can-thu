@@ -24,10 +24,31 @@ export interface BiteParams {
   strikeWindowSec: number
 }
 
+/**
+ * Cộng thêm vào cửa sổ giật của mọi loài (giây). Chủ dự án chốt 2026-12-04: người chơi đang ở tab khác nghe báo
+ * cá ăn thật thì không kịp quay lại giật trong 0,6–2 s của content/species.json; thêm 1 s cho mọi loài (1,6–3 s).
+ * Không sửa species.json: windowSec vẫn là tập tính của loài, phần cộng thêm là luật chơi.
+ */
+export const STRIKE_GRACE_SEC = 1
+
+/** Cửa sổ giật thật của một loài (giây, chưa nhân timeScale). Mọi chỗ tính cửa sổ giật từ windowSec đều gọi hàm này. */
+export function strikeWindowSec(species: { bite: { windowSec: number } }): number {
+  return species.bite.windowSec + STRIKE_GRACE_SEC
+}
+
+/**
+ * Cá ăn theo nhịp: phao nâng lên giữa hai lần khựng ít nhất chừng này (ms). Lần khựng dài thêm STRIKE_GRACE_SEC
+ * nên nhịp rút từ decoy.everySec (diếc 0,95–1,15 s) có thể ngắn hơn lần khựng (diếc 1,6 s); khi đó nới nhịp cho đủ
+ * khoảng nâng. 1 s chứ không ngắn hơn: diếc thành nhịp 2,6 s, giật bừa trong cửa sổ vẫn hụt chừng 30 % (khoảng nâng
+ * 0,4 s thì chỉ hụt 13 %, hết còn là cá phải giật đúng nhịp).
+ */
+export const MIN_BEAT_LIFT_MS = 1_000
+
+/** Kế hoạch chung (planBite, không theo loài, chỉ test dùng): cửa sổ 1 s cộng phần thêm như mọi loài. */
 export const DEFAULT_BITE: BiteParams = {
   waitSec: [20, 120],
   nibbleSec: [10, 40],
-  strikeWindowSec: 1.0,
+  strikeWindowSec: 1.0 + STRIKE_GRACE_SEC,
 }
 
 export interface Twitch {
@@ -180,16 +201,20 @@ export function planSpeciesBite(
   const decoyRng = createRng(Math.floor(rng() * 0x1_0000_0000))
   const style = species.bite.decoy.style ?? 'twitch'
   const [eMin, eMax] = species.bite.decoy.everySec
-  // dung dinh: một nhịp cố định cho cả lượt (không thu theo chế độ nhanh, như cửa sổ giật), để người câu bắt được nhịp
-  const periodMs = style === 'sway' ? between(decoyRng, eMin, eMax) * 1000 : 0
+  // cửa sổ giật (mỗi lần khựng nếu ăn theo nhịp): không thu nhỏ ở chế độ nhanh
+  const strikeMs = strikeWindowSec(species) * 1000 * Math.max(scale, 1)
   const beats = species.bite.signal.beats
-  const beat: Beat | undefined = beats ? { periodMs, pauseMs: species.bite.windowSec * 1000 * Math.max(scale, 1), count: beats } : undefined
+  // dung dinh: một nhịp cố định cho cả lượt (không thu theo chế độ nhanh, như cửa sổ giật), để người câu bắt được nhịp.
+  // Ăn theo nhịp thì nhịp phải dài hơn lần khựng ít nhất MIN_BEAT_LIFT_MS, kẻo không còn lúc phao nâng (liftMs âm)
+  const rawPeriodMs = style === 'sway' ? between(decoyRng, eMin, eMax) * 1000 : 0
+  const periodMs = beats ? Math.max(rawPeriodMs, strikeMs + MIN_BEAT_LIFT_MS) : rawPeriodMs
+  const beat: Beat | undefined = beats ? { periodMs, pauseMs: strikeMs, count: beats } : undefined
   const liftMs = beat ? beat.periodMs - beat.pauseMs : 0
   /** ăn theo nhịp: dời mốc ăn thật cho khớp nhịp dung dinh của đợt (đủ số nhịp tròn rồi một lần nâng) */
   const onBeat = (start: number, open: number) =>
     beat ? start + liftMs + Math.max(0, Math.ceil((open - start - liftMs) / beat.periodMs)) * beat.periodMs : open
   const strikeOpen = onBeat(nibbleStart, rawOpen)
-  const windowMs = beat ? (beat.count - 1) * beat.periodMs + beat.pauseMs : species.bite.windowSec * 1000 * Math.max(scale, 1)
+  const windowMs = beat ? (beat.count - 1) * beat.periodMs + beat.pauseMs : strikeMs
   const twitches: Twitch[] = []
   const every = (x: number) => (x * 1000 * Math.max(scale, 0.25)) / Math.max(0.3, falseBites)
   const addTwitches = (from: number, open: number) => {

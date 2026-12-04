@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { biteEvents, DEFAULT_BITE, judgeStrike, planBite } from './bite'
+import { biteEvents, DEFAULT_BITE, judgeStrike, planBite, STRIKE_GRACE_SEC } from './bite'
 import { createRng } from './rng'
 import { delayUntil, Timeline } from './timeline'
 
@@ -48,14 +48,14 @@ describe('timeline', () => {
 })
 
 describe('bite', () => {
-  it('kế hoạch nằm trong khoảng đã chốt (rỉa 10–40 s, giật ~1 s)', () => {
+  it('kế hoạch nằm trong khoảng đã chốt (rỉa 10–40 s, giật 1 s + STRIKE_GRACE_SEC)', () => {
     const rng = createRng(7)
     for (let i = 0; i < 1000; i++) {
       const p = planBite(rng, 0)
       const nibble = (p.strikeOpen - p.nibbleStart) / 1000
       expect(nibble).toBeGreaterThanOrEqual(DEFAULT_BITE.nibbleSec[0])
       expect(nibble).toBeLessThan(DEFAULT_BITE.nibbleSec[1])
-      expect(p.strikeClose - p.strikeOpen).toBe(1000)
+      expect(p.strikeClose - p.strikeOpen).toBe((1 + STRIKE_GRACE_SEC) * 1000)
       expect(p.nibbleStart).toBeGreaterThanOrEqual(DEFAULT_BITE.waitSec[0] * 1000)
     }
   })
