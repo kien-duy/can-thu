@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
 import { lockFolder } from './lock'
+import { withDbRetry } from './retry'
 import * as schema from './schema'
 
 export type DB = PgDatabase<PgQueryResultHKT, typeof schema>
@@ -34,12 +35,16 @@ async function connect(): Promise<Connection> {
     })
     // Neon cho hai URL: DATABASE_URL đi qua PgBouncer (truy vấn thường), DATABASE_URL_UNPOOLED đi thẳng
     // (chạy migration, vì chế độ transaction của PgBouncer có thể làm hỏng migration).
-    const direct = new Pool(options(process.env.DATABASE_URL_UNPOOLED || url))
-    try {
-      await migrate(drizzle(direct, { schema }), { migrationsFolder })
-    } finally {
-      await direct.end()
-    }
+    // Neon đang ngủ thì mấy giây đầu báo lỗi: thử lại (./retry.ts), mỗi lần một Pool mới
+    await withDbRetry(async () => {
+      const direct = new Pool(options(process.env.DATABASE_URL_UNPOOLED || url))
+      direct.on('error', (e) => console.error('postgres (migration):', e.message))
+      try {
+        await migrate(drizzle(direct, { schema }), { migrationsFolder })
+      } finally {
+        await direct.end().catch(() => undefined)
+      }
+    })
     const pool = new Pool({ ...options(url), max: 10 })
     // Neon đóng kết nối khi máy ngủ: không bắt lỗi này thì cả tiến trình dừng.
     pool.on('error', (e) => console.error('postgres pool:', e.message))
