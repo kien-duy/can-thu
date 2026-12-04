@@ -342,6 +342,12 @@ h2[tabindex='-1']:focus {
 .action__button.is-urgent {
   animation: pulse 0.6s ease-in-out infinite alternate;
 }
+/* "Cắt dây" khi mắc phải cá sấu (CutLineButton): đỏ đậm cố định ở cả hai giao diện, không nhấp nháy (bấm phải trúng) */
+.action__button.action__cut {
+  background: #b91c1c;
+  color: #fff;
+  box-shadow: 0 0 0 3px color-mix(in srgb, #b91c1c 35%, transparent), var(--shadow);
+}
 .action__label {
   position: relative;
 }

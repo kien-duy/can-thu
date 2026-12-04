@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LOCATIONS, SPECIES, speciesOf } from '../src/content'
+import { LOCATIONS, locationOf, SPECIES, speciesOf } from '../src/content'
 import { advanceFight, type FightState, initFight, outcomeOf, STEP_MS } from '../src/sim/fight'
 import { createRng } from '../src/sim/rng'
 import { fightFloorMs, minFightMs, shiftWeightCapG } from './plausible'
@@ -78,13 +78,16 @@ describe('thời gian kéo cá tối thiểu (chống gian lận)', () => {
     expect(minFightMs(speciesOf('muong'), 30)).toBeGreaterThan(500)
   })
 
-  it('trần cân nặng mỗi ca: 90 kg đầu ca (đủ hai con gần tối đa ở Hồ Vực Rồng), thêm 300 kg mỗi giờ game (game x2: 30 phút thật)', () => {
+  it('trần cân nặng mỗi ca: 300 kg đầu ca (đủ hai con gần tối đa ở Sông Amazon), thêm 300 kg mỗi giờ game (game x2: 30 phút thật)', () => {
     expect(GAME_SPEED).toBe(2)
-    expect(shiftWeightCapG(0)).toBe(90_000)
-    expect(shiftWeightCapG(30 * 60_000)).toBe(390_000)
-    expect(shiftWeightCapG(15 * 60_000)).toBe(240_000)
+    expect(shiftWeightCapG(0)).toBe(300_000)
+    expect(shiftWeightCapG(30 * 60_000)).toBe(600_000)
+    expect(shiftWeightCapG(15 * 60_000)).toBe(450_000)
+    // ca ngắn may mắn ở Sông Amazon: hai con 150 kg liền nhau vẫn lọt trần
+    const amazonMax = Math.max(...SPECIES.filter((s) => locationOf('song_amazon').species.some((x) => x.id === s.id)).map((s) => s.weightG[1]))
+    expect(shiftWeightCapG(0)).toBeGreaterThanOrEqual(2 * amazonMax)
     // vé 4 giờ (2 giờ thật): người chơi chăm ở hồ núi (60 kg/giờ game, x2 tốc độ) còn cách trần rất xa
     expect(shiftWeightCapG(ticketMs(4))).toBeGreaterThan(4 * 60_000 * 2)
-    expect(shiftWeightCapG(-5)).toBe(90_000)
+    expect(shiftWeightCapG(-5)).toBe(300_000)
   })
 })

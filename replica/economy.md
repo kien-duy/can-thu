@@ -505,3 +505,30 @@ nghề, xả mồi, seed. Tiền mồi tính theo số muỗng của bài.
 ## Tin chợ cá (2026-12-03)
 
 Mỗi ngày 1–3 tin (`src/game/news.ts`, `content/news.json`) làm giá một loài hay một nhóm loài thường gặp lên tới +50 % hoặc xuống tới −30 % ở mọi hồ; "Vào mùa chép béo" còn làm chép cắn nhiều hơn 15 %. Giá theo ngày mở ca. Đo bằng `npm run economy -- --news --n 120`: cùng seed chạy hai lần, có tin và không tin, ngày ca là 60 ngày từ 1/11/2026 (vé 2 giờ, bán hết). Thu nhập cả hai tháng: hồ dịch vụ +0,8…+1,4 %, sông +0,9…+1,7 %, hồ núi +1,9…+2,6 %; theo từng tháng không tháng nào quá +3,1 %. Tính thẳng từ bảng loài cho từng tháng của 2027 (bỏ hệ số cắn): hồ dịch vụ −2,0…+1,1 %, sông −0,6…+2,9 %, hồ núi −0,2…+1,6 % (`newsIncomeByMonth`, unit test đòi dưới 5 % mọi tháng). "Tự chọn" ở hồ núi thêm ~5 % xu (giá lên thì bán những con trước đây thả) nhưng tổng xu + kinh nghiệm quy ra xu chỉ thêm ~2 %. Bảng đủ và danh sách hệ số: mục 13 trong TODO.md.
+
+## Sông Amazon (2026-12-04)
+
+Chỗ câu thứ sáu, mở ở cấp 7, vé miễn phí. Đo bằng `npm run economy -- --n 100` (hoặc `--only song_amazon`). Bộ đồ cấp 8: cần quái vật 50H, dây 6.0, lưỡi số 12, móc tôm sống, không xả mồi, ngồi Bến gỗ (`ben_go`). Các hồ khác đo lại ra y như trước (mô hình mới chỉ tính thêm ở hồ có `snapCostXu`).
+
+Mô hình tính thêm cho hồ này (`src/game/economy.ts`):
+
+- mồi sống: số lần móc × giá hộp / số lần móc mỗi hộp (tôm sống 45 xu / 12 lần);
+- "thẻo, cần/h": 150 xu buộc lại thẻo, lưỡi mỗi lần mất thẻo (đứt thẻo, gãy cần, cá to cắt thẻo, cắt dây thoát cá sấu) và mua lại cần gãy (22.000 xu cần 50H);
+- cần mòn gấp 3 (`wearMul`), cắt dây thoát cá sấu cần mòn thêm 60; người chơi bấm "Cắt dây" sau 1–3 s;
+- đàn piranha rỉa sạch mồi: người nửa idle nghe tiếng quẫy nước lúc đàn tới thì quay lại móc mồi mới; ngày lũ theo `isFloodDay`.
+
+| Cấu hình | Vé | Kiểu | cá/ca | cá/h | kg/h | bán/h | vé/h | mồi/h | sửa/h | thẻo, cần/h | **lãi/h** | lãi/ca | lỡ | lỗ |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 1 h (0 xu) | chăm | 7,1 | 14,1 | 87,1 | 2.358 | 0 | 144 | 447 | 132 | **1.635** | 818 | 31 % | 18 % |
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 1 h (0 xu) | nửa idle nhanh | 3,5 | 7 | 44,9 | 1.159 | 0 | 115 | 246 | 66 | **733** | 366 | 59 % | 22 % |
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 1 h (0 xu) | nửa idle | 1 | 2 | 15,5 | 386 | 0 | 110 | 73 | 15 | **187** | 94 | 87 % | 56 % |
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 2 h (0 xu) | chăm | 14,3 | 14,3 | 82,7 | 2.193 | 0 | 142 | 411 | 117 | **1.523** | 1.523 | 30 % | 6 % |
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 2 h (0 xu) | nửa idle nhanh | 7,1 | 7,1 | 41,1 | 1.075 | 0 | 113 | 227 | 81 | **653** | 653 | 57 % | 13 % |
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 2 h (0 xu) | nửa idle | 2 | 2 | 12,9 | 350 | 0 | 108 | 64 | 17 | **162** | 162 | 87 % | 45 % |
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 4 h (0 xu) | chăm | 28,2 | 14,1 | 80,4 | 2.127 | 0 | 141 | 413 | 140 | **1.434** | 2.867 | 30 % | 1 % |
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 4 h (0 xu) | nửa idle nhanh | 13,9 | 7 | 39,5 | 1.057 | 0 | 112 | 211 | 75 | **659** | 1.318 | 57 % | 9 % |
+| Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 4 h (0 xu) | nửa idle | 4,1 | 2 | 12,1 | 326 | 0 | 107 | 63 | 21 | **135** | 270 | 87 % | 37 % |
+
+Chăm 2 giờ ra 1.523 xu/h (nhắm ~1.400; 1 giờ 1.635, 4 giờ 1.434), khoảng gấp đôi hồ trả nhiều nhất (Vực Rồng 766), cho cấp 7–8 mua đồ 14.000–22.000 xu. Tiền đi ra nặng: sửa cần ~411 xu/h, mồi ~142, thẻo và cần ~117. Nửa idle chỉ ~11 % so với chăm (cá vờn lâu, cửa sổ giật ngắn, không "Giờ!": bỏ lỡ 87 % lượt cắn); "nửa idle nhanh" ~43 %. Chưa tới mục tiêu nửa idle ~40 %: muốn đạt thì phải đổi mô hình nửa idle chung, ghi 🙋 ở mục 17 TODO.md.
+
+Tìm thấy khi đo: tính tiền mua lại cần gãy cho cả Hồ Vực Rồng thì chăm 2 giờ ở đó còn khoảng −1.928 xu/h; bảng cũ chưa bao giờ tính khoản này. Mô hình tạm chỉ tính ở hồ có `snapCostXu`; ghi 🙋 ở mục 17 TODO.md.

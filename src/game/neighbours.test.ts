@@ -52,9 +52,24 @@ describe('hàng xóm ngồi đâu', () => {
   })
 })
 
+/** Nơi có người câu cạnh (Sông Amazon không có ai, chủ dự án chốt 2026-12-04). */
+const PEOPLED = LOCATIONS.filter((l) => (l.npcs?.length ?? 0) > 0)
+
+describe('nơi không người (Sông Amazon)', () => {
+  const wild = LOCATIONS.find((l) => l.id === 'song_amazon')!
+  it('không hàng xóm, không quán nước, không lời nói chuyện, không cá hàng xóm câu', () => {
+    expect(wild.npcs).toEqual([])
+    expect(PEOPLED.length).toBe(LOCATIONS.length - 1)
+    for (let t = DAY_START + 6 * H; t < DAY_START + 20 * H; t += N.NPC_SLOT_MS) expect(N.npcPlaces(wild, t, 'ben_go', clock)).toEqual([])
+    const from = N.chatBucketAt(DAY_START, clock)
+    for (let b = from; b < from + 200; b++) expect(N.chatEventIn(wild, b, clock)).toBeFalsy()
+    expect(N.npcCatchesBetween(wild, DAY_START + 6 * H, DAY_START + 14 * H, clock)).toEqual([])
+  })
+})
+
 describe('lời nói chuyện tự phát: không bao giờ dồn dập', () => {
   it('tối đa một lời mỗi CHAT_GAP_MS, hai lời liền nhau cách ít nhất 40 % khoảng đó', () => {
-    for (const loc of LOCATIONS) {
+    for (const loc of PEOPLED) {
       const from = N.chatBucketAt(DAY_START, clock)
       const to = N.chatBucketAt(DAY_START + 24 * H, clock)
       const events = []
@@ -79,7 +94,7 @@ describe('lời nói chuyện tự phát: không bao giờ dồn dập', () => {
 
 describe('cá hàng xóm câu được', () => {
   it('toàn loài có ở hồ, cân trong khoảng của loài, tất định', () => {
-    for (const loc of LOCATIONS) {
+    for (const loc of PEOPLED) {
       const from = DAY_START + 6 * H
       const list = N.npcCatchesBetween(loc, from, from + 8 * H, clock)
       expect(list.length).toBeGreaterThan(10)

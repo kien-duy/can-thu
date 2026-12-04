@@ -99,6 +99,11 @@ export const SpeciesSchema = z.object({
    * cá đáy luôn 0.
    */
   dropFeeder: unit.default(0),
+  /**
+   * Văng lưỡi (src/sim/fight.ts): mỗi nhịp cá vùng chạy có ngần này cơ hội cá nhảy văng lưỡi (cá miệng cứng toàn xương,
+   * hay nhảy như cá ma cà rồng). 0 = không.
+   */
+  shakeOff: unit.default(0),
   floatTell: z.string().min(1),
   activeHours: z.array(z.number().int().min(0).max(23)),
   waterTempC: range,
@@ -151,6 +156,15 @@ const hexColour = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 /** Cảnh của địa điểm (3D, 2D, tranh): hồ dịch vụ, sông, hồ núi, hồ sen (Đầm Sen), hồ đá (Vực Rồng). */
 export const THEMES = ['fee_pond', 'river', 'mountain', 'lotus', 'quarry'] as const
 export type LocTheme = (typeof THEMES)[number]
+/**
+ * Theme ghi trong content/locations.json mà cảnh (3D, 2D, tranh) chưa vẽ: lúc nạp tạm dùng cảnh của theme bên phải, để
+ * game chạy được trước khi có cảnh riêng. Sông Amazon ('amazon') mượn cảnh sông làng tới khi agent hình ảnh thêm
+ * 'amazon' vào THEMES (khi đó bỏ dòng ở đây).
+ */
+export const PENDING_THEMES = { amazon: 'river' } as const satisfies Record<string, LocTheme>
+const themeField = z
+  .enum([...THEMES, ...(Object.keys(PENDING_THEMES) as (keyof typeof PENDING_THEMES)[])])
+  .transform((t): LocTheme => (t in PENDING_THEMES ? PENDING_THEMES[t as keyof typeof PENDING_THEMES] : (t as LocTheme)))
 
 /**
  * Chỗ ngồi quanh hồ. Mỗi chỗ chỉ lệch nhẹ so với hồ: đáy sâu nông (dò đáy ra số khác), cá tới nhanh chậm,
@@ -198,7 +212,7 @@ export const LocationSchema = z.object({
   /** hệ số giá bán so với giá thu của hồ dịch vụ (sông, hồ tự nhiên bán cho lái cá rẻ hơn) */
   saleFactor: z.number().positive().max(1),
   /** cảnh 3D, mặt cắt 2D, tranh thẻ chọn hồ: mỗi địa điểm một theme (ui/scene3d/terrain.ts LAKES) */
-  theme: z.enum(THEMES),
+  theme: themeField,
   /**
    * Loài của hồ. weightG (tuỳ chọn): khoảng cân của loài ở riêng hồ này (nằm trong khoảng của loài), để chia hồ theo cỡ cá
    * (hồ cá nhỏ, hồ cá khủng); typicalG: cỡ thường gặp ở hồ này (không ghi thì lấy cỡ của loài kẹp vào khoảng). Xem sim/bite.ts sampleWeight.
@@ -208,9 +222,89 @@ export const LocationSchema = z.object({
   rodH: z.tuple([z.number().int().positive(), z.number().int().positive()]).optional(),
   /** chỗ ngồi; chỗ đầu tiên là chỗ mặc định (giữ nguyên số đo kinh tế cũ). Không có = một chỗ duy nhất theo số của hồ */
   seats: z.array(SeatSchema).min(2).optional(),
+  /** hàng xóm câu quanh hồ; không có hoặc mảng rỗng = hồ không có người (Sông Amazon) */
   npcs: z.array(NpcSchema).max(4).optional(),
-  /** quán nước; chỗ của quán trên bờ nằm trong hình hồ (ui/scene3d/terrain.ts), cảnh 3D và sơ đồ hồ dùng chung */
+  /** quán nước (không có = hồ không có quán, vd. Sông Amazon); chỗ của quán trên bờ nằm trong hình hồ (ui/scene3d/terrain.ts), cảnh 3D và sơ đồ hồ dùng chung */
   stall: z.object({ nameVi: z.string().min(1), en: enName }).optional(),
+  /**
+   * Khoảng cân hiện ở màn chọn hồ ("Cá 1–150 kg"), khi khoảng tính từ loài thường gặp (game/lakeFit.ts lakeSizeG) không
+   * nói đúng hồ (Sông Amazon: piranha 0,2 kg là cá rỉa mồi, cá đáng câu từ 1 kg, huyền thoại tới 150 kg). Chỉ để hiển thị.
+   */
+  fishRangeG: range.optional(),
+  /**
+   * Kiểu báo động (src/alerts/plan.ts): 'normal' = "lóc tóc" lúc cá vờn, chuông lúc cá cắn; 'wild' = tiếng vây cá quẫy
+   * nước lúc cá vờn, lúc cá cắn không báo gì (không tiếng, không đổi tiêu đề tab, không thông báo) và nút chính không
+   * hiện "Giờ!": người chơi tự đọc phao (Sông Amazon, chủ dự án chốt 2026-12-04). Không ghi = 'normal'.
+   */
+  alertStyle: z.enum(['normal', 'wild']).optional(),
+  /** cá ăn mạnh hơn: thời gian chờ cá tới chia số này (src/sim/bite.ts planSpeciesBite). Không ghi = 1 */
+  biteRateMul: z.number().min(1).max(4).optional(),
+  /** nhân trọng số ở hồ của loài huyền thoại (src/sim/setup.ts lakeWeightMul). Không ghi = 1 */
+  legendaryMul: z.number().min(1).max(50).optional(),
+  /** nhân độ mòn cần sau mỗi trận kéo (src/sim/wear.ts fightWear): nước chảy, cá giật mạnh. Không ghi = 1 */
+  wearMul: z.number().min(1).max(5).optional(),
+  /** nhân tốc độ cá cắn mòn thẻo (Species.leaderWear, src/sim/fight.ts initFight): răng cá Amazon. Không ghi = 1 */
+  leaderWearMul: z.number().min(1).max(5).optional(),
+  /** xu buộc lại thẻo và lưỡi mới sau mỗi lần đứt thẻo, đứt dây hay bị cá cắn đứt (src/game/player.ts snapCost). Không ghi = 0 */
+  snapCostXu: z.number().int().nonnegative().max(1000).optional(),
+  /**
+   * Đàn piranha rỉa mồi (src/sim/piranha.ts): mỗi lần quăng có `chance` (mồi sống nhân `liveMul`, có trần 0,95) một đàn
+   * tới sau `arriveSec` giây (giờ game) kể từ lúc mồi chìm, rỉa `stripSec` giây. Hết đợt mà cá thật chưa tới thì mồi
+   * trên lưỡi mất (kết quả "Piranha rỉa sạch mồi"); cá thật tới giữa đợt thì đàn tản ra. Giật giữa đợt: `hookChance`
+   * dính một con `speciesId` (loài phải có ở hồ), không thì hụt.
+   */
+  piranha: z
+    .object({
+      speciesId: id,
+      chance: unit,
+      liveMul: z.number().min(1).max(3),
+      arriveSec: range,
+      stripSec: range,
+      hookChance: unit,
+    })
+    .optional(),
+  /**
+   * Cá to xé cá đang mắc (src/sim/predation.ts): đang kéo con nhẹ hơn `maxPreyG`, có `chance` một con săn mồi to của
+   * hồ (`predators`, theo trọng số loài ở hồ) đớp, vào giây `atSec` của trận kéo. `swallowShare` số lần nó dính luôn
+   * lưỡi (trận chuyển sang con to), còn lại cá trên lưỡi mất (thẻo đứt hoặc chỉ còn cái đầu).
+   */
+  predation: z
+    .object({
+      maxPreyG: z.number().int().positive(),
+      chance: unit,
+      atSec: range,
+      swallowShare: unit,
+      predators: z.array(id).min(1),
+    })
+    .optional(),
+  /**
+   * Mưa lũ mùa nước (src/sim/world.ts weatherFor): `chance` số ngày (tất định theo ngày) là ngày lũ (`Weather.flood`,
+   * trời mưa: cảnh và chữ dùng lại mưa tới khi có cảnh nước lũ riêng). Ngày lũ cá to
+   * vào bờ: cân rút ra kéo về phía cân tối đa `sizeShift` phần đường; huyền thoại nhân thêm `legendaryMul`; nước đục,
+   * phao báo nhỏ đi (`signalMul`).
+   */
+  flood: z
+    .object({
+      chance: unit,
+      sizeShift: unit,
+      legendaryMul: z.number().min(1).max(10),
+      signalMul: z.number().min(0.3).max(1),
+    })
+    .optional(),
+  /**
+   * Mắc phải cá sấu (src/sim/caiman.ts, Sông Amazon): mỗi lần giật dính có `chance` con trên lưỡi là cá sấu (không phải
+   * loài cá, không bán, không vào sổ tay). Dây căng cứng, không thu được dây; phải "Cắt dây" (mất thẻo, lưỡi, mồi, cần
+   * mòn thêm `cutWear` độ bền như một trận kéo). Ghì quá `holdSec` giây (cộng dồn) thì quá tải nặng: gãy cần hoặc đứt
+   * dây; thả tay thì nó kéo đi, `dragSec` giây là hết dây, đứt.
+   */
+  caiman: z
+    .object({
+      chance: unit,
+      holdSec: z.number().min(0.5).max(20),
+      dragSec: z.number().min(2).max(60),
+      cutWear: z.number().min(0).max(500),
+    })
+    .optional(),
   en: en({ name: text, summary: text }),
 })
 
@@ -302,8 +396,8 @@ export const RigSchema = z.object({
 const GearSchema = z.object({
   rigs: z.array(RigSchema),
   /** durability = độ bền tối đa (điểm; một trận kéo cá vừa sức mòn chừng 1 điểm, xem src/sim/wear.ts) */
-  /** ratingH = độ H của cần (cành tre 1H … 25H); strength phải tăng theo ratingH (content.test.ts) */
-  rods: z.array(z.object({ ...priced, ratingH: z.number().int().positive().max(40), strength: z.number().positive(), castBonusM: z.number().nonnegative(), durability: z.number().positive() })),
+  /** ratingH = độ H của cần (cành tre 1H … 50H); strength phải tăng theo ratingH (content.test.ts) */
+  rods: z.array(z.object({ ...priced, ratingH: z.number().int().positive().max(60), strength: z.number().positive(), castBonusM: z.number().nonnegative(), durability: z.number().positive() })),
   lines: z.array(z.object({ ...priced, strength: z.number().positive(), shyFactor: z.number().positive().max(1) })),
   floats: z.array(z.object({ ...priced, sensitivity: z.number().positive() })),
   /** lưỡi câu: bestForG = khoảng cân nặng cá (g) mà cỡ lưỡi này hợp */
@@ -402,7 +496,7 @@ const AchievementSchema = z.object({
   nameVi: z.string().min(1),
   /** {n} = mốc của bậc kế tiếp; {kg} = mốc tính bằng kg (chỉ số theo gam); {h} = mốc tính bằng giờ (chỉ số theo phút) */
   textVi: z.string().min(1),
-  metric: z.enum(['catches', 'species', 'species_catches', 'best_at', 'night', 'rain', 'sightings', 'starter_best', 'minutes', 'xu_earned', 'late_round', 'view_2d', 'profit_shifts', 'quests', 'released', 'level', 'locations', 'rarity_species', 'species_record']),
+  metric: z.enum(['catches', 'species', 'species_catches', 'best_at', 'night', 'rain', 'flood', 'caiman', 'sightings', 'starter_best', 'minutes', 'xu_earned', 'late_round', 'view_2d', 'profit_shifts', 'quests', 'released', 'level', 'locations', 'rarity_species', 'species_record']),
   /** loài (species_catches, species_record: kỷ lục cân nặng, gam), địa điểm (best_at) hoặc độ hiếm (rarity_species: số loài đã câu của bậc đó) */
   param: id.optional(),
   tiers: z
@@ -490,6 +584,9 @@ for (const loc of LOCATIONS) {
   }
   if (loc.rodH && loc.rodH[1] < loc.rodH[0]) throw new Error(`content: rodH của ${loc.id} ngược`)
   if (loc.seats && loc.npcs && loc.npcs.length >= loc.seats.length) throw new Error(`content: ${loc.id} có nhiều hàng xóm hơn chỗ ngồi trống`)
+  if (loc.piranha && !here.has(loc.piranha.speciesId)) throw new Error(`content: piranha của ${loc.id} trỏ tới loài không có ở hồ: ${loc.piranha.speciesId}`)
+  for (const k of loc.predation?.predators ?? []) if (!here.has(k)) throw new Error(`content: cá săn mồi ${k} không có ở ${loc.id}`)
+  if (loc.fishRangeG && loc.fishRangeG[1] > Math.max(...loc.species.map((x) => (x.weightG ?? speciesById.get(x.id)!.weightG)[1]))) throw new Error(`content: fishRangeG của ${loc.id} vượt cân lớn nhất của hồ`)
 }
 for (const r of BAIT.recipes) {
   for (const k of Object.keys(r.scoops)) if (!ingredientIds.has(k)) throw new Error(`content: bài ${r.id} dùng nguyên liệu không có: ${k}`)
@@ -501,7 +598,8 @@ for (const sp of SPECIES) {
   const seats = new Set(LOCATIONS.filter((l) => l.species.some((x) => x.id === sp.id)).flatMap((l) => (l.seats ?? []).map((x) => x.id)))
   for (const h of [sp.hunt, sp.trophy?.hunt]) for (const k of h?.seats ?? []) if (!seats.has(k)) throw new Error(`content: điều kiện săn ${sp.id} trỏ tới chỗ ngồi không có: ${k}`)
 }
-if (new Set(LOCATIONS.map((l) => l.theme)).size !== LOCATIONS.length) throw new Error('content: mỗi địa điểm phải có theme riêng (mỗi theme một hình hồ)')
+// theme ghi trong JSON (trước khi PENDING_THEMES đổi sang cảnh tạm), để hồ mới chưa có cảnh vẫn phải có theme riêng
+if (new Set((locationsJson as { theme: string }[]).map((l) => l.theme)).size !== LOCATIONS.length) throw new Error('content: mỗi địa điểm phải có theme riêng (mỗi theme một hình hồ)')
 for (const c of CREATURES) for (const l of c.locations) if (!locationIds.has(l)) throw new Error(`content: sinh vật ${c.id} ở địa điểm không có: ${l}`)
 for (const q of QUESTS.templates) {
   if (q.species && !speciesById.has(q.species)) throw new Error(`content: nhiệm vụ ${q.id} trỏ tới loài không có`)

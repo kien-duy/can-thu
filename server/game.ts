@@ -40,7 +40,7 @@ export const sessionBody = z.object({
   ticketCoins: z.number().int().min(0).max(100_000),
   startedAt: ms,
   plannedEndAt: ms.optional(),
-  weather: z.object({ kind: weatherKind, tempC: z.number(), windMs: z.number(), waterTempC: z.number() }),
+  weather: z.object({ kind: weatherKind, tempC: z.number(), windMs: z.number(), waterTempC: z.number(), flood: z.literal(true).optional() }),
 })
 export const endSessionBody = z.object({
   endedAt: ms,
@@ -113,7 +113,7 @@ function toSession(r: SessionRow): SessionRecord {
     ticketCoins: r.ticketCoins,
     startedAt: r.startedAt.getTime(),
     plannedEndAt: r.plannedEndAt?.getTime(),
-    weather: { kind: w.kind ?? 'sunny', tempC: w.tempC ?? 27, windMs: w.windMs ?? 1, waterTempC: w.waterTempC ?? 26 },
+    weather: { kind: w.kind ?? 'sunny', tempC: w.tempC ?? 27, windMs: w.windMs ?? 1, waterTempC: w.waterTempC ?? 26, ...(w.flood ? { flood: true as const } : {}) },
   }
 }
 
@@ -207,7 +207,7 @@ export async function endSession(db: DB, userId: string, id: string, e: z.infer<
  * Gắn cờ đáng ngờ (vẫn lưu, vẫn vào sổ tay, không lên bảng xếp hạng), xem server/plausible.ts:
  *   too_fast      lên bờ sớm hơn thời gian kéo tối thiểu kể từ con cá trước (hoặc từ lúc mở ca),
  *                 hoặc con cá kế sau (đã ghi trước, hàng đợi offline gửi lệch thứ tự) tới quá sớm sau con này;
- *   shift_weight  tổng cân trong ca vượt 90 kg + 300 kg mỗi giờ đã câu;
+ *   shift_weight  tổng cân trong ca vượt 300 kg + 300 kg mỗi giờ đã câu;
  *   unknown_seat  client gửi chỗ ngồi không có ở địa điểm đó (thường là bản client cũ, nên không từ chối).
  *
  * Loài Sách Đỏ (mustRelease) gửi lên với fate 'sold' thì ghi thành 'released' (không bán được, xem setCatchFate).

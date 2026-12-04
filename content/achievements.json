@@ -247,7 +247,7 @@
       "textVi": "Câu được {n} loài cá hiếm",
       "metric": "rarity_species",
       "param": "rare",
-      "tiers": [{ "n": 1 }, { "n": 2, "title": { "id": "san_ca_hiem", "nameVi": "Thợ săn cá hiếm", "en": { "name": "Rare Fish Hunter" } } }],
+      "tiers": [{ "n": 1 }, { "n": 2 }, { "n": 4, "title": { "id": "san_ca_hiem", "nameVi": "Thợ săn cá hiếm", "en": { "name": "Rare Fish Hunter" } } }],
       "en": {
         "name": "A Rare Find",
         "text": "Catch {n} rare species"
@@ -323,6 +323,64 @@
       "en": {
         "name": "Monster Black Carp",
         "text": "Land a black carp of {kg} kg or more"
+      }
+    },
+    {
+      "id": "huyen_thoai_hai_tuong",
+      "nameVi": "Cá thở bằng phổi",
+      "textVi": "Câu được cá hải tượng",
+      "metric": "species_catches",
+      "param": "hai_tuong",
+      "tiers": [{ "n": 1, "title": { "id": "tho_san_hai_tuong", "nameVi": "Thợ săn hải tượng", "en": { "name": "Arapaima Hunter" } } }],
+      "en": {
+        "name": "The Fish That Breathes Air",
+        "text": "Catch an arapaima"
+      }
+    },
+    {
+      "id": "huyen_thoai_piraiba",
+      "nameVi": "Quái vật đáy sông",
+      "textVi": "Câu được cá trê khổng lồ piraíba",
+      "metric": "species_catches",
+      "param": "piraiba",
+      "tiers": [{ "n": 1, "title": { "id": "tho_san_piraiba", "nameVi": "Kẻ kéo quái vật", "en": { "name": "Monster Puller" } } }],
+      "en": {
+        "name": "Riverbed Monster",
+        "text": "Catch a piraiba giant catfish"
+      }
+    },
+    {
+      "id": "thoat_ca_sau",
+      "nameVi": "Thoát nạn cá sấu",
+      "textVi": "Cắt dây thoát nạn cá sấu khi lỡ mắc phải",
+      "metric": "caiman",
+      "tiers": [{ "n": 1 }],
+      "en": {
+        "name": "Caiman Escape",
+        "text": "Cut your line free when a caiman takes the bait"
+      }
+    },
+    {
+      "id": "ky_luc_amazon",
+      "nameVi": "Kỷ lục Sông Amazon",
+      "textVi": "Một con từ {kg} kg ở Sông Amazon",
+      "metric": "best_at",
+      "param": "song_amazon",
+      "tiers": [{ "n": 30000 }, { "n": 60000 }, { "n": 100000, "title": { "id": "chua_amazon", "nameVi": "Chúa sông Amazon", "en": { "name": "Lord of the Amazon" } } }],
+      "en": {
+        "name": "Amazon River Record",
+        "text": "Land a fish of {kg} kg or more on the Amazon River"
+      }
+    },
+    {
+      "id": "mua_lu",
+      "nameVi": "Câu giữa mùa lũ",
+      "textVi": "Câu được {n} con vào ngày mưa lũ",
+      "metric": "flood",
+      "tiers": [{ "n": 1 }, { "n": 10 }, { "n": 30, "title": { "id": "nguoi_mua_lu", "nameVi": "Người của mùa nước", "en": { "name": "Flood-Season Angler" } } }],
+      "en": {
+        "name": "Fishing the Flood",
+        "text": "Catch {n} fish on a flood day"
       }
     }
   ]

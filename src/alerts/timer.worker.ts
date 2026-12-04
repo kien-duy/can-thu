@@ -4,8 +4,11 @@ import { delayUntil, Timeline } from '../sim/timeline'
 
 declare const self: DedicatedWorkerGlobalScope
 
-/** nibble: cá vờn mồi; window: cá cắn, giật được; thief: kẻ trộm cá đang tới thùng (sim/thieves.ts) */
-export type AlertKind = 'nibble' | 'window' | 'thief'
+/**
+ * nibble: cá vờn mồi; window: cá cắn, giật được; thief: kẻ trộm cá đang tới thùng (sim/thieves.ts); splash: cá vờn mồi ở
+ * hồ báo kiểu 'wild' (Sông Amazon, alerts/plan.ts), tiếng vây cá quẫy nước thay cho "lóc tóc"
+ */
+export type AlertKind = 'nibble' | 'window' | 'thief' | 'splash'
 export type ToAlertWorker = { type: 'schedule'; events: { at: number; kind: AlertKind }[] } | { type: 'clear' }
 export type FromAlertWorker = { type: 'fire'; kind: AlertKind; at: number; firedAt: number }
 

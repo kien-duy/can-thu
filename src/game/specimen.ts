@@ -66,9 +66,9 @@ export function rulerMarks(o: { lengthCm: number; x0: number; x1: number; width:
 }
 
 /** Mức cân của chiếc cân đồng hồ (g): chiếc nhỏ nhất còn dư ít nhất 15% so với con cá. */
-const CAPACITIES_G = [1000, 2000, 5000, 10_000, 20_000, 30_000, 50_000, 100_000]
+const CAPACITIES_G = [1000, 2000, 5000, 10_000, 20_000, 30_000, 50_000, 100_000, 200_000]
 export function scaleCapacityG(weightG: number): number {
-  return CAPACITIES_G.find((c) => c >= weightG * 1.15) ?? 100_000
+  return CAPACITIES_G.find((c) => c >= weightG * 1.15) ?? 200_000
 }
 
 /** Mặt cân quay 270°: kim ở −135° là 0, ở +135° là đầy mức cân. */

@@ -13,6 +13,9 @@ import { createRng } from './rng'
 import { chumAtCast, chumLevelsOf, chumTarget } from './chum'
 import { baitOffsetCm, type Setup } from './setup'
 import { ROD_FITS, rodFit } from './rodFit'
+import { stripping } from './piranha'
+import { newCaiman, rollCaiman } from './caiman'
+import { planAmbush } from './predation'
 
 export const CHARGE_FULL_MS = 1200
 export const MIN_POWER = 0.15
@@ -46,10 +49,17 @@ export type Result =
   | { kind: 'too_late'; speciesId: string }
   | { kind: 'gone'; speciesId: string }
   | { kind: 'bait_gone' }
-  | { kind: 'broke'; speciesId: string; weightG: number }
-  | { kind: 'rod_broke'; speciesId: string; weightG: number; rodId?: string }
-  /** reason 'unhooked' = tuột lưỡi vì lưỡi nhỏ so với cá; 'stiff' = cần quá cứng, cá nhỏ rách mép tuột lưỡi */
-  | { kind: 'escaped'; speciesId: string; reason?: 'unhooked' | 'stiff' }
+  /** đàn piranha rỉa sạch mồi trên lưỡi (sim/piranha.ts): nhấc cần thấy lưỡi trống */
+  | { kind: 'stripped' }
+  /** con săn mồi to (`by`) đớp mất con cá đang kéo (sim/predation.ts); cut = thẻo bị cắt đứt, không thì còn cái đầu */
+  | { kind: 'robbed'; speciesId: string; by: string; cut: boolean; weightG: number }
+  /** caiman: mắc phải cá sấu (sim/caiman.ts) rồi ghì quá lâu hoặc để nó lôi hết dây */
+  | { kind: 'broke'; speciesId: string; weightG: number; caiman?: true }
+  | { kind: 'rod_broke'; speciesId: string; weightG: number; rodId?: string; caiman?: true }
+  /** mắc phải cá sấu, cắt dây thoát nạn: mất thẻo, lưỡi, mồi; cần mòn thêm (sim/caiman.ts) */
+  | { kind: 'caiman_cut'; cutWear: number }
+  /** reason 'unhooked' = tuột lưỡi vì lưỡi nhỏ so với cá; 'stiff' = cần quá cứng, cá nhỏ rách mép tuột lưỡi; 'thrown' = cá nhảy văng lưỡi */
+  | { kind: 'escaped'; speciesId: string; reason?: 'unhooked' | 'stiff' | 'thrown' }
 
 export type Phase = 'ready' | 'charging' | 'sinking' | 'waiting' | 'fighting' | 'landable' | 'result'
 
@@ -58,7 +68,7 @@ export interface GameState {
   casts: number
   chargeStartedAt?: number
   /** chumOffM: phao rơi lệch ổ đang chỉ cho người chơi (chumTarget) bao nhiêu mét, dương = xa hơn ổ; không có ổ thì thiếu */
-  cast?: { at: number; settledAt: number; distanceM: number; power: number; chumOffM?: number; strength: number; rodStrength?: number; lineStrength?: number; rodId?: string; ratingH?: number; hookMaxG?: number }
+  cast?: { at: number; settledAt: number; distanceM: number; power: number; chumOffM?: number; strength: number; rodStrength?: number; lineStrength?: number; rodId?: string; ratingH?: number; hookMaxG?: number; flood?: boolean }
   bite?: SpeciesBitePlan
   fight?: FightState
   reeling: boolean
@@ -79,6 +89,8 @@ export type GameEvent =
   /** dòng cá: nghiêng cần sang trái (-1), phải (1), hoặc giữ thẳng (0) */
   | { type: 'steer'; t: number; side: -1 | 0 | 1 }
   | { type: 'net'; t: number }
+  /** cắt dây (chỉ có tác dụng khi đang mắc phải cá sấu) */
+  | { type: 'cut'; t: number }
   | { type: 'reset'; t: number }
 
 export function initialState(t: number): GameState {
@@ -127,7 +139,7 @@ export function reduce(cfg: GameConfig, s: GameState, e: GameEvent): GameState {
         phase: 'sinking',
         casts: s.casts + 1,
         chargeStartedAt: undefined,
-        cast: { at: e.t, settledAt, distanceM, power, ...(target ? { chumOffM: distanceM - target.atM } : {}), strength: e.setup?.strength ?? 1, rodStrength: e.setup?.rodStrength ?? 1, lineStrength: e.setup?.lineStrength ?? 1, rodId: e.setup?.rodId, ...(e.setup?.ratingH ? { ratingH: e.setup.ratingH } : {}), hookMaxG: e.setup?.hook?.bestForG[1] },
+        cast: { at: e.t, settledAt, distanceM, power, ...(target ? { chumOffM: distanceM - target.atM } : {}), strength: e.setup?.strength ?? 1, rodStrength: e.setup?.rodStrength ?? 1, lineStrength: e.setup?.lineStrength ?? 1, rodId: e.setup?.rodId, ...(e.setup?.ratingH ? { ratingH: e.setup.ratingH } : {}), hookMaxG: e.setup?.hook?.bestForG[1], ...(e.setup?.flood ? { flood: true } : {}) },
         bite,
         lastTick: e.t,
       }
@@ -139,23 +151,36 @@ export function reduce(cfg: GameConfig, s: GameState, e: GameEvent): GameState {
     case 'strike': {
       if (s.phase !== 'waiting' && s.phase !== 'sinking') return s
       const bite = s.bite!
-      const r = judgeStrike(bite, e.t)
+      // đàn piranha đang rỉa (sim/piranha.ts): giật trúng thì dính một con piranha, không thì cả đàn chạy
+      const swarm = stripping(bite.strip, e.t) ? bite.strip! : undefined
+      const r = swarm ? (swarm.hookable ? 'hooked' : 'too_early') : judgeStrike(bite, e.t)
       if (r === 'hooked') {
-        const sp = speciesOf(bite.speciesId)
+        const speciesId = swarm ? swarm.speciesId : bite.speciesId
+        const weightG = swarm ? swarm.weightG : bite.weightG
+        const sp = speciesOf(speciesId)
         const c = s.cast!
         // cần hợp cỡ cá không (sim/rodFit.ts): cần yếu thì sức chịu của cần giảm, cần quá cứng thì dễ tuột cá nhỏ
-        const fit = c.ratingH ? rodFit(c.ratingH, bite.weightG) : ROD_FITS
+        const fit = c.ratingH ? rodFit(c.ratingH, weightG) : ROD_FITS
         const rodStrength = (c.rodStrength ?? 1) * fit.strengthMul
         const lineStrength = c.lineStrength ?? 1
         const strength = fit.strengthMul === 1 ? c.strength : rodStrength * lineStrength
+        const seed = cfg.seed ^ (s.casts * 104729)
+        // hồ có cá săn mồi to (Sông Amazon): con nhỏ đang kéo có thể bị đớp (sim/predation.ts)
+        const ambush = cfg.location.predation
+          ? planAmbush(cfg.location, cfg.species, { preyG: weightG, seed, rodStrength: c.rodStrength ?? 1, lineStrength, ratingH: c.ratingH, hookMaxG: c.hookMaxG, leaderWearMul: cfg.location.leaderWearMul, flood: c.flood })
+          : undefined
+        // mắc phải cá sấu (sim/caiman.ts): thay cho con cá, không có con săn mồi nào đớp nữa
+        const caiman = !swarm && cfg.location.caiman && rollCaiman(cfg.location, seed) ? newCaiman(cfg.location.caiman) : undefined
+        const extras = { ...(cfg.location.leaderWearMul ? { leaderWearMul: cfg.location.leaderWearMul } : {}), ...(ambush && !caiman ? { ambush } : {}), ...(caiman ? { caiman } : {}) }
         return {
           ...s,
           phase: 'fighting',
-          fight: initFight(sp, bite.weightG, c.distanceM, cfg.seed ^ (s.casts * 104729), strength, rodStrength, lineStrength, c.hookMaxG, fit.tearChance, fit.snapChance),
+          fight: initFight(sp, weightG, c.distanceM, seed, strength, rodStrength, lineStrength, c.hookMaxG, fit.tearChance, fit.snapChance, extras),
           reeling: false,
           lastTick: e.t,
         }
       }
+      if (swarm) return { ...s, phase: 'result', result: { kind: 'too_early', speciesId: swarm.speciesId } }
       const result: Result =
         r === 'nothing' ? { kind: 'nothing' } : { kind: r, speciesId: bite.speciesId }
       return { ...s, phase: 'result', result }
@@ -182,6 +207,11 @@ export function reduce(cfg: GameConfig, s: GameState, e: GameEvent): GameState {
       }
     }
 
+    case 'cut': {
+      if (s.phase !== 'fighting' || !s.fight?.hookedCaiman) return s
+      return { ...s, phase: 'result', reeling: false, result: { kind: 'caiman_cut', cutWear: s.fight.hookedCaiman.cutWear }, lastTick: e.t }
+    }
+
     case 'reset':
       if (s.phase !== 'result') return s
       return { ...s, phase: 'ready', result: undefined, bite: undefined, fight: undefined, cast: undefined, lastCastM: s.cast?.distanceM ?? s.lastCastM }
@@ -196,7 +226,7 @@ export function floatSpotM(s: GameState): number | undefined {
 function tick(_cfg: GameConfig, s: GameState, t: number, paused: boolean): GameState {
   if (s.phase === 'sinking' && t >= s.cast!.settledAt) s = { ...s, phase: 'waiting' }
   if (s.phase === 'waiting' && s.bite!.empty && t > s.bite!.dissolveAt) {
-    return { ...s, phase: 'result', result: { kind: 'bait_gone' }, lastTick: t }
+    return { ...s, phase: 'result', result: s.bite!.strip?.cleaned ? { kind: 'stripped' } : { kind: 'bait_gone' }, lastTick: t }
   }
   if (s.phase === 'waiting' && !s.bite!.empty && t > lastRound(s.bite!).strikeClose + LEAVE_AFTER_MS) {
     return { ...s, phase: 'result', result: { kind: 'gone', speciesId: s.bite!.speciesId }, lastTick: t }
@@ -219,11 +249,15 @@ function tick(_cfg: GameConfig, s: GameState, t: number, paused: boolean): GameS
     if (o === 'broke') {
       const result: Result =
         brokenPart(fight) === 'rod'
-          ? { kind: 'rod_broke', speciesId: fight.speciesId, weightG: fight.weightG, rodId: s.cast?.rodId }
-          : { kind: 'broke', speciesId: fight.speciesId, weightG: fight.weightG }
+          ? { kind: 'rod_broke', speciesId: fight.speciesId, weightG: fight.weightG, rodId: s.cast?.rodId, ...(fight.hookedCaiman ? { caiman: true as const } : {}) }
+          : { kind: 'broke', speciesId: fight.speciesId, weightG: fight.weightG, ...(fight.hookedCaiman ? { caiman: true as const } : {}) }
       return { ...s, fight, phase: 'result', result, lastTick: nextTick }
     }
-    if (o === 'escaped') return { ...s, fight, phase: 'result', result: { kind: 'escaped', speciesId: fight.speciesId, ...(fight.unhooked ? { reason: fight.unhooked === 'stiff' ? ('stiff' as const) : ('unhooked' as const) } : {}) }, lastTick: nextTick }
+    if (o === 'robbed') {
+      const rb = fight.robbed!
+      return { ...s, fight, phase: 'result', result: { kind: 'robbed', speciesId: rb.preyId, by: rb.by, cut: rb.cut, weightG: fight.weightG }, lastTick: nextTick }
+    }
+    if (o === 'escaped') return { ...s, fight, phase: 'result', result: { kind: 'escaped', speciesId: fight.speciesId, ...(fight.unhooked ? { reason: fight.unhooked === 'stiff' ? ('stiff' as const) : fight.unhooked === 'thrown' ? ('thrown' as const) : ('unhooked' as const) } : {}) }, lastTick: nextTick }
     if (o === 'landable') return { ...s, fight, phase: 'landable', landableSince: t, reeling: false, lastTick: nextTick }
     return { ...s, fight, phase: 'fighting', lastTick: nextTick }
   }
@@ -236,6 +270,8 @@ export type WaitStatus = 'settling' | 'quiet' | 'nibbling' | 'window' | 'after'
 export function waitStatus(s: GameState, t: number): WaitStatus | undefined {
   if (s.phase === 'sinking') return 'settling'
   if (s.phase !== 'waiting' || !s.bite) return undefined
+  // đàn piranha đang rỉa: phao giật lắt nhắt như cá vờn (giật lúc này có khi dính piranha, không phải cá thật)
+  if (stripping(s.bite.strip, t)) return 'nibbling'
   if (s.bite.empty || t < s.bite.nibbleStart) return 'quiet'
   // 'after' = cá vừa nhả mồi: giữa hai đợt rỉa, hoặc sau đợt cuối trước khi cá bỏ đi
   const r = roundAt(s.bite, t)

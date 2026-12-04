@@ -91,7 +91,7 @@ describe('hồ chia theo cỡ cá (khoảng cân riêng của hồ)', () => {
   })
 
   it('đồ khởi đầu ở mọi hồ vẫn rút được cá (không hồ nào rỗng)', () => {
-    expect(GEAR.rods.length).toBe(8)
-    for (const id of ['ho_dam_sen', 'ho_vuc_rong']) expect(bites(id, 300).length).toBeGreaterThan(0)
+    expect(GEAR.rods.length).toBe(10)
+    for (const id of ['ho_dam_sen', 'ho_vuc_rong', 'song_amazon']) expect(bites(id, 300).length).toBeGreaterThan(0)
   })
 })

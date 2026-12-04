@@ -20,11 +20,11 @@ async function seedAngler(page: Page, rod = 'can_san_khung') {
   }, rod)
 }
 
-test('màn chọn hồ có năm chỗ câu, mỗi thẻ ghi cỡ cá và cần nên dùng', async ({ page }) => {
+test('màn chọn hồ có sáu chỗ câu (thêm Sông Amazon 2026-12-04), mỗi thẻ ghi cỡ cá và cần nên dùng', async ({ page }) => {
   await page.goto('/?fast=1&seed=3&store=local')
   const cards = page.locator('.loc-row .loc-card')
-  await expect(cards).toHaveCount(5)
-  await expect(page.locator('.loc-row [data-art]')).toHaveCount(5)
+  await expect(cards).toHaveCount(6)
+  await expect(page.locator('.loc-row [data-art]')).toHaveCount(6)
   await expect(page.getByTestId('fit-ho_dong_xanh')).toHaveText('Cá dưới 3 kg · cần dưới 5H')
   await expect(page.getByTestId('fit-ho_dam_sen')).toHaveText('Cá 3–15 kg · cần 5–10H')
   await expect(page.getByTestId('fit-ho_vuc_rong')).toContainText('cần 12–25H')
@@ -32,6 +32,7 @@ test('màn chọn hồ có năm chỗ câu, mỗi thẻ ghi cỡ cá và cần n
   // người mới: hai hồ mới khoá theo cấp
   await expect(page.getByTestId('loc-ho_dam_sen')).toContainText('Mở ở cấp 2')
   await expect(page.getByTestId('loc-ho_vuc_rong')).toContainText('Mở ở cấp 4')
+  await expect(page.getByTestId('loc-song_amazon')).toContainText('Mở ở cấp 7')
   // hồ đang chọn: cần đang lắp, hợp thì không nhắc
   await expect(page.getByTestId('pick-rod')).toContainText('Cần tre 3m6 · 3H')
   await expect(page.getByTestId('pick-rod')).not.toHaveClass(/warn/)

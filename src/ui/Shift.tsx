@@ -139,7 +139,7 @@ export function ShiftPicker() {
                   <span className="small loc-card__fit" data-testid={`fit-${l.id}`}>
                     {lakeFitText(l)}
                   </span>
-                  <span className="small">{locked ? t('pick.locked', { n: l.minLevel }) : l.tickets.length ? t('pick.from', { price: xu(Math.min(...l.tickets.map((x) => x.priceXu))) }) : t('pick.freeNote')}</span>
+                  <span className="small">{locked ? t('pick.locked', { n: l.minLevel }) : l.tickets.length ? (l.tickets.every((x) => x.priceXu === 0) ? t('pick.free') : t('pick.from', { price: xu(Math.min(...l.tickets.map((x) => x.priceXu))) })) : t('pick.freeNote')}</span>
                 </span>
               </button>
             )
@@ -157,7 +157,7 @@ export function ShiftPicker() {
                   {/* "(giờ thật)" một dòng nhỏ riêng: trên điện thoại ba nút vé hẹp, gộp chung thì thời lượng xuống dòng */}
                   <strong>{ticketLength(x.hours)}</strong>{' '}
                   <span className="ticket__real">{t('pick.ticketReal')}</span>{' '}
-                  <span>{xu(x.priceXu)}</span>
+                  <span>{x.priceXu === 0 ? t('pick.free') : xu(x.priceXu)}</span>
                 </button>
               ))}
             </div>

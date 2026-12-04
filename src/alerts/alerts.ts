@@ -5,7 +5,7 @@
 import { t } from '../i18n'
 import { showNotice } from '../pwa/register'
 import type { AlertKind, FromAlertWorker, ToAlertWorker } from './timer.worker'
-import { toneFor } from './tones'
+import { type Note, toneFor } from './tones'
 
 /** Tên game giữ nguyên ở mọi ngôn ngữ. */
 const BASE_TITLE = t('brand')
@@ -93,13 +93,15 @@ export class Alerts {
     if (!document.hidden) return
     this.pending++
     if (kind === 'thief') return this.notice(t('alert.tabThief', { who: this.thiefName }), t('alert.thief', { who: this.thiefName }), t('alert.thiefBody'), 'can-thu-thief')
-    document.title = kind === 'nibble' ? t('alert.tabNibble', { loc: this.locationName() }) : t('alert.tabBite', { brand: BASE_TITLE })
+    // tiếng vây cá quẫy (hồ 'wild') báo như cá vờn: cùng tiêu đề tab, cùng thông báo
+    const nibble = kind === 'nibble' || kind === 'splash'
+    document.title = nibble ? t('alert.tabNibble', { loc: this.locationName() }) : t('alert.tabBite', { brand: BASE_TITLE })
     if (this.notify && !this.pip && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
       // qua service worker nếu có (Chrome Android không cho `new Notification` trong trang), không thì cách cũ
       void showNotice(
-        kind === 'nibble' ? t('alert.nibble') : t('alert.bite'),
+        nibble ? t('alert.nibble') : t('alert.bite'),
         {
-          body: kind === 'nibble' ? t('alert.nibbleBody', { loc: this.locationName() }) : t('alert.biteBody'),
+          body: nibble ? t('alert.nibbleBody', { loc: this.locationName() }) : t('alert.biteBody'),
           tag: 'can-thu-bite',
           silent: true,
           icon: '/icons/icon-192.png',
@@ -124,6 +126,36 @@ export class Alerts {
   }
 
   private out: AudioNode | undefined
+  private noise: AudioBuffer | undefined
+
+  /** Nửa giây tiếng ồn trắng, tạo một lần, dùng lại cho mọi nhịp "bõm" (tiếng vây cá quẫy). */
+  private noiseBuffer(a: AudioContext): AudioBuffer {
+    if (!this.noise) {
+      const b = a.createBuffer(1, Math.ceil(a.sampleRate * 0.5), a.sampleRate)
+      const d = b.getChannelData(0)
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+      this.noise = b
+    }
+    return this.noise
+  }
+
+  /** Một nốt tiếng ồn: ồn trắng qua bộ lọc (trượt tần số nếu có `to`), đường bao như nốt dao động. */
+  private playNoise(a: AudioContext, out: AudioNode, t0: number, n: Note) {
+    const src = a.createBufferSource()
+    src.buffer = this.noiseBuffer(a)
+    const filter = a.createBiquadFilter()
+    filter.type = n.filter?.type ?? 'bandpass'
+    filter.Q.value = n.filter?.q ?? 1
+    filter.frequency.setValueAtTime(n.freq, t0 + n.at)
+    if (n.to) filter.frequency.exponentialRampToValueAtTime(n.to, t0 + n.at + n.dur)
+    const gain = a.createGain()
+    gain.gain.setValueAtTime(0.0001, t0 + n.at)
+    gain.gain.exponentialRampToValueAtTime(n.gain, t0 + n.at + 0.008)
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + n.at + n.dur)
+    src.connect(filter).connect(gain).connect(out)
+    src.start(t0 + n.at)
+    src.stop(t0 + n.at + n.dur + 0.02)
+  }
 
   /** Bộ nén trước loa: tiếng báo to mà không rè khi các nốt chồng lên nhau. */
   private output(a: AudioContext): AudioNode {
@@ -146,6 +178,10 @@ export class Alerts {
     const out = this.output(a)
     const t0 = a.currentTime + 0.01
     for (const n of toneFor(kind)) {
+      if (n.type === 'noise') {
+        this.playNoise(a, out, t0, n)
+        continue
+      }
       const osc = a.createOscillator()
       const gain = a.createGain()
       osc.type = n.type

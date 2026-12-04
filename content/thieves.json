@@ -33,6 +33,12 @@
       "nameVi": "Gấu mèo",
       "note": "Gấu mèo lén tới thùng, dùng hai tay mở nắp bốc một con cá rồi chuồn.",
       "en": { "name": "Raccoon", "note": "A raccoon sneaks up to the box, opens it with its little hands, grabs a fish and scurries off." }
+    },
+    {
+      "id": "ca_sau",
+      "nameVi": "Cá sấu",
+      "note": "Cá sấu caiman nằm im dưới nước sát bờ, đánh hơi thấy cá trong thùng là bò lên, chậm mà lì: đuổi mãi mới chịu lùi.",
+      "en": { "name": "Caiman", "note": "A caiman lies still in the shallows; when it smells the fish in your box it crawls up the bank, slow but stubborn: it takes a lot of chasing to make it back off." }
     }
   ],
   "locations": {
@@ -40,7 +46,8 @@
     "ho_dam_sen": "meo",
     "ben_song_lang": "co",
     "ho_nui_may": "gau",
-    "ho_vuc_rong": "gau_meo"
+    "ho_vuc_rong": "gau_meo",
+    "song_amazon": "ca_sau"
   },
   "boxes": [
     {

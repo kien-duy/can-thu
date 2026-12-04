@@ -43,6 +43,8 @@ export interface Setup {
   seatId?: string
   /** thời tiết của ngày, cho điều kiện săn cá huyền thoại */
   weather?: WeatherKind
+  /** ngày mưa lũ (Weather.flood): ở hồ có `flood`, cá to vào bờ, nhiều huyền thoại hơn, phao báo nhỏ đi (nước đục) */
+  flood?: boolean
   /** hệ số cắn theo loài từ tin chợ cá hôm đó (game/news.ts biteMulsOf), vd. mùa chép béo { chep: 1.15 }; không có = 1 */
   biteMul?: Readonly<Record<string, number>>
 }
@@ -151,6 +153,21 @@ export function baitFactor(s: Species, setup: Pick<Setup, 'bait' | 'live' | 'wat
   return s.diet === 'predator' ? mixed * PREDATOR_ON_MIX : mixed
 }
 
+/**
+ * Hệ số nhân trọng số ở hồ của một loài theo hồ và ngày: loài huyền thoại nhân `legendaryMul` của hồ, ngày lũ ở hồ có
+ * `flood` nhân thêm `flood.legendaryMul`. Loài khác, hồ khác: 1.
+ */
+export function lakeWeightMul(s: Pick<Species, 'rarity'>, loc: Pick<Location, 'legendaryMul' | 'flood'>, flood = false): number {
+  if (s.rarity !== 'legendary') return 1
+  return (loc.legendaryMul ?? 1) * (flood && loc.flood ? loc.flood.legendaryMul : 1)
+}
+
+/** Ngày lũ ở hồ có `flood`: cân rút ra kéo về phía cân tối đa `flood.sizeShift` phần đường (cá to vào bờ). */
+export function floodWeight(weightG: number, maxG: number, loc: Pick<Location, 'flood'>, flood = false): number {
+  if (!flood || !loc.flood || weightG >= maxG) return weightG
+  return Math.round(weightG + (maxG - weightG) * loc.flood.sizeShift)
+}
+
 export function speciesWeight(s: Species, base: number, hourF: number, loc: Location, setup: Setup): number {
   const offsetCm = baitOffsetCm(loc, setup)
   const bait = baitFactor(s, setup)
@@ -164,7 +181,9 @@ export function speciesWeight(s: Species, base: number, hourF: number, loc: Loca
 export function signalScale(loc: Location, setup: Setup): number {
   const off = baitOffsetCm(loc, setup) - setup.rig.bottomOffsetCm
   const lazy = off > 6 ? Math.max(0.5, 1 - (off - 6) / 30) : 1
-  return Math.min(1.8, setup.rig.sensitivity * setup.float.sensitivity * lazy)
+  // ngày lũ: nước đục ngầu, sóng, rác trôi: phao báo nhỏ đi
+  const murky = setup.flood && loc.flood ? loc.flood.signalMul : 1
+  return Math.min(1.8, setup.rig.sensitivity * setup.float.sensitivity * lazy) * murky
 }
 
 /** Hệ số nhân thời gian chờ: mồi hợp và đúng tầng thì cá tới nhanh hơn. */

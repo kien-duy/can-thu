@@ -11,8 +11,9 @@ const PUBLIC = resolve(import.meta.dirname, '../../../public')
  * Loài mới (cá hiếm, rất hiếm, huyền thoại; chủ dự án chốt 2026-12-02) chưa có ảnh: chủ dự án tạo ảnh bằng Gemini theo
  * replica/gemini-prompts-new-species.md. Trong lúc chờ, FishArt vẽ hình SVG theo tham số (fish.ts). Có ảnh rồi thì
  * thêm vào FISH_PHOTOS, ASSETS.md và bỏ khỏi danh sách này. Trắm đen khủng dùng chung ảnh trắm đen.
+ * Tám loài Sông Amazon (2026-12-04) chờ ảnh theo replica/gemini-prompts-amazon.html.
  */
-const PENDING_PHOTOS: string[] = []
+const PENDING_PHOTOS: string[] = ['hai_tuong', 'piraiba', 'ngan_long', 'hoang_de', 'piranha', 'ma_ca_rong', 'tambaqui', 'duoi_motoro']
 
 describe('ảnh cá thật', () => {
   it('mọi loài có ảnh (trừ loài đang chờ ảnh), mọi ảnh trên đĩa đều được khai báo (không chở file thừa)', () => {

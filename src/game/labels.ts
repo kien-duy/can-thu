@@ -35,8 +35,9 @@ export function weatherLabel(kind: SkyLook): string {
 }
 
 /** Trời và nhiệt độ không khí đúng với giờ đang xem (ngày nắng thì đêm là "trời quang", đêm mát hơn trưa). */
-export function weatherNow(w: Pick<Weather, 'kind' | 'tempC'>, hour: number): { sky: string; air: string } {
-  return { sky: weatherLabel(skyAt(w.kind, hour)), air: num(airTempAt(w, hour), { max: 1 }) }
+export function weatherNow(w: Pick<Weather, 'kind' | 'tempC' | 'flood'>, hour: number): { sky: string; air: string } {
+  // ngày lũ (Sông Amazon, Weather.flood): mưa cả ngày, ghi rõ "Mưa lũ" thay cho "Mưa"
+  return { sky: w.flood ? t('weather.flood') : weatherLabel(skyAt(w.kind, hour)), air: num(airTempAt(w, hour), { max: 1 }) }
 }
 
 /** Mô tả ngắn tác dụng của chỗ ngồi, cho sơ đồ hồ. */

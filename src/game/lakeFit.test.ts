@@ -12,8 +12,11 @@ describe('màn chọn hồ: cỡ cá và cần nên dùng', () => {
     expect(lakeFitText(locationOf('ho_vuc_rong'))).toMatch(/^Cá 15–(40|45) kg · cần 12–25H$/)
     expect(lakeFitText(locationOf('ben_song_lang'))).toBe('Cá đủ cỡ, hiếm khi rất to · cần nào cũng được')
     expect(lakeFitText(locationOf('ho_nui_may'))).toBe('Cá dưới 20 kg · cần 6–12H')
+    // Sông Amazon ghi sẵn khoảng cân (fishRangeG): piranha nhỏ không kéo dòng chữ về "dưới … kg"
+    expect(lakeFitText(locationOf('song_amazon'))).toBe('Cá 1–150 kg · cần 25–50H')
     setLang('en')
     expect(lakeFitText(locationOf('ho_dam_sen'))).toBe('Fish 3–15 kg · rod 5–10H')
+    expect(lakeFitText(locationOf('song_amazon'))).toBe('Fish 1–150 kg · rod 25–50H')
   })
 
   it('khoảng cân chỉ tính loài thường, cỡ thường (không tính con khủng)', () => {

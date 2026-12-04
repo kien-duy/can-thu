@@ -29,9 +29,9 @@ function snapRate(s: Species, lineId: string, n = 300): number {
 }
 
 describe('cắn thẻo (leaderWear)', () => {
-  it('cá săn mồi có leaderWear, cá khác không', () => {
-    for (const id of ['loc', 'tre', 'hong_vy']) expect(speciesOf(id).leaderWear, id).toBeGreaterThan(0)
-    for (const s of SPECIES.filter((x) => x.diet !== 'predator')) expect(s.leaderWear, s.id).toBe(0)
+  it('cá săn mồi có leaderWear, cá khác không (trừ piranha: ăn tạp nhưng răng cạo đứt thẻo)', () => {
+    for (const id of ['loc', 'tre', 'hong_vy', 'piranha']) expect(speciesOf(id).leaderWear, id).toBeGreaterThan(0)
+    for (const s of SPECIES.filter((x) => x.diet !== 'predator' && x.id !== 'piranha')) expect(s.leaderWear, s.id).toBe(0)
   })
 
   it('lóc và hồng vỹ đứt dây 1.0 nhiều hơn hẳn dây 2.5', () => {

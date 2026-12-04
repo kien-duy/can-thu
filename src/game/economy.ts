@@ -28,7 +28,7 @@ import { autoFate, type KeptFish, mustRelease, releaseXp, saleValueAt } from './
 import { templateBowlVi } from './labels'
 import { mainMixSpecies, templateMix } from './recipes'
 import { biteMulsOf, dayKey } from './news'
-import { catchXp, chumLevels, newPlayer, type PlayerState, repairCost, salePrice, setupFor, soundBottom, throwChum, useBait, wearRod } from './player'
+import { catchXp, chumLevels, isFreeRod, newPlayer, type PlayerState, repairCost, salePrice, setupFor, snapCost, soundBottom, throwChum, useBait, wearRod } from './player'
 
 export type PlayStyle = 'diligent' | 'idle' | 'idleFast'
 /** Cách người chơi trộn mồi: bài cố định trong bait.json, "Tự động trộn" (80 %), tự trộn tay sát nhất (gần 100 %). */
@@ -52,6 +52,8 @@ export interface EconConfig {
   timeScale?: number
   /** tính tin chợ cá (game/news.ts) của ngày ca câu: giá bán và hệ số cắn. Mặc định không, như trước khi có tin */
   news?: boolean
+  /** móc mồi sống (id trong bait.json liveBaits) thay cho viên mồi từ chậu; tiền mồi = giá hộp / số lần móc mỗi hộp */
+  live?: string
 }
 
 export interface EconResult {
@@ -63,6 +65,8 @@ export interface EconResult {
   ticket: number
   bait: number
   repair: number
+  /** buộc lại thẻo, lưỡi sau mỗi lần mất thẻo (snapCost, hồ có `snapCostXu`) và mua lại cần bị gãy */
+  gear: number
   net: number
   bites: number
   missed: number
@@ -196,6 +200,7 @@ function startPlayer(c: EconConfig, bowl: Bowl): PlayerState {
     owned: { rods: [rod, s.freeRod], lines: [line], floats: [s.float], hooks: [hook] },
     equipped: { rod, line, float: s.float, rig: c.rig ?? s.rig, hook },
     bowl,
+    ...(c.live ? { liveStock: { [c.live]: 1_000_000 }, hookBait: c.live } : {}),
   }
   return soundBottom(p, LOCATIONS.find((l) => l.id === c.locId)!)
 }
@@ -228,6 +233,8 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
   let bites = 0
   let missed = 0
   let repairs = 0
+  let gear = 0
+  let hooks = 0
   const kept: (KeptFish & { at: number })[] = []
   let t = t0
   const hourAt = (x: number) => (startHour + Math.floor((x - t0) / 3_600_000)) % 24
@@ -249,12 +256,19 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
     const power = powerForDistance(loc.castDistanceM, throwM, rod.castBonusM)
     let s: GameState = reduce(cfg, { ...initialState(t), casts: Math.floor(rng() * 1e6) }, { type: 'charge', t })
     const rel = t + Math.max(0.2, power) * CHARGE_FULL_MS
-    s = reduce(cfg, s, { type: 'release', t: rel, hour: hourAt(rel), setup: setupFor(p, loc, water, rel, weather.kind, biteMul) })
+    s = reduce(cfg, s, { type: 'release', t: rel, hour: hourAt(rel), setup: setupFor(p, loc, water, rel, weather.kind, biteMul, weather.flood) })
     p = takeBait(p)
-    uses++
+    if (c.live) hooks++
+    else uses++
     const bite = s.bite!
     if (bite.empty) {
-      t = bite.dissolveAt + between(rng, st.noticeEmptyMs[0], st.noticeEmptyMs[1]) + REBAIT_MS
+      // đàn piranha rỉa sạch mồi: lúc đàn tới có tiếng báo (vờn / quẫy nước), người nửa idle quay lại như lúc cá rỉa,
+      // thấy lưỡi trống thì móc mồi mới; mồi rã mà không có cá thì không có tiếng nào, lâu mới để ý
+      const strip = bite.strip
+      const watching = strip && strip.start <= s.cast!.settledAt + st.watchMs
+      t = strip
+        ? Math.max(strip.end, watching ? strip.end : strip.start + between(rng, st.reactMs[0], st.reactMs[1])) + REBAIT_MS
+        : bite.dissolveAt + between(rng, st.noticeEmptyMs[0], st.noticeEmptyMs[1]) + REBAIT_MS
       continue
     }
     bites++
@@ -281,6 +295,12 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
       t += REBAIT_MS
       continue
     }
+    if (s.fight?.hookedCaiman) {
+      // mắc phải cá sấu (sim/caiman.ts): người chơi đọc chữ báo rồi bấm "Cắt dây" sau 1–3 s
+      t += between(rng, 1_000, 3_000)
+      s = reduce(cfg, s, { type: 'tick', t })
+      s = reduce(cfg, s, { type: 'cut', t })
+    }
     for (let i = 0; i < 6000 && s.phase === 'fighting'; i++) {
       const f = s.fight!
       s = reduce(cfg, s, { type: 'steer', t, side: f.fishDir === 0 ? 0 : f.fishDir === 1 ? -1 : 1 })
@@ -291,8 +311,14 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
       s = reduce(cfg, s, { type: 'tick', t })
     }
     if (s.phase === 'landable') s = reduce(cfg, s, { type: 'net', t: t + 500 })
-    if (s.fight) {
-      const w = wearRod(p, p.equipped.rod, fightWear(s.fight))
+    if (s.result) gear += snapCost({ ...p, coins: Number.MAX_SAFE_INTEGER }, loc, s.result).paid
+    if (s.result?.kind === 'rod_broke') {
+      // cần gãy: mua lại đúng cần đó (cần tre bẻ ven bờ thì không tốn), mồi, thẻo đi theo cá
+      // chỉ tính ở hồ có `snapCostXu` (Sông Amazon) để bảng cũ đo lại vẫn ra như trước; hồ khác: TODO.md mục 🙋
+      if (loc.snapCostXu !== undefined && !isFreeRod(p.equipped.rod)) gear += rod.priceXu
+      p = { ...p, durability: {} }
+    } else if (s.fight) {
+      const w = wearRod(p, p.equipped.rod, fightWear(s.fight, loc.wearMul ?? 1) + (s.result?.kind === 'caiman_cut' ? s.result.cutWear : 0))
       p = w.state
       // người chơi cẩn thận: game báo cần sắp gãy thì sửa ngay
       if (w.event === 'low') {
@@ -309,7 +335,8 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
     } else missed++
     t += REBAIT_MS
   }
-  const bait = (uses * scoopsCostXu(mix.scoops)) / BAIT.usesPerBowl
+  const live = c.live ? BAIT.liveBaits.find((x) => x.id === c.live)! : undefined
+  const bait = (uses * scoopsCostXu(mix.scoops)) / BAIT.usesPerBowl + (live ? (hooks * live.priceXu) / live.hooksPerBox : 0)
   // kẻ trộm cá: đo riêng (stolen, stolenXu), không trừ vào các số khác để bảng cũ đo lại vẫn ra như trước
   const th = thiefLosses(kept, loc.id, end, c.style, seed)
   const stolenXu = [...th.gone].reduce((a, i) => a + salePrice(kept[i]!.speciesId, kept[i]!.weightG, loc.saleFactor, newsDay), 0)
@@ -322,7 +349,8 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
     ticket,
     bait,
     repair,
-    net: sold - ticket - bait - repair,
+    gear,
+    net: sold - ticket - bait - repair - gear,
     bites,
     missed,
     catchXp: kept.reduce((a, f) => a + catchXp(f.weightG, false), 0),
@@ -343,6 +371,7 @@ export interface EconAverage {
   ticketPerHour: number
   baitPerHour: number
   repairPerHour: number
+  gearPerHour: number
   netPerHour: number
   /** lãi trung bình mỗi ca */
   netPerShift: number
@@ -369,7 +398,7 @@ export interface EconAverage {
 
 /** Trung bình qua `n` ca (seed 1..n). */
 export function econAverage(c: EconConfig, n = 100): EconAverage {
-  const sum = { ms: 0, fish: 0, kg: 0, sold: 0, ticket: 0, bait: 0, repair: 0, net: 0, bites: 0, missed: 0, catchXp: 0, releaseXpOld: 0, releaseXp: 0, autoSold: 0, autoXp: 0, autoReleased: 0, stolen: 0, stolenXu: 0, thieves: 0 }
+  const sum = { ms: 0, fish: 0, kg: 0, sold: 0, ticket: 0, bait: 0, repair: 0, gear: 0, net: 0, bites: 0, missed: 0, catchXp: 0, releaseXpOld: 0, releaseXp: 0, autoSold: 0, autoXp: 0, autoReleased: 0, stolen: 0, stolenXu: 0, thieves: 0 }
   let losses = 0
   for (let seed = 1; seed <= n; seed++) {
     const r = simulateEconShift(c, seed)
@@ -384,6 +413,7 @@ export function econAverage(c: EconConfig, n = 100): EconAverage {
     ticketPerHour: sum.ticket / h,
     baitPerHour: sum.bait / h,
     repairPerHour: sum.repair / h,
+    gearPerHour: sum.gear / h,
     netPerHour: sum.net / h,
     netPerShift: sum.net / n,
     fishPerShift: sum.fish / n,
@@ -408,7 +438,8 @@ export function econAverage(c: EconConfig, n = 100): EconAverage {
  * ngô chua, câu lửng, xả cột. Hồ núi Mây cấp 4: cần cứng 5m4, dây 2.5, ngô chua, câu lửng, lưỡi số 8, xả cột (trước
  * 2026-12-03 đo bằng cần tre, dây 1.0: khi cần có độ H thì cần tre 3H ở hồ cá 2–12 kg mất nhiều cá, không còn là cách
  * người cấp 4 câu). Hồ Vực Rồng cấp 4: cần lực 6m3 (15H, cần to nhất mua được ở cấp 4), dây 2.5, lưỡi số 8, mồi mè chua,
- * câu lửng, xả cột.
+ * câu lửng, xả cột. Sông Amazon cấp 8: cần quái vật 50H, dây 6.0, lưỡi số 12, tôm sống (mồi sống: piranha tới rỉa nhiều
+ * hơn), không xả mồi; tính cả tiền buộc lại thẻo (snapCostXu) và mua lại cần gãy.
  */
 export const ECON_SETUPS: readonly Omit<EconConfig, 'hours' | 'style'>[] = [
   { locId: 'ho_dong_xanh', recipeId: 'ro_phi', chum: 'bottom' },
@@ -416,6 +447,7 @@ export const ECON_SETUPS: readonly Omit<EconConfig, 'hours' | 'style'>[] = [
   { locId: 'ho_dam_sen', recipeId: 'tram_chua', chum: 'column', rig: 'lung_10', hook: 'luoi_8', rod: 'can_cung_54', line: 'day_25' },
   { locId: 'ho_nui_may', recipeId: 'tram_chua', chum: 'column', rig: 'lung_10', hook: 'luoi_8', rod: 'can_cung_54', line: 'day_25' },
   { locId: 'ho_vuc_rong', recipeId: 'me_toi', chum: 'column', rig: 'lung_10', hook: 'luoi_8', rod: 'can_luc_63', line: 'day_25' },
+  { locId: 'song_amazon', recipeId: 'me_toi', chum: null, hook: 'luoi_12', rod: 'can_quai_vat_30', line: 'day_60', live: 'tom_song' },
 ]
 
 /**

@@ -351,9 +351,38 @@ Chủ dự án: vừa làm việc vừa câu, có tiếng báo là phải đổi
 - [x] Tab chính ẩn mà cửa sổ nổi đang mở: vòng lặp chạy bằng `requestAnimationFrame` của cửa sổ nổi, trận kéo không đứng yên ("paused" chỉ khi tab ẩn và không có cửa sổ nổi, `lookingAway` trong store); kẻ trộm không đi chậm lại (người chơi thấy nó và có nút đuổi ngay đó). Tiếng báo vẫn phát; không gửi thông báo hệ thống khi cửa sổ nổi đang mở (khỏi báo hai lần), tiêu đề tab vẫn đổi
 - [x] Nút mở trên thanh trên, cạnh Cửa hàng (`open-pip`, "Cửa sổ nổi"), đang mở thì bấm lần nữa để đóng; chỉ hiện khi trình duyệt có API. Cài đặt → "Tự mở cửa sổ nổi" (mặc định bật, chỉ hiện khi có API): đăng ký `mediaSession` action `enterpictureinpicture` trong lúc có ca. Gợi ý một lần (thông báo) lúc vào ca đầu tiên trên máy hỗ trợ (`pipTipped` trong `can-thu:tips`)
 - [x] Test: unit `src/game/pip.test.ts`; e2e `tests/e2e/pip.spec.ts` (Chromium giả API bằng cửa sổ bật lên: mở, quăng bằng Space, Giật trong cửa sổ nổi, đóng; kẻ trộm; Cài đặt; hàng nút trên ở 768 px; WebKit không có nút). Ảnh: `PIP_SHOTS=replica/screens/pip npx playwright test tests/e2e/pip.spec.ts --project=chromium`
+- [x] Thanh lực trong cửa sổ nổi (xong 2026-12-04, chủ dự án báo thiếu): lúc chờ quăng và lúc giữ nút quăng, nút chính của cửa sổ nổi có thanh lực như HUD (đoạn đỏ "thả là hỏng", vạch ổ), dùng chung component `PowerGauge` trong `src/ui/Hud.tsx`; thanh mỏng hơn cho vừa khung 320 × 260 (`src/styles/pip.css`). e2e `tests/e2e/pip.spec.ts`: giữ nút trong cửa sổ nổi thì thanh đầy dần, có vạch ổ
 - [ ] 🙋 Thử trên Chrome và Edge máy tính thật: mở bằng nút, bấm Giật trong cửa sổ nổi khi đang ở ứng dụng khác, "Về game" có đưa tab game lên không. Tự mở khi đổi tab: Chrome chỉ gọi khi trang đủ điều kiện (thường là trang đang phát âm thanh, video hay gọi video), game chỉ phát tiếng báo ngắn nên nhiều khả năng không tự mở; e2e không kiểm được phần này
 - [ ] 🙋 Chỗ đặt nút: đang ở thanh trên cạnh Cửa hàng (dễ thấy, máy tính còn chỗ; điện thoại không có API nên không chiếm chỗ). Cửa sổ trình duyệt hẹp dưới 641 px (bố cục điện thoại, thanh trên chỉ năm ô) thì không có nút. Muốn chuyển vào menu "Thêm", hay thêm một mục trong "Thêm" cho cửa sổ hẹp, thì nói
 - [ ] 🙋 Cỡ cửa sổ lúc mở 320 × 260 (kéo to nhỏ được, Chrome nhớ cỡ đã kéo). Ảnh duyệt: `replica/screens/pip/`
+
+## 17. Góp ý 2026-12-04: Sông Amazon
+
+Chỗ câu thứ sáu `song_amazon`, mở ở cấp 7. Phần số liệu, luật chơi, chữ, test ở nhánh này; phần hình (cảnh 3D, 2D, tranh thẻ chọn hồ, model cá sấu, màu cá 3D) do agent hình ảnh làm ở nhánh khác. Bảng thu nhập: `replica/economy.md` mục "Sông Amazon (2026-12-04)".
+
+- [x] Vé 1/2/4 giờ miễn phí (xong 2026-12-04): thẻ chọn hồ và nút vé ghi "Miễn phí", vào ca không trừ xu (cả khi 0 xu)
+- [x] Không có người (xong 2026-12-04): không hàng xóm, không quán nước, không vịt; kẻ trộm duy nhất là cá sấu `ca_sau` (`content/thieves.json`)
+- [x] Báo kiểu `wild` (xong 2026-12-04): cá vờn có tiếng nước quẫy; lúc cá cắn thật không có tiếng riêng, nút chính không sáng gấp, không chữ "Giờ!", cửa sổ nổi vẫn ghi "vờn" (`src/alerts/plan.ts`, `actionFor(..., { wild })`, `pipStatus`)
+- [x] Đàn piranha rỉa sạch mồi (xong 2026-12-04): kết quả lưỡi trống "Piranha rỉa sạch mồi" (`src/sim/piranha.ts`)
+- [x] Cá to đớp cá đang kéo (xong 2026-12-04, `src/sim/predation.ts`): đang kéo con dưới 3 kg thì hải tượng, piraiba, hồng vỹ hay hoàng đế có lúc lao tới đớp: mất cá (có khi răng cắt luôn thẻo) hoặc nuốt cả con cá lẫn lưỡi, trận kéo chuyển sang con to
+- [x] Ngày mưa lũ (xong 2026-12-04, `isFloodDay` trong `src/sim/world.ts`, dòng số riêng nên thời tiết hồ khác không đổi): cá to hơn, cá huyền thoại nhiều hơn, tín hiệu phao yếu hơn; thẻ trạng thái ghi "Mưa lũ"
+- [x] Đồ mới (xong 2026-12-04): cần sông lớn 35H, cần quái vật 50H, dây 4.0 và 6.0, lưỡi số 10 và 12; 8 loài mới (hoàng đế, ngân long, tambaqui, piranha, ma cà rồng, đuối motoro, hải tượng, piraiba), dùng lại hồng vỹ và chim trắng
+- [x] Bốn chỗ ngồi theo cảnh của agent hình ảnh (xong 2026-12-04): `ben_go` Bến gỗ ven rừng (thoáng), `lach_rung` Cửa lạch rừng (cá săn mồi), `goc_cay` Gốc cây cổ thụ (bóng mát), `bo_lo` Khúc sâu bờ lở (sâu 9,2 m, piraiba, hồng vỹ)
+- [x] Mắc phải cá sấu (xong 2026-12-04, `src/sim/caiman.ts`): con cắn câu có lúc là cá sấu, không phải loài cá (không bán, không vào sổ tay, không vào rọng). Dây luôn căng, không thu được dây; nút "Cắt dây" thay nút chính ở HUD và cửa sổ nổi (phím C). Cắt dây: "Cắt dây thoát nạn cá sấu", mất thẻo, lưỡi, mồi (trả tiền buộc lại) và cần mòn thêm; ghì lâu thì gãy cần hoặc đứt dây (dây bị kéo hết). Cờ `fight.hookedCaiman` để agent hình ảnh gắn model
+- [x] Nhiệm vụ "Câu được {n} con ở Sông Amazon", "Câu được {n} con cá hoàng đế"; thành tích "Cá thở bằng phổi", "Quái vật đáy sông", "Kỷ lục Sông Amazon", "Câu giữa mùa lũ", "Thoát nạn cá sấu"; "Cá hiếm đầu tay" thêm bậc 2 và 4
+- [x] Test (xong 2026-12-04): unit `src/sim/amazon.test.ts`, `src/game/amazon.test.ts`, `src/alerts/plan.test.ts`; e2e `tests/e2e/amazon.spec.ts` (thẻ miễn phí, 360 px, không "Giờ!", piranha rỉa mồi, cá sấu cắt dây mất 150 xu và rọng vẫn 0; cơ hội được ép qua `__canThu`)
+- [ ] 🙋 Duyệt số cân bằng (chăm 2 giờ ra 1.523 xu/h, nhắm ~1.400; bảng ở `replica/economy.md`):
+  - giá xu/kg: hoàng đế 27, ngân long 22, ma cà rồng 15, tambaqui 8, đuối motoro 8, hải tượng 8, piraiba 7, piranha 6; `saleFactor` 1
+  - trọng số loài: piranha 5, hoàng đế 2,5, tambaqui 2, ngân long 1,5, chim trắng 1, hồng vỹ 0,15, đuối motoro 0,13, ma cà rồng 0,13, hải tượng 0,001, piraiba 0,001; `legendaryMul` 5
+  - thời gian vờn (s): hoàng đế 20–45, ngân long 18–40, tambaqui 18–36, ma cà rồng 15–30; cửa sổ giật piranha 0,6 s
+  - `biteRateMul` 1,2; `wearMul` 3 (cần mòn gấp 3); `leaderWearMul` 1,8; `snapCostXu` 150 (buộc lại thẻo, lưỡi mỗi lần mất thẻo)
+  - piranha: cơ hội 0,2 mỗi lần quăng (mồi sống ×1,5), đàn tới sau 8–50 s, rỉa sạch trong 8–18 s, 35 % có một con mắc lưỡi; cá to đớp cá: 0,25 trận kéo con dưới 3 kg, 40 % trong số đó nuốt cả cá lẫn lưỡi; lũ: 0,25 số ngày, cỡ cá +30 %, huyền thoại ×3, tín hiệu phao ×0,7
+  - cá sấu: 0,02 mỗi lần cá cắn, kéo 3 s mới bắt đầu ghì, ghì 12 s thì gãy cần hay đứt dây, cắt dây cần mòn thêm 60
+  - đồ: cần 35H 14.000 xu (cấp 7), cần 50H 22.000 xu (cấp 8, sức 2,55), dây 4.0 1.500 xu (cấp 6), dây 6.0 3.000 xu (cấp 7), lưỡi 10 700 xu (cấp 6), lưỡi 12 1.100 xu (cấp 7); cần hợp cỡ cá 4.200 g mỗi H trên 30H (`BIG_RIVER_G_PER_H`)
+  - máy chủ: `SHIFT_KG_FLOOR` 300 kg mỗi ca (cá Amazon nặng); `XP_TO_XU.song_amazon` 2,7
+- [ ] 🙋 Nửa idle chỉ ra ~11 % so với chăm (162 so với 1.523 xu/h; "nửa idle nhanh" 653, ~43 %), chưa tới mức ~40 % đặt ra. Vì: cá vờn dài, cửa sổ giật ngắn, không có "Giờ!", người không nhìn bỏ lỡ 87 % lượt cắn, tiền mồi sống và sửa cần vẫn chạy. Muốn lên 40 % thì phải đổi mô hình nửa idle chung hay nhịp cá cắn lại (REBITE) của mọi hồ, nên để lần cân bằng chung quyết
+- [ ] 🙋 Hồ Vực Rồng cũng có lúc gãy cần nhưng bảng thu nhập cũ chưa bao giờ tính tiền mua lại cần. Tính vào thì Vực Rồng chăm 2 giờ còn khoảng −1.928 xu/h (so với 766 hiện nay), nên mô hình chỉ tính tiền cần gãy ở hồ có `snapCostXu` (Sông Amazon). Cần xem lại độ bền cần hay giá cần ở Vực Rồng
+- [ ] 🙋 Màu cá 3D (`src/ui/scene3d/fish.ts`, `SPEC`) chưa có cho 8 loài mới, nên unit test `fish.test.ts` "mọi loài có màu riêng" đỏ (32 màu lưng khác nhau trên 39 loài). Phần của agent hình ảnh
 
 ## Ghi chú cho lần làm tiếp
 
