@@ -69,6 +69,10 @@ test('ca tự do ở sông mở từ trước khi sông bán vé: chơi tiếp, 
   await expect(page.getByTestId('shift-left')).toHaveCount(0)
   // vẫn câu được như trước
   await castLine(page)
+  // nhấc cần trước khi mở menu: sau cân bằng 2026-12-04 cá ở sông ăn sớm hơn, CI webkit vẽ bằng CPU mà để cá cắn
+  // rồi kéo thì trang bận tới mức nút "Thêm" không bấm được trong 90 s (run 47294484383)
+  await page.getByTestId('primary').click()
+  await expect(app(page)).toHaveAttribute('data-phase', /result|fighting/)
   await page.getByTestId('more').click()
   await page.getByTestId('end-shift').click()
   await expect(app(page)).toHaveAttribute('data-shift', 'over')
