@@ -344,6 +344,8 @@ export function CrossSection() {
   } else if ((phase === 'fighting' || phase === 'landable') && fight && cast && bite) {
     main = hookedShadow(fight, cast.distanceM, shadowSize(bite), t, l, reach, calm)
     if (phase === 'landable') main = keepInWater(l, { ...main, y: waterY + 9 * k, beat: 0.2 }, k)
+    // mắc phải cá sấu: nó quẫy sát mặt nước (lưng nổi), không lặn sâu như cá
+    if (fight.hookedCaiman) main = keepInWater(l, { ...main, y: waterY + 7 * k }, k)
     mainState = 'hooked'
   } else if (phase === 'result' && result && bite) {
     if (result.kind === 'landed' && fight && cast) {

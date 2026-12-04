@@ -362,7 +362,7 @@ export function Ducks3D({ theme }: { theme: Theme }) {
 export type HookedCaimanAt = { active: boolean; x: number; z: number }
 
 /** Cỡ cá sấu mắc câu so với khối cá sấu trộm cá (ở xa bờ hơn nên phóng to chút cho thấy rõ). */
-const HOOKED_CAIMAN_SCALE = 1.3
+const HOOKED_CAIMAN_SCALE = 1.7
 
 /**
  * Mắc phải cá sấu (FightState.hookedCaiman, src/sim/caiman.ts): dùng lại khối cá sấu của kẻ trộm, nổi lưng ở đầu dây,
@@ -381,7 +381,7 @@ export function HookedCaiman3D({ at }: { at: HookedCaimanAt }) {
     const yaw = calm ? 0 : Math.sin(el * 2.3) * 0.45
     // mõm ở đầu dây: gốc thân lùi ra sau theo hướng đầu
     const nose = 0.46 * HOOKED_CAIMAN_SCALE
-    grp.position.set(at.x - Math.sin(yaw) * nose, WATER_Y + CAIMAN_FLOAT + WATER_LEVEL.y + (calm ? 0 : Math.sin(el * 5) * 0.02), at.z - Math.cos(yaw) * nose)
+    grp.position.set(at.x - Math.sin(yaw) * nose, WATER_Y + CAIMAN_FLOAT + 0.03 + WATER_LEVEL.y + (calm ? 0 : Math.sin(el * 5) * 0.03), at.z - Math.cos(yaw) * nose)
     grp.rotation.set(0, yaw, calm ? 0 : Math.sin(el * 6.5) * 0.18)
     if (parts.head) parts.head.rotation.set(calm ? 0 : -0.2 + Math.sin(el * 9) * 0.18, calm ? 0 : Math.sin(el * 4.1) * 0.3, 0)
     if (parts.tail) parts.tail.rotation.y = calm ? 0 : Math.sin(el * 10) * 0.75

@@ -287,6 +287,35 @@ for (const weather of ['sunny', 'flood'] as const)
     expect(errors).toEqual([])
   })
 
+/** Quăng, giật tới khi mắc phải cá sấu (cơ hội cá sấu ép bằng 1). */
+async function hookCaiman(page: Page) {
+  await force(page, { piranha: 0, caiman: 1 })
+  for (let tries = 0; tries < 4; tries++) {
+    await castLine(page)
+    try {
+      await strikeOnWindow(page, 60_000)
+    } catch {
+      await page.keyboard.press('Space')
+      continue
+    }
+    if ((await state(page)).game.fight?.hookedCaiman) return
+  }
+  throw new Error('không mắc được cá sấu')
+}
+
+test('mắc phải cá sấu ở 2D: thấy con cá sấu ở đầu dây thay cho bóng cá; cắt dây thì hết', async ({ page }) => {
+  test.setTimeout(90_000)
+  await seed(page, { scene: '2d' })
+  await page.goto('/?fast=1&seed=3&store=local')
+  await expect(page.getByTestId('cross-section')).toBeVisible()
+  await hookCaiman(page)
+  await expect(page.getByTestId('hooked-caiman-2d')).toHaveCount(1)
+  await expect(page.getByTestId('bite-shadow')).toHaveCount(0)
+  await page.getByTestId('cut-line').click()
+  await expect(app(page)).toHaveAttribute('data-phase', 'result')
+  await expect(page.getByTestId('hooked-caiman-2d')).toHaveCount(0)
+})
+
 // ---------------------------------------------------------------- ảnh duyệt (chỉ khi đặt AMAZON_SHOTS)
 
 /** Một lúc trong ngày 2026-12-04 (giờ máy) có thú `kind` đang đứng uống nước ở bờ bên kia. */
@@ -376,6 +405,19 @@ test.describe('ảnh duyệt Sông Amazon', () => {
     await card.screenshot({ path: `${SHOTS}/card.png` })
     await page.screenshot({ path: `${SHOTS}/picker.png` })
   })
+
+  for (const scene of ['3d', '2d'] as const)
+    for (const weather of ['sunny', 'flood'] as const)
+      test(`mắc phải cá sấu (${scene}, ${weather})`, async ({ page }) => {
+        test.setTimeout(120_000)
+        await page.setViewportSize({ width: 1280, height: 800 })
+        await seed(page, { scene, weather, quality: 'medium' })
+        await page.goto('/?fast=1&seed=3&store=local')
+        if (scene === '3d') await sceneReady(page)
+        await hookCaiman(page)
+        await page.waitForTimeout(1200)
+        await page.screenshot({ path: `${SHOTS}/hooked-caiman-${scene}-${weather}.png` })
+      })
 
   for (const scene of ['3d', '2d'] as const)
     test(`cá sấu trộm cá (${scene}): tới thùng, đớp cá trườn về nước`, async ({ page }) => {
