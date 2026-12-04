@@ -38,7 +38,8 @@ describe('quán nước 3D (stall.ts)', () => {
 
   it('không cây, bụi, gốc cây nào trong vùng quán', () => {
     for (const theme of THEMES) {
-      const s = stallFor(theme)!
+      const s = stallFor(theme)
+      if (!s) continue // nơi không có quán (Sông Amazon)
       const inside = sceneryModels(theme, 'high').filter((p) => inStallClear(s, p.x, p.z, solidRadius(p)))
       expect(inside, theme).toEqual([])
     }

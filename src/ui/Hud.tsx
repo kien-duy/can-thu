@@ -46,7 +46,7 @@ import { ThiefChase } from './ThiefChase'
 import { THIEVES } from '../content'
 
 /** Icon trời theo cái nhìn thấy lúc này (đêm của ngày nắng là trời quang: vẽ trăng). */
-function SkyIcon({ look }: { look: SkyLook }) {
+function SkyIcon({ look }: { look: SkyLook | 'flood' }) {
   switch (look) {
     case 'sunny':
       return <IconSun size={16} />
@@ -60,6 +60,8 @@ function SkyIcon({ look }: { look: SkyLook }) {
       return <IconStorm size={16} />
     case 'fog':
       return <IconFog size={16} />
+    case 'flood':
+      return <IconStorm size={16} />
   }
 }
 
@@ -151,7 +153,7 @@ export function StatusCard() {
         </span>
         {w && (
           <span className="stat" data-testid="hud-sky" data-sky={skyAt(w.kind, hour)}>
-            <SkyIcon look={skyAt(w.kind, hour)} />
+            <SkyIcon look={w.flood ? 'flood' : skyAt(w.kind, hour)} />
             <span className="sr-only">{weather}</span>
             <span aria-hidden="true">{t('hud.airTemp', { air: weatherNow(w, hour).air })}</span>
           </span>

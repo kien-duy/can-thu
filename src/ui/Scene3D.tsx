@@ -29,9 +29,11 @@ import { floatSpotM, type GameState, waitStatus } from '../sim/game'
 import { createRng } from '../sim/rng'
 import { seatOf } from '../sim/seat'
 import { localHour } from '../sim/world'
-import type { WeatherKind } from '../data/types'
+import { weatherLook, type WeatherLook } from '../game/crossSection'
 import { riverReaches, skyPalette, type SkyPalette } from './scene3d/backdrop'
 import { SkyAndBackdrop } from './scene3d/backdrop3d'
+import { Jetty, JungleExtras, Rain3D, RiverLife3D } from './scene3d/amazon3d'
+import { FLOOD_RISE } from '../game/riverLife'
 import { reachGeometry } from './scene3d/backdropMesh'
 import { CAST_FLIGHT_MS, castFlight, FIGHT_FISH_M, fightFish, fightHeading, FLOAT_X, SEAT_EYE, SEAT_ZOOM, seatLook } from './scene3d/cast'
 import { rodLook, type RodLook, shownRodId, TWIG_LEAVES } from './scene3d/rodLook'
@@ -44,13 +46,13 @@ import { sceneColour } from './scene3d/people'
 import { NpcCharacter, PlayerAngler, VICTORY_MS } from './scene3d/people3d'
 import { APPLIED, SeatWalkDirector, watchSeatChanges, WALK_RT, WhileSeated } from './scene3d/seatWalk3d'
 import { THIEF_EYE, THIEF_LOOK_AT, thiefCamera } from './scene3d/thieves'
-import { Ducks3D, Thieves3D } from './scene3d/thieves3d'
+import { Ducks3D, HookedCaiman3D, type HookedCaimanAt, Thieves3D } from './scene3d/thieves3d'
 import { type PropPlacement, SNACK_MODEL, stallFor, stallLayout, stallPose } from './scene3d/stall'
 import { Stall3D } from './scene3d/stall3d'
 import { FAR_BANK_Y, type Land, LAND_BOTTOM, lakeLand, lakeSurfaceAt, NEAR_BANK_Y, type Pose, type SeatKind, seatKindsOf, seatPose, type Surface, visitorAnchor, WATER_Y } from './scene3d/terrain'
 import { fireflyAt, FLYER_SCALE, flyerPose, FROG_PAD, isFlyer, MONKEY_SCALE, visitorPose } from './scene3d/visitors'
 import { npcTarget } from './scene3d/walkways'
-import { addRing, CHUM_BED_BALLS, CHUM_FLIGHT_S, type ChumBall, chumBallAt, chumBalls, chumBubbleEvery, chumCloud, fightRing, RING_SLOTS, type RingSource, ringUniforms, SHORE_BOX, SHORE_MAX, shoreField, WATER_TIERS, windOf } from './scene3d/water'
+import { addRing, CHUM_BED_BALLS, CHUM_FLIGHT_S, type ChumBall, chumBallAt, chumBalls, chumBubbleEvery, chumCloud, fightRing, RING_SLOTS, type RingSource, ringUniforms, SHORE_BOX, SHORE_MAX, shoreField, WATER_LEVEL, WATER_TIERS, windOf } from './scene3d/water'
 
 /**
  * ?debug=scene: vẽ viền đất, vòng chân mỗi vật (xanh: đúng chỗ, đỏ: sai theo scene3d/audit.ts) và hành lang dây,
@@ -69,7 +71,12 @@ const THEME = {
   lotus: { deep: '#2a5a4e', shallow: '#5f8a66', ground: '#6a9048', fog: '#e2ebe0' },
   // moong đá: nước sâu, xanh đen; bờ đá xám
   quarry: { deep: '#0c2a36', shallow: '#1f5260', ground: '#6f7268', fog: '#d6dcdc' },
+  // Sông Amazon: nước nâu đục phù sa; bờ rừng mưa xanh sẫm
+  amazon: { deep: '#3a2e1c', shallow: '#7a6040', ground: '#4f6a34', fog: '#d8dccb' },
 } as const
+
+/** Mưa lũ: nước còn đục, vàng nâu hơn (dâng cao, xem WATER_LEVEL). */
+const FLOOD_WATER = { deep: '#4a3820', shallow: '#8e7048' } as const
 
 const isNight = (h: number) => h < 5 || h >= 19
 
@@ -301,8 +308,8 @@ const MOON_LIGHT_DIR = new THREE.Vector3(-40, 60, -80).normalize()
  * Mặt nước, dựng trong hệ hồ (nằm trong group của hồ, xem LakeWorld). Shader tính trong hệ nhìn (camera, phao, gợn);
  * bảng bờ tra theo hệ hồ qua uViewToLake, dòng sông chảy theo hướng thật của sông dù ngồi bờ nào.
  */
-function Water({ theme, hour, quality, palette, weather, seat }: { theme: Theme; hour: number; quality: Quality; palette: SkyPalette; weather: WeatherKind; seat: SeatKind }) {
-  const t = THEME[theme]
+function Water({ theme, hour, quality, palette, weather, seat }: { theme: Theme; hour: number; quality: Quality; palette: SkyPalette; weather: WeatherLook; seat: SeatKind }) {
+  const t = useMemo(() => (weather === 'flood' ? { ...THEME[theme], ...FLOOD_WATER } : THEME[theme]), [theme, weather])
   const tier = WATER_TIERS[quality]
   const night = isNight(hour)
   const shore = useMemo(() => shoreTexture(theme), [theme])
@@ -311,7 +318,7 @@ function Water({ theme, hour, quality, palette, weather, seat }: { theme: Theme;
     const wind = windOf(theme, weather)
     return {
       uTime: { value: 0 },
-      uFlow: { value: theme === 'river' ? 1 : 0 },
+      uFlow: { value: theme === 'river' || theme === 'amazon' ? (weather === 'flood' ? 1.8 : 1) : 0 },
       uDeep: { value: new THREE.Color(t.deep) },
       uShallow: { value: new THREE.Color(t.shallow) },
       // mặt nước phản chiếu chân trời (cùng màu sương, scene3d/backdrop.ts) và đỉnh trời khi gợn nghiêng lên
@@ -354,14 +361,16 @@ function Water({ theme, hour, quality, palette, weather, seat }: { theme: Theme;
     uniforms.uRings.value.forEach((r, i) => r.fromArray(ringBuf, i * 4))
   })
   const mat = <shaderMaterial key={quality} vertexShader={waterVert} fragmentShader={waterFrag} uniforms={uniforms} defines={defines} />
+  // mưa lũ: cả mặt nước dâng lên (WATER_LEVEL), vẫn thấp hơn mặt bờ
+  const rise = weather === 'flood' ? FLOOD_RISE : 0
   return (
     <>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -25]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, rise, -25]}>
         <planeGeometry args={[160, 70, tier.segs, tier.segs / 2]} />
         {mat}
       </mesh>
       {reach && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} geometry={reach}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, rise, 0]} geometry={reach}>
           <shaderMaterial key={quality} vertexShader={waterVert} fragmentShader={waterFrag} uniforms={uniforms} defines={defines} />
         </mesh>
       )}
@@ -581,7 +590,7 @@ const tipArr = (): [number, number, number] => [ROD_TIP.x, ROD_TIP.y, ROD_TIP.z]
  */
 function floatTop(game: GameState, now: number, out: THREE.Vector3) {
   const pose = floatPose(game, now)
-  out.set(FLOAT_X, (2 - pose.sink) * SEG + 0.02, -(game.cast?.distanceM ?? 7))
+  out.set(FLOAT_X, (2 - pose.sink) * SEG + 0.02 + WATER_LEVEL.y, -(game.cast?.distanceM ?? 7))
   let airborne = false
   if (pose.visible && game.cast) {
     const f = castFlight(tipArr(), [out.x, out.y, out.z], now - game.cast.at)
@@ -636,7 +645,7 @@ function Float({ night }: { night: boolean }) {
     if (r) {
       const age = el - last.current.ringAt
       r.visible = pose.visible && !airborne && age < 1.2
-      r.position.set(FLOAT_X, 0.02, -d)
+      r.position.set(FLOAT_X, 0.02 + WATER_LEVEL.y, -d)
       r.scale.setScalar(0.4 + age * 1.8)
       ;(r.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.6 - age * 0.5)
     }
@@ -644,7 +653,7 @@ function Float({ night }: { night: boolean }) {
     if (sp) {
       const age = el - last.current.splashAt
       sp.visible = pose.visible && age < 0.5
-      sp.position.set(FLOAT_X, 0.04, -d)
+      sp.position.set(FLOAT_X, 0.04 + WATER_LEVEL.y, -d)
       sp.scale.setScalar(0.7 + age * 2.4)
       ;(sp.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.85 * (1 - age / 0.5))
     }
@@ -793,7 +802,9 @@ function Splinters() {
 }
 
 /** Cá đang dính câu: RodAndLine ghi chỗ đầu dây (miệng cá) mỗi khung hình, FightFish3D vẽ bóng cá ở đó. */
-const HOOKED = { active: false, mouth: new THREE.Vector3(), fishDir: 0 as -1 | 0 | 1, surging: false, calm: false }
+const HOOKED = { active: false, mouth: new THREE.Vector3(), fishDir: 0 as -1 | 0 | 1, surging: false, calm: false, caiman: false }
+/** Mắc phải cá sấu (fight.hookedCaiman): vẽ khối cá sấu ở đầu dây thay cho bóng cá (scene3d/thieves3d.tsx). */
+const HOOKED_CAIMAN: HookedCaimanAt = { active: false, x: 0, z: 0 }
 
 /** rootRef: gốc cần (để người câu ở góc rộng đặt tay lên cần); chỉ đọc, không đổi cách cần chạy. */
 function RodAndLine({ rootRef, night }: { rootRef: RefObject<THREE.Group | null>; night: boolean }) {
@@ -865,7 +876,11 @@ function RodAndLine({ rootRef, night }: { rootRef: RefObject<THREE.Group | null>
       lineX.current = end.x
     }
     HOOKED.active = fighting
+    HOOKED.caiman = fighting && !!game.fight?.hookedCaiman
+    HOOKED_CAIMAN.active = HOOKED.caiman
     if (fighting && game.fight) {
+      HOOKED_CAIMAN.x = end.x
+      HOOKED_CAIMAN.z = end.z
       HOOKED.mouth.copy(end)
       HOOKED.fishDir = game.fight.fishDir
       HOOKED.surging = isSurging(game.fight)
@@ -1054,6 +1069,8 @@ function FightFish3D({ night }: { night: boolean }) {
     const f = fightFish([HOOKED.mouth.x, 0, HOOKED.mouth.z], heading.current, surging, clock.elapsedTime)
     const b = body.current
     if (b) {
+      // mắc phải cá sấu: thấy cả con cá sấu (HookedCaiman3D), không vẽ bóng cá; vệt bọt vẫn còn
+      b.visible = !HOOKED.caiman
       b.position.set(f.body[0], 0.085, f.body[2])
       // quay quanh trục đứng theo hướng đầu (kèm quẫy), rồi nằm xuống mặt nước
       YAW.y = heading.current + (HOOKED.calm ? f.wiggle * 0.3 : f.wiggle)
@@ -1063,6 +1080,7 @@ function FightFish3D({ night }: { night: boolean }) {
     // Vùng chạy thì cá lên sát mặt nước, vây nhô cao; bị dắt thì chỉ chớm khỏi mặt nước; đuối hẳn thì nổi hẳn.
     const fm = fin.current
     if (fm) {
+      fm.visible = !HOOKED.caiman
       const goal = HOOKED.calm ? 1 : surging ? 1 : 0.55
       finRise.current += (goal - finRise.current) * Math.min(1, delta * 4)
       fm.position.set(f.body[0], -0.04 + finRise.current * 0.08 + Math.sin(clock.elapsedTime * 5) * 0.012, f.body[2])
@@ -1396,7 +1414,7 @@ function SeatProps({ theme }: { theme: Theme }) {
       .filter((k) => (k === 'shade' || k === 'reeds') === built)
       .map((k) => (
         <AtPose key={k} pose={seatPose(theme, k)}>
-          <SeatPropsPrimitive kind={k} />
+          <SeatPropsPrimitive kind={k} theme={theme} />
         </AtPose>
       ))
   return (
@@ -1408,7 +1426,7 @@ function SeatProps({ theme }: { theme: Theme }) {
 }
 
 /** Chỗ ngồi dựng bằng khối: cống, cọc tre luôn dùng; tán cây và lau chỉ khi model không tải được. */
-function SeatPropsPrimitive({ kind }: { kind: Seat['kind'] }) {
+function SeatPropsPrimitive({ kind, theme }: { kind: Seat['kind']; theme: Theme }) {
   if (kind === 'shade') {
     return (
       <group>
@@ -1457,7 +1475,8 @@ function SeatPropsPrimitive({ kind }: { kind: Seat['kind'] }) {
       <group position={[CULVERT.x, CULVERT.y, CULVERT.z]}>
         <mesh rotation={[0, 0, Math.PI / 2]}>
           <cylinderGeometry args={[CULVERT.r, CULVERT.r, CULVERT.len, 10, 1, true]} />
-          <meshStandardMaterial color="#8f949a" side={THREE.DoubleSide} flatShading />
+          {/* Sông Amazon: lạch rừng chảy ra qua một thân cây rỗng nằm ngang thay cho ống cống bê tông */}
+          <meshStandardMaterial color={theme === 'amazon' ? '#5a4630' : '#8f949a'} side={THREE.DoubleSide} flatShading />
         </mesh>
         <mesh position={[CULVERT.foamX, WATER_Y + 0.05 - CULVERT.y, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <circleGeometry args={[CULVERT.foamR, 16]} />
@@ -2054,13 +2073,17 @@ export function Scene3D() {
   const shownSeat = walkFrom ?? seatKind
   useEffect(() => watchSeatChanges(), [])
   const covered = useGame((s) => s.panel !== null || s.shiftOver || !s.session) // có bảng che: vẽ thưa lại
-  const weather = useGame((s) => s.session?.weather.kind ?? 'sunny')
+  const weather = useGame((s) => weatherLook(s.session?.weather))
   const night = isNight(hour)
   // trời, sương theo giờ và thời tiết (cùng cách chia ngày/hoàng hôn/đêm với mặt cắt 2D)
   const palette = useMemo(() => skyPalette(theme, hour, weather), [theme, hour, weather])
   const sunDir = useMemo(() => sunPosition(night ? 12 : hour), [night, hour])
   const grey = weather !== 'sunny'
   const rodRoot = useRef<THREE.Group>(null)
+  // mưa lũ: mặt nước dâng (phao, dây, cá sấu đọc WATER_LEVEL trong useFrame)
+  useLayoutEffect(() => {
+    WATER_LEVEL.y = weather === 'flood' ? FLOOD_RISE : 0
+  }, [weather])
   return (
     <Canvas
       className="scene"
@@ -2091,7 +2114,12 @@ export function Scene3D() {
         <SeatProps theme={theme} />
         <Neighbours3D theme={theme} quality={quality} />
         <Stall theme={theme} night={night} />
+        {theme === 'amazon' && <JungleExtras quality={quality} />}
+        {theme === 'amazon' && <Jetty />}
       </LakeWorld>
+      {/* Sông Amazon: gỗ trôi, cá sấu bơi ngoài xa, thú ra bờ bên kia (hệ nhìn, game/riverLife.ts) */}
+      {theme === 'amazon' && <RiverLife3D seat={shownSeat} weather={weather} quality={quality} covered={covered} />}
+      {weather === 'flood' && <Rain3D quality={quality} />}
       {/* đêm: ánh trăng xanh nhạt sáng hơn trước để còn đọc được bờ, người, cần; vẫn tối hẳn so với ngày */}
       <hemisphereLight args={[night ? '#5a6c96' : palette.horizon, night ? '#2c3a2c' : '#3f6b3a', night ? 0.75 : 0.8]} />
       <directionalLight position={night ? MOON_DIR : sunDir} intensity={night ? 0.5 : grey ? 1.15 : palette.phase === 'dusk' ? 1.3 : 1.6} color={night ? '#c6d4f2' : palette.sunColour} castShadow={quality === 'high'} />
@@ -2110,6 +2138,7 @@ export function Scene3D() {
         <Float night={night} />
         <RodAndLine rootRef={rodRoot} night={night} />
         <FightFish3D night={night} />
+        <HookedCaiman3D at={HOOKED_CAIMAN} />
         <LandedFish3D theme={theme} />
       </WhileSeated>
       <PlayerAngler rodRoot={rodRoot} theme={theme} quality={quality} />

@@ -358,31 +358,42 @@ Chủ dự án: vừa làm việc vừa câu, có tiếng báo là phải đổi
 
 ## 17. Góp ý 2026-12-04: Sông Amazon
 
-Chỗ câu thứ sáu `song_amazon`, mở ở cấp 7. Phần số liệu, luật chơi, chữ, test ở nhánh này; phần hình (cảnh 3D, 2D, tranh thẻ chọn hồ, model cá sấu, màu cá 3D) do agent hình ảnh làm ở nhánh khác. Bảng thu nhập: `replica/economy.md` mục "Sông Amazon (2026-12-04)".
+Chủ dự án: địa điểm thứ 6 là sông Amazon nước nâu đục, rừng mưa hai bờ; trên sông chỉ có gỗ trôi và cá sấu, không vịt, không sen, không người; thỉnh thoảng có thú ra bờ bên kia uống nước; ngồi trên bến gỗ ven rừng; thời tiết mới "mưa lũ"; kẻ trộm cá là cá sấu. `song_amazon` mở ở cấp 7. Làm ở hai nhánh (lối chơi, hình ảnh), gộp 2026-12-04. Bảng thu nhập: `replica/economy.md` mục "Sông Amazon (2026-12-04)" và "Cân bằng lại 6 hồ (2026-12-04)".
+
+Lối chơi:
 
 - [x] Vé 1/2/4 giờ miễn phí (xong 2026-12-04): thẻ chọn hồ và nút vé ghi "Miễn phí", vào ca không trừ xu (cả khi 0 xu)
 - [x] Không có người (xong 2026-12-04): không hàng xóm, không quán nước, không vịt; kẻ trộm duy nhất là cá sấu `ca_sau` (`content/thieves.json`)
 - [x] Báo kiểu `wild` (xong 2026-12-04): cá vờn có tiếng nước quẫy; lúc cá cắn thật không có tiếng riêng, nút chính không sáng gấp, không chữ "Giờ!", cửa sổ nổi vẫn ghi "vờn" (`src/alerts/plan.ts`, `actionFor(..., { wild })`, `pipStatus`)
 - [x] Đàn piranha rỉa sạch mồi (xong 2026-12-04): kết quả lưỡi trống "Piranha rỉa sạch mồi" (`src/sim/piranha.ts`)
 - [x] Cá to đớp cá đang kéo (xong 2026-12-04, `src/sim/predation.ts`): đang kéo con dưới 3 kg thì hải tượng, piraiba, hồng vỹ hay hoàng đế có lúc lao tới đớp: mất cá (có khi răng cắt luôn thẻo) hoặc nuốt cả con cá lẫn lưỡi, trận kéo chuyển sang con to
-- [x] Ngày mưa lũ (xong 2026-12-04, `isFloodDay` trong `src/sim/world.ts`, dòng số riêng nên thời tiết hồ khác không đổi): cá to hơn, cá huyền thoại nhiều hơn, tín hiệu phao yếu hơn; thẻ trạng thái ghi "Mưa lũ"
+- [x] Ngày mưa lũ (xong 2026-12-04, `isFloodDay` trong `src/sim/world.ts`, dòng số riêng nên thời tiết hồ khác không đổi): dữ liệu là `Weather.flood: true` kèm kind `rain` (máy chủ không cần loại thời tiết mới); cá to hơn, cá huyền thoại nhiều hơn, tín hiệu phao yếu hơn; thẻ trạng thái ghi "Mưa lũ", biểu tượng mưa bão
 - [x] Đồ mới (xong 2026-12-04): cần sông lớn 35H, cần quái vật 50H, dây 4.0 và 6.0, lưỡi số 10 và 12; 8 loài mới (hoàng đế, ngân long, tambaqui, piranha, ma cà rồng, đuối motoro, hải tượng, piraiba), dùng lại hồng vỹ và chim trắng
-- [x] Bốn chỗ ngồi theo cảnh của agent hình ảnh (xong 2026-12-04): `ben_go` Bến gỗ ven rừng (thoáng), `lach_rung` Cửa lạch rừng (cá săn mồi), `goc_cay` Gốc cây cổ thụ (bóng mát), `bo_lo` Khúc sâu bờ lở (sâu 9,2 m, piraiba, hồng vỹ)
-- [x] Mắc phải cá sấu (xong 2026-12-04, `src/sim/caiman.ts`): con cắn câu có lúc là cá sấu, không phải loài cá (không bán, không vào sổ tay, không vào rọng). Dây luôn căng, không thu được dây; nút "Cắt dây" thay nút chính ở HUD và cửa sổ nổi (phím C). Cắt dây: "Cắt dây thoát nạn cá sấu", mất thẻo, lưỡi, mồi (trả tiền buộc lại) và cần mòn thêm; ghì lâu thì gãy cần hoặc đứt dây (dây bị kéo hết). Cờ `fight.hookedCaiman` để agent hình ảnh gắn model
+- [x] Bốn chỗ ngồi (xong 2026-12-04): `ben_go` Bến gỗ ven rừng (`open`), `lach_rung` Cửa lạch rừng (`inlet`, cá săn mồi), `goc_cay` Gốc cây cổ thụ (`shade`), `bo_lo` Khúc sâu bờ lở (`deep`, sâu 9,2 m, piraiba, hồng vỹ); khớp bốn kiểu chỗ ngồi của địa hình `LAKES.amazon`
+- [x] Mắc phải cá sấu (xong 2026-12-04, `src/sim/caiman.ts`): con cắn câu có lúc là cá sấu, không phải loài cá (không bán, không vào sổ tay, không vào rọng). Dây luôn căng, không thu được dây; nút "Cắt dây" thay nút chính ở HUD và cửa sổ nổi (phím C). Cắt dây: "Cắt dây thoát nạn cá sấu", mất thẻo, lưỡi, mồi (trả tiền buộc lại) và cần mòn thêm; ghì lâu thì gãy cần hoặc đứt dây (dây bị kéo hết)
 - [x] Nhiệm vụ "Câu được {n} con ở Sông Amazon", "Câu được {n} con cá hoàng đế"; thành tích "Cá thở bằng phổi", "Quái vật đáy sông", "Kỷ lục Sông Amazon", "Câu giữa mùa lũ", "Thoát nạn cá sấu"; "Cá hiếm đầu tay" thêm bậc 2 và 4
-- [x] Test (xong 2026-12-04): unit `src/sim/amazon.test.ts`, `src/game/amazon.test.ts`, `src/alerts/plan.test.ts`; e2e `tests/e2e/amazon.spec.ts` (thẻ miễn phí, 360 px, không "Giờ!", piranha rỉa mồi, cá sấu cắt dây mất 150 xu và rọng vẫn 0; cơ hội được ép qua `__canThu`)
-- [ ] 🙋 Duyệt số cân bằng (chăm 2 giờ ra 1.523 xu/h, nhắm ~1.400; bảng ở `replica/economy.md`):
-  - giá xu/kg: hoàng đế 27, ngân long 22, ma cà rồng 15, tambaqui 8, đuối motoro 8, hải tượng 8, piraiba 7, piranha 6; `saleFactor` 1
-  - trọng số loài: piranha 5, hoàng đế 2,5, tambaqui 2, ngân long 1,5, chim trắng 1, hồng vỹ 0,15, đuối motoro 0,13, ma cà rồng 0,13, hải tượng 0,001, piraiba 0,001; `legendaryMul` 5
-  - thời gian vờn (s): hoàng đế 20–45, ngân long 18–40, tambaqui 18–36, ma cà rồng 15–30; cửa sổ giật piranha 0,6 s
-  - `biteRateMul` 1,2; `wearMul` 3 (cần mòn gấp 3); `leaderWearMul` 1,8; `snapCostXu` 150 (buộc lại thẻo, lưỡi mỗi lần mất thẻo)
+
+Hình ảnh:
+
+- [x] Chủ đề `amazon` (xong 2026-12-04): địa hình `LAKES.amazon` trong `src/ui/scene3d/terrain.ts` (sông rộng ~35 m, bốn chỗ ngồi `open` / `inlet` / `shade` / `deep`, không quán); cây rừng mưa, dây leo, bạnh rễ (`layout.ts`, `jungleExtras`); phông xa vòm rừng (`backdrop.ts`); nước nâu đục chảy (`Scene3D.tsx` THEME.amazon, `water.ts`). Bến gỗ ở chỗ ngồi mặc định, lạch rừng chảy ra qua thân cây rỗng
+- [x] Gỗ trôi và cá sấu bơi ngoài xa (`src/game/riverLife.ts`, `src/ui/scene3d/amazon3d.tsx`): 4 khúc gỗ (máy yếu 2), 3 con cá sấu (máy yếu 1), làn nào cũng xa hơn hành lang dây và phao
+- [x] Thú ra bờ bên kia (`riverLife.ts` farVisitAt / farPose): khỉ, hươu, báo đốm (thay sư tử: sư tử không sống ở châu Mỹ), chuột lang nước, heo vòi; giờ ra theo loài; phóng to 2,1 lần. Mặt cắt 2D chưa có thú bờ bên kia
+- [x] Mưa lũ phần hình, đọc `Weather.flood` (`weatherLook` trong `src/game/crossSection.ts`): 3D nước dâng 0,14 m, vàng đục hơn, chảy xiết gấp đôi, mưa nặng hạt, gỗ trôi 7 khúc nhanh gần gấp 3, trời xám tối; 2D nước đục hơn, sóng to, mưa dày, dải nước lũ ngập chân bờ bên kia, gỗ trôi nhiều hơn (`src/ui/River2D.tsx`); tranh thẻ hồ mưa dày nhất
+- [x] Kẻ trộm cá sấu `ca_sau`: 3D khối nổi lên, bò chậm lên bờ, đớp cá rồi trườn về nước; bị đuổi thì quẫy đuôi lặn mất. 2D cùng đường đi (`crossSectionThieves.ts`, `Thief2D.tsx`). Nút "Đuổi cá sấu"
+- [x] Hình mắc phải cá sấu (xong 2026-12-04, lúc gộp): khi `fight.hookedCaiman`, 3D dùng lại khối cá sấu ở đầu dây thay cho bóng cá, lắc đầu quẫy đuôi (`HookedCaiman3D` trong `src/ui/scene3d/thieves3d.tsx`); 2D vẽ cá sấu ở đầu dây, mõm quay về bờ (`HookedCaiman2D` trong `src/ui/Thief2D.tsx`)
+- [x] Màu cá 3D cho 8 loài mới (`src/ui/scene3d/fish.ts` SPEC; đuối motoro dùng dáng `disc`)
+- [x] Thẻ địa điểm (`LocationArt.tsx` Amazon) và màu thẻ `.loc-card--amazon`
+- [x] Test: unit `src/sim/amazon.test.ts`, `src/game/amazon.test.ts`, `src/alerts/plan.test.ts`, `src/game/riverLife.test.ts`, `src/ui/scene3d/amazon.test.ts`, cá sấu trong `thieves.test.ts`; e2e `tests/e2e/amazon.spec.ts` (thẻ miễn phí, 360 px, không "Giờ!", piranha rỉa mồi, cá sấu cắt dây mất 150 xu; cảnh 3D, 2D thường và lũ không lỗi, không vịt, hàng xóm, quán; nút "Đuổi cá sấu"). Ảnh: `AMAZON_SHOTS=replica/screens/amazon-merged npx playwright test tests/e2e/amazon.spec.ts --project=chromium`
+
+Cần chủ dự án:
+
+- [ ] 🙋 Duyệt số cân bằng Sông Amazon (chi tiết số trước → sau ở mục 18):
+  - giá xu/kg: hoàng đế 27, ngân long 22, ma cà rồng 15, tambaqui 8, đuối motoro 8, hải tượng 8, piraiba 7, piranha 6
   - piranha: cơ hội 0,2 mỗi lần quăng (mồi sống ×1,5), đàn tới sau 8–50 s, rỉa sạch trong 8–18 s, 35 % có một con mắc lưỡi; cá to đớp cá: 0,25 trận kéo con dưới 3 kg, 40 % trong số đó nuốt cả cá lẫn lưỡi; lũ: 0,25 số ngày, cỡ cá +30 %, huyền thoại ×3, tín hiệu phao ×0,7
   - cá sấu: 0,02 mỗi lần cá cắn, kéo 3 s mới bắt đầu ghì, ghì 12 s thì gãy cần hay đứt dây, cắt dây cần mòn thêm 60
   - đồ: cần 35H 14.000 xu (cấp 7), cần 50H 22.000 xu (cấp 8, sức 2,55), dây 4.0 1.500 xu (cấp 6), dây 6.0 3.000 xu (cấp 7), lưỡi 10 700 xu (cấp 6), lưỡi 12 1.100 xu (cấp 7); cần hợp cỡ cá 4.200 g mỗi H trên 30H (`BIG_RIVER_G_PER_H`)
-  - máy chủ: `SHIFT_KG_FLOOR` 300 kg mỗi ca (cá Amazon nặng); `XP_TO_XU.song_amazon` 2,7
-- [ ] 🙋 Nửa idle chỉ ra ~11 % so với chăm (162 so với 1.523 xu/h; "nửa idle nhanh" 653, ~43 %), chưa tới mức ~40 % đặt ra. Vì: cá vờn dài, cửa sổ giật ngắn, không có "Giờ!", người không nhìn bỏ lỡ 87 % lượt cắn, tiền mồi sống và sửa cần vẫn chạy. Muốn lên 40 % thì phải đổi mô hình nửa idle chung hay nhịp cá cắn lại (REBITE) của mọi hồ, nên để lần cân bằng chung quyết
-- [ ] 🙋 Hồ Vực Rồng cũng có lúc gãy cần nhưng bảng thu nhập cũ chưa bao giờ tính tiền mua lại cần. Tính vào thì Vực Rồng chăm 2 giờ còn khoảng −1.928 xu/h (so với 766 hiện nay), nên mô hình chỉ tính tiền cần gãy ở hồ có `snapCostXu` (Sông Amazon). Cần xem lại độ bền cần hay giá cần ở Vực Rồng
-- [ ] 🙋 Màu cá 3D (`src/ui/scene3d/fish.ts`, `SPEC`) chưa có cho 8 loài mới, nên unit test `fish.test.ts` "mọi loài có màu riêng" đỏ (32 màu lưng khác nhau trên 39 loài). Phần của agent hình ảnh
+  - máy chủ: `SHIFT_KG_FLOOR` 300 kg mỗi ca (cá Amazon nặng)
+- [ ] 🙋 Cách vẽ: mưa lũ ở 2D không dâng mực nước thật (bố cục mặt cắt cố định), chỉ đổi màu, sóng, mưa và dải nước lũ ở bờ bên kia. Thú bờ bên kia ở 3D khá nhỏ dù đã phóng to 2,1 lần; muốn to hơn, hay thêm vào mặt cắt 2D, thì nói. Đuối motoro ở 3D dùng dáng cá thân dẹp đứng (`disc`, như chim trắng), chưa có dáng đuối nằm dẹt. Ảnh duyệt: `replica/screens/amazon/`, `replica/screens/amazon-merged/`
 
 ## Ghi chú cho lần làm tiếp
 

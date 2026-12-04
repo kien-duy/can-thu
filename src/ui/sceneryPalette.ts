@@ -97,6 +97,13 @@ const BASE: Record<Paint, string> = {
   lily: '#4f8a46',
   lotus: '#e89ab0',
   reed: '#8a9a4a',
+  // backdrop.ts amazon (vòm rừng, cây vượt tán), terrain THEME amazon (nước nâu đục)
+  canopy: '#4a6a50',
+  jungleA: '#2f5a34',
+  jungleB: '#3a6b3a',
+  jungleC: '#28502f',
+  vine: '#3f6b2e',
+  floodWater: '#7a6440',
   hi: '#ffffff',
   lo: '#000000',
 }
@@ -108,6 +115,7 @@ const BY_THEME: Record<Theme, Partial<Record<Paint, string>>> = {
   mountain: { ground: '#3f6b3a', grass: '#4f7444', bush: '#33593a', bankFace: '#2f4a2e', tarp: TARP_COLOUR.mountain },
   lotus: { ground: '#6a9048', grass: '#5f8a40', bush: '#4a7a3e', tarp: TARP_COLOUR.lotus },
   quarry: { ground: '#6f7268', grass: '#5e6e4c', bush: '#4a5a40', bankFace: '#55574f', tarp: TARP_COLOUR.quarry },
+  amazon: { ground: '#4f6a34', grass: '#4a7a36', bush: '#2f5a30', bankFace: '#4a3a26', tarp: TARP_COLOUR.amazon },
 }
 
 /** Không pha sương, không nhuộm ánh sáng: phủ sáng / tối của khối low-poly. */
@@ -160,7 +168,7 @@ export function sceneryPalette(theme: Theme, hour: number, weather: WeatherLook)
     cache.set(key, c)
     return c
   }
-  const rain = weather === 'storm' ? 70 : weather === 'rain' ? 40 : 0
+  const rain = weather === 'flood' ? 90 : weather === 'storm' ? 70 : weather === 'rain' ? 40 : 0
   return { sky, night, clearNight: night && (weather === 'sunny' || weather === 'cloudy'), rain, overcast: weather !== 'sunny', paint, fog }
 }
 

@@ -154,17 +154,9 @@ export const SpeciesSchema = z.object({
 const hexColour = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 
 /** Cảnh của địa điểm (3D, 2D, tranh): hồ dịch vụ, sông, hồ núi, hồ sen (Đầm Sen), hồ đá (Vực Rồng). */
-export const THEMES = ['fee_pond', 'river', 'mountain', 'lotus', 'quarry'] as const
+export const THEMES = ['fee_pond', 'river', 'mountain', 'lotus', 'quarry', 'amazon'] as const
 export type LocTheme = (typeof THEMES)[number]
-/**
- * Theme ghi trong content/locations.json mà cảnh (3D, 2D, tranh) chưa vẽ: lúc nạp tạm dùng cảnh của theme bên phải, để
- * game chạy được trước khi có cảnh riêng. Sông Amazon ('amazon') mượn cảnh sông làng tới khi agent hình ảnh thêm
- * 'amazon' vào THEMES (khi đó bỏ dòng ở đây).
- */
-export const PENDING_THEMES = { amazon: 'river' } as const satisfies Record<string, LocTheme>
-const themeField = z
-  .enum([...THEMES, ...(Object.keys(PENDING_THEMES) as (keyof typeof PENDING_THEMES)[])])
-  .transform((t): LocTheme => (t in PENDING_THEMES ? PENDING_THEMES[t as keyof typeof PENDING_THEMES] : (t as LocTheme)))
+const themeField = z.enum(THEMES)
 
 /**
  * Chỗ ngồi quanh hồ. Mỗi chỗ chỉ lệch nhẹ so với hồ: đáy sâu nông (dò đáy ra số khác), cá tới nhanh chậm,
@@ -412,7 +404,7 @@ export const CreatureSchema = z.object({
   visual: z.enum(['butterfly', 'dragonfly', 'firefly', 'bird', 'kingfisher', 'buffalo', 'duck', 'deer', 'monkey', 'frog']),
   locations: z.array(id).min(1),
   hours: z.array(z.number().int().min(0).max(23)).min(1),
-  weathers: z.array(z.enum(['sunny', 'cloudy', 'rain', 'storm', 'fog'])).min(1),
+  weathers: z.array(weatherKind).min(1),
   weight: z.number().positive(),
   note: z.string().min(1),
   en: enNameNote,
@@ -598,8 +590,7 @@ for (const sp of SPECIES) {
   const seats = new Set(LOCATIONS.filter((l) => l.species.some((x) => x.id === sp.id)).flatMap((l) => (l.seats ?? []).map((x) => x.id)))
   for (const h of [sp.hunt, sp.trophy?.hunt]) for (const k of h?.seats ?? []) if (!seats.has(k)) throw new Error(`content: điều kiện săn ${sp.id} trỏ tới chỗ ngồi không có: ${k}`)
 }
-// theme ghi trong JSON (trước khi PENDING_THEMES đổi sang cảnh tạm), để hồ mới chưa có cảnh vẫn phải có theme riêng
-if (new Set((locationsJson as { theme: string }[]).map((l) => l.theme)).size !== LOCATIONS.length) throw new Error('content: mỗi địa điểm phải có theme riêng (mỗi theme một hình hồ)')
+if (new Set(LOCATIONS.map((l) => l.theme)).size !== LOCATIONS.length) throw new Error('content: mỗi địa điểm phải có theme riêng (mỗi theme một hình hồ)')
 for (const c of CREATURES) for (const l of c.locations) if (!locationIds.has(l)) throw new Error(`content: sinh vật ${c.id} ở địa điểm không có: ${l}`)
 for (const q of QUESTS.templates) {
   if (q.species && !speciesById.has(q.species)) throw new Error(`content: nhiệm vụ ${q.id} trỏ tới loài không có`)

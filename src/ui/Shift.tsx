@@ -6,6 +6,7 @@ import { type Fate, fateOf, isRare, isTrophy, mustRelease, pickAll, priceList, r
 import { canResumeShift, dayKey, HOUR_MS, kg, useGame } from '../game/store'
 import { GAME_HOUR_MS } from '../sim/speed'
 import { weatherNow } from '../game/labels'
+import { weatherLook } from '../game/crossSection'
 import { missedOf, shiftVerdict } from '../game/shiftStats'
 import { nm, num, tc, ticketLength, useT, xu } from '../i18n'
 import { localHour, weatherFor } from '../sim/world'
@@ -126,7 +127,7 @@ export function ShiftPicker() {
                 onClick={() => setPick(l.id)}
               >
                 <span className="art-loc__img">
-                  <LocationArt theme={l.theme} label={t(`art.${l.theme}`)} hour={localHour(now)} weather={weatherFor(now, l).kind} />
+                  <LocationArt theme={l.theme} label={t(`art.${l.theme}`)} hour={localHour(now)} weather={weatherLook(weatherFor(now, l))} />
                   {locked && (
                     <span className="art-loc__lock" title={t('art.locked')}>
                       <LockBadge />

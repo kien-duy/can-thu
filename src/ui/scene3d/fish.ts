@@ -51,6 +51,15 @@ const SPEC: Record<string, { shape: FishShape } & FishTint> = {
   me_vinh: { shape: 'deep', back: '#8e8c5e', belly: '#eee8d0', fin: '#c4a24a' },
   tai_tuong: { shape: 'deep', back: '#6c6858', belly: '#d6d0ba', fin: '#7e7866' },
   tam: { shape: 'long', back: '#4e565a', belly: '#e0e2dc', fin: '#5e666a' },
+  // Sông Amazon (2026-12-04)
+  hoang_de: { shape: 'long', back: '#4f6a2e', belly: '#e8c34a', fin: '#d0502a' },
+  ngan_long: { shape: 'long', back: '#b8c0c4', belly: '#f2f4f2', fin: '#9aa6aa' },
+  tambaqui: { shape: 'deep', back: '#3a3f3a', belly: '#c8b07a', fin: '#2c302c' },
+  piranha: { shape: 'deep', back: '#7a8288', belly: '#d8463a', fin: '#5a5e60' },
+  ma_ca_rong: { shape: 'long', back: '#a8b0a8', belly: '#eef0ec', fin: '#c8a050' },
+  duoi_motoro: { shape: 'disc', back: '#5a4630', belly: '#efe6d6', fin: '#e08a3a' },
+  hai_tuong: { shape: 'long', back: '#45503e', belly: '#b04a3a', fin: '#7a3a30' },
+  piraiba: { shape: 'long', back: '#5f6466', belly: '#e6e4de', fin: '#6c7072' },
 }
 
 /** Hệ số béo theo dáng (W = K·L³/100, gam và cm): cá thân cao nặng hơn cá thon cùng chiều dài. */

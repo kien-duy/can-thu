@@ -34,6 +34,8 @@ export type Paint =
   | 'umbrellaA' | 'umbrellaB' | 'umbrellaC' | 'umbrellaD' | 'umbrellaPole' | 'lantern'
   | 'tarp' | 'tarpEdge' | 'stallPole' | 'counter' | 'glass' | 'table' | 'stoolRed' | 'stoolBlue'
   | 'lily' | 'lotus' | 'reed'
+  /** Sông Amazon: vòm rừng xa, tán cây rừng mưa, dây leo, nước lũ ngập chân bờ */
+  | 'canopy' | 'jungleA' | 'jungleB' | 'jungleC' | 'vine' | 'floodWater'
   /** mặt sáng / mặt tối của khối low-poly: trắng / đen phủ mờ lên hình bên dưới */
   | 'hi' | 'lo'
 
@@ -598,6 +600,58 @@ function mountain(c: Ctx) {
   lilies(c, f.bankX + (f.w - f.bankX) * 0.9, f.w, 2, false)
 }
 
+/**
+ * Cây rừng mưa: thân thẳng cao (bạnh rễ ở gốc), tán rộng dẹt hai tầng, vài sợi dây leo rủ từ tán xuống.
+ */
+function jungleTree(c: Ctx, layer: Layer, depth: number, x: number, y: number, h: number) {
+  const { k } = c.f
+  const { rng } = c
+  const H = h * k
+  const tw = Math.max(1, h * 0.035 * k)
+  const top = y - H
+  // thân và bạnh rễ
+  c.p.add(layer, 'trunk', depth, poly([[x - tw * 2.4, y], [x - tw, y - H * 0.12], [x - tw * 0.7, top + H * 0.2], [x + tw * 0.7, top + H * 0.2], [x + tw, y - H * 0.12], [x + tw * 2.4, y]]))
+  const leaf = pick(rng, ['jungleA', 'jungleB', 'jungleC'] as const)
+  const cw = h * (0.5 + rng() * 0.25) * k
+  const ch = H * 0.22
+  const crown = (cx: number, cy: number, w: number, hh: number, paint: Paint) => {
+    const pts: Pt[] = [[cx - w, cy], [cx - w * 0.8, cy - hh * 0.6], [cx - w * 0.35, cy - hh], [cx + w * 0.3, cy - hh * 0.95], [cx + w * 0.85, cy - hh * 0.55], [cx + w, cy]]
+    c.p.add(layer, paint, depth, poly(pts))
+    c.p.add(layer, 'lo', depth, poly([[cx - w, cy], [cx + w, cy], [cx + w * 0.7, cy + hh * 0.25], [cx - w * 0.7, cy + hh * 0.25]]), { opacity: 0.2 })
+    c.p.add(layer, 'hi', depth, poly([pts[1]!, pts[2]!, pts[3]!, [cx, cy - hh * 0.5]]), { opacity: 0.12 })
+  }
+  crown(x, top + H * 0.32, cw * 0.75, ch * 0.8, leaf)
+  crown(x + (rng() - 0.5) * cw * 0.3, top + ch, cw, ch, leaf)
+  // dây leo rủ
+  const vines: string[] = []
+  for (let i = 0; i < 3; i++) {
+    const vx = x + (rng() - 0.5) * cw * 1.6
+    const vy = top + ch + H * 0.05
+    const len = H * (0.25 + rng() * 0.35)
+    vines.push(`M${n1(vx)} ${n1(vy)}Q${n1(vx + (rng() - 0.5) * 6 * k)} ${n1(vy + len * 0.5)} ${n1(vx + (rng() - 0.5) * 3 * k)} ${n1(vy + len)}`)
+  }
+  c.p.add(layer, 'vine', depth, vines.join(''), { stroke: Math.max(0.6, 0.8 * k) })
+}
+
+/**
+ * Sông Amazon: vòm rừng mưa xa nhạt trong hơi nước, rặng cây rừng mưa kín bờ bên kia (tán rộng, dây leo rủ), cọ lá to
+ * và bụi rậm dưới tán; không nhà, không quán, không ô dù, không sen.
+ */
+function amazon(c: Ctx) {
+  const { rng, gy } = c
+  // vòm rừng xa: hai lớp gợn tròn thấp
+  range(c, 'far', 'canopy', 200, gy - 2 * c.f.k, 9, 26, 40, false)
+  range(c, 'mid', 'jungleA', 120, gy - 1 * c.f.k, 12, 30, 48, false)
+  // lớp cây sau (nhạt hơn), rồi cây rừng mưa bờ bên kia, xen cọ
+  along(c, 30, 10, (x) => jungleTree(c, 'back', 50, x, gy - 1 * c.f.k, 60 + rng() * 30))
+  let i = 0
+  along(c, 26, 9, (x) => {
+    if (!free(c, x, 14 * c.f.k)) return
+    if (i++ % 4 === 1) palm(c, 'front', 34, x, gy, 44 + rng() * 18, rng() < 0.5 ? -0.4 : 0.4)
+    else jungleTree(c, 'front', 34, x, gy, 70 + rng() * 40)
+  })
+}
+
 /** Moong đá (Hồ Vực Rồng): vách đá xám dựng đứng kín bờ xa, núi thấp sau vách, vài cây thông bám ghềnh. */
 function quarry(c: Ctx) {
   const { f, rng, gy } = c
@@ -623,7 +677,7 @@ function quarry(c: Ctx) {
  * Cảnh vật của một địa điểm trong khung `f`. stallSide: bên có quán nước (null: không có quán).
  * Tất định: cùng địa điểm, cùng khung thì cùng cảnh.
  */
-export function crossSectionScenery(theme: SkylineTheme, f: SceneryFrame, stallSide: -1 | 1 | null): Scenery {
+export function crossSectionScenery(theme: SkylineTheme, f: SceneryFrame, stallSide: -1 | 1 | null, flood = false): Scenery {
   const rng = createRng(theme.length * 7717 + 29 + (theme === 'lotus' ? 3 : 0))
   const gy = f.waterY - FAR_GROUND * f.k
   const sx = stallSide ? stallX(f, stallSide) : null
@@ -631,12 +685,13 @@ export function crossSectionScenery(theme: SkylineTheme, f: SceneryFrame, stallS
   if (theme === 'fee_pond' || theme === 'lotus') feePond(c)
   else if (theme === 'river') river(c)
   else if (theme === 'quarry') quarry(c)
+  else if (theme === 'amazon') amazon(c)
   else mountain(c)
   // mặt đất bờ xa, mép bờ sẫm sát nước, bụi và cỏ lưa thưa
   const { k } = f
   c.p.add('bank', 'ground', 30, poly([[-5, f.waterY + 2 * k], [-5, gy], [f.w + 5, gy], [f.w + 5, f.waterY + 2 * k]]))
   c.p.add('bank', 'bankFace', 30, poly([[-5, f.waterY + 2 * k], [-5, f.waterY - 1.6 * k], [f.w + 5, f.waterY - 1.2 * k], [f.w + 5, f.waterY + 2 * k]]))
-  along(c, theme === 'mountain' || theme === 'quarry' ? 90 : 60, 20, (x) => bush(c, x, gy + 0.5 * k, 5 + rng() * 4))
+  along(c, theme === 'mountain' || theme === 'quarry' ? 90 : theme === 'amazon' ? 22 : 60, theme === 'amazon' ? 8 : 20, (x) => bush(c, x, gy + 0.5 * k, theme === 'amazon' ? 7 + rng() * 6 : 5 + rng() * 4))
   along(c, 34, 12, (x) => tuft(c, x, gy + 0.5 * k, 4 + rng() * 3))
   if (theme === 'fee_pond' || theme === 'lotus') {
     // ô dù trên mọi chỗ ngồi của hàng xóm (quán đứng lùi sau hàng cây, không tranh chỗ ô)
@@ -647,6 +702,10 @@ export function crossSectionScenery(theme: SkylineTheme, f: SceneryFrame, stallS
   if (theme === 'lotus') {
     // Đầm Sen: bãi sen dày, hoa hồng, kín nửa xa mặt hồ (chừa mép bờ bên này cho lá sen của ếch)
     lilies(c, f.bankX + (f.w - f.bankX) * 0.36, f.bankX + (f.w - f.bankX) * 0.8, 9, true)
+  }
+  if (flood) {
+    // mưa lũ: nước dâng ngập chân bờ bên kia (dải nước đục phủ mép bờ, lấn lên gốc cây)
+    c.p.add('shore', 'floodWater', 22, poly([[-5, f.waterY + 1 * k], [-5, gy + 1.6 * k], [f.w * 0.3, gy + 1.2 * k], [f.w * 0.6, gy + 1.8 * k], [f.w + 5, gy + 1.3 * k], [f.w + 5, f.waterY + 1 * k]]), { opacity: 0.92 })
   }
   const sign = sx !== null ? stall(c, sx, gy - 1 * k) : null
   return { batches: c.p.batches(), lights: c.lights, sign, groundY: gy }

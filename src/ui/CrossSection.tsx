@@ -26,6 +26,7 @@ import {
   keepInWater,
   liftPose,
   moodFor,
+  weatherLook,
   particleAt,
   particles,
   rainDrops,
@@ -55,7 +56,8 @@ import { AnglerBody } from './AnglerBody'
 import { CrossSectionScenery } from './CrossSectionScenery'
 import { stallSideFor } from './sceneryPalette'
 import { DiveSplash, Fireflies2D, LilyPad2D, VisitorShape } from './Visitor2D'
-import { Ducks2D, FishBox2D, Thieves2D } from './Thief2D'
+import { Ducks2D, FishBox2D, HookedCaiman2D, Thieves2D } from './Thief2D'
+import { River2D } from './River2D'
 import { THIEVES } from '../content'
 import { boxIn } from '../game/player'
 import { anglerColours } from './anglerColours'
@@ -239,8 +241,9 @@ export function CrossSection() {
   const fishBox = boxIn(player)
   const ducks = THIEVES.ducks[loc.id] ?? 0
   const hour = useGame((s) => localHour(Math.floor(s.now / 600_000) * 600_000)) // đổi trời mỗi 10 phút, như cảnh 3D
-  const weather = useGame((s) => s.session?.weather.kind ?? 'sunny')
-  const mood = useMemo(() => moodFor(hour, weather), [hour, weather])
+  const weather = useGame((s) => weatherLook(s.session?.weather))
+  // Sông Amazon: nước nâu đục phù sa (mưa lũ còn đục hơn)
+  const mood = useMemo(() => moodFor(hour, weather, loc.theme === 'amazon'), [hour, weather, loc.theme])
   const calm = useReducedMotion()
   const t = useFrameClock(calm)
   const { ref, w, h, clear } = useBoxSize()
@@ -545,7 +548,8 @@ export function CrossSection() {
               <Shadow key={i} p={ambientPose(s, t, l, calm, carpet ? { x: bedX, level: bedLevel } : undefined, column ? { x: colX, level: colLevel } : undefined)} k={k * AMBIENT_SCALE} t={t} calm={calm} />
             ))}
           </g>
-          {main && <Shadow p={main} k={k} t={t} calm={calm} testId="bite-shadow" />}
+          {/* mắc phải cá sấu: thấy con cá sấu ở đầu dây thay cho bóng cá */}
+          {main && mainState === 'hooked' && fight?.hookedCaiman ? <HookedCaiman2D x={main.x} y={main.y} l={l} t={t} calm={calm} /> : main && <Shadow p={main} k={k} t={t} calm={calm} testId="bite-shadow" />}
         </g>
 
         <g mask="url(#cs-clear)">
@@ -787,6 +791,8 @@ export function CrossSection() {
         {/* thùng cá sau lưng người câu và kẻ trộm cá đang tới, đang tha cá */}
         <FishBox2D l={l} locked={fishBox.resists.length > 0} lidded={fishBox.openSec > 0} />
         {thieves.length > 0 && <Thieves2D runs={thieves} l={l} t={t} calm={calm} />}
+        {/* Sông Amazon: gỗ trôi, cá sấu bơi qua lại */}
+        {loc.theme === 'amazon' && <River2D l={l} t={t} flood={weather === 'flood'} calm={calm} surfaceAt={sy} />}
         {/* vịt bơi trên mặt hồ (ban ngày) */}
         {hour >= 5 && hour < 19 && <Ducks2D n={Math.min(3, ducks)} l={l} t={t} floatX={castX} surfaceAt={sy} calm={calm} />}
 

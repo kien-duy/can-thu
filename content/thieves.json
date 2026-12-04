@@ -37,8 +37,8 @@
     {
       "id": "ca_sau",
       "nameVi": "Cá sấu",
-      "note": "Cá sấu caiman nằm im dưới nước sát bờ, đánh hơi thấy cá trong thùng là bò lên, chậm mà lì: đuổi mãi mới chịu lùi.",
-      "en": { "name": "Caiman", "note": "A caiman lies still in the shallows; when it smells the fish in your box it crawls up the bank, slow but stubborn: it takes a lot of chasing to make it back off." }
+      "note": "Cá sấu caiman ngửi thấy mùi cá trong thùng, nổi lên rồi bò chậm lên bờ, đớp một con rồi trườn xuống nước. Đuổi thì nó quẫy đuôi lặn mất.",
+      "en": { "name": "Caiman", "note": "A caiman smells the fish in your box, surfaces and crawls slowly up the bank, snaps one up and slides back into the water. Chase it and it thrashes its tail and dives away." }
     }
   ],
   "locations": {

@@ -1,4 +1,4 @@
-import type { WeatherKind } from '../../data/types'
+import type { WeatherLook } from '../../game/crossSection'
 import { skyPhase } from '../../game/crossSection'
 import { skyAt } from '../../sim/world'
 
@@ -40,13 +40,14 @@ const WEATHER: Record<ReturnType<typeof skyAt>, ArtWeather> = {
   fog: 'fog',
 }
 
-export function artLook(hour: number, kind: WeatherKind): ArtLook {
+export function artLook(hour: number, kind: WeatherLook): ArtLook {
   const h = ((Math.floor(hour) % 24) + 24) % 24
   const time = skyPhase(h)
-  const weather = WEATHER[skyAt(kind, h)]
+  const weather = WEATHER[skyAt(kind === 'flood' ? 'rain' : kind, h)]
   const fair = weather === 'fair'
   const night = time === 'night'
-  const rain = weather === 'rain' ? (kind === 'storm' ? 26 : 16) : 0
+  // mưa lũ (Sông Amazon): mưa nặng hạt, dày nhất
+  const rain = weather === 'rain' ? (kind === 'flood' ? 34 : kind === 'storm' ? 26 : 16) : 0
   return {
     time,
     weather,

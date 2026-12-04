@@ -3,6 +3,7 @@ import { type FightState, isSurging } from '../sim/fight'
 import type { Phase, Result } from '../sim/game'
 import { createRng } from '../sim/rng'
 import { GEAR } from '../content'
+import type { Weather, WeatherKind } from '../data/types'
 
 /**
  * Mặt cắt 2D: phần toán vị trí, thuần theo thời gian. Không đọc đồng hồ, không đụng DOM; `CrossSection.tsx` chỉ vẽ.
@@ -861,7 +862,10 @@ export function particleAt(p: Particle, t: number): { x: number; y: number } {
 
 // ---------------------------------------------------------------- mặt hồ: sóng, gợn, ánh sáng, thời tiết (chỉ để nhìn)
 
-export type WeatherLook = 'sunny' | 'cloudy' | 'rain' | 'storm' | 'fog'
+/** Trời để vẽ: loại thời tiết, hoặc 'flood' cho ngày mưa lũ (dữ liệu là kind 'rain' kèm `Weather.flood`, src/sim/world.ts). */
+export type WeatherLook = WeatherKind | 'flood'
+/** Trời để vẽ của một ngày: ngày lũ (`w.flood`) vẽ kiểu lũ, còn lại theo `w.kind`. */
+export const weatherLook = (w: Pick<Weather, 'kind' | 'flood'> | undefined): WeatherLook => (!w ? 'sunny' : w.flood ? 'flood' : w.kind)
 
 export interface Mood {
   night: boolean
@@ -885,7 +889,7 @@ export interface Mood {
 // ---------------------------------------------------------------- kiểu cảnh theo địa điểm
 
 /** Địa điểm theo kiểu cảnh (như cảnh 3D): cảnh vật 2D vẽ theo kiểu này (game/crossSectionScenery.ts). */
-export type SkylineTheme = 'fee_pond' | 'river' | 'mountain' | 'lotus' | 'quarry'
+export type SkylineTheme = 'fee_pond' | 'river' | 'mountain' | 'lotus' | 'quarry' | 'amazon'
 
 /** Buổi của bầu trời: đêm 19h–5h, sáng sớm và chiều muộn (5h–7h, 17h–19h) là hoàng hôn. Dùng chung cho 2D và 3D. */
 export function skyPhase(hour: number): 'day' | 'dusk' | 'night' {
@@ -893,12 +897,15 @@ export function skyPhase(hour: number): 'day' | 'dusk' | 'night' {
   return hour < 7 || hour >= 17 ? 'dusk' : 'day'
 }
 
-/** Màu trời, màu nước theo giờ và thời tiết (đêm 19h–5h như cảnh 3D). Thuần, rẻ: chỉ là bảng màu. */
-export function moodFor(hour: number, weather: WeatherLook): Mood {
+/**
+ * Màu trời, màu nước theo giờ và thời tiết (đêm 19h–5h như cảnh 3D). Thuần, rẻ: chỉ là bảng màu.
+ * muddy: sông nước nâu đục (Sông Amazon); mưa lũ (flood) thì nước còn đục hơn, sóng to, mưa dày nhất.
+ */
+export function moodFor(hour: number, weather: WeatherLook, muddy = false): Mood {
   const phase = skyPhase(hour)
   const night = phase === 'night'
   const dusk = phase === 'dusk'
-  const grey = weather === 'cloudy' || weather === 'rain' || weather === 'storm' || weather === 'fog'
+  const grey = weather !== 'sunny'
   const sky = night
     ? { skyTop: '#0b1620', skyLow: '#1c2b35', trees: '#101c16' }
     : dusk
@@ -906,10 +913,21 @@ export function moodFor(hour: number, weather: WeatherLook): Mood {
       : grey
         ? { skyTop: '#a9b4b8', skyLow: '#d4d7cf', trees: '#7d8c74' }
         : { skyTop: '#9cc7dd', skyLow: '#e8efe0', trees: '#8fa483' }
-  const water = night ? { waterTop: '#2b3a32', waterBottom: '#0e140f' } : grey ? { waterTop: '#506650', waterBottom: '#1f281b' } : { waterTop: '#5d7652', waterBottom: '#26301f' }
+  const flood = weather === 'flood'
+  const water = muddy || flood
+    ? night
+      ? { waterTop: '#3a3022', waterBottom: '#120e08' }
+      : flood
+        ? { waterTop: '#7a6440', waterBottom: '#2e2416' }
+        : { waterTop: '#806a46', waterBottom: '#33281a' }
+    : night
+      ? { waterTop: '#2b3a32', waterBottom: '#0e140f' }
+      : grey
+        ? { waterTop: '#506650', waterBottom: '#1f281b' }
+        : { waterTop: '#5d7652', waterBottom: '#26301f' }
   const light = night ? 0.15 : weather === 'sunny' ? (dusk ? 0.6 : 1) : weather === 'fog' ? 0.25 : 0.4
-  const chop = weather === 'storm' ? 2.2 : weather === 'rain' ? 1.4 : weather === 'fog' ? 0.6 : 1
-  const rain = weather === 'storm' ? 14 : weather === 'rain' ? 8 : 0
+  const chop = weather === 'storm' ? 2.2 : flood ? 1.8 : weather === 'rain' ? 1.4 : weather === 'fog' ? 0.6 : 1
+  const rain = flood ? 20 : weather === 'storm' ? 14 : weather === 'rain' ? 8 : 0
   const ground = night ? { groundTop: '#3a2d1f', groundBottom: '#17110b' } : { groundTop: '#6b5236', groundBottom: '#3a2b1c' }
   return { night, ...sky, ...water, ...ground, dim: night ? 0.32 : grey ? 0.06 : 0, light, chop, rain }
 }

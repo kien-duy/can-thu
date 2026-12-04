@@ -6,6 +6,8 @@ import type { SceneLayout } from './crossSection'
  * chỉ vẽ. Thùng cá đặt dưới đất sau lưng người câu (bên trái ghế, xa nước); mèo, gấu, gấu mèo đi từ mép trái màn
  * vào, cò bay từ trên trời phía hồ sà xuống. Bị đuổi: quay đầu chạy (bay) đi; lấy được cá: cúi vào thùng rồi ngậm
  * (cầm) cá chạy đi về mép trái, cò bay lên cao về phía hồ (sim/thieves.ts thiefPhase: cúi, chạy bao lâu).
+ * Cá sấu (Sông Amazon) thì ngược lại: nổi lên ở mặt nước ngoài mép bờ, bò chậm lên dốc bờ tới cạnh phải thùng (mõm
+ * quay về thùng), lấy cá thì ngậm cá trườn về nước rồi chìm; bị đuổi thì quẫy đuôi trườn nhanh xuống nước, lặn mất.
  * Giảm chuyển động (calm): không nhún nhảy, không vỗ cánh; vẫn đi tới (đó là thông tin), lúc đi khỏi thì đứng yên mờ dần.
  */
 
@@ -33,11 +35,59 @@ const ease = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u))
 const lerp = (a: number, b: number, u: number) => a + (b - a) * u
 
 /** Nửa bề ngang thân (đơn vị vẽ), để đứng sát mà không đè thùng. */
-export const HALF_2D: Record<string, number> = { meo: 14, co: 10, gau: 34, gau_meo: 16 }
+export const HALF_2D: Record<string, number> = { meo: 14, co: 10, gau: 34, gau_meo: 16, ca_sau: 6 }
+
+/**
+ * Mặt bờ bên này tại x (px): mặt đất phẳng (thùng cá, người câu) tới bankX - 46k, rồi dốc cong xuống mép nước ở bankX
+ * (cùng đường viền bờ trong CrossSection.tsx); ngoài mép là mặt nước.
+ */
+export function nearBankY(l: SceneLayout, x: number): number {
+  const top = l.waterY - 34 * l.k
+  const x0 = l.bankX - 46 * l.k
+  if (x <= x0) return top
+  if (x >= l.bankX) return l.waterY
+  const u = (x - x0) / (l.bankX - x0)
+  return top + (l.waterY - top) * u * u
+}
+
+/** Cá sấu nổi: chìm chừng này (đơn vị k) dưới mặt nước, lặn mất thì chìm thêm DIVE_2D. */
+const FLOAT_2D = 3
+const DIVE_2D = 16
+
+/** Cá sấu trong mặt cắt: từ nước lên bờ tới thùng, rồi về nước. */
+function caiman2d(r: ThiefRun, i: number, l: SceneLayout, t: number, calm: boolean): Thief2D | null {
+  const b = box2d(l)
+  const k = l.k
+  const start = l.bankX + (40 + i * 26) * k
+  const endX = b.x + b.w / 2 + (4 + i * 22) * k
+  const y = (x: number) => (x >= l.bankX ? l.waterY + FLOAT_2D * k : nearBankY(l, x))
+  const at = (tt: number) => lerp(start, endX, clamp01((tt - r.spawnAt) / Math.max(1, r.arriveAt - r.spawnAt)))
+  const wob = (speed: number) => (calm ? 0 : Math.abs(Math.sin(t / speed)))
+  if (r.state === 'coming' || r.actedAt === undefined || r.doneAt === undefined) {
+    const u = clamp01((t - r.spawnAt) / Math.max(1, r.arriveAt - r.spawnAt))
+    const x = at(t)
+    const rise = ease(clamp01(u / 0.2))
+    const arrived = t >= r.arriveAt
+    return { x, y: y(x) + (1 - rise) * DIVE_2D * k, face: -1, step: arrived ? 0 : wob(200), dig: arrived ? (calm ? 0.4 : 0.4 + Math.sin(t / 260) * 0.4) : 0, flying: false, carry: false, alpha: Math.min(1, 0.3 + rise) }
+  }
+  const ph = thiefPhase(r, t)
+  if (ph.phase === 'gone') return null
+  const fromX = at(r.actedAt)
+  if (ph.phase === 'grab') return { x: fromX, y: y(fromX), face: -1, step: 0, dig: r.state === 'stealing' ? 1 : 0.4, flying: false, carry: false, alpha: 1 }
+  const u = ph.u
+  const carry = r.state === 'stealing'
+  if (calm) return { x: fromX, y: y(fromX), face: -1, step: 0, dig: 0, flying: false, carry, alpha: 1 - u }
+  const fast = r.state === 'fleeing'
+  const x = lerp(fromX, start, ease(clamp01(u / (fast ? 0.7 : 0.8))))
+  const sink = ease(clamp01((u - (fast ? 0.55 : 0.65)) / 0.35)) * DIVE_2D * k
+  // quay đầu ra nước; bị đuổi thì quẫy đuôi (step lớn, nhanh)
+  return { x, y: y(x) + sink, face: 1, step: wob(fast ? 60 : 150), dig: 0, flying: false, carry, alpha: 1 - ease(clamp01((u - 0.8) / 0.2)) }
+}
 
 /** Dáng con thứ i của đợt lúc t (null = chưa hiện, đã đi khuất). */
 export function thief2d(r: ThiefRun, i: number, l: SceneLayout, t: number, calm = false): Thief2D | null {
   if (t < r.spawnAt) return null
+  if (r.kind === 'ca_sau') return caiman2d(r, i, l, t, calm)
   const b = box2d(l)
   const k = l.k
   const half = (HALF_2D[r.kind] ?? 14) * k
