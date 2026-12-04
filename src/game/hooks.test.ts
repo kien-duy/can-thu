@@ -63,7 +63,7 @@ describe('gợi ý sau lần tuột lưỡi đầu tiên', () => {
   it('chỉ một lần: đã hiện thì thôi; đang buộc lưỡi to nhất thì không gợi ý', () => {
     expect(unhookTip({ ...newPlayer(), hookTipShown: true })).toBeNull()
     const big = newPlayer()
-    expect(unhookTip({ ...big, equipped: { ...big.equipped, hook: 'luoi_8' } })).toBeNull()
+    expect(unhookTip({ ...big, equipped: { ...big.equipped, hook: 'luoi_12' } })).toBeNull()
   })
   it('bản lưu cũ chưa có cờ này vẫn đọc được, coi như chưa gợi ý', () => {
     const old: Partial<ReturnType<typeof newPlayer>> = newPlayer()

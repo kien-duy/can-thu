@@ -54,7 +54,11 @@
       },
       {
         "id": "chim_trang",
-        "weight": 1
+        "weight": 1,
+        "weightG": [
+          300,
+          2500
+        ]
       },
       {
         "id": "me_vinh",
@@ -1084,6 +1088,235 @@
     "en": {
       "name": "Dragon Pit Lake",
       "summary": "An old flooded quarry pit with sheer rock walls and deep, dark water. The owner stocks only monster fish of 15 kg and up: black carp, bighead and big grass carp. The dearest ticket around, and the owner buys fish back for very little: people come here to hunt monsters. Fights last a long time; use a 12–25H rod and heavy line."
+    }
+  },
+  {
+    "id": "song_amazon",
+    "nameVi": "Sông Amazon",
+    "kind": "river",
+    "minLevel": 7,
+    "saleFactor": 1,
+    "rodH": [
+      25,
+      50
+    ],
+    "theme": "amazon",
+    "summary": "Một nhánh sông Amazon giữa rừng ngập, không có ai: không chủ bến, không quán, không hàng xóm. Câu tự do, không mất vé. Cá ăn dữ và to khủng khiếp (hải tượng, trê khổng lồ tới 150 kg), piranha rỉa sạch mồi trong vài giây, răng cá cắn đứt thẻo, cần mòn rất nhanh. Không có chuông báo cá cắn: chỉ nghe tiếng vây cá quẫy nước, còn lại tự đọc phao. Cần 25–50H, dây to, lưỡi to.",
+    "bottomDepthCm": 650,
+    "castDistanceM": [
+      8,
+      14
+    ],
+    "waitSec": [
+      40,
+      140
+    ],
+    "tickets": [
+      {
+        "hours": 1,
+        "priceXu": 0
+      },
+      {
+        "hours": 2,
+        "priceXu": 0
+      },
+      {
+        "hours": 4,
+        "priceXu": 0
+      }
+    ],
+    "fishRangeG": [
+      1000,
+      150000
+    ],
+    "alertStyle": "wild",
+    "biteRateMul": 1.2,
+    "legendaryMul": 5,
+    "wearMul": 3,
+    "leaderWearMul": 1.8,
+    "snapCostXu": 150,
+    "piranha": {
+      "speciesId": "piranha",
+      "chance": 0.2,
+      "liveMul": 1.5,
+      "arriveSec": [
+        8,
+        50
+      ],
+      "stripSec": [
+        8,
+        18
+      ],
+      "hookChance": 0.35
+    },
+    "predation": {
+      "maxPreyG": 3000,
+      "chance": 0.25,
+      "atSec": [
+        3,
+        14
+      ],
+      "swallowShare": 0.4,
+      "predators": [
+        "hai_tuong",
+        "piraiba",
+        "hong_vy",
+        "hoang_de"
+      ]
+    },
+    "flood": {
+      "chance": 0.25,
+      "sizeShift": 0.3,
+      "legendaryMul": 3,
+      "signalMul": 0.7
+    },
+    "caiman": {
+      "chance": 0.02,
+      "holdSec": 3,
+      "dragSec": 12,
+      "cutWear": 60
+    },
+    "species": [
+      {
+        "id": "piranha",
+        "weight": 5,
+        "weightG": [
+          150,
+          1500
+        ]
+      },
+      {
+        "id": "hoang_de",
+        "weight": 2.5,
+        "weightG": [
+          1000,
+          12000
+        ]
+      },
+      {
+        "id": "tambaqui",
+        "weight": 2,
+        "weightG": [
+          3000,
+          30000
+        ]
+      },
+      {
+        "id": "chim_trang",
+        "weight": 1,
+        "weightG": [
+          1000,
+          12000
+        ],
+        "typicalG": 3000
+      },
+      {
+        "id": "ngan_long",
+        "weight": 1.5,
+        "weightG": [
+          1000,
+          6000
+        ]
+      },
+      {
+        "id": "hong_vy",
+        "weight": 0.15,
+        "weightG": [
+          5000,
+          60000
+        ],
+        "typicalG": 14000
+      },
+      {
+        "id": "ma_ca_rong",
+        "weight": 0.13
+      },
+      {
+        "id": "duoi_motoro",
+        "weight": 0.13
+      },
+      {
+        "id": "hai_tuong",
+        "weight": 0.001
+      },
+      {
+        "id": "piraiba",
+        "weight": 0.001
+      }
+    ],
+    "seats": [
+      {
+        "id": "ben_go",
+        "nameVi": "Bến gỗ ven rừng",
+        "kind": "open",
+        "note": "Bến gỗ dựng ven rừng ngập, nhìn ra lòng sông thoáng: đủ mọi loài.",
+        "bottomDepthCm": 650,
+        "waitMul": 1,
+        "tilt": {},
+        "en": {
+          "name": "Wooden jetty",
+          "note": "A wooden jetty at the edge of the flooded forest, looking out over open water: every species."
+        }
+      },
+      {
+        "id": "lach_rung",
+        "nameVi": "Cửa lạch rừng",
+        "kind": "inlet",
+        "note": "Chỗ lạch nước đen trong rừng đổ ra sông: nước chảy, cá hoàng đế và cá ma cà rồng săn mồi ở đây, cá tới nhanh.",
+        "bottomDepthCm": 580,
+        "waitMul": 0.9,
+        "tilt": {
+          "hoang_de": 1.2,
+          "ma_ca_rong": 1.5,
+          "piranha": 1.15
+        },
+        "en": {
+          "name": "Forest creek mouth",
+          "note": "Where a blackwater forest creek pours into the river: moving water where peacock bass and payara hunt, and bites come quickly."
+        }
+      },
+      {
+        "id": "goc_cay",
+        "nameVi": "Gốc cây cổ thụ",
+        "kind": "shade",
+        "note": "Cây cổ thụ rủ tán che kín mặt nước: nước mát hơn khoảng 2 °C lúc trưa nắng. Cá chim đen, ngân long ăn trái rụng; hải tượng hay nổi đớp khí ở đây.",
+        "bottomDepthCm": 520,
+        "waitMul": 1.05,
+        "shadeC": 2,
+        "tilt": {
+          "tambaqui": 1.6,
+          "ngan_long": 1.6,
+          "chim_trang": 1.3,
+          "hai_tuong": 1.6
+        },
+        "en": {
+          "name": "Old tree roots",
+          "note": "A huge old tree shades the water: about 2 °C cooler at sunny midday. Tambaqui and arowana eat fallen fruit; arapaima often rise for air here."
+        }
+      },
+      {
+        "id": "bo_lo",
+        "nameVi": "Khúc sâu bờ lở",
+        "kind": "deep",
+        "note": "Hố sâu hơn 9 m dưới bờ lở chỗ sông uốn khúc: trê khổng lồ, hồng vỹ to nằm sát đáy. Cá tới chậm.",
+        "bottomDepthCm": 920,
+        "waitMul": 1.15,
+        "tilt": {
+          "hong_vy": 1.35,
+          "piraiba": 1.8,
+          "piranha": 0.85,
+          "ngan_long": 0.5
+        },
+        "en": {
+          "name": "Deep cut bank",
+          "note": "A hole over 9 m deep under the cut bank where the river bends: giant catfish and big redtails lie on the bottom. Bites come slowly."
+        }
+      }
+    ],
+    "npcs": [],
+    "en": {
+      "name": "Amazon River",
+      "summary": "A side arm of the Amazon deep in the flooded forest, with nobody around: no owner, no drinks stall, no neighbours. Fish for free, no ticket. The fish feed hard and grow monstrous (arapaima and giant catfish up to 150 kg), piranha strip a bait in seconds, teeth bite through leaders, and rods wear out fast. No bell when a fish takes: you only hear fins splashing, the rest is reading the float yourself. Use a 25–50H rod, heavy line and big hooks."
     }
   }
 ]

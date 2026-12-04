@@ -1,4 +1,6 @@
 import type { Species } from '../content'
+import { type CaimanState, caimanTick } from './caiman'
+import { type Ambush, fishParams } from './predation'
 import { rngStep } from './rng'
 
 /**
@@ -38,8 +40,24 @@ export interface FightState {
   dirRng: number
   /** cá nặng hơn ngần này (g) thì lưỡi nhỏ so với cá, mỗi nhịp vùng chạy có thể tuột; không có = lưỡi vừa */
   hookMaxG?: number
-  /** lưỡi đã tuột khỏi miệng cá: true = lưỡi nhỏ so với cá; 'stiff' = cần quá cứng, cá nhỏ rách mép (sim/rodFit.ts) */
-  unhooked?: boolean | 'stiff'
+  /**
+   * lưỡi đã tuột khỏi miệng cá: true = lưỡi nhỏ so với cá; 'stiff' = cần quá cứng, cá nhỏ rách mép (sim/rodFit.ts);
+   * 'thrown' = cá nhảy văng lưỡi (Species.shakeOff)
+   */
+  unhooked?: boolean | 'stiff' | 'thrown'
+  /** cá nhảy văng lưỡi: cơ hội ở mỗi nhịp vùng chạy (Species.shakeOff); không có = 0 */
+  shake?: number
+  /** con săn mồi to sắp lao tới đớp con cá đang mắc (sim/predation.ts); không có = không có */
+  ambush?: Ambush
+  /** con cá trên lưỡi đã bị con săn mồi đớp mất (cut = thẻo bị cắt đứt) */
+  robbed?: { by: string; cut: boolean; preyId: string }
+  /** con to đã nuốt luôn con cá đang mắc: trận kéo này giờ là với con to; đây là loài con cá ban đầu */
+  swallowedFrom?: string
+  /**
+   * mắc phải cá sấu (sim/caiman.ts): không phải cá, không thu được dây, phải cắt dây. speciesId vẫn là loài cá của lượt
+   * (con cá sấu đớp mồi trước nó), chỉ để giữ kiểu; giao diện đọc cờ này (sau gắn mô hình cá sấu, kind ca_sau)
+   */
+  hookedCaiman?: CaimanState
   /** cần quá cứng so với cá: cơ hội tuột lưỡi ở nhịp vùng đầu tiên (gieo một lần rồi về 0); không có = không gieo */
   earlyTear?: number
   /** cần yếu so với cá (sim/rodFit.ts): cơ hội gãy cần / đứt thẻo ở mỗi nhịp vùng; không có = không gieo */
@@ -62,7 +80,7 @@ export interface FightState {
 /** Dây căng từ mức này trở lên thì cần đang oằn nặng: tính vào độ mòn cần. */
 export const STRAIN_TENSION = 0.85
 
-export type FightOutcome = 'fighting' | 'landable' | 'broke' | 'escaped'
+export type FightOutcome = 'fighting' | 'landable' | 'broke' | 'escaped' | 'robbed'
 
 export const LANDABLE_DISTANCE_M = 3
 export const LANDABLE_STAMINA = 0.25
@@ -97,9 +115,17 @@ export function effectiveStrength(f: Pick<FightState, 'strength' | 'lineStrength
   return (f.strength * leaderStrength(f)) / f.lineStrength
 }
 
-export function initFight(s: Species, weightG: number, distanceM: number, seed: number, strength = 1, rodStrength = 1, lineStrength = 1, hookMaxG?: number, earlyTear = 0, surgeSnap = 0): FightState {
-  const size = Math.min(2.2, Math.max(0.4, weightG / s.typicalG))
+/** Thêm cho trận kéo ở hồ đặc biệt (Sông Amazon): cá cắn thẻo mạnh hơn, con săn mồi to rình đớp. */
+export interface FightExtras {
+  /** nhân Species.leaderWear (Location.leaderWearMul) */
+  leaderWearMul?: number
+  ambush?: Ambush
+  caiman?: CaimanState
+}
+
+export function initFight(s: Species, weightG: number, distanceM: number, seed: number, strength = 1, rodStrength = 1, lineStrength = 1, hookMaxG?: number, earlyTear = 0, surgeSnap = 0, extras: FightExtras = {}): FightState {
   const [r, rng] = rngStep(seed)
+  const leaderWear = s.leaderWear * (extras.leaderWearMul ?? 1)
   return {
     speciesId: s.id,
     weightG,
@@ -111,9 +137,7 @@ export function initFight(s: Species, weightG: number, distanceM: number, seed: 
     nextSurgeAt: 1200 + r * 2000,
     elapsedMs: 0,
     rng,
-    power: Math.min(0.85, s.fight.power * (0.55 + 0.45 * size)),
-    staminaScale: s.fight.stamina * (0.5 + 0.5 * size),
-    surge: s.fight.surge,
+    ...fishParams(s, weightG),
     strength,
     rodStrength,
     lineStrength,
@@ -122,9 +146,65 @@ export function initFight(s: Species, weightG: number, distanceM: number, seed: 
     rodSide: 0,
     dirRng: (seed ^ 0x5bd1e995) >>> 0,
     hookMaxG,
-    ...(s.leaderWear > 0 ? { leaderWear: s.leaderWear, leaderLoss: 0 } : {}),
+    ...(leaderWear > 0 ? { leaderWear, leaderLoss: 0 } : {}),
     ...(earlyTear > 0 ? { earlyTear } : {}),
     ...(surgeSnap > 0 ? { surgeSnap } : {}),
+    ...(s.shakeOff > 0 ? { shake: s.shakeOff } : {}),
+    ...(extras.ambush ? { ambush: extras.ambush } : {}),
+    ...(extras.caiman ? { hookedCaiman: extras.caiman, fishDir: 0 as const } : {}),
+  }
+}
+
+/** Một bước trận kéo với cá sấu: không vật, không đuối sức, không bị đớp; chỉ có độ căng, quãng dây và hai đồng hồ. */
+function caimanStep(f: FightState, reeling: boolean): FightState {
+  const c = caimanTick(f.hookedCaiman!, { reeling, tension: f.tension, distanceM: f.distanceM, dtMs: STEP_MS, maxDistanceM: ESCAPE_DISTANCE_M - 1 })
+  const tension = c.tension
+  const overloadMs = c.overloaded ? OVERLOAD_MS : 0
+  return {
+    ...f,
+    elapsedMs: f.elapsedMs + STEP_MS,
+    hookedCaiman: c.caiman,
+    tension,
+    distanceM: c.distanceM,
+    pull: tension,
+    fishDir: 0,
+    overloadMs,
+    peakTension: Math.max(f.peakTension ?? 0, tension),
+    strainMs: (f.strainMs ?? 0) + (tension >= STRAIN_TENSION ? STEP_MS : 0),
+    overTotalMs: (f.overTotalMs ?? 0) + (tension >= 1 ? STEP_MS : 0),
+    maxOverloadMs: Math.max(f.maxOverloadMs ?? 0, overloadMs),
+  }
+}
+
+/**
+ * Con săn mồi lao tới (FightState.ambush, sim/predation.ts) khi trận kéo tới mốc `atMs`. 'robbed': cá trên lưỡi mất.
+ * 'swallowed': trận kéo chuyển sang con to, con cá cũ nằm trong bụng nó; con to còn sung sức và vọt chạy ngay.
+ */
+export function springAmbush(f: FightState): FightState {
+  const a = f.ambush
+  if (!a || f.elapsedMs < a.atMs) return f
+  if (a.kind === 'robbed') return { ...f, ambush: undefined, robbed: { by: a.speciesId, cut: a.cut, preyId: f.speciesId } }
+  // con to vọt chạy ngay ở bước kế (step() mở nhịp vùng, holdHook gieo gãy cần nếu cần yếu so với nó)
+  return {
+    ...f,
+    ambush: undefined,
+    swallowedFrom: f.speciesId,
+    speciesId: a.speciesId,
+    weightG: a.weightG,
+    stamina: 1,
+    power: a.power,
+    staminaScale: a.staminaScale,
+    surge: a.surge,
+    rodStrength: a.rodStrength,
+    strength: a.strength,
+    surgeUntil: f.elapsedMs,
+    nextSurgeAt: f.elapsedMs + STEP_MS,
+    fishDir: f.fishDir === 0 ? 1 : f.fishDir,
+    hookMaxG: a.hookMaxG,
+    earlyTear: 0,
+    ...(a.surgeSnap > 0 ? { surgeSnap: a.surgeSnap } : { surgeSnap: undefined }),
+    ...(a.leaderWear > 0 ? { leaderWear: a.leaderWear, leaderLoss: 0 } : { leaderWear: undefined, leaderLoss: undefined }),
+    shake: a.shake > 0 ? a.shake : undefined,
   }
 }
 
@@ -207,6 +287,13 @@ function holdHook(prev: FightState, next: FightState): FightState {
     next = { ...next, rng }
     if (r < (prev.surgeSnap ?? 0)) return { ...next, overloadMs: OVERLOAD_MS, maxOverloadMs: Math.max(next.maxOverloadMs ?? 0, OVERLOAD_MS) }
   }
+  const shake = next.shake ?? 0
+  if (shake > 0) {
+    // cá miệng cứng nhảy văng lưỡi (chỉ loài có shakeOff mới rút số, nên các trận khác giữ nguyên chuỗi số)
+    const [r, rng] = rngStep(next.rng)
+    next = { ...next, rng }
+    if (r < shake) return { ...next, unhooked: 'thrown' }
+  }
   const chance = unhookChance(next.weightG, next.hookMaxG)
   if (chance <= 0) return next
   const [r, rng] = rngStep(next.rng)
@@ -214,6 +301,7 @@ function holdHook(prev: FightState, next: FightState): FightState {
 }
 
 export function outcomeOf(f: FightState): FightOutcome {
+  if (f.robbed) return 'robbed'
   if (f.overloadMs >= OVERLOAD_MS) return 'broke'
   if (f.unhooked) return 'escaped'
   if (f.distanceM > ESCAPE_DISTANCE_M) return 'escaped'
@@ -225,9 +313,15 @@ export function outcomeOf(f: FightState): FightOutcome {
 export function advanceFight(f: FightState, ms: number, reeling: boolean): FightState {
   let s = f
   for (let left = ms; left >= STEP_MS; left -= STEP_MS) {
+    if (s.hookedCaiman) {
+      s = caimanStep(s, reeling)
+      if (outcomeOf(s) !== 'fighting') break
+      continue
+    }
     s = holdHook(s, step(s, reeling))
+    if (s.ambush) s = springAmbush(s)
     const o = outcomeOf(s)
-    if (o === 'broke' || o === 'escaped') break
+    if (o === 'broke' || o === 'escaped' || o === 'robbed') break
   }
   return s
 }
@@ -237,6 +331,8 @@ export function advanceFight(f: FightState, ms: number, reeling: boolean): Fight
  * chỉ khi cần yếu hơn dây (dây to lắp cần yếu) thì cần gãy trước. Thẻo bị cá cắn mòn thì so bằng sức thẻo còn lại.
  */
 export function brokenPart(f: FightState): 'rod' | 'line' {
+  // cá sấu lôi hết dây: dây đứt, cần còn
+  if (f.hookedCaiman?.runOut) return 'line'
   return f.rodStrength < leaderStrength(f) ? 'rod' : 'line'
 }
 

@@ -1,7 +1,8 @@
 import type { Location, Species } from '../content'
 import { between, createRng, type Rng, weighted } from './rng'
 import { chumFit, chumLevelsOf, DROP_BITE_SEC, dropBiteChance, NO_CHUM } from './chum'
-import { baitOffsetCm, dissolveMs, type Setup, signalScale, speciesWeight, waitFactor } from './setup'
+import { baitOffsetCm, dissolveMs, floodWeight, lakeWeightMul, type Setup, signalScale, speciesWeight, waitFactor } from './setup'
+import { planStrip, type Strip } from './piranha'
 import { huntFactor, normalMaxG, rollTrophy } from './rarity'
 import { rodFit } from './rodFit'
 
@@ -83,9 +84,11 @@ export interface SpeciesBitePlan extends BitePlan {
   twitches: Twitch[]
   /** lúc mồi rã hết khỏi lưỡi; sau mốc này không còn cá nào ăn */
   dissolveAt: number
-  /** true = mồi rã trước khi có cá tới: lượt này không có cá */
+  /** true = mồi rã trước khi có cá tới (hoặc bị piranha rỉa sạch, xem `strip`): lượt này không có cá */
   empty: boolean
   rounds: readonly BiteRound[]
+  /** đàn piranha rỉa mồi ở lần quăng này (sim/piranha.ts); không có = không có đàn */
+  strip?: Strip
 }
 
 export function planBite(rng: Rng, castAt: number, p: BiteParams = DEFAULT_BITE): BitePlan {
@@ -142,8 +145,9 @@ export function speciesWeights(loc: Location, speciesList: readonly Species[], h
   const byId = new Map(speciesList.map((s) => [s.id, s]))
   return loc.species.map((ls) => {
     const s = byId.get(ls.id)!
-    // cá huyền thoại: đủ điều kiện săn thì nhân trọng số ở hồ (tính cả vào base, để không làm cá tới nhanh hơn)
-    const lakeW = ls.weight * huntFactor(s, hour, loc, setup)
+    // cá huyền thoại: đủ điều kiện săn thì nhân trọng số ở hồ (tính cả vào base, để không làm cá tới nhanh hơn);
+    // hồ nhiều huyền thoại (legendaryMul) và ngày lũ cũng vậy
+    const lakeW = ls.weight * huntFactor(s, hour, loc, setup) * lakeWeightMul(s, loc, setup?.flood)
     const base = lakeW * hourFactor(s, hour)
     return { item: s, base, weight: setup ? speciesWeight(s, lakeW, hourFactor(s, hour), loc, setup) : base }
   })
@@ -171,7 +175,8 @@ export function planSpeciesBite(
   const waitMul = o.setup ? waitFactor(attract, o.setup.bait !== null, chumFit(chum, offsetCm)) : 1
   const amp = o.setup ? signalScale(loc, o.setup) : 1
   const falseBites = o.setup?.rig.falseBites ?? 1
-  let nibbleStart = o.settledAt + between(rng, loc.waitSec[0], loc.waitSec[1]) * 1000 * scale * waitMul
+  // hồ cá ăn mạnh (biteRateMul): cá tới nhanh hơn
+  let nibbleStart = o.settledAt + (between(rng, loc.waitSec[0], loc.waitSec[1]) * 1000 * scale * waitMul) / (loc.biteRateMul ?? 1)
   // cột sương: cá tầng giữa đứng sẵn trong cột đớp mồi lúc mồi vừa rơi tới, không phải chờ (chỉ rút thêm số khi có cột)
   const drop = o.setup?.bait ? dropBiteChance(species, chum, offsetCm) : 0
   if (drop > 0 && rng() < drop) nibbleStart = o.settledAt + between(rng, DROP_BITE_SEC[0], DROP_BITE_SEC[1]) * 1000 * scale
@@ -225,7 +230,8 @@ export function planSpeciesBite(
   const entry = loc.species.find((x) => x.id === species.id)
   const normalG = sampleWeight(rng, species, entry)
   // chỉ loài có hạng cỡ khủng mới rút thêm một số: cùng seed, các loài khác ra y như trước
-  const weightG = rollTrophy(rng, species, o.hour, loc, o.setup, entry?.weightG?.[1]) ?? normalG
+  // ngày lũ: cá to vào bờ, cân lệch lên (chỉ đổi số đã rút, không rút thêm)
+  const weightG = rollTrophy(rng, species, o.hour, loc, o.setup, entry?.weightG?.[1]) ?? floodWeight(normalG, weightRange(species, entry).max, loc, o.setup?.flood)
   // cần quá cứng so với con cá: phao báo nhỏ đi (sim/rodFit.ts). Áp sau khi rút số, nên cùng seed vẫn ra đúng con cá
   const stiff = o.setup?.ratingH ? rodFit(o.setup.ratingH, weightG).signalMul : 1
   if (stiff !== 1) for (const w of twitches) w.amp *= stiff
@@ -240,9 +246,29 @@ export function planSpeciesBite(
     addTwitches(start, open)
     rounds.push({ nibbleStart: start, strikeOpen: open, strikeClose: open + windowMs })
   }
+  // đàn piranha (chỉ hồ có `piranha`): rút số sau cùng, từ một dòng số riêng, nên hồ khác ra y như trước
+  const pir = loc.piranha ? speciesList.find((x) => x.id === loc.piranha!.speciesId) : undefined
+  const sw = pir
+    ? planStrip(createRng(Math.floor(rng() * 0x1_0000_0000)), loc, pir, {
+        settledAt: o.settledAt,
+        scale,
+        live: !!o.setup?.live,
+        hasBait: !!o.setup?.bait,
+        fishAt: empty ? Infinity : nibbleStart,
+        dissolveAt,
+        amp: amp * stiff,
+      })
+    : undefined
+  if (sw) {
+    twitches.push(...sw.twitches)
+    twitches.sort((a, b) => a.at - b.at)
+  }
+  const stripped = !!sw?.strip.cleaned
   return {
-    dissolveAt,
-    empty,
+    // rỉa sạch: lượt thành lưỡi trống lúc đàn rỉa xong (như mồi rã sớm)
+    dissolveAt: stripped ? sw!.strip.end : dissolveAt,
+    empty: empty || stripped,
+    ...(sw ? { strip: sw.strip } : {}),
     castAt: o.castAt,
     nibbleStart,
     strikeOpen,
@@ -318,6 +344,15 @@ const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x))
  * Hàm thuần theo thời gian: cảnh 3D, khung phao và test đều gọi chung.
  */
 export function floatOffset(plan: SpeciesBitePlan, t: number): number {
+  if (plan.empty && plan.strip?.cleaned) {
+    // đàn piranha giật phao lắt nhắt, rỉa sạch rồi thì lưỡi nhẹ hẳn: phao nổi vọt về nấc cân
+    let off = 0
+    for (const w of plan.twitches) {
+      const x = (t - w.at) / w.durMs
+      if (x > 0 && x < 1 && w.at < plan.strip.end) off += w.amp * Math.sin(Math.PI * x)
+    }
+    return off - 1.5 * ease((t - plan.strip.end) / 1200)
+  }
   if (plan.empty) {
     // mồi rã dần, lưỡi nhẹ đi: phao nổi lên từng chút về nấc cân
     const x = (t - (plan.dissolveAt - 20_000)) / 20_000

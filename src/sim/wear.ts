@@ -31,13 +31,13 @@ export const REPAIR_SHARE = 0.4
 
 export type WearInput = Pick<FightState, 'weightG' | 'rodStrength' | 'strainMs' | 'overTotalMs' | 'maxOverloadMs'>
 
-/** Số điểm bền cần mất sau một trận kéo (làm tròn 0,1). */
-export function fightWear(f: WearInput): number {
+/** Số điểm bền cần mất sau một trận kéo (làm tròn 0,1). `mul`: hồ mòn cần nhanh hơn (Location.wearMul, Sông Amazon). */
+export function fightWear(f: WearInput, mul = 1): number {
   const size = Math.min(WEAR_SIZE_CAP, f.weightG / (WEAR_REF_G * Math.max(0.1, f.rodStrength)))
   const strain = ((f.strainMs ?? 0) / 1000) * WEAR_PER_STRAIN_S
   const over = ((f.overTotalMs ?? 0) / 1000) * WEAR_PER_OVER_S
   const near = (f.maxOverloadMs ?? 0) >= NEAR_BREAK_MS ? WEAR_NEAR_BREAK : 0
-  return Math.round((WEAR_BASE + WEAR_PER_SIZE * size + strain + over + near) * 10) / 10
+  return Math.round((WEAR_BASE + WEAR_PER_SIZE * size + strain + over + near) * mul * 10) / 10
 }
 
 /** Độ bền còn lại sau khi mòn (không âm, làm tròn 0,1 để bản lưu gọn). */

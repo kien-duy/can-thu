@@ -16,6 +16,11 @@ export interface HintContext {
    * chỉ còn tín hiệu hình: nút ◀/▶ cần bấm sáng lên; riêng lời cảnh báo dây sắp đứt vẫn hiện chữ.
    */
   fightText?: boolean
+  /**
+   * hồ báo kiểu 'wild' (Location.alertStyle, Sông Amazon): lúc cửa sổ giật không có "Giờ!", nút chính không sáng gấp,
+   * người chơi tự đọc phao (waitCue)
+   */
+  wild?: boolean
 }
 
 /** Nút hành động chính và dòng gợi ý theo tình huống (giọng văn: thong thả, rành nghề, gần gũi). */
@@ -33,6 +38,8 @@ export interface ActionHint {
   point?: 'prep'
   /** 'hold' = giữ rồi thả; 'tap' = bấm */
   mode: 'hold' | 'tap' | 'none'
+  /** mắc phải cá sấu (sim/caiman.ts): nút chính nhường chỗ cho nút "Cắt dây" */
+  cut?: boolean
   urgent?: boolean
 }
 
@@ -47,13 +54,14 @@ export function actionFor(s: GameState, now: number, ctx: HintContext = { hasBai
     case 'sinking':
       return { label: t('act.lift'), hint: t('hint.sinking'), short: t('hint.sinkingShort'), mode: 'tap', quiet: true }
     case 'waiting': {
-      const w = waitStatus(s, now)
+      const w = waitCue(waitStatus(s, now), ctx.wild)
       if (w === 'nibbling') return { label: t('act.strike'), hint: t('hint.nibbling'), mode: 'tap', quiet: true }
       if (w === 'window') return { label: t('act.strike'), hint: t('hint.window'), mode: 'tap', urgent: true }
       if (w === 'after') return { label: t('act.strike'), hint: t('hint.after'), mode: 'tap', quiet: true }
       return { label: t('act.strike'), hint: t('hint.waiting'), short: t('hint.waitingShort'), mode: 'tap', quiet: true }
     }
     case 'fighting':
+      if (s.fight?.hookedCaiman) return { label: t('act.cut'), hint: t('hint.caiman'), short: t('hint.caimanShort'), mode: 'tap', urgent: true, cut: true }
       return {
         label: s.reeling ? t('act.reeling') : t('act.holdReel'),
         hint: fightHint(s, ctx.fightStyle ?? 'keys', ctx.touch ?? false, ctx.fightText ?? true),
@@ -63,8 +71,17 @@ export function actionFor(s: GameState, now: number, ctx: HintContext = { hasBai
     case 'landable':
       return { label: t('act.land'), hint: t('hint.landable'), short: t('hint.landableShort'), mode: 'tap', urgent: true }
     case 'result':
-      return { label: t('act.again'), hint: resultText(s), short: s.result?.kind === 'bait_gone' ? t('res.baitGoneShort') : undefined, mode: 'tap' }
+      return { label: t('act.again'), hint: resultText(s), short: s.result?.kind === 'bait_gone' ? t('res.baitGoneShort') : s.result?.kind === 'stripped' ? t('res.strippedShort') : undefined, mode: 'tap' }
   }
+}
+
+/**
+ * Trạng thái phao mà chữ và màu trên màn hình được phép nói ra. Hồ báo kiểu 'wild' (Sông Amazon): cửa sổ giật trông như
+ * cá đang vờn (không "Giờ!", không "GIẬT!", nút không sáng gấp); người chơi tự nhìn phao chìm mà giật. Sim vẫn chấm
+ * cú giật theo cửa sổ thật.
+ */
+export function waitCue<W extends string | undefined>(w: W, wild = false): W | 'nibbling' {
+  return wild && w === 'window' ? 'nibbling' : w
 }
 
 /** Lời đọc khi dây sắp đứt (theo ngôn ngữ đang dùng). */
@@ -81,6 +98,7 @@ export function announceFor(s: GameState, now: number, ctx: HintContext | undefi
   if (s.phase !== 'fighting') return actionFor(s, now, ctx).hint
   const f = s.fight
   if (!f) return prev
+  if (f.hookedCaiman) return t('hint.caiman')
   const tight = announceTight()
   if (f.tension > 0.8 || (prev === tight && f.tension > 0.6)) return tight
   if (f.stamina <= LANDABLE_STAMINA) return t('say.tired')
@@ -136,15 +154,22 @@ function resultText(s: GameState): string {
       return t('res.late', { name })
     case 'bait_gone':
       return t('res.baitGone')
+    case 'stripped':
+      return t('res.stripped')
+    case 'robbed':
+      return t(r.cut ? 'res.robbedCut' : 'res.robbedHead', { by: nm(speciesOf(r.by)).toLowerCase(), name })
     case 'gone':
       return t('res.gone', { name: capital(name) })
     case 'broke':
-      return t('res.broke')
+      return t(r.caiman ? 'res.caimanBroke' : 'res.broke')
     case 'rod_broke':
-      return t('res.rodBroke')
+      return t(r.caiman ? 'res.caimanRodBroke' : 'res.rodBroke')
+    case 'caiman_cut':
+      return t('res.caimanCut')
     case 'escaped':
       if (r.reason === 'unhooked') return t('res.unhooked')
       if (r.reason === 'stiff') return t('res.stiff')
+      if (r.reason === 'thrown') return t('res.thrown')
       return t('res.escaped')
   }
 }

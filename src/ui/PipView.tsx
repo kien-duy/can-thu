@@ -11,7 +11,7 @@ import { nm, t as tr, useLang, useT } from '../i18n'
 import { chargePower, type GameState, waitStatus } from '../sim/game'
 import { bindGameKeys, primaryDown, primaryUp } from './controls'
 import { FloatSvg } from './FloatView'
-import { Meter, SteerButton } from './Hud'
+import { CutLineButton, Meter, PowerGauge, SteerButton } from './Hud'
 import { FishOnIcon, RodIcon } from './HudIcons'
 import { IconBack, IconFish, IconLineTension } from './icons'
 import { comingThieves, ThiefChase } from './ThiefChase'
@@ -51,12 +51,16 @@ export function pipText(st: PipStatus, g: GameState): string {
       return tr('pip.strike')
     case 'fighting':
       return (g.fight?.tension ?? 0) > 0.8 ? tr('say.tight') : tr('pip.fighting')
+    case 'caiman':
+      return tr('pip.caiman')
     case 'landable':
       return tr('hint.landableShort')
     case 'result': {
       const r = g.result
       if (r?.kind === 'landed') return tr('pip.landed', { name: nm(speciesOf(r.fish.speciesId)) })
       if (r?.kind === 'bait_gone') return tr('res.baitGoneShort')
+      if (r?.kind === 'stripped') return tr('res.strippedShort')
+      if (r?.kind === 'caiman_cut') return tr('pip.caimanCut')
       return tr('pip.missed')
     }
   }
@@ -74,13 +78,14 @@ function PipBody({ win }: { win: Window }) {
   const look = lookOf(player)
   const cue = useGame((s) => steerCue(s.game))
   const wait = waitStatus(game, now)
-  const st = pipStatus({ shiftOn, shiftOver, phase: game.phase, wait, hasBait })
+  const wild = useGame((s) => s.cfg.location.alertStyle === 'wild')
+  const st = pipStatus({ shiftOn, shiftOver, phase: game.phase, wait, hasBait, wild, caiman: !!game.fight?.hookedCaiman })
   const tone = pipTone(st)
   const can = pipCanAct(st)
-  const fighting = st === 'fighting' || st === 'landable'
+  const fighting = st === 'fighting' || st === 'landable' || st === 'caiman'
   const charging = game.phase === 'charging'
   const power = charging && game.chargeStartedAt ? chargePower(game.chargeStartedAt, now) : 0
-  const a = actionFor(game, now, { hasBait, sounded: true, fightText: false })
+  const a = actionFor(game, now, { hasBait, sounded: true, fightText: false, wild })
   // cột bên phải chỉ có khi có gì để hiện (thanh căng dây, nút đuổi kẻ trộm, lời nhắc về game); không thì phao rộng hết khung
   const thief = useGame((s) => comingThieves(s, Math.floor(s.now / 100) * 100).length > 0)
   const side = (fighting && !!game.fight) || thief || !can
@@ -146,11 +151,14 @@ function PipBody({ win }: { win: Window }) {
       </div>
       <footer className="pip__actions">
         {st === 'fighting' && game.fight && <SteerButton side={-1} active={game.fight.rodSide === -1} cue={cue === -1} />}
-        {can ? (
+        {a.cut ? (
+          <CutLineButton className="pip__primary" />
+        ) : can ? (
           <button
             type="button"
             className={`action__button pip__primary${a.urgent ? ' is-urgent' : ''}${charging ? ' is-charging' : ''}`}
             data-testid="primary"
+            data-power={charging ? power.toFixed(2) : undefined}
             style={charging ? ({ '--power': power } as CSSProperties) : undefined}
             onPointerDown={(e) => {
               try {
@@ -166,6 +174,7 @@ function PipBody({ win }: { win: Window }) {
           >
             {charging && <span className="action__charge" />}
             <span className="action__label">{a.label}</span>
+            {(game.phase === 'ready' || charging) && <PowerGauge power={power} />}
           </button>
         ) : (
           <button type="button" className="action__button pip__primary" data-testid="pip-back-main" onClick={back}>

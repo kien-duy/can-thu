@@ -10,6 +10,8 @@ import { rodSuits } from '../sim/rodFit'
 
 /** Khoảng cân (g) của cá thường gặp ở hồ: nhỏ nhất của mọi loài thường, lớn nhất của cỡ thường (chưa tính con khủng). */
 export function lakeSizeG(loc: Location): { lo: number; hi: number } {
+  // hồ ghi sẵn khoảng cân (Sông Amazon: có piranha nhỏ lẫn quái vật 150 kg, tính theo cỡ cá thường thì sai lệch)
+  if (loc.fishRangeG) return { lo: loc.fishRangeG[0], hi: loc.fishRangeG[1] }
   const common = loc.species.filter((e) => speciesOf(e.id).rarity === 'common')
   const ranges = (common.length ? common : loc.species).map((e) => weightRange(speciesOf(e.id), e))
   return { lo: Math.min(...ranges.map((r) => r.min)), hi: Math.max(...ranges.map((r) => r.max)) }

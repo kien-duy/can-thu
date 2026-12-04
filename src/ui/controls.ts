@@ -126,6 +126,12 @@ export function bindGameKeys(win: Window, { pip = false }: { pip?: boolean } = {
       spaceGame = true
       primaryDown()
     }
+    // C: cắt dây khi mắc phải cá sấu (sim/caiman.ts); Space vẫn là ghì
+    if (e.code === 'KeyC' && useGame.getState().game.fight?.hookedCaiman) {
+      noteKeyUse()
+      e.preventDefault()
+      useGame.getState().dispatch({ type: 'cut', t: Date.now() })
+    }
     if (e.code === 'KeyE') {
       noteKeyUse()
       if (useGame.getState().game.phase === 'landable') primaryDown()

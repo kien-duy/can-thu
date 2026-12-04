@@ -134,6 +134,16 @@
   font-size: 18px;
   white-space: nowrap;
 }
+/* thanh lực (PowerGauge, dùng chung với HUD): chừa chỗ dưới chữ, thanh mỏng hơn cho vừa nút hẹp */
+.pip .pip__primary:has(.action__gauge) {
+  padding-bottom: 14px;
+}
+.pip .pip__primary .action__gauge {
+  left: 14px;
+  right: 14px;
+  bottom: 6px;
+  height: 8px;
+}
 .pip .fight__steer-btn {
   flex: none;
   width: 48px;

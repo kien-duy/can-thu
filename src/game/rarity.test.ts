@@ -61,17 +61,18 @@ describe('thành tích cá hiếm', () => {
 
   it('con rất hiếm đầu tiên, huyền thoại, và đủ mọi loài hiếm thì có danh hiệu', () => {
     const rare = SPECIES.filter((s) => s.rarity === 'rare').map((s) => s.id)
-    // hồng vỹ thành cá thường ở Hồ Vực Rồng khi gộp nhánh hồ mới (2026-12-03): còn hai loài hiếm
-    expect(rare.sort()).toEqual(['chinh_hoa', 'hoi_van'])
+    // hồng vỹ thành cá thường ở Hồ Vực Rồng khi gộp nhánh hồ mới (2026-12-03): còn hai loài hiếm; Sông Amazon
+    // (2026-12-04) thêm hai: cá ma cà rồng và cá đuối nước ngọt
+    expect(rare.sort()).toEqual(['chinh_hoa', 'duoi_motoro', 'hoi_van', 'ma_ca_rong'])
     // bậc vàng đòi đúng bằng số loài hiếm: thiếu một loài thì chưa có danh hiệu
     const almost = evaluate(newPlayer(), { handbook: rare.slice(1).map((id) => entry(id)), sightings: [] })
-    expect(almost.unlocked.filter((u) => u.achievement.id === 'ca_hiem_dau')).toHaveLength(1)
+    expect(almost.unlocked.filter((u) => u.achievement.id === 'ca_hiem_dau')).toHaveLength(2)
     const r = evaluate(newPlayer(), { handbook: [...rare, 'loc', 'tre', 'bong', 'anh_vu'].map((id) => entry(id)), sightings: [] })
     const ids = r.unlocked.map((u) => u.achievement.id)
     expect(ids).toContain('ca_rat_hiem_dau')
     expect(ids).toContain('huyen_thoai_anh_vu')
-    expect(r.unlocked.filter((u) => u.achievement.id === 'ca_hiem_dau')).toHaveLength(2)
-    expect(r.unlocked.find((u) => u.achievement.id === 'ca_hiem_dau' && u.tier === 2)?.title?.id).toBe('san_ca_hiem')
+    expect(r.unlocked.filter((u) => u.achievement.id === 'ca_hiem_dau')).toHaveLength(3)
+    expect(r.unlocked.find((u) => u.achievement.id === 'ca_hiem_dau' && u.tier === 3)?.title?.id).toBe('san_ca_hiem')
   })
 
   it('trắm đen khủng: kỷ lục trắm đen từ 20 kg mới mở, 19,9 kg thì chưa', () => {

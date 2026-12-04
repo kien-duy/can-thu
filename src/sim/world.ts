@@ -34,12 +34,27 @@ export function weatherFor(ms: number, loc: Location, timeZone = DEVICE_TZ): Wea
     { item: 'fog', weight: 0.5 },
   ])
   const tempC = Math.round(between(rng, kind === 'rain' ? 22 : 25, kind === 'sunny' ? 34 : 30))
-  return {
+  const w: Weather = {
     kind,
     tempC,
     windMs: Math.round(between(rng, 0.5, 4.5) * 10) / 10,
     waterTempC: Math.round((tempC - between(rng, 1, 3)) * 10) / 10,
   }
+  return loc.flood && isFloodDay(day, loc.id, loc.flood.chance) ? floodOf(w) : w
+}
+
+/**
+ * Ngày mưa lũ mùa nước (hồ có `flood`): rút từ một dòng số riêng theo (ngày, địa điểm), nên thời tiết của các hồ khác
+ * và các ngày không lũ ra y như trước khi có lũ.
+ */
+export function isFloodDay(day: string, locId: string, chance: number): boolean {
+  return createRng(hashString(`${day}:${locId}:flood`))() < chance
+}
+
+/** Ngày lũ: trời mưa (cảnh, icon dùng lại mưa), nóng ẩm hơn chút, nước sông đục ngầu. */
+function floodOf(w: Weather): Weather {
+  const tempC = Math.min(w.tempC, 30)
+  return { ...w, kind: 'rain', tempC, waterTempC: Math.round((tempC - 1.5) * 10) / 10, flood: true }
 }
 
 /** Đêm theo đồng hồ game (19h–5h), cùng mốc với cảnh 3D và mặt cắt 2D (`skyPhase` ở `src/game/crossSection.ts`). */

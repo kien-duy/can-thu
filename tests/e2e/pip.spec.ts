@@ -137,6 +137,40 @@ test.describe('Chromium (giả Document Picture-in-Picture)', () => {
     expect((await store(page)).pipOpen).toBe(false)
   })
 
+  test('thanh lực trong cửa sổ nổi như HUD: hiện sẵn lúc chờ quăng, có đoạn đỏ và vạch ổ, giữ nút thì đầy dần', async ({ page }) => {
+    await fakePip(page)
+    await enterShift(page)
+    // xả một nắm ổ đáy để có vạch ổ trên thanh lực
+    await page.getByTestId('chum-bottom').click()
+    const popup = await openPip(page)
+    const primary = popup.getByTestId('primary')
+    const gauge = popup.getByTestId('power-gauge')
+    await expect(gauge).toBeVisible()
+    await expect(gauge.locator('.action__gauge-bad')).toBeVisible()
+    await expect(popup.getByTestId('chum-mark')).toBeVisible()
+    await expect(gauge).not.toHaveClass(/is-ok/)
+    // gọn trong khung 320 × 260: thanh nằm trong nút, chữ nút vẫn một dòng
+    const inside = await primary.evaluate((btn) => {
+      const b = btn.getBoundingClientRect()
+      const g = btn.querySelector('[data-testid=power-gauge]')!.getBoundingClientRect()
+      const l = btn.querySelector('.action__label')!.getBoundingClientRect()
+      return g.left >= b.left && g.right <= b.right && g.bottom <= b.bottom && g.top >= l.bottom - 1 && b.bottom <= window.innerHeight
+    })
+    expect(inside).toBe(true)
+    await expectTidy(popup, { lines: { '[data-testid=pip-status]': 2, '[data-testid=primary]': 1 }, apart: ['.pip', '.pip__top', '.pip__body', '.pip__actions'] })
+
+    // giữ nút quăng trong cửa sổ nổi: lực tăng dần, qua đoạn đỏ thì thanh đổi màu
+    await primary.hover()
+    await popup.mouse.down()
+    await expect(popup.getByTestId('pip')).toHaveAttribute('data-status', 'charging')
+    await expect.poll(async () => Number(await primary.getAttribute('data-power'))).toBeGreaterThan(0.3)
+    await expect(gauge).toHaveClass(/is-ok/)
+    await expect(popup.getByTestId('chum-mark')).toBeVisible()
+    await popup.mouse.up()
+    await expect(app(page)).toHaveAttribute('data-phase', /sinking|waiting/)
+    await expect(gauge).toHaveCount(0)
+  })
+
   test('đóng bằng nút × của cửa sổ nổi: pipOpen về false; mở lại được', async ({ page }) => {
     await fakePip(page)
     await enterShift(page)

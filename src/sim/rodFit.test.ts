@@ -156,7 +156,7 @@ describe('cần trong cửa hàng', () => {
       expect(rods[i]!.strength).toBeGreaterThan(rods[i - 1]!.strength)
     }
     for (const r of rods) expect(Math.abs(r.strength - (0.7 + 0.43 * Math.log(r.ratingH))), r.id).toBeLessThanOrEqual(0.2)
-    expect(rods.map((r) => r.ratingH)).toEqual([1, 3, 6, 10, 12, 15, 18, 25])
+    expect(rods.map((r) => r.ratingH)).toEqual([1, 3, 6, 10, 12, 15, 18, 25, 35, 50])
   })
 
   it('mỗi hồ có cần nên dùng bán trong cửa hàng', () => {

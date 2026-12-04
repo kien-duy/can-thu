@@ -9,6 +9,11 @@ export interface Weather {
   tempC: number
   windMs: number
   waterTempC: number
+  /**
+   * Ngày mưa lũ mùa nước (chỉ hồ có `flood` trong content/locations.json, Sông Amazon; src/sim/world.ts weatherFor).
+   * Trời vẫn là 'rain' (cảnh, icon dùng lại mưa); sim đọc cờ này: cá to vào bờ, nhiều huyền thoại hơn, nước đục.
+   */
+  flood?: true
 }
 
 export interface SessionRecord {

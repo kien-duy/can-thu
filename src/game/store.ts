@@ -1,5 +1,6 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand'
 import { Alerts } from '../alerts/alerts'
+import { biteAlerts } from '../alerts/plan'
 import { CREATURES, type LiveBait, type Location, LOCATIONS, locationOf, rodOf, SPECIES, speciesOf, THIEVES, thiefKindOf } from '../content'
 import {
   type Account,
@@ -33,7 +34,7 @@ import { advanceQuests, bowlRecipeId, dailyQuests, type Quest, type QuestEvent }
 import * as K from './keepnet'
 import { biteMulsOf, dayKey } from './news'
 import * as P from './player'
-import { errorText, isLang, kg as kgText, kgNum, nm, setLang, t as tr, tc, ticketLength } from '../i18n'
+import { errorText, isLang, kg as kgText, kgNum, nm, setLang, t as tr, tc, ticketLength, xu as xuText } from '../i18n'
 import { deviceDefaults, parsePrefs, type Prefs, readDevice } from './prefs'
 import { noteFightStart, noteShiftStart, setTips, useTips } from './tips'
 import { type VisitorWhere, whereOf } from './visitorWhere'
@@ -291,7 +292,7 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     // bóng cây ở chỗ ngồi làm nước mát hơn lúc trưa nắng
     const water = session ? seatWaterTempC(seatOf(locationOf(session.locationId), player.seats[session.locationId]), session.weather.waterTempC, e.type === 'release' ? e.hour : 12, session.weather.kind) : 27
     // tin chợ cá của ngày mở ca (game/news.ts): có tin "mùa chép béo" thì chép cắn nhiều hơn chút
-    const ev: GameEvent = e.type === 'release' ? { ...e, setup: P.setupFor(player, cfg.location, water, e.t, session?.weather.kind, session ? biteMulsOf(dayKey(session.startedAt)) : undefined) } : e
+    const ev: GameEvent = e.type === 'release' ? { ...e, setup: P.setupFor(player, cfg.location, water, e.t, session?.weather.kind, session ? biteMulsOf(dayKey(session.startedAt)) : undefined, session?.weather.flood) } : e
     const next = reduce(cfg, game, ev)
     if (next === game) return
     set({ game: next, now: e.t })
@@ -427,11 +428,7 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     // lượt câu còn dưới nước: hẹn lại báo động đã huỷ lúc kết thúc ca (chỉ các mốc chưa tới). Giữ màn hình sáng tự bật
     // lại (subscription ở cuối file đọc shiftOver); cá ghé, hàng xóm chạy lại trong tick.
     if ((game.phase === 'sinking' || game.phase === 'waiting') && game.bite) {
-      const events = roundsOf(game.bite).flatMap((r) => [
-        { at: r.nibbleStart, kind: 'nibble' as const },
-        { at: r.strikeOpen, kind: 'window' as const },
-      ])
-      alerts.schedule(events.filter((e) => e.at > now))
+      alerts.schedule(biteAlerts(game.bite, get().cfg.location.alertStyle).filter((e) => e.at > now))
     }
   },
 
@@ -1031,19 +1028,27 @@ function onTransition(prev: GameState, next: GameState) {
     castLive = P.liveOnHook(st.player)
     castBowl = castLive ? null : st.player.bowl && st.player.bowl.uses > 0 ? st.player.bowl : null
     st.apply((p) => P.useBait(p))
-    // mỗi đợt cá rỉa lại báo một lần nữa: người đang làm việc lỡ đợt trước vẫn được gọi về
-    st.alerts.schedule(
-      roundsOf(next.bite).flatMap((r) => [
-        { at: r.nibbleStart, kind: 'nibble' as const },
-        { at: r.strikeOpen, kind: 'window' as const },
-      ]),
-    )
+    // mỗi đợt cá rỉa lại báo một lần nữa: người đang làm việc lỡ đợt trước vẫn được gọi về. Sông Amazon ('wild'): chỉ
+    // tiếng vây cá quẫy lúc cá vờn, lúc cá cắn không báo gì (alerts/plan.ts)
+    st.alerts.schedule(biteAlerts(next.bite, st.cfg.location.alertStyle))
   }
   if (next.phase === 'fighting' && prev.phase !== 'fighting' && prev.phase !== 'landable' && prev.bite) {
     noteFightStart()
     hookedRound = Math.max(0, roundsOf(prev.bite).indexOf(roundAt(prev.bite, next.lastTick)))
   }
   if (next.phase === 'fighting' || next.phase === 'result') st.alerts.clear()
+  // con săn mồi to nuốt luôn con cá đang mắc (sim/predation.ts): trận kéo đổi sang con to
+  if (next.fight?.swallowedFrom && !prev.fight?.swallowedFrom) {
+    st.toast(tr('store.swallowed', { by: nm(speciesOf(next.fight.speciesId)).toLowerCase(), name: nm(speciesOf(next.fight.swallowedFrom)).toLowerCase() }), 'error')
+  }
+  // đứt thẻo, gãy cần, cá to cắt thẻo ở hồ có snapCostXu (Sông Amazon): buộc lại thẻo, lưỡi mới tốn xu
+  if (next.phase === 'result' && prev.phase !== 'result' && next.result && st.session) {
+    const r = P.snapCost(st.player, st.cfg.location, next.result)
+    if (r.paid > 0) {
+      st.apply(() => r.state)
+      st.toast(tr('store.snapCost', { xu: xuText(r.paid) }), 'error')
+    }
+  }
   if (next.phase === 'result' && prev.phase !== 'result' && next.result && st.session) {
     const shiftStats = countResult(st.shiftStats, next.result)
     if (shiftStats !== st.shiftStats) {
@@ -1058,8 +1063,12 @@ function onTransition(prev: GameState, next: GameState) {
     const now = useGame.getState().player.equipped.rod
     st.toast(P.isFreeRod(broken.id) ? tr('store.twigNew') : P.isFreeRod(now) ? tr('store.rodBrokeTwig', { rod: nm(broken) }) : tr('store.rodBroke', { rod: nm(broken), next: nm(rodOf(now)) }), 'error')
   } else if (next.phase === 'result' && (prev.phase === 'fighting' || prev.phase === 'landable') && next.fight) {
-    // trận kéo xong (vớt được, đứt thẻo, sổng): cần mòn theo sức cá đã giật
-    wearAfterFight(next.cast?.rodId ?? st.player.equipped.rod, next.fight)
+    // trận kéo xong (vớt được, đứt thẻo, sổng): cần mòn theo sức cá đã giật; cắt dây thoát cá sấu thì mòn thêm
+    wearAfterFight(next.cast?.rodId ?? st.player.equipped.rod, next.fight, st.cfg.location.wearMul, next.result?.kind === 'caiman_cut' ? next.result.cutWear : 0)
+  }
+  if (next.phase === 'result' && prev.phase !== 'result' && next.result?.kind === 'caiman_cut') {
+    st.apply((p) => A.noteCaimanCut(p))
+    checkAchievements()
   }
   if (next.phase === 'result' && prev.phase !== 'result' && next.result?.kind === 'escaped' && next.result.reason === 'unhooked') {
     // gợi ý một lần sau lần tuột lưỡi đầu tiên, nhớ vào tiến độ để không nhắc lại
@@ -1071,10 +1080,10 @@ function onTransition(prev: GameState, next: GameState) {
   }
 }
 
-function wearAfterFight(rodId: string, fight: FightState) {
+function wearAfterFight(rodId: string, fight: FightState, wearMul?: number, extra = 0) {
   const st = useGame.getState()
   const rod = rodOf(rodId)
-  const r = P.wearRod(st.player, rod.id, fightWear(fight))
+  const r = P.wearRod(st.player, rod.id, fightWear(fight, wearMul) + extra)
   if (r.state === st.player) return
   st.apply(() => r.state)
   const now = useGame.getState().player
@@ -1117,6 +1126,7 @@ async function saveCatch(g: GameState) {
       weightG: fish.weightG,
       localHour: record.localHour,
       weatherKind: record.weatherKind,
+      ...(session.weather.flood ? { flood: true } : {}),
       rodId: g.cast?.rodId ?? player.equipped.rod,
       round: hookedRound,
       view2d: st.view === '3d' && st.prefs.scene === '2d',

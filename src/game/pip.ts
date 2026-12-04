@@ -16,6 +16,7 @@ export type PipStatus =
   | 'nibbling' // cá đang vờn mồi (cả lúc phao trả về giữa hai đợt)
   | 'strike' // cửa sổ giật: GIẬT!
   | 'fighting' // đang kéo
+  | 'caiman' // mắc phải cá sấu: nút chính thành "Cắt dây"
   | 'landable' // cá đuối, vớt
   | 'result' // hết lượt (câu được, hụt...), chờ "Câu tiếp"
 
@@ -25,12 +26,16 @@ export interface PipInput {
   phase: Phase
   wait: WaitStatus | undefined
   hasBait: boolean
+  /** hồ báo kiểu 'wild' (Sông Amazon): cửa sổ giật hiện như cá đang vờn, không "GIẬT!" (game/hints.ts waitCue) */
+  wild?: boolean
+  /** đang mắc phải cá sấu (FightState.hookedCaiman) */
+  caiman?: boolean
 }
 
 export function pipStatus(s: PipInput): PipStatus {
   if (s.shiftOver) return 'over'
   // trận kéo dở dang vẫn kéo tiếp dù ca vừa hết giờ (store đợi xong trận mới tổng kết)
-  if (s.phase === 'fighting') return 'fighting'
+  if (s.phase === 'fighting') return s.caiman ? 'caiman' : 'fighting'
   if (s.phase === 'landable') return 'landable'
   if (!s.shiftOn) return 'noShift'
   switch (s.phase) {
@@ -41,8 +46,8 @@ export function pipStatus(s: PipInput): PipStatus {
     case 'sinking':
       return 'sinking'
     case 'waiting':
-      if (s.wait === 'window') return 'strike'
-      if (s.wait === 'nibbling' || s.wait === 'after') return 'nibbling'
+      if (s.wait === 'window' && !s.wild) return 'strike'
+      if (s.wait === 'nibbling' || s.wait === 'after' || s.wait === 'window') return 'nibbling'
       return 'quiet'
     case 'result':
       return 'result'
@@ -51,7 +56,7 @@ export function pipStatus(s: PipInput): PipStatus {
 
 /** Nền nổi bật cho dòng trạng thái: 'alert' = phải bấm ngay (GIẬT!, vớt), 'warn' = có chuyện (cá vờn, hết mồi). */
 export function pipTone(st: PipStatus): 'alert' | 'warn' | 'calm' {
-  if (st === 'strike' || st === 'landable') return 'alert'
+  if (st === 'strike' || st === 'landable' || st === 'caiman') return 'alert'
   if (st === 'nibbling' || st === 'noBait' || st === 'over') return 'warn'
   return 'calm'
 }

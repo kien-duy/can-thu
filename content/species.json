@@ -566,7 +566,7 @@
     "scientific": "Piaractus brachypomus",
     "weightG": [
       300,
-      2500
+      12000
     ],
     "typicalG": 800,
     "lengthWeight": {
@@ -2287,7 +2287,7 @@
     "scientific": "Phractocephalus hemioliopterus",
     "weightG": [
       3000,
-      45000
+      60000
     ],
     "typicalG": 9000,
     "lengthWeight": {
@@ -2613,6 +2613,714 @@
       ],
       "depth": "Mid-water, near the bank and plant beds.",
       "floatTell": "A few light, spaced twitches, then the float rises slowly and holds a long time: no need to rush, strike once it is well up."
+    }
+  },
+  {
+    "id": "hai_tuong",
+    "rarity": "legendary",
+    "nameVi": "Cá hải tượng",
+    "scientific": "Arapaima gigas",
+    "weightG": [
+      20000,
+      150000
+    ],
+    "typicalG": 45000,
+    "lengthWeight": {
+      "a": 0.0063,
+      "b": 3.08
+    },
+    "summary": "Cá hải tượng (pirarucu), một trong những loài cá nước ngọt to nhất thế giới: dài tới 3 m, vảy đỏ như gạch nung. Cứ vài chục phút lại nổi lên đớp khí; đúng lúc đó mới có cơ hội.",
+    "facts": [
+      "Thở bằng bong bóng như thở bằng phổi: phải nổi lên mặt nước đớp khí 5–15 phút một lần, ngạt nếu bị giữ dưới nước quá lâu.",
+      "Vảy cứng như giáp, đủ chống cả răng piranha; ngư dân Amazon dùng vảy làm giũa móng.",
+      "Lưỡi có xương, nghiền mồi trong miệng: thẻo mảnh bị mài mòn nhanh.",
+      "Bị đánh bắt quá mức một thời; nay nhiều vùng ở Brazil chỉ cho đánh theo hạn ngạch, đàn cá đã hồi lại."
+    ],
+    "depth": "Tầng giữa, chỗ nước lặng trong rừng ngập; nổi lên mặt đớp khí.",
+    "layer": "mid",
+    "diet": "predator",
+    "leaderWear": 0.5,
+    "floatTell": "Mặt nước sủi một vòng to (cá vừa đớp khí), phao im một lúc, rồi phao bị kéo chìm vụt: giật ngay, mạnh tay.",
+    "activeHours": [
+      5,
+      6,
+      7,
+      8,
+      17,
+      18,
+      19
+    ],
+    "waterTempC": [
+      25,
+      33
+    ],
+    "prefs": {
+      "fishy": 1.0,
+      "sweet": 0.0,
+      "sour": 0.0,
+      "loose": 0.1
+    },
+    "tempSensitivity": 0.3,
+    "priceXuPerKg": 8,
+    "fight": {
+      "power": 1.0,
+      "stamina": 1.0,
+      "surge": 0.95
+    },
+    "bite": {
+      "nibbleSec": [
+        12,
+        30
+      ],
+      "windowSec": 1.2,
+      "decoy": {
+        "amp": 0.3,
+        "everySec": [
+          3.0,
+          6.0
+        ]
+      },
+      "signal": {
+        "kind": "dart",
+        "amp": 3.0
+      }
+    },
+    "hunt": {
+      "hours": [
+        5,
+        6,
+        7,
+        17,
+        18,
+        19
+      ],
+      "layer": "mid",
+      "boost": 40,
+      "hint": "Rạng sáng hoặc chạng vạng (5–7 giờ, 17–19 giờ), mồi treo lửng: lúc cá nổi lên đớp khí. Ngày lũ cá vào gần bờ hơn.",
+      "en": {
+        "hint": "At dawn or dusk (5–7 am, 5–7 pm), with a bait hanging in mid-water: when the fish rise to gulp air. On flood days they come closer to the bank."
+      }
+    },
+    "en": {
+      "name": "Arapaima",
+      "summary": "The arapaima (pirarucu), one of the largest freshwater fish on Earth: up to 3 m long, with brick-red scales. Every few dozen minutes it rises to gulp air, and that is your chance.",
+      "facts": [
+        "It breathes through its swim bladder like a lung: it must gulp air at the surface every 5–15 minutes, and drowns if held under too long.",
+        "Its armour-like scales stop even piranha teeth; Amazon fishermen use them as nail files.",
+        "A bony tongue crushes prey in the mouth: a thin hook length wears through fast.",
+        "Once badly overfished; now many parts of Brazil only allow quota fishing, and the stocks have recovered."
+      ],
+      "depth": "Mid-water, in still water among the flooded forest; rises to the surface for air.",
+      "floatTell": "A big swirl breaks the surface (the fish just took air), the float sits still a moment, then rips under: strike at once, hard."
+    }
+  },
+  {
+    "id": "piraiba",
+    "rarity": "legendary",
+    "nameVi": "Cá trê khổng lồ piraíba",
+    "scientific": "Brachyplatystoma filamentosum",
+    "weightG": [
+      20000,
+      150000
+    ],
+    "typicalG": 40000,
+    "lengthWeight": {
+      "a": 0.0056,
+      "b": 3.12
+    },
+    "summary": "Cá trê khổng lồ của sông Amazon: dài hơn 3 m, nằm ở đáy lòng sông sâu nhất, nuốt trọn cá khác. Mắc câu là ghì đáy hàng giờ.",
+    "facts": [
+      "Loài cá da trơn to nhất Nam Mỹ; con to nhất được ghi nhận nặng hơn 200 kg.",
+      "Sống ở lòng sông chính, chỗ sâu và chảy xiết; cá con thì vào cửa sông nước lợ.",
+      "Ăn cá: cá chim, cá trê nhỏ, cả cá đang mắc câu của ngư dân.",
+      "Ngư dân kể chuyện piraíba kéo cả xuồng đi; chuyện cá nuốt người thì chỉ là truyện."
+    ],
+    "depth": "Sát đáy, lòng sông sâu nhất, nước xoáy.",
+    "layer": "bottom",
+    "diet": "predator",
+    "leaderWear": 0.5,
+    "floatTell": "Phao nhích rất khẽ, lâu, như bị dòng nước kéo; rồi lún dần và chìm hẳn, dây căng ra: đợi phao chìm hẳn mới giật.",
+    "activeHours": [
+      19,
+      20,
+      21,
+      22,
+      23,
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "waterTempC": [
+      24,
+      32
+    ],
+    "prefs": {
+      "fishy": 1.0,
+      "sweet": 0.0,
+      "sour": 0.1,
+      "loose": 0.1
+    },
+    "tempSensitivity": 0.3,
+    "priceXuPerKg": 7,
+    "fight": {
+      "power": 1.0,
+      "stamina": 1.0,
+      "surge": 0.6
+    },
+    "bite": {
+      "nibbleSec": [
+        18,
+        40
+      ],
+      "windowSec": 1.8,
+      "decoy": {
+        "amp": 0.25,
+        "everySec": [
+          4.0,
+          8.0
+        ]
+      },
+      "signal": {
+        "kind": "slow_sink",
+        "amp": 2.4
+      }
+    },
+    "hunt": {
+      "hours": [
+        20,
+        21,
+        22,
+        23,
+        0,
+        1,
+        2,
+        3
+      ],
+      "seats": [
+        "bo_lo"
+      ],
+      "layer": "bottom",
+      "boost": 40,
+      "hint": "Ban đêm (20–3 giờ), ở Khúc sâu bờ lở, mồi nằm sát đáy.",
+      "en": {
+        "hint": "At night (8 pm–3 am), at the Deep cut bank, with the bait right on the bottom."
+      }
+    },
+    "en": {
+      "name": "Piraiba catfish",
+      "summary": "The giant catfish of the Amazon: over 3 m long, lying on the bottom of the deepest channels and swallowing other fish whole. Once hooked it holds the bottom for hours.",
+      "facts": [
+        "The largest catfish in South America; the biggest on record weighed over 200 kg.",
+        "Lives in the main channel, where the water is deep and fast; young fish move into the brackish estuary.",
+        "Eats fish: pacu, smaller catfish, even fish already hooked by fishermen.",
+        "Fishermen tell of piraiba towing whole canoes; tales of them swallowing people are just tales."
+      ],
+      "depth": "Right on the bottom of the deepest channel, in swirling water.",
+      "floatTell": "The float creeps very gently for a long time, as if the current had it; then it sinks slowly right under and the line tightens: wait until it is fully down."
+    }
+  },
+  {
+    "id": "ngan_long",
+    "nameVi": "Cá ngân long",
+    "scientific": "Osteoglossum bicirrhosum",
+    "weightG": [
+      500,
+      6000
+    ],
+    "typicalG": 1800,
+    "lengthWeight": {
+      "a": 0.0045,
+      "b": 3.0
+    },
+    "summary": "Cá rồng bạc: thân dài dẹp như lưỡi dao, vảy bạc to, hai râu ở cằm. Lượn sát mặt nước, nhảy vọt lên đớp côn trùng trên cành cây.",
+    "facts": [
+      "Nhảy cao tới 2 m khỏi mặt nước để đớp côn trùng, cả chim nhỏ, đậu trên cành cây sát nước.",
+      "Miệng hếch lên trời, hàm dưới có hai râu: chuyên ăn ở tầng mặt.",
+      "Cá bố ngậm trứng và cá con trong miệng gần hai tháng.",
+      "Ở châu Á được nuôi làm cá cảnh (\"ngân long\"); ngoài Amazon là cá câu thể thao."
+    ],
+    "depth": "Sát mặt nước, dọc bờ rừng ngập.",
+    "layer": "mid",
+    "diet": "predator",
+    "leaderWear": 0.2,
+    "dropFeeder": 0.3,
+    "floatTell": "Phao đang yên bị nhấc vụt lên rồi giật chìm, mặt nước bắn tung: giật ngay, cá hay nhảy.",
+    "activeHours": [
+      6,
+      7,
+      8,
+      9,
+      15,
+      16,
+      17,
+      18
+    ],
+    "waterTempC": [
+      25,
+      33
+    ],
+    "prefs": {
+      "fishy": 0.8,
+      "sweet": 0.2,
+      "sour": 0.1,
+      "loose": 0.3
+    },
+    "priceXuPerKg": 22,
+    "fight": {
+      "power": 0.55,
+      "stamina": 0.6,
+      "surge": 0.95
+    },
+    "bite": {
+      "nibbleSec": [
+        18,
+        40
+      ],
+      "windowSec": 0.7,
+      "decoy": {
+        "amp": 0.4,
+        "everySec": [
+          1.2,
+          2.6
+        ]
+      },
+      "signal": {
+        "kind": "dart",
+        "amp": 2.2
+      }
+    },
+    "en": {
+      "name": "Silver arowana",
+      "summary": "The silver arowana: long and flat as a knife blade, with big silver scales and two chin barbels. It cruises just under the surface and leaps out to snatch insects from branches.",
+      "facts": [
+        "It leaps up to 2 m out of the water to grab insects, even small birds, perched on branches over the water.",
+        "Its mouth points upward and two barbels hang from the lower jaw: a surface feeder.",
+        "The father carries the eggs and young in his mouth for nearly two months.",
+        "Kept as an aquarium fish in Asia; in the Amazon it is a sport fish."
+      ],
+      "depth": "Just under the surface, along the flooded forest edge.",
+      "floatTell": "A still float suddenly lifts, then jerks under in a burst of spray: strike at once, it likes to jump."
+    }
+  },
+  {
+    "id": "hoang_de",
+    "nameVi": "Cá hoàng đế",
+    "scientific": "Cichla temensis",
+    "weightG": [
+      800,
+      12000
+    ],
+    "typicalG": 3500,
+    "lengthWeight": {
+      "a": 0.011,
+      "b": 3.03
+    },
+    "summary": "Cá hoàng đế (peacock bass, tucunaré): vằn đen trên nền vàng, đốm mắt ở đuôi như lông công. Săn mồi sống ở chỗ cây đổ, đớp mồi như búa bổ.",
+    "facts": [
+      "Đốm tròn ở gốc đuôi như mắt công: con mồi tưởng đầu cá ở đó, quay nhầm hướng.",
+      "Đớp mồi bằng cú lao mạnh, mắc câu là quẫy tung lên mặt nước rồi lao vào gốc cây chìm.",
+      "Cá bố mẹ giữ tổ và đàn con rất hung dữ, đuổi cả cá to hơn.",
+      "Là cá câu thể thao nổi tiếng nhất Amazon; nhiều nơi bắt buộc câu xong phải thả."
+    ],
+    "depth": "Tầng giữa, quanh cây đổ và rễ cây chìm.",
+    "layer": "mid",
+    "diet": "predator",
+    "leaderWear": 0.3,
+    "floatTell": "Phao giật mạnh một nhát rồi bị kéo chìm vút sang ngang: giật ngay, không đợi.",
+    "activeHours": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      15,
+      16,
+      17
+    ],
+    "waterTempC": [
+      25,
+      33
+    ],
+    "prefs": {
+      "fishy": 0.9,
+      "sweet": 0.1,
+      "sour": 0.1,
+      "loose": 0.2
+    },
+    "priceXuPerKg": 27,
+    "fight": {
+      "power": 0.8,
+      "stamina": 0.75,
+      "surge": 0.9
+    },
+    "bite": {
+      "nibbleSec": [
+        20,
+        45
+      ],
+      "windowSec": 0.8,
+      "decoy": {
+        "amp": 0.5,
+        "everySec": [
+          1.5,
+          3.0
+        ]
+      },
+      "signal": {
+        "kind": "sink",
+        "amp": 3.0
+      }
+    },
+    "en": {
+      "name": "Peacock bass",
+      "summary": "The peacock bass (tucunaré): black bars on gold, with an eye-spot on the tail like a peacock feather. It hunts live prey around fallen trees and hits a bait like a hammer.",
+      "facts": [
+        "The round spot at the base of the tail looks like an eye: prey take it for the head and turn the wrong way.",
+        "It strikes with a violent lunge, then thrashes across the surface and bolts for sunken timber.",
+        "Both parents guard the nest and fry fiercely, chasing off even bigger fish.",
+        "The most famous sport fish of the Amazon; many places make you release what you catch."
+      ],
+      "depth": "Mid-water, around fallen trees and sunken roots.",
+      "floatTell": "The float jerks hard once and is dragged under sideways: strike at once, no waiting."
+    }
+  },
+  {
+    "id": "piranha",
+    "nameVi": "Cá piranha bụng đỏ",
+    "scientific": "Pygocentrus nattereri",
+    "weightG": [
+      150,
+      1500
+    ],
+    "typicalG": 400,
+    "lengthWeight": {
+      "a": 0.03,
+      "b": 3.0
+    },
+    "summary": "Piranha bụng đỏ: nhỏ, đi theo đàn, răng như lưỡi dao cạo. Ngửi thấy mồi là cả đàn xúm vào rỉa, vài giây là lưỡi trống trơn; dính câu thì cắn đứt thẻo.",
+    "facts": [
+      "Răng hình tam giác, khít nhau như kéo: cắn đứt thẻo cước, cả lưỡi câu mảnh.",
+      "Đi theo đàn để tránh bị cá to, chim, cá heo hồng ăn thịt, không phải để săn người.",
+      "Mùa nước cạn, ao hồ tách khỏi sông, đàn đói mới hung dữ.",
+      "Người Amazon câu piranha bằng miếng thịt và dây thép, ăn với canh chua."
+    ],
+    "depth": "Tầng giữa, chỗ nước lặng.",
+    "layer": "mid",
+    "diet": "omnivore",
+    "leaderWear": 1.0,
+    "dropFeeder": 0.6,
+    "floatTell": "Phao nhấp nhô, giật lắt nhắt liên hồi không nghỉ (cả đàn đang rỉa): giật đúng lúc phao vụt chìm.",
+    "activeHours": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16
+    ],
+    "waterTempC": [
+      24,
+      34
+    ],
+    "prefs": {
+      "fishy": 1.0,
+      "sweet": 0.2,
+      "sour": 0.2,
+      "loose": 0.5
+    },
+    "priceXuPerKg": 6,
+    "fight": {
+      "power": 0.35,
+      "stamina": 0.4,
+      "surge": 0.6
+    },
+    "bite": {
+      "nibbleSec": [
+        4,
+        10
+      ],
+      "windowSec": 0.6,
+      "decoy": {
+        "amp": 0.5,
+        "everySec": [
+          0.25,
+          0.6
+        ],
+        "style": "bob"
+      },
+      "signal": {
+        "kind": "dart",
+        "amp": 1.8
+      }
+    },
+    "en": {
+      "name": "Red-bellied piranha",
+      "summary": "The red-bellied piranha: small, schooling, with teeth like razor blades. Once a school smells your bait they swarm it and the hook is bare in seconds; hook one and it bites through the leader.",
+      "facts": [
+        "Triangular teeth that mesh like scissors: they cut nylon leaders and even thin hooks.",
+        "They school to avoid being eaten by big fish, birds and pink river dolphins, not to hunt people.",
+        "In the dry season, when pools are cut off from the river, hungry schools turn vicious.",
+        "Amazon people catch piranha with a chunk of meat on wire, and cook them in a sour soup."
+      ],
+      "depth": "Mid-water, in still water.",
+      "floatTell": "The float bobs and twitches non-stop (the whole school is picking at it): strike when it darts under."
+    }
+  },
+  {
+    "id": "ma_ca_rong",
+    "rarity": "rare",
+    "nameVi": "Cá ma cà rồng",
+    "scientific": "Hydrolycus scomberoides",
+    "weightG": [
+      2000,
+      15000
+    ],
+    "typicalG": 5000,
+    "lengthWeight": {
+      "a": 0.0085,
+      "b": 3.0
+    },
+    "summary": "Cá ma cà rồng (payara): hai răng nanh hàm dưới dài hơn 10 cm, cắm vào hai hốc ở hàm trên. Săn ở chỗ nước xiết, mắc câu là nhảy vọt và hay văng lưỡi.",
+    "facts": [
+      "Hai răng nanh dưới dài tới 15 cm, khi ngậm miệng thì xuyên vào hai hốc trên đầu cá.",
+      "Lao vào cá khác bằng răng nanh như dao găm, rồi mới nuốt.",
+      "Miệng cứng toàn xương: lưỡi khó cắm sâu, cá nhảy một cái là văng lưỡi.",
+      "Ưa nước xiết, chỗ ghềnh thác; là cá câu thể thao được săn lùng ở Venezuela."
+    ],
+    "depth": "Tầng giữa, chỗ nước chảy xiết.",
+    "layer": "mid",
+    "diet": "predator",
+    "leaderWear": 0.7,
+    "shakeOff": 0.12,
+    "floatTell": "Phao im, rồi bị lôi chìm vụt như có ai giật: giật ngay, rồi giữ dây căng, cá sẽ nhảy.",
+    "activeHours": [
+      5,
+      6,
+      7,
+      8,
+      17,
+      18,
+      19,
+      20
+    ],
+    "waterTempC": [
+      24,
+      32
+    ],
+    "prefs": {
+      "fishy": 1.0,
+      "sweet": 0.0,
+      "sour": 0.1,
+      "loose": 0.2
+    },
+    "priceXuPerKg": 15,
+    "fight": {
+      "power": 0.75,
+      "stamina": 0.65,
+      "surge": 1.0
+    },
+    "bite": {
+      "nibbleSec": [
+        15,
+        30
+      ],
+      "windowSec": 0.6,
+      "decoy": {
+        "amp": 0.35,
+        "everySec": [
+          2.0,
+          4.0
+        ]
+      },
+      "signal": {
+        "kind": "dart",
+        "amp": 2.8
+      }
+    },
+    "en": {
+      "name": "Payara",
+      "summary": "The payara, or vampire fish: two lower fangs over 10 cm long that slot into sockets in the upper jaw. It hunts in fast water; once hooked it leaps and often throws the hook.",
+      "facts": [
+        "Its two lower fangs grow up to 15 cm and pass through two holes in the top of the head when the mouth closes.",
+        "It stabs other fish with those dagger fangs, then swallows them.",
+        "A hard, bony mouth: hooks rarely set deep, and one leap can throw the hook.",
+        "Loves fast water and rapids; a prized sport fish in Venezuela."
+      ],
+      "depth": "Mid-water, in fast current.",
+      "floatTell": "The float sits still, then is yanked under as if someone pulled it: strike at once, then keep the line tight, it will jump."
+    }
+  },
+  {
+    "id": "tambaqui",
+    "nameVi": "Cá chim đen Amazon",
+    "scientific": "Colossoma macropomum",
+    "weightG": [
+      2000,
+      30000
+    ],
+    "typicalG": 7000,
+    "lengthWeight": {
+      "a": 0.0275,
+      "b": 3.0
+    },
+    "summary": "Cá chim đen Amazon (tambaqui): họ hàng to xác của cá chim trắng, ăn trái cây và hạt rụng xuống rừng ngập. Răng như răng người, nghiền vỡ cả hạt cứng.",
+    "facts": [
+      "Mùa nước lên, bơi vào rừng ngập ăn trái rụng: hạt đi qua bụng cá ra chỗ khác mọc cây, cá gieo hạt cho rừng.",
+      "Răng hàm như răng người, nghiền được hạt cọ cứng.",
+      "Một trong những cá ăn ngon và được nuôi nhiều nhất Nam Mỹ.",
+      "Ăn chay là chính: mồi bột ngọt, mồi hạt; gần như không đụng mồi sống."
+    ],
+    "depth": "Tầng giữa, dưới tán cây rừng ngập.",
+    "layer": "mid",
+    "diet": "grazer",
+    "dropFeeder": 0.5,
+    "floatTell": "Phao nhấp nhô vài cái như có ai thử, rồi bị kéo chìm dứt khoát: giật khi phao chìm.",
+    "activeHours": [
+      7,
+      8,
+      9,
+      10,
+      14,
+      15,
+      16,
+      17
+    ],
+    "waterTempC": [
+      25,
+      33
+    ],
+    "prefs": {
+      "fishy": 0.1,
+      "sweet": 0.9,
+      "sour": 0.4,
+      "loose": 0.4
+    },
+    "priceXuPerKg": 8,
+    "fight": {
+      "power": 0.75,
+      "stamina": 0.85,
+      "surge": 0.6
+    },
+    "bite": {
+      "nibbleSec": [
+        18,
+        36
+      ],
+      "windowSec": 1.0,
+      "decoy": {
+        "amp": 0.4,
+        "everySec": [
+          1.5,
+          3.0
+        ],
+        "style": "bob"
+      },
+      "signal": {
+        "kind": "sink",
+        "amp": 2.6
+      }
+    },
+    "en": {
+      "name": "Tambaqui",
+      "summary": "The tambaqui: the big cousin of the red-bellied pacu, eating fruit and seeds that fall into the flooded forest. Its teeth look human and crack even hard nuts.",
+      "facts": [
+        "When the river rises it swims into the flooded forest to eat fallen fruit: the seeds pass through and sprout elsewhere, so the fish plants the forest.",
+        "Molar-like teeth, very human-looking, crush hard palm nuts.",
+        "One of the tastiest and most farmed fish in South America.",
+        "Mostly vegetarian: sweet doughs and seed baits; it hardly touches live bait."
+      ],
+      "depth": "Mid-water, under the flooded forest canopy.",
+      "floatTell": "The float bobs a few times as if tested, then is pulled firmly under: strike as it goes."
+    }
+  },
+  {
+    "id": "duoi_motoro",
+    "rarity": "rare",
+    "nameVi": "Cá đuối nước ngọt",
+    "scientific": "Potamotrygon motoro",
+    "weightG": [
+      3000,
+      35000
+    ],
+    "typicalG": 9000,
+    "lengthWeight": {
+      "a": 0.04,
+      "b": 3.0
+    },
+    "summary": "Cá đuối nước ngọt đốm mắt (motoro): thân dẹp tròn như cái đĩa, đốm cam viền đen. Dán sát đáy cát, mắc câu thì hút chặt xuống đáy, kéo nặng như kéo nắp cống.",
+    "facts": [
+      "Đuôi có ngạnh độc: người lội nước ở Amazon đi lê chân trên cát để đuối kịp bơi đi.",
+      "Thân dẹp áp xuống đáy như giác hút: mắc câu là nằm lì, rất khó nhấc lên.",
+      "Ăn tôm, cua, ốc, cá nhỏ đào được trong cát.",
+      "Đẻ con (không đẻ trứng), mỗi lứa vài con."
+    ],
+    "depth": "Dán sát đáy cát, chỗ nước nông có dòng chảy chậm.",
+    "layer": "bottom",
+    "diet": "predator",
+    "leaderWear": 0.3,
+    "floatTell": "Phao đứng im rất lâu, run khẽ, rồi lún chậm và chìm hẳn: đợi chìm sâu mới giật, rồi ghì đều tay.",
+    "activeHours": [
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      0,
+      1,
+      2
+    ],
+    "waterTempC": [
+      24,
+      32
+    ],
+    "prefs": {
+      "fishy": 0.9,
+      "sweet": 0.1,
+      "sour": 0.1,
+      "loose": 0.2
+    },
+    "priceXuPerKg": 8,
+    "fight": {
+      "power": 0.9,
+      "stamina": 0.95,
+      "surge": 0.3
+    },
+    "bite": {
+      "nibbleSec": [
+        20,
+        45
+      ],
+      "windowSec": 2.0,
+      "decoy": {
+        "amp": 0.2,
+        "everySec": [
+          5.0,
+          9.0
+        ]
+      },
+      "signal": {
+        "kind": "slow_sink",
+        "amp": 1.4
+      }
+    },
+    "en": {
+      "name": "Motoro stingray",
+      "summary": "The ocellate river stingray (motoro): a flat round disc with black-ringed orange spots. It lies flat on the sand; once hooked it clamps to the bottom and pulls like a manhole cover.",
+      "facts": [
+        "A venomous barb on the tail: people wading in the Amazon shuffle their feet so the rays can swim off in time.",
+        "The flat body presses into the bottom like a suction cup: hooked, it just sits there and is very hard to lift.",
+        "Eats shrimp, crabs, snails and small fish dug from the sand.",
+        "Gives birth to live young, a few pups at a time."
+      ],
+      "depth": "Flat on the sandy bottom, in shallow water with a slow current.",
+      "floatTell": "The float stands still a long time, trembles, then sinks slowly right under: wait until it is well down, then pull steadily."
     }
   }
 ]

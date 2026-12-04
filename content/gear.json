@@ -177,6 +177,36 @@
         "name": "Monster-hunter rod 7.2 m",
         "note": "The biggest rod in the shop, for anglers chasing 40 kg fish. Stiff as a carrying pole on small fish."
       }
+    },
+    {
+      "id": "can_song_lon_36",
+      "nameVi": "Cần sông lớn 3m6",
+      "note": "Cần ngắn, khoẻ, cho cá sông lớn 40–90 kg. Câu cá dưới 9 kg thì cứng như cây sào.",
+      "priceXu": 14000,
+      "ratingH": 35,
+      "strength": 2.35,
+      "castBonusM": 2,
+      "durability": 2000,
+      "minLevel": 7,
+      "en": {
+        "name": "Big-river rod 3.6 m",
+        "note": "A short, powerful rod for 40–90 kg river giants. On fish under 9 kg it is as stiff as a punt pole."
+      }
+    },
+    {
+      "id": "can_quai_vat_30",
+      "nameVi": "Cần quái vật 3m0",
+      "note": "Cần to nhất tiệm, cho hải tượng, trê khổng lồ tới 150 kg. Cá nhỏ dính cần này thì phao gần như không báo.",
+      "priceXu": 22000,
+      "ratingH": 50,
+      "strength": 2.55,
+      "castBonusM": 1.5,
+      "durability": 2400,
+      "minLevel": 8,
+      "en": {
+        "name": "Monster rod 3.0 m",
+        "note": "The heaviest rod in the shop, for arapaima and giant catfish up to 150 kg. A small fish on this rod barely moves the float."
+      }
     }
   ],
   "lines": [
@@ -217,6 +247,32 @@
       "en": {
         "name": "Line 2.5, hook length 2.0",
         "note": "Very strong, but crucian and mud carp shy away from thick line."
+      }
+    },
+    {
+      "id": "day_40",
+      "nameVi": "Dây 4.0, thẻo 3.5",
+      "note": "Dây to cho cá sông lớn. Cá nhỏ, cá nhát nhìn thấy là tránh.",
+      "priceXu": 1500,
+      "strength": 2.2,
+      "shyFactor": 0.6,
+      "minLevel": 6,
+      "en": {
+        "name": "Line 4.0, hook length 3.5",
+        "note": "Heavy line for big-river fish. Small, shy fish see it and stay away."
+      }
+    },
+    {
+      "id": "day_60",
+      "nameVi": "Dây 6.0, thẻo 5.0",
+      "note": "Dây to như sợi thừng, cho cá trên 100 kg. Chỉ cá săn mồi to mới không ngại.",
+      "priceXu": 3000,
+      "strength": 2.8,
+      "shyFactor": 0.5,
+      "minLevel": 7,
+      "en": {
+        "name": "Line 6.0, hook length 5.0",
+        "note": "Line as thick as cord, for fish over 100 kg. Only big predators don't mind it."
       }
     }
   ],
@@ -309,6 +365,38 @@
       "en": {
         "name": "Hook size 8",
         "note": "Large, thick-wire hook for black carp, river catfish and bighead. Tiddlers can barely get it in their mouths."
+      }
+    },
+    {
+      "id": "luoi_10",
+      "nameVi": "Lưỡi số 10",
+      "note": "Lưỡi thép to cho cá 5–60 kg: hồng vỹ, cá chim đen to. Cá dưới 1 kg không ngậm nổi.",
+      "priceXu": 700,
+      "minLevel": 6,
+      "sizeNo": 10,
+      "bestForG": [
+        5000,
+        60000
+      ],
+      "en": {
+        "name": "Hook size 10",
+        "note": "A big steel hook for 5–60 kg fish: redtail catfish, big tambaqui. Fish under 1 kg can't take it."
+      }
+    },
+    {
+      "id": "luoi_12",
+      "nameVi": "Lưỡi số 12",
+      "note": "Lưỡi to nhất tiệm, thép rèn, cho cá 15–150 kg. Chỉ cá thật to mới ngậm.",
+      "priceXu": 1100,
+      "minLevel": 7,
+      "sizeNo": 12,
+      "bestForG": [
+        15000,
+        150000
+      ],
+      "en": {
+        "name": "Hook size 12",
+        "note": "The biggest hook in the shop, forged steel, for 15–150 kg fish. Only really big fish can take it."
       }
     }
   ],

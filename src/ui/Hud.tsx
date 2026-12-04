@@ -216,6 +216,59 @@ function ChumHit({ offM }: { offM: number }) {
 /** Tên mồi ngắn cho chip (bỏ phần mô tả trong ngoặc). */
 const shortBait = (name: string) => name.replace(/\s*\(.*\)\s*$/, '')
 
+/**
+ * Vạch ổ trên thanh lực: lực để phao rơi giữa ổ, và đoạn quanh đó mà phao rơi vào thì chip báo "Trúng ổ"
+ * (hưởng ≥ 90 % ổ, ±~1,6 m). Không có ổ thì undefined. Selector trả chuỗi để ổn định.
+ */
+function useChumBand(): { at: number; lo: number; hi: number } | undefined {
+  const band = useGame((s) => {
+    const loc = s.cfg.location
+    const off = (s.player.depthCm[loc.id] ?? loc.bottomDepthCm - 30) - loc.bottomDepthCm
+    const target = chumTarget(chumLevels(s.player, loc.id, Math.floor(s.now / 5000) * 5000), chumSpotsOf(s.player.chum[loc.id]), off)
+    if (!target) return ''
+    const bonus = rodOf(s.player.equipped.rod).castBonusM
+    const at = (m: number) => powerForDistance(loc.castDistanceM, m, bonus).toFixed(3)
+    const r = chumReachRadiusM()
+    return `${at(target.atM)} ${at(target.atM - r)} ${at(target.atM + r)}`
+  })
+  if (!band) return undefined
+  const [at, lo, hi] = band.split(' ').map(Number) as [number, number, number]
+  return { at, lo, hi }
+}
+
+/**
+ * Thanh lực trong nút quăng (HUD chính và cửa sổ nổi): hiện sẵn (rỗng) lúc chờ quăng để người mới thấy đây là nút giữ;
+ * đoạn đỏ = thả là hỏng; vạch ổ = lực để phao rơi vào ổ đã xả.
+ */
+export function PowerGauge({ power }: { power: number }) {
+  const chum = useChumBand()
+  return (
+    <span className={`action__gauge${power >= MIN_POWER ? ' is-ok' : ''}`} data-testid="power-gauge" aria-hidden="true">
+      <span className="action__gauge-bad" style={{ width: `${MIN_POWER * 100}%` }} />
+      <span className="action__power" style={{ width: `${power * 100}%` }} />
+      {chum && (
+        <span className="action__gauge-chum" data-testid="chum-mark" data-power={chum.at.toFixed(2)} style={{ left: `${chum.lo * 100}%`, width: `${(chum.hi - chum.lo) * 100}%` }}>
+          <span style={{ left: `${((chum.at - chum.lo) / Math.max(0.001, chum.hi - chum.lo)) * 100}%` }} />
+        </span>
+      )}
+    </span>
+  )
+}
+
+/**
+ * Nút "Cắt dây" thay nút chính khi mắc phải cá sấu (sim/caiman.ts), ở HUD và cửa sổ nổi. Bấm là cắt: mất thẻo, lưỡi,
+ * mồi, thoát nạn. Phím Space vẫn là ghì (cố kéo: quá lâu là gãy cần), nên nút này phải bấm bằng chuột, chạm hoặc
+ * Enter khi có focus; phím C cũng cắt (controls.ts).
+ */
+export function CutLineButton({ className = '' }: { className?: string }) {
+  const t = useT()
+  return (
+    <button type="button" className={`action__button action__cut ${className}`.trim()} data-testid="cut-line" onClick={() => useGame.getState().dispatch({ type: 'cut', t: Date.now() })}>
+      <span className="action__label">{t('act.cut')}</span>
+    </button>
+  )
+}
+
 export function ActionBar() {
   const t = useT()
   const game = useGame((s) => s.game)
@@ -236,24 +289,13 @@ export function ActionBar() {
     const loc = s.cfg.location
     return isHanging((s.player.depthCm[loc.id] ?? loc.bottomDepthCm - 30) - loc.bottomDepthCm) ? 'column' : 'bottom'
   })
-  // vạch ổ trên thanh lực: lực để phao rơi giữa ổ, và đoạn quanh đó mà phao rơi vào thì chip báo "Trúng ổ"
-  // (hưởng ≥ 90 % ổ, ±~1,6 m); chuỗi để selector ổn định
-  const chumBand = useGame((s) => {
-    const loc = s.cfg.location
-    const off = (s.player.depthCm[loc.id] ?? loc.bottomDepthCm - 30) - loc.bottomDepthCm
-    const target = chumTarget(chumLevels(s.player, loc.id, Math.floor(s.now / 5000) * 5000), chumSpotsOf(s.player.chum[loc.id]), off)
-    if (!target) return ''
-    const bonus = rodOf(s.player.equipped.rod).castBonusM
-    const at = (m: number) => powerForDistance(loc.castDistanceM, m, bonus).toFixed(3)
-    const r = chumReachRadiusM()
-    return `${at(target.atM)} ${at(target.atM - r)} ${at(target.atM + r)}`
-  })
-  const [chumP, chumLo, chumHi] = chumBand ? chumBand.split(' ').map(Number) : []
   const [chumInfo, setChumInfo] = useState(false)
   const tips = useTips()
   const canChum = game.phase === 'ready' || game.phase === 'result'
   // nút xả mồi đứng yên chỗ cũ (chỉ mờ đi) lúc đang nạp, đang chờ phao, để nút chính không nhảy chỗ
-  const a = actionFor(game, now, { hasBait, sounded: !soundTip, fightStyle, touch: TOUCH, fightText: showFightText(tips) })
+  // Sông Amazon (alertStyle 'wild'): không có "Giờ!", người chơi tự đọc phao
+  const wild = useGame((s) => s.cfg.location.alertStyle === 'wild')
+  const a = actionFor(game, now, { hasBait, sounded: !soundTip, fightStyle, touch: TOUCH, fightText: showFightText(tips), wild })
   const shown = a.quiet ? null : (a.short ?? a.hint)
   const charging = game.phase === 'charging'
   const power = charging && game.chargeStartedAt ? chargePower(game.chargeStartedAt, now) : 0
@@ -323,39 +365,32 @@ export function ActionBar() {
       <Announcer />
       {fighting && game.fight && <FightBars />}
       <div className="action__main">
-        <button
-          type="button"
-          className={`action__button${a.urgent ? ' is-urgent' : ''}${charging ? ' is-charging' : ''}`}
-          data-testid="primary"
-          data-power={charging ? power.toFixed(2) : undefined}
-          style={charging ? ({ '--power': power } as CSSProperties) : undefined}
-          onPointerDown={(e) => {
-            try {
-              e.currentTarget.setPointerCapture(e.pointerId) // giữ nút dù ngón tay trượt ra ngoài
-            } catch {
-              /* thiết bị không hỗ trợ */
-            }
-            primaryDown()
-          }}
-          onPointerUp={primaryUp}
-          onPointerCancel={primaryUp}
-          onContextMenu={(e) => e.preventDefault()}
-        >
-          {charging && <span className="action__charge" />}
-          <span className="action__label">{a.label}</span>
-          {/* thanh lực: hiện sẵn (rỗng) lúc chờ quăng để người mới thấy đây là nút giữ; đoạn đỏ = thả là hỏng */}
-          {(game.phase === 'ready' || charging) && (
-            <span className={`action__gauge${power >= MIN_POWER ? ' is-ok' : ''}`} data-testid="power-gauge" aria-hidden="true">
-              <span className="action__gauge-bad" style={{ width: `${MIN_POWER * 100}%` }} />
-              <span className="action__power" style={{ width: `${power * 100}%` }} />
-              {chumP !== undefined && (
-                <span className="action__gauge-chum" data-testid="chum-mark" data-power={chumP.toFixed(2)} style={{ left: `${chumLo! * 100}%`, width: `${(chumHi! - chumLo!) * 100}%` }}>
-                  <span style={{ left: `${((chumP - chumLo!) / Math.max(0.001, chumHi! - chumLo!)) * 100}%` }} />
-                </span>
-              )}
-            </span>
-          )}
-        </button>
+        {a.cut ? (
+          <CutLineButton />
+        ) : (
+          <button
+            type="button"
+            className={`action__button${a.urgent ? ' is-urgent' : ''}${charging ? ' is-charging' : ''}`}
+            data-testid="primary"
+            data-power={charging ? power.toFixed(2) : undefined}
+            style={charging ? ({ '--power': power } as CSSProperties) : undefined}
+            onPointerDown={(e) => {
+              try {
+                e.currentTarget.setPointerCapture(e.pointerId) // giữ nút dù ngón tay trượt ra ngoài
+              } catch {
+                /* thiết bị không hỗ trợ */
+              }
+              primaryDown()
+            }}
+            onPointerUp={primaryUp}
+            onPointerCancel={primaryUp}
+            onContextMenu={(e) => e.preventDefault()}
+          >
+            {charging && <span className="action__charge" />}
+            <span className="action__label">{a.label}</span>
+            {(game.phase === 'ready' || charging) && <PowerGauge power={power} />}
+          </button>
+        )}
         {!fighting && (
           <div className="action__chums" role="group" aria-label={t('hud.chumGroup')}>
             {chumBtn('bottom')}
@@ -497,7 +532,8 @@ function Announcer() {
   const fightStyle = useGame((s) => s.prefs.fightStyle)
   const unlock = useGame((s) => s.unlockSay)
   const [said, setSaid] = useState('')
-  const next = announceFor(game, now, { hasBait, sounded, fightStyle, touch: TOUCH }, said)
+  const wild = useGame((s) => s.cfg.location.alertStyle === 'wild')
+  const next = announceFor(game, now, { hasBait, sounded, fightStyle, touch: TOUCH, wild }, said)
   if (next !== said) setSaid(next) // nhớ lời vừa đọc (cập nhật trong lúc vẽ, không cần effect)
   // thành tích mới: thêm một đoạn riêng (aria-atomic mặc định false nên chỉ đoạn mới được đọc, không đọc lại lời gợi ý)
   return (

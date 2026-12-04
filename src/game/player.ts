@@ -6,7 +6,7 @@
 import { z } from 'zod'
 import { BAIT, boxOf, floatOf, GEAR, THIEVES, hookOf, ingredientOf, type LiveBait, liveBaitOf, type Location, lineOf, rigOf, rodOf, STALL, type StallItem } from '../content'
 import type { WeatherKind } from '../data/types'
-import type { Phase } from '../sim/game'
+import type { Phase, Result } from '../sim/game'
 import { seatOf, seatsOf } from '../sim/seat'
 import type { ChumLevels, ChumMode } from '../sim/chum'
 import { mixAxes, type Setup } from '../sim/setup'
@@ -36,6 +36,10 @@ const count = z.number().int().nonnegative().catch(0)
 export const AchStatsSchema = z.object({
   night: count,
   rain: count,
+  /** cá câu được vào ngày mưa lũ (Weather.flood, Sông Amazon) */
+  flood: count,
+  /** cắt dây thoát nạn cá sấu (sim/caiman.ts, Sông Amazon) */
+  caiman: count,
   /** móc được ở đợt rỉa thứ hai trở đi */
   lateRound: count,
   /** vớt được trong cảnh mặt cắt 2D */
@@ -53,7 +57,7 @@ export const AchStatsSchema = z.object({
 })
 export type AchStats = z.infer<typeof AchStatsSchema>
 
-const EMPTY_STATS: AchStats = { night: 0, rain: 0, lateRound: 0, view2d: 0, minutes: 0, xuEarned: 0, starterBestG: 0, profitShifts: 0, quests: 0, released: 0, bestG: {} }
+const EMPTY_STATS: AchStats = { night: 0, rain: 0, flood: 0, caiman: 0, lateRound: 0, view2d: 0, minutes: 0, xuEarned: 0, starterBestG: 0, profitShifts: 0, quests: 0, released: 0, bestG: {} }
 
 export const AchStateSchema = z.object({
   /** số bậc đã mở theo thành tích (1 = đồng, 2 = bạc, 3 = vàng); chỉ tăng, không giảm */
@@ -558,7 +562,8 @@ function hookSetup(p: PlayerState): Pick<Setup, 'bait' | 'live'> {
 }
 
 /** `biteMul`: hệ số cắn theo loài từ tin chợ cá của ngày bắt đầu ca (game/news.ts biteMulsOf). */
-export function setupFor(p: PlayerState, loc: Location, waterTempC: number, t = 0, weather?: WeatherKind, biteMul?: Readonly<Record<string, number>>): Setup {
+/** `flood`: ngày mưa lũ (Weather.flood) của ca đang câu. */
+export function setupFor(p: PlayerState, loc: Location, waterTempC: number, t = 0, weather?: WeatherKind, biteMul?: Readonly<Record<string, number>>, flood?: boolean): Setup {
   const rod = rodOf(p.equipped.rod)
   const line = lineOf(p.equipped.line)
   return {
@@ -581,6 +586,7 @@ export function setupFor(p: PlayerState, loc: Location, waterTempC: number, t = 
     seatId: seatIdAt(p, loc),
     ...(weather ? { weather } : {}),
     ...(biteMul && Object.keys(biteMul).length ? { biteMul } : {}),
+    ...(flood ? { flood: true } : {}),
   }
 }
 
@@ -594,6 +600,18 @@ export function buyTicket(p: PlayerState, loc: Location, hours: number): Op {
 }
 
 export { releaseXp, salePrice } from './keepnet'
+
+/**
+ * Buộc lại thẻo và lưỡi mới sau khi mất thẻo (hồ có `snapCostXu`, Sông Amazon): đứt thẻo, gãy cần (thẻo, lưỡi đi theo
+ * cá), cá to cắt đứt thẻo lúc đớp con cá đang kéo, cắt dây thoát cá sấu. Thiếu xu thì trừ hết số đang có (không âm). Kết quả khác: không tốn.
+ */
+export function snapCost(p: PlayerState, loc: Pick<Location, 'snapCostXu'>, r: Result): { state: PlayerState; paid: number } {
+  const cost = loc.snapCostXu ?? 0
+  const lost = r.kind === 'broke' || r.kind === 'rod_broke' || r.kind === 'caiman_cut' || (r.kind === 'robbed' && r.cut)
+  if (cost <= 0 || !lost) return { state: p, paid: 0 }
+  const paid = Math.min(cost, p.coins)
+  return { state: paid > 0 ? { ...p, coins: p.coins - paid } : p, paid }
+}
 
 /** Bán cả rọng. Loài Sách Đỏ (mustRelease) không bán được: không tính xu (game/keepnet.ts). */
 export function sell(p: PlayerState, fish: readonly { speciesId: string; weightG: number }[], factor = 1): { state: PlayerState; earned: number } {

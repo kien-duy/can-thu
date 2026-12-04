@@ -31,6 +31,7 @@ export function countResult(s: ShiftStats, r: Result): ShiftStats {
     case 'broke':
     case 'rod_broke':
     case 'escaped':
+    case 'robbed':
       return { ...s, bites: s.bites + 1, hooked: s.hooked + 1 }
     case 'too_early':
       return { ...s, bites: s.bites + 1, early: s.early + 1 }
@@ -41,6 +42,8 @@ export function countResult(s: ShiftStats, r: Result): ShiftStats {
     case 'short_cast':
     case 'nothing':
     case 'bait_gone':
+    case 'stripped':
+    case 'caiman_cut': // cá sấu không phải con cá: không tính lượt cắn
       return s
   }
 }

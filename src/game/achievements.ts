@@ -54,6 +54,10 @@ export function metricValue(a: Achievement, p: PlayerState, ctx: AchContext): nu
       return st.night
     case 'rain':
       return st.rain
+    case 'flood':
+      return st.flood
+    case 'caiman':
+      return st.caiman
     case 'sightings':
       return ctx.sightings.length
     case 'starter_best':
@@ -119,6 +123,8 @@ export interface CatchFacts {
   weightG: number
   localHour: number
   weatherKind: WeatherKind
+  /** ngày mưa lũ (Weather.flood) */
+  flood?: boolean
   rodId: string
   /** đợt rỉa lúc móc được, tính từ 0 */
   round: number
@@ -138,6 +144,7 @@ export function noteCatch(p: PlayerState, c: CatchFacts): PlayerState {
         ...st,
         night: st.night + (isNightHour(c.localHour) ? 1 : 0),
         rain: st.rain + (c.weatherKind === 'rain' || c.weatherKind === 'storm' ? 1 : 0),
+        flood: st.flood + (c.flood ? 1 : 0),
         lateRound: st.lateRound + (c.round > 0 ? 1 : 0),
         view2d: st.view2d + (c.view2d ? 1 : 0),
         starterBestG: starter ? Math.max(st.starterBestG, c.weightG) : st.starterBestG,
@@ -145,6 +152,12 @@ export function noteCatch(p: PlayerState, c: CatchFacts): PlayerState {
       },
     },
   }
+}
+
+/** Cắt dây thoát nạn cá sấu (sim/caiman.ts): không phải con cá, chỉ đếm cho thành tích. */
+export function noteCaimanCut(p: PlayerState): PlayerState {
+  const st = p.ach.stats
+  return { ...p, ach: { ...p.ach, stats: { ...st, caiman: st.caiman + 1 } } }
 }
 
 /** Một ca câu tối đa 8 giờ: ca tự do để quên qua đêm không được tính cả đêm. */
