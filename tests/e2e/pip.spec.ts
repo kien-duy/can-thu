@@ -260,10 +260,11 @@ test.describe('Chromium (giả Document Picture-in-Picture)', () => {
   })
 })
 
-test('trình duyệt không có Document Picture-in-Picture (WebKit, Firefox, Chromium headless): không có nút cửa sổ nổi, không có mục trong Cài đặt', async ({ page, browserName }) => {
+test('nút cửa sổ nổi theo đúng việc trình duyệt có Document Picture-in-Picture hay không (WebKit không có; Firefox bản Playwright trên CI có)', async ({ page, browserName }) => {
   await enterShift(page)
   const supported = await page.evaluate(() => 'documentPictureInPicture' in window)
-  if (browserName !== 'chromium') expect(supported).toBe(false)
+  // Safari (WebKit) chưa có API; Firefox bản Playwright trên CI đã có (run 47259342501) nên chỉ chắc chắn với WebKit
+  if (browserName === 'webkit') expect(supported).toBe(false)
   await expect(page.getByTestId('open-tray')).toBeVisible()
   await expect(page.getByTestId('open-pip')).toHaveCount(supported ? 1 : 0)
   await page.getByTestId('more').click()
