@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompt cá Amazon</title>
+<style>
+  :root { --bg:#f6f3ec; --card:#fff; --ink:#1d2421; --muted:#5b6660; --line:#ddd6c8; --accent:#2f6b4f; --code:#f1efe8; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141917; --card:#1d2421; --ink:#e8ece9; --muted:#9aa59f; --line:#2f3934; --accent:#6fbf94; --code:#252d29; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 820px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 6px; }
+  p.lead { color: var(--muted); margin: 0 0 20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin: 0 0 16px; }
+  .card h2 { font-size:1.15rem; margin:0 0 2px; }
+  .sci { font-style: italic; color: var(--muted); }
+  .meta { font-size: .9rem; color: var(--muted); margin: 4px 0 10px; }
+  .id { font-family: ui-monospace, Menlo, monospace; font-size: .85rem; background: var(--code); padding: 1px 6px; border-radius: 4px; }
+  pre { white-space: pre-wrap; word-wrap: break-word; background: var(--code); border-radius: 8px; padding: 12px; margin: 0 0 10px; font: 14px/1.5 ui-monospace, Menlo, monospace; }
+  button { font: inherit; background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer; min-height: 40px; }
+  button.done { background: var(--muted); }
+  ol { padding-left: 20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Prompt Gemini: 8 loài cá Sông Amazon</h1>
+  <p class="lead">Mỗi loài một prompt, đã gộp sẵn phần chung (nhìn ngang, đầu bên trái, nền xám rất nhạt). Bấm "Chép" rồi dán vào Gemini. Gửi ảnh lại theo đúng thứ tự dưới đây.</p>
+
+  <div class="card">
+    <h2>Cách gửi</h2>
+    <ol>
+      <li>Mỗi loài lấy một ảnh đẹp nhất: cá nằm ngang trọn con, thấy rõ vây, không có tay người.</li>
+      <li>Gửi theo thứ tự 1 → 8 (hoặc đặt tên file theo mã, ví dụ <span class="id">hai_tuong.png</span>).</li>
+      <li>Chưa có ảnh thì game dùng hình vẽ tạm, vẫn chơi được.</li>
+    </ol>
+  </div>
+
+  <div id="list"></div>
+</main>
+<script>
+const COMMON = ' Photorealistic studio photograph of a single whole fish, exact side view (lateral view), head pointing to the left, tail to the right, body straight and horizontal, all fins spread and clearly visible, eye sharp. Plain very light grey (#f2f2f2) seamless background, soft even lighting, no shadow under the fish. No hands, no people, no ruler, no tray, no water, no text, no watermark. The whole fish fits in a wide 2:1 frame with a small margin. Accurate natural colours and scale pattern for species identification.'
+const FISH = [
+  { id: 'hai_tuong', vi: 'Cá hải tượng', sci: 'Arapaima gigas', meta: 'Huyền thoại · 20–150 kg',
+    p: 'An adult arapaima (Arapaima gigas, pirarucu), about 2 metres long. Very long, torpedo-shaped body, slightly flattened from the side towards the rear. Small, flat, bony head with an upturned mouth and a protruding lower jaw. Large thick scales with a mosaic look. Dorsal fin and anal fin set far back near the tail, opposite each other, forming a paddle with the rounded tail fin. Colour: grey-green to olive on the head and front half, the scales of the rear half edged with vivid red to crimson, red becoming strongest on the tail region.' },
+  { id: 'piraiba', vi: 'Cá trê khổng lồ piraíba', sci: 'Brachyplatystoma filamentosum', meta: 'Huyền thoại · 20–150 kg',
+    p: 'An adult piraíba (Brachyplatystoma filamentosum), a giant Amazon goliath catfish, about 1.8 metres long. Long, powerful, scaleless body with smooth skin, broad flattened head, wide mouth, small eyes. Three pairs of barbels, the upper (maxillary) pair long. High triangular dorsal fin with a spine, small adipose fin, deeply forked tail fin with pointed lobes. Colour: dark slate grey to bluish grey on the back, fading to pale grey and white on the belly, no spots.' },
+  { id: 'ngan_long', vi: 'Cá ngân long (cá rồng bạc)', sci: 'Osteoglossum bicirrhosum', meta: 'Thường · 1–6 kg',
+    p: 'An adult silver arowana (Osteoglossum bicirrhosum), about 80 cm long. Very long, laterally compressed, blade-like body tapering to a small pointed tail. Strongly upturned mouth with a steep oblique jaw line, a pair of short barbels at the tip of the lower jaw. Dorsal and anal fins very long and low, running along the rear half of the body and almost meeting the small tail fin. Very large shiny scales in neat rows. Colour: bright metallic silver with a faint blue-green sheen on the back and a slight pinkish tint on the scale edges.' },
+  { id: 'hoang_de', vi: 'Cá hoàng đế (peacock bass)', sci: 'Cichla temensis', meta: 'Thường · 1–12 kg',
+    p: 'An adult speckled peacock bass (Cichla temensis), about 70 cm long, in its breeding colours. Robust, elongated bass-like body, large mouth with a protruding lower jaw. Two-part dorsal fin (spiny front, soft rear), rounded tail fin with a distinct black eye-spot ringed in gold at the base of the tail. Colour: golden yellow to olive body with three broad dark vertical bars on the flanks, a dark patch behind the eye, reddish-orange pelvic and anal fins, red eye.' },
+  { id: 'piranha', vi: 'Cá piranha bụng đỏ', sci: 'Pygocentrus nattereri', meta: 'Rất thường · 0,2–1,5 kg',
+    p: 'An adult red-bellied piranha (Pygocentrus nattereri), about 30 cm long. Deep, laterally compressed, almost disc-shaped body with a blunt head and a heavy, slightly protruding lower jaw, a row of sharp triangular teeth just visible. Small adipose fin, short anal fin, forked tail with a dark band at the base. Colour: steel grey to silver on the back and flanks covered with fine glittering silver flecks, throat, belly and anal fin bright red-orange, red eye.' },
+  { id: 'ma_ca_rong', vi: 'Cá ma cà rồng (payara)', sci: 'Hydrolycus scomberoides', meta: 'Hiếm · 2–15 kg',
+    p: 'An adult payara (Hydrolycus scomberoides), the vampire fish, about 80 cm long. Long, strongly laterally compressed body with a deep, keel-like belly. Large upturned mouth with two very long dagger-like fangs at the front of the lower jaw that point upward past the snout. Small dorsal fin set back, large pectoral fins, forked tail. Colour: bright silver body with a bluish sheen on the back, a dark spot behind the gill cover, slightly yellowish to dusky fins.' },
+  { id: 'tambaqui', vi: 'Cá chim đen Amazon', sci: 'Colossoma macropomum', meta: 'Thường · 3–30 kg',
+    p: 'An adult tambaqui (Colossoma macropomum), the black pacu, about 80 cm long. Very deep, laterally compressed, oval body with a high arched back, small blunt head, molar-like teeth hidden in the mouth. Small adipose fin, rounded dorsal fin, short forked tail. Colour: upper half olive-yellow to golden, lower half and belly dark grey to almost black, the fins dark grey to black.' },
+  { id: 'duoi_motoro', vi: 'Cá đuối nước ngọt', sci: 'Potamotrygon motoro', meta: 'Hiếm · 3–35 kg',
+    p: 'An adult ocellate river stingray (Potamotrygon motoro), about 60 cm across the disc. IMPORTANT: shown from directly above (dorsal view), round flat disc with the head end at the left and the tail extending to the right, the whole tail visible with its serrated venomous spine. Colour: brown to olive-brown disc covered with many large orange-yellow eye-spots each ringed in black, evenly spaced. Two small eyes and spiracles near the front of the disc.' },
+]
+const list = document.getElementById('list')
+FISH.forEach((f, i) => {
+  const card = document.createElement('div')
+  card.className = 'card'
+  const text = f.p + COMMON
+  card.innerHTML = `<h2>${i + 1}. ${f.vi} <span class="sci">(${f.sci})</span></h2><div class="meta">${f.meta} · mã <span class="id">${f.id}</span></div>`
+  const pre = document.createElement('pre'); pre.textContent = text
+  const btn = document.createElement('button'); btn.textContent = 'Chép'
+  btn.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(text) } catch { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('copy') }
+    btn.textContent = 'Đã chép'; btn.classList.add('done')
+  })
+  card.append(pre, btn); list.append(card)
+})
+</script>
+</body>
+</html>
