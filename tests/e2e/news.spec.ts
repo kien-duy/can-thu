@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { app } from './helpers'
+import { app, officeView } from './helpers'
 import { expectTidy } from './layout'
 
 /**
@@ -93,6 +93,7 @@ test('trong ca: mở báo từ menu Thêm', async ({ page }) => {
   test.setTimeout(90_000)
   await page.clock.install({ time: DAY })
   await seed(page)
+  await officeView(page)
   await page.goto('/?fast=1&seed=3&store=local')
   await paper(page).getByTestId('news-close').click()
   // vé dài nhất: ở ?fast=1 vé 1 giờ chỉ ~30 s thật, CI webkit chậm thì vé hết trước khi bấm "…" (run 47056950858)

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { app, castLine, enterShift, fightUntilLandable, strikeOnWindow } from './helpers'
+import { app, castLine, enterShift, fightUntilLandable, officeView, strikeOnWindow } from './helpers'
 
 /** Nạp sẵn tiến độ (cấp 4) vào bản lưu trên máy trước khi mở game. */
 async function seedPlayer(page: Page, xp: number) {
@@ -45,6 +45,7 @@ test('ca tự do ở sông mở từ trước khi sông bán vé: chơi tiếp, 
   test.setTimeout(90_000)
   // giá cá theo tin chợ cá của ngày (src/game/news.ts): 3/12/2026 không có tin về chép, nên giá chép như bảng giá
   await page.clock.install({ time: new Date(2026, 11, 3, 10, 0) })
+  await officeView(page)
   await page.addInitScript(() => {
     if (localStorage.getItem('can-thu:v1')) return
     const now = Date.now()
@@ -67,10 +68,10 @@ test('ca tự do ở sông mở từ trước khi sông bán vé: chơi tiếp, 
   await expect(page.getByTestId('hud-keepnet')).toHaveText('1')
   await expect(page.getByTestId('status-details')).toContainText('câu tự do')
   await expect(page.getByTestId('shift-left')).toHaveCount(0)
-  // vẫn câu được như trước: nút quăng sẵn sàng. Không quăng thật: CI webkit vẽ bằng CPU, cá ở sông ăn sớm (cân bằng
-  // 2026-12-04), quăng rồi nhấc cần vẫn làm nút bận quá 90 s (run 47294484383, 47299748265); quăng và kéo đã có test khác
-  await expect(page.getByTestId('primary')).toBeEnabled()
-  await expect(app(page)).toHaveAttribute('data-phase', 'ready')
+  // vẫn câu được như trước; nhấc cần trước khi mở menu
+  await castLine(page)
+  await page.getByTestId('primary').click()
+  await expect(app(page)).toHaveAttribute('data-phase', /result|fighting|ready/)
   await page.getByTestId('more').click()
   await page.getByTestId('end-shift').click()
   await expect(app(page)).toHaveAttribute('data-shift', 'over')

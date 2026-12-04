@@ -4,6 +4,19 @@ import { expect, type Page } from '@playwright/test'
 export const app = (page: Page) => page.getByTestId('app')
 
 /**
+ * Chế độ văn phòng (không WebGL) cho test tự vào ca không qua enterShift. CI webkit vẽ 3D bằng CPU: ở cảnh 3D trang
+ * không bao giờ "đứng yên" để Playwright bấm nút trong menu (run 47299748265, 47303469473).
+ */
+export async function officeView(page: Page) {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('e2e-view-set')) {
+      localStorage.setItem('can-thu:view', 'office')
+      sessionStorage.setItem('e2e-view-set', '1')
+    }
+  })
+}
+
+/**
  * Vào ca ở hồ dịch vụ. Mặc định chạy ở chế độ văn phòng (không WebGL): máy CI vẽ 3D bằng phần mềm,
  * một khung hình có thể chặn trang lâu hơn cả cửa sổ giật. Cảnh 3D được kiểm riêng ở các test chụp ảnh.
  */
