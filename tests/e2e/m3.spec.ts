@@ -67,12 +67,10 @@ test('ca tự do ở sông mở từ trước khi sông bán vé: chơi tiếp, 
   await expect(page.getByTestId('hud-keepnet')).toHaveText('1')
   await expect(page.getByTestId('status-details')).toContainText('câu tự do')
   await expect(page.getByTestId('shift-left')).toHaveCount(0)
-  // vẫn câu được như trước
-  await castLine(page)
-  // nhấc cần trước khi mở menu: sau cân bằng 2026-12-04 cá ở sông ăn sớm hơn, CI webkit vẽ bằng CPU mà để cá cắn
-  // rồi kéo thì trang bận tới mức nút "Thêm" không bấm được trong 90 s (run 47294484383)
-  await page.getByTestId('primary').click()
-  await expect(app(page)).toHaveAttribute('data-phase', /result|fighting/)
+  // vẫn câu được như trước: nút quăng sẵn sàng. Không quăng thật: CI webkit vẽ bằng CPU, cá ở sông ăn sớm (cân bằng
+  // 2026-12-04), quăng rồi nhấc cần vẫn làm nút bận quá 90 s (run 47294484383, 47299748265); quăng và kéo đã có test khác
+  await expect(page.getByTestId('primary')).toBeEnabled()
+  await expect(app(page)).toHaveAttribute('data-phase', 'ready')
   await page.getByTestId('more').click()
   await page.getByTestId('end-shift').click()
   await expect(app(page)).toHaveAttribute('data-shift', 'over')
