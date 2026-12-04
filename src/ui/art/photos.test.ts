@@ -13,7 +13,7 @@ const PUBLIC = resolve(import.meta.dirname, '../../../public')
  * thêm vào FISH_PHOTOS, ASSETS.md và bỏ khỏi danh sách này. Trắm đen khủng dùng chung ảnh trắm đen.
  * Tám loài Sông Amazon (2026-12-04) chờ ảnh theo replica/gemini-prompts-amazon.html.
  */
-const PENDING_PHOTOS: string[] = ['hai_tuong', 'piraiba', 'ngan_long', 'hoang_de', 'piranha', 'ma_ca_rong', 'tambaqui', 'duoi_motoro']
+const PENDING_PHOTOS: string[] = []
 
 describe('ảnh cá thật', () => {
   it('mọi loài có ảnh (trừ loài đang chờ ảnh), mọi ảnh trên đĩa đều được khai báo (không chở file thừa)', () => {
@@ -43,9 +43,9 @@ describe('ảnh cá thật', () => {
     }
   })
 
-  it('tổng dung lượng nhỏ (dưới 1 MB: service worker lưu sẵn cả bộ; 800 KB tới 2026-12-03, nới khi có 31 ảnh)', () => {
+  it('tổng dung lượng nhỏ (dưới 1,3 MB: service worker lưu sẵn cả bộ; 800 KB tới 2026-12-03, 1 MB với 31 ảnh, 1,3 MB khi có 39 ảnh 2026-12-04)', () => {
     const total = Object.values(FISH_PHOTOS).reduce((s, u) => s + statSync(join(PUBLIC, u)).size, 0)
-    expect(total).toBeLessThan(1024 * 1024)
+    expect(total).toBeLessThan(1.3 * 1024 * 1024)
   })
 
   it('mõm và đuôi (cho thước thẻ tiêu bản) nằm trong ảnh, chỉ khai báo cho loài có ảnh', () => {

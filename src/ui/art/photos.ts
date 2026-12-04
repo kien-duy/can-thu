@@ -35,6 +35,14 @@ export const FISH_PHOTOS: Record<string, string> = {
   tra: '/fish/tra.webp',
   me_vinh: '/fish/me_vinh.webp',
   tai_tuong: '/fish/tai_tuong.webp',
+  hai_tuong: '/fish/hai_tuong.webp',
+  piraiba: '/fish/piraiba.webp',
+  ngan_long: '/fish/ngan_long.webp',
+  hoang_de: '/fish/hoang_de.webp',
+  piranha: '/fish/piranha.webp',
+  ma_ca_rong: '/fish/ma_ca_rong.webp',
+  tambaqui: '/fish/tambaqui.webp',
+  duoi_motoro: '/fish/duoi_motoro.webp',
 }
 
 /**

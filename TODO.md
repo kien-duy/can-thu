@@ -385,6 +385,8 @@ Hình ảnh:
 - [x] Thẻ địa điểm (`LocationArt.tsx` Amazon) và màu thẻ `.loc-card--amazon`
 - [x] Test: unit `src/sim/amazon.test.ts`, `src/game/amazon.test.ts`, `src/alerts/plan.test.ts`, `src/game/riverLife.test.ts`, `src/ui/scene3d/amazon.test.ts`, cá sấu trong `thieves.test.ts`; e2e `tests/e2e/amazon.spec.ts` (thẻ miễn phí, 360 px, không "Giờ!", piranha rỉa mồi, cá sấu cắt dây mất 150 xu; cảnh 3D, 2D thường và lũ không lỗi, không vịt, hàng xóm, quán; nút "Đuổi cá sấu"). Ảnh: `AMAZON_SHOTS=replica/screens/amazon-merged npx playwright test tests/e2e/amazon.spec.ts --project=chromium`
 
+- [x] Ảnh 8 loài cá Amazon (chủ dự án tạo bằng Gemini theo `replica/gemini-prompts-amazon.html`, xong 2026-12-04): tách nền, bóc viền, đóng khung 640×320 WebP ở `public/fish/`, khai báo trong `src/ui/art/photos.ts` và `ASSETS.md`; `PENDING_PHOTOS` rỗng; trần tổng dung lượng ảnh 1 MB → 1,3 MB (39 ảnh, 1.121 KB)
+
 Cần chủ dự án:
 
 - [ ] 🙋 Duyệt số cân bằng Sông Amazon (chi tiết số trước → sau ở mục 18):
