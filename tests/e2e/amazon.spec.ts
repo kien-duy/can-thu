@@ -316,21 +316,36 @@ test('mắc phải cá sấu ở 2D: thấy con cá sấu ở đầu dây thay c
   await expect(page.getByTestId('hooked-caiman-2d')).toHaveCount(0)
 })
 
-/** Móc cá mồi sống, ép cá sấu chắc chắn tới đớp mồi sớm (không piranha, không mắc cá sấu), rồi quăng. Trả về mốc strip. */
+/**
+ * Móc cá mồi sống, ép cá sấu chắc chắn tới đớp mồi sớm (không piranha, không mắc cá sấu), rồi quăng. Mồi cá hút cá
+ * nên có lần cá thật tới trước cá sấu (không có cảnh đớp): nhấc cần quăng lại. Trả về mốc strip khi phao còn chờ.
+ */
 async function castForBaitTake(page: Page) {
+  type S = { getState(): { player: object; cfg: { location: Record<string, object> } }; setState(p: object): void }
   await page.evaluate(() => {
-    const s = (globalThis as unknown as { __canThu: { getState(): { player: object; cfg: { location: Record<string, object> } }; setState(p: object): void } }).__canThu
+    const s = (globalThis as unknown as { __canThu: S }).__canThu
     const { player, cfg } = s.getState()
     const loc = cfg.location
     s.setState({
-      player: { ...player, liveStock: { ca_moi: 5 }, hookBait: 'ca_moi' },
-      cfg: { ...cfg, location: { ...loc, piranha: { ...loc.piranha, chance: 0 }, caiman: { ...loc.caiman, chance: 0, baitTake: { chance: 1, atSec: [20, 25] } } } },
+      player: { ...player, liveStock: { ca_moi: 20 }, hookBait: 'ca_moi' },
+      cfg: { ...cfg, location: { ...loc, piranha: { ...loc.piranha, chance: 0 }, caiman: { ...loc.caiman, chance: 0, baitTake: { chance: 1, atSec: [8, 10] } } } },
     })
   })
-  await castLine(page)
-  const strip = await page.evaluate(() => (globalThis as unknown as { __canThu: { getState(): { game: { bite?: { strip?: { by?: string; start: number; end: number } } } } } }).__canThu.getState().game.bite?.strip)
-  expect(strip?.by).toBe('caiman')
-  return strip!
+  for (let tries = 0; tries < 6; tries++) {
+    await castLine(page)
+    const got = await page.evaluate(() => {
+      const g = (globalThis as unknown as { __canThu: { getState(): { game: { phase: string; bite?: { strip?: { by?: string; start: number; end: number } } } } } }).__canThu.getState().game
+      const st = g.bite?.strip
+      return st?.by === 'caiman' && (g.phase === 'sinking' || g.phase === 'waiting') && Date.now() < st.end - 50 ? st : null
+    })
+    if (got) return got
+    // lần này cá thật tới trước: nhấc cần quăng lại
+    await page.keyboard.press('Space')
+    await expect(app(page)).toHaveAttribute('data-phase', /ready|result/)
+    if ((await app(page).getAttribute('data-phase')) === 'result') await page.keyboard.press('Space')
+    await expect(app(page)).toHaveAttribute('data-phase', 'ready')
+  }
+  throw new Error('không gặp cá sấu đớp mồi')
 }
 
 /** Giãn mốc cá sấu đớp ra (chế độ nhanh chỉ vài trăm ms: máy CI chậm bỏ lỡ, chụp 3D không kịp): đớp sau 3 s, trong 2,4 s. */
@@ -353,13 +368,14 @@ async function untilGame(page: Page, at: number) {
 
 test('cá sấu đớp mồi cá sống ở 2D: lao tới, đớp ở lưỡi câu, ngậm mồi lặn đi; kết quả lưỡi trống', async ({ page }) => {
   test.setTimeout(90_000)
-  // đồng hồ trang do test điều khiển: dừng đúng từng pha (chờ giờ thật thì máy bận có lúc trễ quá cả pha)
-  await page.clock.install()
   await seed(page, { scene: '2d' })
   await page.goto('/?fast=1&seed=3&store=local')
   await expect(page.getByTestId('cross-section')).toBeVisible()
   await castForBaitTake(page)
   const strip = await stretchTake(page)
+  // đồng hồ trang do test điều khiển: dừng đúng từng pha (chờ giờ thật thì máy bận có lúc trễ quá cả pha). Cài sau khi
+  // vào ca: cài trước lúc mở trang thì Firefox mở trang quá lâu
+  await page.clock.install()
   const take = page.getByTestId('caiman-take-2d')
   await expect(take).toHaveCount(0)
   for (const [at, stage] of [
