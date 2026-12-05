@@ -316,6 +316,46 @@ test('mắc phải cá sấu ở 2D: thấy con cá sấu ở đầu dây thay c
   await expect(page.getByTestId('hooked-caiman-2d')).toHaveCount(0)
 })
 
+/** Móc cá mồi sống, ép cá sấu chắc chắn tới đớp mồi sớm (không piranha, không mắc cá sấu), rồi quăng. Trả về mốc strip. */
+async function castForBaitTake(page: Page) {
+  await page.evaluate(() => {
+    const s = (globalThis as unknown as { __canThu: { getState(): { player: object; cfg: { location: Record<string, object> } }; setState(p: object): void } }).__canThu
+    const { player, cfg } = s.getState()
+    const loc = cfg.location
+    s.setState({
+      player: { ...player, liveStock: { ca_moi: 5 }, hookBait: 'ca_moi' },
+      cfg: { ...cfg, location: { ...loc, piranha: { ...loc.piranha, chance: 0 }, caiman: { ...loc.caiman, chance: 0, baitTake: { chance: 1, atSec: [6, 7] } } } },
+    })
+  })
+  await castLine(page)
+  const strip = await page.evaluate(() => (globalThis as unknown as { __canThu: { getState(): { game: { bite?: { strip?: { by?: string; start: number; end: number } } } } } }).__canThu.getState().game.bite?.strip)
+  expect(strip?.by).toBe('caiman')
+  return strip!
+}
+
+/** Đợi tới mốc `at` của đồng hồ game (store.now). */
+async function untilGame(page: Page, at: number) {
+  const d = await page.evaluate((at) => at - (globalThis as unknown as { __canThu: { getState(): { now: number } } }).__canThu.getState().now, at)
+  if (d > 0) await page.waitForTimeout(d)
+}
+
+test('cá sấu đớp mồi cá sống ở 2D: lao tới, đớp ở lưỡi câu, ngậm mồi lặn đi; kết quả lưỡi trống', async ({ page }) => {
+  test.setTimeout(90_000)
+  await seed(page, { scene: '2d' })
+  await page.goto('/?fast=1&seed=3&store=local')
+  await expect(page.getByTestId('cross-section')).toBeVisible()
+  const strip = await castForBaitTake(page)
+  const take = page.getByTestId('caiman-take-2d')
+  await expect(take).toHaveCount(0)
+  await expect(take).toHaveAttribute('data-stage', 'approach', { timeout: 20_000 })
+  await expect(take).toHaveAttribute('data-stage', 'grab', { timeout: 5_000 })
+  await untilGame(page, strip.end + 100)
+  await expect(take).toHaveAttribute('data-stage', 'dive')
+  await expect(app(page)).toHaveAttribute('data-phase', 'result')
+  await expect(page.getByTestId('hint')).toContainText('Cá sấu đớp mất')
+  await expect(take).toHaveCount(0, { timeout: 5_000 })
+})
+
 // ---------------------------------------------------------------- ảnh duyệt (chỉ khi đặt AMAZON_SHOTS)
 
 /** Một lúc trong ngày 2026-12-04 (giờ máy) có thú `kind` đang đứng uống nước ở bờ bên kia. */
@@ -418,6 +458,36 @@ test.describe('ảnh duyệt Sông Amazon', () => {
         await page.waitForTimeout(1200)
         await page.screenshot({ path: `${SHOTS}/hooked-caiman-${scene}-${weather}.png` })
       })
+
+  for (const scene of ['3d', '2d'] as const)
+    test(`cá sấu đớp mồi cá sống (${scene})`, async ({ page }) => {
+      test.setTimeout(120_000)
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await page.clock.install({ time: new Date(2026, 11, 4, 10, 7).getTime() })
+      await seed(page, { scene, quality: 'medium' })
+      await page.goto('/?fast=1&seed=3&store=local')
+      if (scene === '3d') await sceneReady(page)
+      await castForBaitTake(page)
+      // chụp 3D chậm: giãn mốc đớp ra (chế độ nhanh chỉ vài trăm ms) để kịp chụp từng pha
+      const strip = await page.evaluate(() => {
+        const s = (globalThis as unknown as { __canThu: { getState(): { now: number; game: { bite: { strip: object } } }; setState(p: object): void } }).__canThu
+        const { now, game } = s.getState()
+        const start = now + 3000
+        const strip = { ...game.bite.strip, start, end: start + 2400 }
+        s.setState({ game: { ...game, bite: { ...game.bite, strip, dissolveAt: strip.end } } })
+        return strip
+      })
+      const shots: [string, number][] = [
+        ['1-approach', strip.start - 300],
+        ['2-grab', strip.start + 100],
+        ['3-shake', strip.start + 1200],
+        ['4-dive', strip.end + 400],
+      ]
+      for (const [name, at] of shots) {
+        await untilGame(page, at)
+        await page.screenshot({ path: `${SHOTS}/bait-take-${scene}-${name}.png` })
+      }
+    })
 
   for (const scene of ['3d', '2d'] as const)
     test(`cá sấu trộm cá (${scene}): tới thùng, đớp cá trườn về nước`, async ({ page }) => {

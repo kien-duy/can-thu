@@ -56,7 +56,8 @@ import { AnglerBody } from './AnglerBody'
 import { CrossSectionScenery } from './CrossSectionScenery'
 import { stallSideFor } from './sceneryPalette'
 import { DiveSplash, Fireflies2D, LilyPad2D, VisitorShape } from './Visitor2D'
-import { Ducks2D, FishBox2D, HookedCaiman2D, Thieves2D } from './Thief2D'
+import { CaimanTake2D, Ducks2D, FishBox2D, HookedCaiman2D, Thieves2D } from './Thief2D'
+import { caimanTakePose } from '../game/caimanTake'
 import { River2D } from './River2D'
 import { THIEVES } from '../content'
 import { boxIn } from '../game/player'
@@ -368,6 +369,12 @@ export function CrossSection() {
     }
   }
 
+  // ------------------------------------------------ cá sấu đớp mồi cá sống (Sông Amazon): mõm ở lưỡi câu, tới từ sâu phía xa
+  const take = bite ? caimanTakePose(bite.strip, t, calm) : undefined
+  const takeX = take ? Math.min(w - 40 * k, bait.x + take.away * 90 * k) : 0
+  // không chui qua đáy, không nổi lên khỏi mặt nước
+  const takeAt = take ? { x: takeX, y: Math.max(waterY + 6 * k, Math.min(bottomAt(l, takeX) - 6 * k, bait.y + take.depth * 45 * k)) } : null
+
   // ------------------------------------------------ dây
   let lineState: 'rig' | 'cast' | 'taut' | 'slack' | 'lifted' | 'chum' = 'rig'
   let linePath = ''
@@ -416,6 +423,8 @@ export function CrossSection() {
   const sources: RippleSource[] = []
   if ((phase === 'sinking' || phase === 'waiting') && fp.visible) sources.push(...floatRipples(bite, cast?.at, castX, t, flightMs || 150))
   if (strikeAt && t - strikeAt < 2_500) sources.push({ x: castX, at: strikeAt, strength: 3 })
+  // cá sấu phập mồi: mặt nước chỗ phao vỡ ra
+  if (take && bite?.strip && take.stage !== 'approach') sources.push({ x: castX, at: bite.strip.start, strength: 3.2 })
   if (lifted) sources.push({ x: lifted.x, at: resultAt + 150, strength: 2.6 })
   if (main && mainState === 'hooked' && main.y - waterY < 30 * k) sources.push({ x: main.x, at: Math.floor(t / 700) * 700, strength: 1.2 })
   sources.push(...chumShow.ripples)
@@ -553,6 +562,7 @@ export function CrossSection() {
           </g>
           {/* mắc phải cá sấu: thấy con cá sấu ở đầu dây thay cho bóng cá */}
           {main && mainState === 'hooked' && fight?.hookedCaiman ? <HookedCaiman2D x={main.x} y={main.y} l={l} t={t} calm={calm} /> : main && <Shadow p={main} k={k} t={t} calm={calm} testId="bite-shadow" />}
+          {take && takeAt && <CaimanTake2D x={takeAt.x} y={takeAt.y} pose={take} l={l} calm={calm} />}
         </g>
 
         <g mask="url(#cs-clear)">

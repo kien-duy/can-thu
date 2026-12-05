@@ -1,5 +1,6 @@
 import { box2d, duck2d, thief2d } from '../game/crossSectionThieves'
 import type { SceneLayout } from '../game/crossSection'
+import type { TakePose } from '../game/caimanTake'
 import { type ThiefRun, thiefPhase } from '../sim/thieves'
 import type { FishTint } from './scene3d/fish'
 import { carryLook } from './scene3d/thieves'
@@ -195,6 +196,25 @@ export function HookedCaiman2D({ x, y, l, t, calm }: { x: number; y: number; l: 
   return (
     <g data-testid="hooked-caiman-2d" transform={`translate(${(x + 31 * s).toFixed(1)} ${(y + 5 * s).toFixed(1)}) rotate(${tilt.toFixed(2)} ${(-31 * s).toFixed(1)} 0) scale(${(-s).toFixed(3)} ${s.toFixed(3)})`}>
       <Shape kind="ca_sau" step={step} dig={dig} flying={false} carry={false} calm={calm} tint={GREY} />
+    </g>
+  )
+}
+
+/** Con cá mồi cá sấu ngậm đi: cá nhỏ màu bạc */
+const BAIT_FISH: FishTint = { back: '#6f7f86', belly: '#dfe6e8', fin: '#8f9ca2' }
+
+/**
+ * Cá sấu đớp mồi cá sống (game/caimanTake.ts): mõm ở (x, y) là chỗ lưỡi câu; lao tới từ sâu phía xa, há mõm, đớp, lắc
+ * đầu giằng mồi, rồi ngậm con cá mồi lặn đi. Cùng cỡ với cá sấu mắc câu.
+ */
+export function CaimanTake2D({ x, y, pose, l, calm }: { x: number; y: number; pose: TakePose; l: SceneLayout; calm: boolean }) {
+  const s = l.k * HOOKED_CAIMAN_2D
+  // lao tới, lặn đi: chúi mũi theo hướng bơi
+  const tilt = pose.stage === 'approach' ? -18 * pose.depth : pose.stage === 'dive' ? 22 * pose.depth : pose.shake * 7
+  const fade = pose.stage === 'dive' ? 1 - pose.depth * 0.85 : 1
+  return (
+    <g data-testid="caiman-take-2d" data-stage={pose.stage} opacity={fade.toFixed(2)} transform={`translate(${(x + 31 * s).toFixed(1)} ${(y + 5 * s).toFixed(1)}) rotate(${tilt.toFixed(2)} ${(-31 * s).toFixed(1)} 0) scale(${(-s).toFixed(3)} ${s.toFixed(3)})`}>
+      <Shape kind="ca_sau" step={calm ? 0 : pose.shake} dig={pose.jaw * 1.6} flying={false} carry={pose.carry} calm={calm} tint={BAIT_FISH} />
     </g>
   )
 }

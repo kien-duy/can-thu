@@ -46,7 +46,7 @@ import { sceneColour } from './scene3d/people'
 import { NpcCharacter, PlayerAngler, VICTORY_MS } from './scene3d/people3d'
 import { APPLIED, SeatWalkDirector, watchSeatChanges, WALK_RT, WhileSeated } from './scene3d/seatWalk3d'
 import { THIEF_EYE, THIEF_LOOK_AT, thiefCamera } from './scene3d/thieves'
-import { Ducks3D, HookedCaiman3D, type HookedCaimanAt, Thieves3D } from './scene3d/thieves3d'
+import { CaimanTake3D, Ducks3D, HookedCaiman3D, type HookedCaimanAt, type TakeAt, Thieves3D } from './scene3d/thieves3d'
 import { type PropPlacement, SNACK_MODEL, stallFor, stallLayout, stallPose } from './scene3d/stall'
 import { Stall3D } from './scene3d/stall3d'
 import { FAR_BANK_Y, type Land, LAND_BOTTOM, lakeLand, lakeSurfaceAt, NEAR_BANK_Y, type Pose, type SeatKind, seatKindsOf, seatPose, type Surface, visitorAnchor, WATER_Y } from './scene3d/terrain'
@@ -805,6 +805,8 @@ function Splinters() {
 const HOOKED = { active: false, mouth: new THREE.Vector3(), fishDir: 0 as -1 | 0 | 1, surging: false, calm: false, caiman: false }
 /** Mắc phải cá sấu (fight.hookedCaiman): vẽ khối cá sấu ở đầu dây thay cho bóng cá (scene3d/thieves3d.tsx). */
 const HOOKED_CAIMAN: HookedCaimanAt = { active: false, x: 0, z: 0 }
+/** Cá sấu đớp mồi cá sống: chỗ phao (đầu dây) lúc phao còn trên nước (scene3d/thieves3d.tsx CaimanTake3D). */
+const TAKE_AT: TakeAt = { x: 0, z: -7 }
 
 /** rootRef: gốc cần (để người câu ở góc rộng đặt tay lên cần); chỉ đọc, không đổi cách cần chạy. */
 function RodAndLine({ rootRef, night }: { rootRef: RefObject<THREE.Group | null>; night: boolean }) {
@@ -874,6 +876,10 @@ function RodAndLine({ rootRef, night }: { rootRef: RefObject<THREE.Group | null>
       end = tmp.p
       floatTop(game, now, end)
       lineX.current = end.x
+      if (game.phase === 'waiting' || game.phase === 'sinking') {
+        TAKE_AT.x = end.x
+        TAKE_AT.z = end.z
+      }
     }
     HOOKED.active = fighting
     HOOKED.caiman = fighting && !!game.fight?.hookedCaiman
@@ -2139,6 +2145,7 @@ export function Scene3D() {
         <RodAndLine rootRef={rodRoot} night={night} />
         <FightFish3D night={night} />
         <HookedCaiman3D at={HOOKED_CAIMAN} />
+        <CaimanTake3D at={TAKE_AT} />
         <LandedFish3D theme={theme} />
       </WhileSeated>
       <PlayerAngler rodRoot={rodRoot} theme={theme} quality={quality} />

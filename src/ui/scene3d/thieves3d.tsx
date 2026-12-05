@@ -9,6 +9,7 @@ import { type ReactNode, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { locationOf, THIEVES } from '../../content'
 import { prefersReducedMotion } from '../../game/cameraView'
+import { caimanTakePose } from '../../game/caimanTake'
 import { useGame } from '../../game/store'
 import { seatOf } from '../../sim/seat'
 import type { ThiefRun } from '../../sim/thieves'
@@ -183,6 +184,51 @@ export function HookedCaiman3D({ at }: { at: HookedCaimanAt }) {
   return (
     <group ref={g} visible={false} scale={HOOKED_CAIMAN_SCALE}>
       <Body kind="ca_sau" parts={parts} tint={NO_FISH} len={1} />
+    </group>
+  )
+}
+
+/** Con cá mồi cá sấu ngậm đi: cá nhỏ màu bạc */
+const BAIT_FISH: FishTint = { back: '#6f7f86', belly: '#dfe6e8', fin: '#8f9ca2' }
+
+/**
+ * Cá sấu đớp mồi cá sống (game/caimanTake.ts, Sông Amazon): từ dưới sâu phía xa trồi lên chỗ phao, ngóc đầu há mõm,
+ * phập xuống, lắc đầu giằng mồi (phao bị lôi chìm), rồi ngậm con cá mồi lặn đi. Cùng cỡ với cá sấu mắc câu. Chỗ phao:
+ * đầu dây Scene3D vừa vẽ (`at`).
+ */
+/** Chỗ phao (đầu dây) lúc chờ cá: Scene3D ghi mỗi khung hình, CaimanTake3D đọc (lúc lặn đi giữ chỗ cũ). */
+export type TakeAt = { x: number; z: number }
+
+export function CaimanTake3D({ at }: { at: TakeAt }) {
+  const g = useRef<THREE.Group>(null)
+  const parts = useMemo<Parts>(() => ({ legs: [], head: null, tail: null, wings: [], fish: null }), [])
+  const calm = useMemo(() => prefersReducedMotion(), [])
+  useFrame(({ clock }) => {
+    const grp = g.current
+    if (!grp) return
+    const { game, now } = useGame.getState()
+    const pose = caimanTakePose(game.bite?.strip, now, calm)
+    grp.visible = !!pose && !!game.cast
+    grp.userData.stage = pose?.stage ?? ''
+    if (!pose || !game.cast) return
+    const el = clock.elapsedTime
+    // mõm ở chỗ phao, thân lùi ra sau (về phía xa); lao tới và lặn đi thì lệch xa thêm, chìm xuống
+    const nose = 0.46 * HOOKED_CAIMAN_SCALE
+    const z = at.z - nose - pose.away * 1.4
+    const rise = pose.stage === 'grab' ? 0.06 : 0
+    grp.position.set(at.x + pose.shake * 0.05, WATER_Y + CAIMAN_FLOAT + 0.03 + WATER_LEVEL.y + rise - pose.depth * 0.75, z)
+    // chúi mũi lên khi trồi tới, chúi xuống khi lặn
+    grp.rotation.set(pose.stage === 'dive' ? 0.35 * pose.depth : -0.25 * (1 - pose.depth) * (pose.stage === 'approach' ? 1 : 0), pose.shake * 0.35, 0)
+    if (parts.head) parts.head.rotation.set(-0.6 * pose.jaw, pose.shake * 0.4, 0)
+    if (parts.tail) parts.tail.rotation.y = calm ? 0 : Math.sin(el * 10) * 0.6
+    if (parts.fish) {
+      parts.fish.visible = pose.carry
+      if (pose.carry && !calm) parts.fish.rotation.z = Math.sin(el * 11) * 0.25
+    }
+  })
+  return (
+    <group ref={g} visible={false} scale={HOOKED_CAIMAN_SCALE} name="caiman-take">
+      <Body kind="ca_sau" parts={parts} tint={BAIT_FISH} len={1} />
     </group>
   )
 }
