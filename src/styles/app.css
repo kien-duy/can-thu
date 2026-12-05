@@ -276,6 +276,23 @@ h2[tabindex='-1']:focus {
 }
 .float-frame .float-view {
   height: 100%;
+  /* đo bề rộng khung để chỉnh cỡ chữ "2 nấc" (khung giữ tỉ lệ 120:320, 1 đơn vị SVG = bề rộng / 120 px) */
+  container-type: inline-size;
+}
+/* chữ "2 nấc" tối thiểu 12 px trên màn: 13 đơn vị khi khung rộng 111-149 px, 10 đơn vị khi rộng hơn; khung hẹp
+   hơn (cỡ nhỏ, điện thoại) thì ẩn chữ, vạch nấc vẫn còn */
+.float-frame .float-view__marks text {
+  font-size: 13px;
+}
+@container (min-width: 150px) {
+  .float-frame .float-view__marks text {
+    font-size: 10px;
+  }
+}
+@container (max-width: 110px) {
+  .float-frame .float-view__marks text {
+    display: none;
+  }
 }
 .float-frame {
   position: relative;
@@ -538,7 +555,7 @@ h2[tabindex='-1']:focus {
   border-radius: 4px;
   background: var(--surface);
   color: var(--text);
-  font: 600 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 600 12px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
   text-align: center;
 }
 /* Lần đầu thả vội: ngón tay ấn giữ, vòng lực nạp đầy (nhịp CHARGE_FULL_MS), nổi ngay trên thanh hành động */
@@ -1041,7 +1058,7 @@ h2[tabindex='-1']:focus {
   line-height: 1.2;
 }
 .keep__verb {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 400;
 }
 .seg__opt:disabled {
@@ -1219,7 +1236,7 @@ h2[tabindex='-1']:focus {
   border-radius: 999px;
   background: var(--primary);
   color: var(--on-primary);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 .dialog--wide {
@@ -1618,7 +1635,7 @@ h2[tabindex='-1']:focus {
     height: 22px;
   }
   .action__chum-text {
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1;
     white-space: nowrap;
   }
@@ -2017,7 +2034,7 @@ h2[tabindex='-1']:focus {
   border-radius: 6px;
   background: rgb(30 42 47 / 0.78);
   color: #fff;
-  font: 600 11px/1.3 system-ui, sans-serif;
+  font: 600 12px/1.3 system-ui, sans-serif;
   text-align: center;
   pointer-events: none;
 }
@@ -2340,7 +2357,7 @@ h2[tabindex='-1']:focus {
     flex-direction: column;
     gap: 1px;
     padding: 3px 2px;
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.15;
   }
   .topbar__actions .ico-btn .ico {
@@ -3851,7 +3868,7 @@ h2[tabindex='-1']:focus {
 /* mũi tên giá có tin chợ cá hôm nay */
 .price-list__news {
   margin-left: 3px;
-  font-size: 11px;
+  font-size: 12px;
 }
 .price-list__news--up {
   color: var(--leaf);

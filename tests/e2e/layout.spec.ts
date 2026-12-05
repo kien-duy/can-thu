@@ -137,3 +137,54 @@ test.describe('chính bộ kiểm', () => {
     if (spills) expect(found).toMatch(/"Thơm ngọt" đè lên span\.meter__track/)
   })
 })
+
+/** Chữ HTML đang hiện nhỏ hơn 12 px (bỏ qua chữ trong SVG: cỡ theo khung, kiểm riêng; bỏ chữ ẩn cho trình đọc màn hình). */
+async function tinyText(page: import('@playwright/test').Page) {
+  return page.evaluate(() => {
+    const bad: string[] = []
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const el = n.parentElement
+      if (!el || !n.textContent?.trim() || el.closest('svg, .sr-only, script, style')) continue
+      const r = el.getBoundingClientRect()
+      if (r.width < 1 || r.height < 1 || !el.checkVisibility({ visibilityProperty: true })) continue
+      const px = parseFloat(getComputedStyle(el).fontSize)
+      if (px < 12) bad.push(`"${n.textContent.trim().slice(0, 30)}" ${px}px (${el.className})`)
+    }
+    return bad
+  })
+}
+
+/** Cỡ chữ "2 nấc" trên màn (px), null nếu ẩn. */
+async function marksPx(page: import('@playwright/test').Page) {
+  return page.evaluate(() => {
+    const t = document.querySelector<SVGTextElement>('.float-frame .float-view__marks text')
+    if (!t || getComputedStyle(t).display === 'none' || t.getBoundingClientRect().width < 1) return null
+    return parseFloat(getComputedStyle(t).fontSize) * t.getScreenCTM()!.a
+  })
+}
+
+for (const viewport of [PHONE, { width: 1280, height: 800 }])
+  test(`${viewport.width} px: chữ HTML không nhỏ hơn 12 px ở màn chọn vé, trong ca, cửa hàng`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.goto('/?fast=1&seed=3&store=local')
+    await expect(page.getByTestId('ticket-1')).toBeVisible()
+    expect(await tinyText(page)).toEqual([])
+    await page.getByTestId('ticket-1').click()
+    await expect(app(page)).toHaveAttribute('data-shift', 'on')
+    expect(await tinyText(page)).toEqual([])
+    await page.getByTestId('open-shop').click()
+    await expect(page.locator('.sheet')).toBeVisible()
+    expect(await tinyText(page)).toEqual([])
+  })
+
+for (const floatSize of ['s', 'm', 'l'] as const)
+  test(`khung phao cỡ ${floatSize}: chữ "2 nấc" ≥ 12 px trên màn hoặc ẩn`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.addInitScript((f) => localStorage.setItem('can-thu:prefs', JSON.stringify({ scene: '2d', floatSize: f })), floatSize)
+    await enterShift(page, undefined, '3d')
+    await expect(page.locator('.float-frame .float-view').first()).toBeVisible()
+    const px = await marksPx(page)
+    if (floatSize === 's') expect(px).toBeNull()
+    else expect(px).toBeGreaterThanOrEqual(12)
+  })

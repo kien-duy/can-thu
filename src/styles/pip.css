@@ -89,6 +89,10 @@
   height: 100%;
   box-shadow: none;
 }
+/* chữ "2 nấc": khung cửa sổ nổi thường cao ~250 px (1 đơn vị ≈ 1 px), 12 đơn vị cho dễ đọc */
+.pip__float .float-view__marks text {
+  font-size: 12px;
+}
 /* cột phao hẹp: chữ "2 nấc" không vừa, vạch nấc vẫn còn */
 .pip__body[data-side='on'] .float-view__marks text {
   display: none;
