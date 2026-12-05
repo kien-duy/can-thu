@@ -11,9 +11,9 @@ const PUBLIC = resolve(import.meta.dirname, '../../../public')
  * Loài mới (cá hiếm, rất hiếm, huyền thoại; chủ dự án chốt 2026-12-02) chưa có ảnh: chủ dự án tạo ảnh bằng Gemini theo
  * replica/gemini-prompts-new-species.md. Trong lúc chờ, FishArt vẽ hình SVG theo tham số (fish.ts). Có ảnh rồi thì
  * thêm vào FISH_PHOTOS, ASSETS.md và bỏ khỏi danh sách này. Trắm đen khủng dùng chung ảnh trắm đen.
- * Tám loài Sông Amazon (2026-12-04) đã có ảnh. Bốn loài thêm 2026-12-05 (jaú, dourada, surubim, rô sông Nile) chờ ảnh.
+ * Tám loài Sông Amazon (2026-12-04) và bốn loài thêm 2026-12-05 (jaú, dourada, surubim, rô sông Nile) đã có ảnh.
  */
-const PENDING_PHOTOS: string[] = ['jau', 'dourada', 'surubim', 'ro_song_nile']
+const PENDING_PHOTOS: string[] = []
 
 describe('ảnh cá thật', () => {
   it('mọi loài có ảnh (trừ loài đang chờ ảnh), mọi ảnh trên đĩa đều được khai báo (không chở file thừa)', () => {
@@ -43,7 +43,7 @@ describe('ảnh cá thật', () => {
     }
   })
 
-  it('tổng dung lượng nhỏ (dưới 1,3 MB: service worker lưu sẵn cả bộ; 800 KB tới 2026-12-03, 1 MB với 31 ảnh, 1,3 MB khi có 39 ảnh 2026-12-04)', () => {
+  it('tổng dung lượng nhỏ (dưới 1,3 MB: service worker lưu sẵn cả bộ; 800 KB tới 2026-12-03, 1 MB với 31 ảnh, 1,3 MB khi có 39 ảnh 2026-12-04; 43 ảnh 1.225 KB 2026-12-05)', () => {
     const total = Object.values(FISH_PHOTOS).reduce((s, u) => s + statSync(join(PUBLIC, u)).size, 0)
     expect(total).toBeLessThan(1.3 * 1024 * 1024)
   })

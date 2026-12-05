@@ -43,6 +43,10 @@ export const FISH_PHOTOS: Record<string, string> = {
   ma_ca_rong: '/fish/ma_ca_rong.webp',
   tambaqui: '/fish/tambaqui.webp',
   duoi_motoro: '/fish/duoi_motoro.webp',
+  jau: '/fish/jau.webp',
+  dourada: '/fish/dourada.webp',
+  surubim: '/fish/surubim.webp',
+  ro_song_nile: '/fish/ro_song_nile.webp',
 }
 
 /**
@@ -56,5 +60,7 @@ export const FISH_SPAN: Record<string, { x0: number; x1: number }> = {
   dieu_hong: { x0: 0.055, x1: 0.942 },
   chim_trang: { x0: 0.08, x1: 0.92 },
   tai_tuong: { x0: 0.036, x1: 0.961 },
+  // râu dài chĩa ra trước mõm: đo mõm ở cột đầu tiên dày quá 6 px (2026-12-05)
+  surubim: { x0: 0.095, x1: 0.969 },
 }
 export const fishSpan = (speciesId: string): { x0: number; x1: number } => FISH_SPAN[speciesId] ?? SPAN_DEFAULT
