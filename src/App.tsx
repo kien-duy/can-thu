@@ -34,9 +34,22 @@ import { pipSupported } from './game/pip'
 
 /**
  * Phần trang nằm sau hộp thoại (màn chọn chỗ, tờ "Hết ca", các bảng): đặt `inert` khi có hộp thoại mở, để Tab, chạm
- * và trình đọc màn hình không lọt ra phía sau. Thẻ hướng dẫn, thẻ "Câu được!" và thông báo không nằm trong danh sách.
+ * và trình đọc màn hình không lọt ra phía sau, kể cả thẻ "Câu được!", lời hỏi bật thông báo và lớp "tới nơi ngay".
+ * Không nằm trong danh sách: thẻ hướng dẫn (chỉ vào nút trong bảng), báo bản mới (`.update-toast`, phải bấm được lúc
+ * nào cũng được) và dải thông báo `.toasts`: không có nút nào để Tab tới, và là vùng aria-live đọc kết quả việc làm
+ * trong bảng (mua đồ, lỗi lưu); `inert` thì trình đọc màn hình thôi đọc.
  */
-const BEHIND = [':scope > .topbar', ':scope > .action', ':scope > .float-slot', ':scope > .scene', ':scope > .fight-pad', ':scope > .cam-back'].join(', ')
+const BEHIND = [
+  ':scope > .topbar',
+  ':scope > .action',
+  ':scope > .float-slot',
+  ':scope > .scene',
+  ':scope > .fight-pad',
+  ':scope > .cam-back',
+  ':scope > .walk-skip',
+  ':scope > .notify-prompt',
+  ':scope > .art-catch-live',
+].join(', ')
 
 /** Trình duyệt có cửa sổ nổi (Document Picture-in-Picture: Chrome, Edge máy tính); không có thì ẩn nút. */
 const PIP = pipSupported()

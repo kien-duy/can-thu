@@ -180,3 +180,16 @@ test('nút dòng cá: Enter/Space giữ để nghiêng cần, `click` trần b�
   await left.dispatchEvent('click')
   await expect(left).toHaveAttribute('aria-pressed', 'false')
 })
+
+test('bảng đang mở: lời hỏi bật thông báo phía sau bị inert, báo bản mới vẫn bấm được', async ({ page }) => {
+  await enterShift(page)
+  await page.evaluate(() => (globalThis as unknown as { __canThu: { setState(p: object): void } }).__canThu.setState({ notifyPrompt: true, updateReady: () => {} }))
+  await expect(page.locator('.notify-prompt')).toBeVisible()
+  await expect(page.locator('.notify-prompt')).not.toHaveAttribute('inert', '')
+  await page.getByTestId('open-handbook').click()
+  await expect(page.getByRole('dialog', { name: 'Sổ tay' })).toBeVisible()
+  await expect(page.locator('.notify-prompt')).toHaveAttribute('inert', '')
+  await expect(page.getByTestId('update-toast')).not.toHaveAttribute('inert', '')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.notify-prompt')).not.toHaveAttribute('inert', '')
+})
