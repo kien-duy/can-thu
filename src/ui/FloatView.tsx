@@ -60,8 +60,8 @@ export function FloatSvg({
       <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio={fit === 'slice' ? 'xMidYMid slice' : undefined} role="img" aria-hidden="true" style={{ width: '100%', height: '100%' }}>
         <defs>
           <linearGradient id="fv-water" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="var(--water)" stopOpacity="0.55" />
-            <stop offset="1" stopColor="var(--water)" stopOpacity="0.95" />
+            <stop offset="0" stopColor="var(--water-deep)" stopOpacity="0.55" />
+            <stop offset="1" stopColor="var(--water-deep)" stopOpacity="0.95" />
           </linearGradient>
         </defs>
         <rect x="0" y="0" width={width} height={waterY} fill="var(--sky, #dfe9ee)" />

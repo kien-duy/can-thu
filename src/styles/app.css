@@ -2489,14 +2489,6 @@ h2[tabindex='-1']:focus {
   border-radius: inherit;
   background: var(--ico-fill);
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .ico-stat {
-    --ico-fill: #6fb3c9;
-  }
-}
-:root[data-theme='dark'] .ico-stat {
-  --ico-fill: #6fb3c9;
-}
 
 /* Độ bền cần: thanh + phần trăm; còn ít thì đỏ */
 .ico-dur {
@@ -3499,7 +3491,7 @@ h2[tabindex='-1']:focus {
   color: var(--alert);
 }
 .toast--ach .toast__art {
-  color: #d9a441;
+  color: var(--gold);
 }
 .npc-chat .toast__art {
   color: var(--water);

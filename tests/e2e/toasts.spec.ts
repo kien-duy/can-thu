@@ -113,33 +113,48 @@ test.describe('thông báo nằm trên bảng trượt', () => {
   })
 })
 
+/** Tương phản các cặp token màu: chữ (cần ≥ 4,5 : 1) và icon, viền (≥ 3 : 1). */
+async function tokenRatios(page: Page) {
+  return page.evaluate(() => {
+    const probe = document.createElement('span')
+    document.body.append(probe)
+    const rgb = (v: string) => {
+      probe.style.color = `var(${v})`
+      return getComputedStyle(probe).color.match(/[\d.]+/g)!.slice(0, 3).map(Number)
+    }
+    const lum = (c: number[]) => {
+      const [r, g, b] = c.map((x) => (x / 255 <= 0.03928 ? x / 255 / 12.92 : ((x / 255 + 0.055) / 1.055) ** 2.4))
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    const ratio = (a: string, b: string) => {
+      const [x, y] = [lum(rgb(a)), lum(rgb(b))]
+      return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+    }
+    const out: Record<string, number> = {}
+    for (const fg of ['--leaf', '--alert']) for (const bg of ['--surface', '--bg']) out[`${fg} / ${bg}`] = ratio(fg, bg)
+    // chữ trên nền xanh, đỏ (dấu tick "Đã có", nút xoá tài khoản)
+    for (const c of ['leaf', 'alert']) out[`--on-${c} / --${c}`] = ratio(`--on-${c}`, `--${c}`)
+    // icon, vòng chỉ màu nước và icon cúp: thành phần không phải chữ, cần ≥ 3 : 1
+    const icons: Record<string, number> = {}
+    for (const fg of ['--water', '--gold']) for (const bg of ['--surface', '--bg']) icons[`${fg} / ${bg}`] = ratio(fg, bg)
+    probe.remove()
+    return { text: out, icons }
+  })
+}
+
+test('giao diện sáng: --water, --gold trên --surface, --bg ≥ 3 : 1', async ({ page }) => {
+  await page.goto('/?fast=1&seed=3&store=local')
+  const { icons } = await tokenRatios(page)
+  for (const [pair, r] of Object.entries(icons)) expect(r, pair).toBeGreaterThanOrEqual(3)
+})
+
 test.describe('giao diện tối', () => {
   test.use({ colorScheme: 'dark' })
-  test('--leaf và --alert trên --surface, --bg đạt tương phản ≥ 4,5 : 1', async ({ page }) => {
+  test('--leaf và --alert trên --surface, --bg đạt tương phản ≥ 4,5 : 1; --water, --gold ≥ 3 : 1', async ({ page }) => {
     await page.goto('/?fast=1&seed=3&store=local')
-    const ratios = await page.evaluate(() => {
-      const probe = document.createElement('span')
-      document.body.append(probe)
-      const rgb = (v: string) => {
-        probe.style.color = `var(${v})`
-        return getComputedStyle(probe).color.match(/[\d.]+/g)!.slice(0, 3).map(Number)
-      }
-      const lum = (c: number[]) => {
-        const [r, g, b] = c.map((x) => (x / 255 <= 0.03928 ? x / 255 / 12.92 : ((x / 255 + 0.055) / 1.055) ** 2.4))
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b
-      }
-      const ratio = (a: string, b: string) => {
-        const [x, y] = [lum(rgb(a)), lum(rgb(b))]
-        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
-      }
-      const out: Record<string, number> = {}
-      for (const fg of ['--leaf', '--alert']) for (const bg of ['--surface', '--bg']) out[`${fg} / ${bg}`] = ratio(fg, bg)
-      // chữ trên nền xanh, đỏ (dấu tick "Đã có", nút xoá tài khoản)
-      for (const c of ['leaf', 'alert']) out[`--on-${c} / --${c}`] = ratio(`--on-${c}`, `--${c}`)
-      probe.remove()
-      return out
-    })
-    for (const [pair, r] of Object.entries(ratios)) expect(r, pair).toBeGreaterThanOrEqual(4.5)
+    const ratios = await tokenRatios(page)
+    for (const [pair, r] of Object.entries(ratios.text)) expect(r, pair).toBeGreaterThanOrEqual(4.5)
+    for (const [pair, r] of Object.entries(ratios.icons)) expect(r, pair).toBeGreaterThanOrEqual(3)
   })
   test('ảnh: thông báo lỗi, thanh đo, dấu "Đã có" ở giao diện tối', async ({ page }) => {
     test.skip(!SHOTS, 'chỉ chạy khi chụp ảnh (TOAST_SHOTS)')

@@ -6,8 +6,13 @@
   --text-muted: #55636a;
   --primary: #c2410c;
   --on-primary: #ffffff;
+  /* --water: chữ, icon, viền màu nước trên nền --surface/--bg; --water-deep: nền nước khung phao (cùng màu ở hai
+     giao diện), --on-water vẽ trên nền đó */
   --water: #1d5c73;
+  --water-deep: #1d5c73;
   --on-water: #ffffff;
+  /* icon cúp, thành tích: ≥ 3 : 1 trên --surface */
+  --gold: #9a6b12;
   --leaf: #3f6b3a;
   --alert: #b91c1c;
   /* chữ trên nền --leaf / --alert (dấu tick "Đã có", nút xoá) */
@@ -37,6 +42,9 @@
     --alert: #f87171;
     --on-leaf: #0f1a1f;
     --on-alert: #0f1a1f;
+    /* nước, cúp sáng hơn cho nền tối: trên --surface 6,6 / 6,8 : 1 */
+    --water: #6fb3c9;
+    --gold: #d9a441;
   }
 }
 
@@ -51,6 +59,8 @@
   --alert: #f87171;
   --on-leaf: #0f1a1f;
   --on-alert: #0f1a1f;
+  --water: #6fb3c9;
+  --gold: #d9a441;
 }
 
 body {
