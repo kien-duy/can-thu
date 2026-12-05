@@ -416,6 +416,14 @@ Chủ dự án chốt: "hồ càng cao càng lãi"; người chơi phàn nàn V�
 - [ ] 🙋 Vực Rồng ghi "cần 12–25H" mà cần 12H gãy 1,9 lần/h (−5.291 xu/h), 15H gãy 0,6 lần/h (−1.928 xu/h): cá 15–45 kg vượt sức cần (`rodMaxG`: 12H 19 kg, 15H 25 kg). Người cấp 4 mới mở Vực Rồng chỉ mua được tới 15H. Chọn một: đổi `rodH` thành 18–25 (và mở hồ ở cấp 5), hay làm cần yếu đỡ gãy hơn ở cá 15–45 kg (`src/sim/rodFit.ts`), hay giữ
 - [ ] 🙋 Kinh nghiệm mỗi giờ (chăm, vé 2 giờ, trước → sau): Bến 195 → 239, Đồng Xanh 335 → 335, núi Mây 1.077 → 1.198, Đầm Sen 2.516 → 2.516, Vực Rồng 7.620 → 9.001, Sông Amazon 827 → 867. Kinh nghiệm theo cân (cân / 100 g) nên hồ kề nhau chênh tới 3,6 lần, và Sông Amazon chỉ bằng 1/10 Vực Rồng. Chưa đổi. Đề xuất hệ số kinh nghiệm theo hồ (nhân vào `catchXp`, chia `XP_TO_XU` cùng hệ số để "Tự chọn" không đổi): Bến ×1, Đồng Xanh ×1, núi Mây ×0,75 (~900), Đầm Sen ×0,6 (~1.500), Vực Rồng ×0,3 (~2.700), Sông Amazon ×3,5 (~3.000): tăng dần theo hồ, hai hồ kề nhau chênh tối đa 2,7 lần. Người đang ở Vực Rồng sẽ lên cấp chậm hơn ~3 lần
 
+## 19. Bán skin bằng tiền thật: audit UX (2026-12-05)
+
+Chủ dự án muốn bán skin cao cấp mới bằng tiền thật (VND, ví điện tử VN, web/PWA), chưa bán xu, bắt liên kết Google trước khi mua. Kết quả audit nằm ở issue trên GitHub, không chép vào đây: tổng hợp ở https://github.com/kien-duy/can-thu/issues/32 (#2–#31, nhãn `ux-audit`, `monetization`, `P0`/`P1`/`P2`).
+
+- [ ] #2 Server giữ sổ giao dịch và quyền sở hữu cho món mua bằng tiền thật: chặn mọi issue `monetization`
+- [ ] #3 Đăng nhập Google từ màn chọn hồ xoá tiến độ khách mà không cảnh báo
+- [ ] 🙋 #4 Thủ tục pháp lý trước khi thu tiền vật phẩm ảo; #5 chọn cổng thanh toán; #6 danh mục và giá skin cao cấp đầu tiên
+
 ## Ghi chú cho lần làm tiếp
 
 - Chạy trước mỗi lần push: `npm run typecheck && npm run lint && npm test && npm run build && npx playwright test --project=chromium --project=webkit`. Firefox không mở được trong Playwright trên máy này (lỗi môi trường); CI có chạy Firefox.
