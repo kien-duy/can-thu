@@ -98,8 +98,11 @@ export function StatusCard() {
   const title = useGame((s) => activeTitle(s.player))
   const repoKind = useGame((s) => s.repo.kind)
   const repoError = useGame((s) => s.repoError)
+  const saveFailed = useGame((s) => s.saveFailed)
   const online = useOnline()
-  const saveTrouble = !!repoError || !online
+  const saveTrouble = !!repoError || saveFailed || !online
+  // nói đúng chuyện đang xảy ra: đã có việc chưa lưu được thì nói thế (kèm Thử lại); chỉ mất mạng thì nói mất mạng
+  const trouble = repoError || saveFailed ? t('hud.saveFail') : t('hud.offline')
   const [open, setOpen] = useState(false)
   const at = minute * 1000
   const w = session?.weather
@@ -168,7 +171,8 @@ export function StatusCard() {
       {saveTrouble && (
         <div className="status__warn small" data-testid="save-warn">
           <IconCloudOff size={16} />
-          <span>{save}</span>
+          <span>{trouble}</span>
+          {(repoError || saveFailed) && online && <RetryButton />}
         </div>
       )}
       <div className="status__details card" id="status-details" data-testid="status-details">
@@ -195,7 +199,7 @@ export function StatusCard() {
             </>
           )}
         </div>
-        <div className="muted small status__save">{save}</div>
+        <div className="muted small status__save">{saveTrouble ? trouble : save}</div>
       </div>
     </section>
   )
@@ -695,6 +699,30 @@ export function SteerButton({ side, active, cue }: { side: -1 | 1; active: boole
   )
 }
 
+/** Nút "Thử lại" khi chưa lưu được: gửi lại ngay, không đợi lần tự thử 30 s; đang gửi thì chờ, không gửi trùng. */
+function RetryButton({ className = 'link small' }: { className?: string }) {
+  const t = useT()
+  const [busy, setBusy] = useState(false)
+  return (
+    <button
+      type="button"
+      className={className}
+      data-testid="save-retry"
+      aria-busy={busy || undefined}
+      onClick={() => {
+        if (busy) return
+        setBusy(true)
+        void useGame
+          .getState()
+          .retrySync()
+          .finally(() => setBusy(false))
+      }}
+    >
+      {t('hud.retry')}
+    </button>
+  )
+}
+
 /** Thanh đo có icon thay nhãn chữ; tên thanh nằm ở aria-label (trình đọc màn hình) và title (tooltip). */
 /** Hình bên trái thông báo. */
 function ToastArt({ m }: { m: Toast }) {
@@ -740,7 +768,9 @@ export function Toasts() {
   const toasts = useGame((s) => s.toasts)
   const err = useGame((s) => s.repoError)
   const chat = useGame((s) => s.chat)
-  useT()
+  // × trên lời báo lỗi lưu chỉ ẩn lời báo này (HUD vẫn báo "Chưa lưu được"); lỗi khác thì hiện lại
+  const [errHidden, setErrHidden] = useState<string>()
+  const t = useT()
   return (
     <div className="toasts">
       <div className="toasts__live" aria-live="polite">
@@ -762,12 +792,16 @@ export function Toasts() {
             <ToastButtons m={m} />
           </div>
         ))}
-        {err && (
-          <div className="toast toast--error">
+        {err && err !== errHidden && (
+          <div className="toast toast--error" data-testid="repo-error">
             <span className="toast__art">
               <IconAlert size={22} />
             </span>
             <span className="toast__text">{err}</span>
+            <RetryButton className="toast__btn toast__action" />
+            <button type="button" className="toast__btn toast__x" aria-label={t('toast.dismiss')} title={t('toast.dismiss')} onClick={() => setErrHidden(err)}>
+              ×
+            </button>
           </div>
         )}
       </div>

@@ -3405,6 +3405,14 @@ button[aria-busy='true'] {
   color: var(--alert);
   font-weight: 600;
 }
+/* "Thử lại" nằm trên nút mở chi tiết (phủ cả thẻ) để bấm được riêng */
+.status__warn [data-testid='save-retry'] {
+  position: relative;
+  z-index: 2;
+  min-height: 24px;
+  color: var(--alert);
+  font-weight: 700;
+}
 .status__warn .ico {
   width: 16px;
   height: 16px;

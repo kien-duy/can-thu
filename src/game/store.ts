@@ -117,6 +117,8 @@ interface Store {
   view: ViewMode
   repo: GameRepository
   repoError?: string
+  /** lần lưu tiến độ gần nhất hỏng (mất mạng, server lỗi): HUD báo "Chưa lưu được", lưu được thì về false */
+  saveFailed: boolean
   booted: boolean
   player: P.PlayerState
   playerVersion: number
@@ -177,6 +179,8 @@ interface Store {
   pipOpen: boolean
 
   boot(): Promise<void>
+  /** Nút "Thử lại" (HUD, thông báo lỗi lưu): gửi lại hàng đợi offline và lưu lại tiến độ ngay. */
+  retrySync(): Promise<void>
   dispatch(e: GameEvent): void
   tick(t: number, paused?: boolean): void
   setView(v: ViewMode): void
@@ -250,6 +254,7 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
   view: (readPref('can-thu:view') as ViewMode | null) ?? '3d',
   repo: createRepository(),
   booted: false,
+  saveFailed: false,
   player: P.newPlayer(),
   playerVersion: 0,
   keepnet: [],
@@ -303,9 +308,21 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
       history.replaceState(null, '', location.pathname)
     }
     if (repo instanceof OutboxRepository) {
-      addEventListener('online', () => void repo.flush().then(syncRepoError))
-      setInterval(() => void repo.flush().then(syncRepoError), 30_000)
+      // có mạng lại, và cứ 30 s: gửi hàng đợi, lưu lại tiến độ nếu lần trước hỏng
+      addEventListener('online', () => void get().retrySync())
+      setInterval(() => void (repo.pending().length > 0 || get().saveFailed ? get().retrySync() : undefined), 30_000)
     }
+  },
+
+  async retrySync() {
+    const { repo } = get()
+    if (repo instanceof OutboxRepository) await repo.flush()
+    if (get().saveFailed || saveTimer) {
+      if (saveTimer) clearTimeout(saveTimer)
+      saveTimer = undefined
+      await savePlayer()
+    }
+    syncRepoError()
   },
 
   dispatch(e) {
@@ -960,12 +977,16 @@ function writePref(k: string, v: string) {
 
 const errText = (e: unknown) => errorText(e)
 
+/**
+ * Cập nhật lời báo lỗi lưu sau một lần gửi: hàng đợi còn việc thì báo số việc chờ; tiến độ chưa lưu được thì giữ
+ * lời báo đó (hàng đợi trống chưa có nghĩa là tiến độ đã lên server); chỉ xoá khi cả hai đều đã xong thật.
+ */
 function syncRepoError() {
-  const repo = useGame.getState().repo
-  if (repo instanceof OutboxRepository) {
-    const n = repo.pending().length
-    useGame.setState({ repoError: n > 0 && repo.lastError ? tr('store.offline', { n }) : undefined })
-  }
+  const { repo, saveFailed, repoError } = useGame.getState()
+  const n = repo instanceof OutboxRepository ? repo.pending().length : 0
+  if (n > 0 && repo instanceof OutboxRepository && repo.lastError) useGame.setState({ repoError: tr('store.offline', { n }) })
+  else if (saveFailed) useGame.setState({ repoError: repoError ?? tr('hud.saveFail') })
+  else useGame.setState({ repoError: undefined })
 }
 
 /** Lưu tiến độ, gom nhiều thay đổi thành một lần ghi (mặc định sau 3 s). */
@@ -1001,7 +1022,12 @@ async function saveOnce() {
   const { coins, xp, ...state } = player
   try {
     const v = await repo.savePlayer(playerVersion, { coins, xp, state })
-    if (v >= 0) return void useGame.setState({ playerVersion: v })
+    if (v >= 0) {
+      const was = useGame.getState().saveFailed
+      useGame.setState({ playerVersion: v, saveFailed: false })
+      if (was) syncRepoError()
+      return
+    }
     // máy khác vừa lưu bản mới hơn: lấy bản đó, không ghi đè
     const stored = await repo.loadPlayer()
     if (stored) {
@@ -1009,7 +1035,7 @@ async function saveOnce() {
       useGame.getState().toast(tr('store.otherDevice'))
     }
   } catch (e) {
-    useGame.setState({ repoError: tr('store.progressSaveFail', { why: errText(e) }) })
+    useGame.setState({ saveFailed: true, repoError: tr('store.progressSaveFail', { why: errText(e) }) })
   }
 }
 
