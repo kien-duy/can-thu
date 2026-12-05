@@ -324,7 +324,7 @@ async function castForBaitTake(page: Page) {
     const loc = cfg.location
     s.setState({
       player: { ...player, liveStock: { ca_moi: 5 }, hookBait: 'ca_moi' },
-      cfg: { ...cfg, location: { ...loc, piranha: { ...loc.piranha, chance: 0 }, caiman: { ...loc.caiman, chance: 0, baitTake: { chance: 1, atSec: [6, 7] } } } },
+      cfg: { ...cfg, location: { ...loc, piranha: { ...loc.piranha, chance: 0 }, caiman: { ...loc.caiman, chance: 0, baitTake: { chance: 1, atSec: [20, 25] } } } },
     })
   })
   await castLine(page)
@@ -333,24 +333,45 @@ async function castForBaitTake(page: Page) {
   return strip!
 }
 
-/** Đợi tới mốc `at` của đồng hồ game (store.now). */
+/** Giãn mốc cá sấu đớp ra (chế độ nhanh chỉ vài trăm ms: máy CI chậm bỏ lỡ, chụp 3D không kịp): đớp sau 3 s, trong 2,4 s. */
+async function stretchTake(page: Page) {
+  return page.evaluate(() => {
+    const s = (globalThis as unknown as { __canThu: { getState(): { game: { bite: { strip: object } } }; setState(p: object): void } }).__canThu
+    const { game } = s.getState()
+    const start = Date.now() + 3000
+    const strip = { ...game.bite.strip, start, end: start + 2400 }
+    s.setState({ game: { ...game, bite: { ...game.bite, strip, dissolveAt: strip.end } } })
+    return strip
+  })
+}
+
+/** Đợi tới mốc `at` của đồng hồ lượt câu (Date.now() trong trang; store.now chỉ nhích theo nhịp tick nên chậm hơn). */
 async function untilGame(page: Page, at: number) {
-  const d = await page.evaluate((at) => at - (globalThis as unknown as { __canThu: { getState(): { now: number } } }).__canThu.getState().now, at)
+  const d = await page.evaluate((at) => at - Date.now(), at)
   if (d > 0) await page.waitForTimeout(d)
 }
 
 test('cá sấu đớp mồi cá sống ở 2D: lao tới, đớp ở lưỡi câu, ngậm mồi lặn đi; kết quả lưỡi trống', async ({ page }) => {
   test.setTimeout(90_000)
+  // đồng hồ trang do test điều khiển: dừng đúng từng pha (chờ giờ thật thì máy bận có lúc trễ quá cả pha)
+  await page.clock.install()
   await seed(page, { scene: '2d' })
   await page.goto('/?fast=1&seed=3&store=local')
   await expect(page.getByTestId('cross-section')).toBeVisible()
-  const strip = await castForBaitTake(page)
+  await castForBaitTake(page)
+  const strip = await stretchTake(page)
   const take = page.getByTestId('caiman-take-2d')
   await expect(take).toHaveCount(0)
-  await expect(take).toHaveAttribute('data-stage', 'approach', { timeout: 20_000 })
-  await expect(take).toHaveAttribute('data-stage', 'grab', { timeout: 5_000 })
-  await untilGame(page, strip.end + 100)
-  await expect(take).toHaveAttribute('data-stage', 'dive')
+  for (const [at, stage] of [
+    [strip.start - 450, 'approach'],
+    [strip.start + 800, 'grab'],
+    [strip.end + 300, 'dive'],
+  ] as const) {
+    await page.clock.pauseAt(at)
+    await page.clock.runFor(100)
+    await expect(take).toHaveAttribute('data-stage', stage)
+  }
+  await page.clock.resume()
   await expect(app(page)).toHaveAttribute('data-phase', 'result')
   await expect(page.getByTestId('hint')).toContainText('Cá sấu đớp mất')
   await expect(take).toHaveCount(0, { timeout: 5_000 })
@@ -468,15 +489,7 @@ test.describe('ảnh duyệt Sông Amazon', () => {
       await page.goto('/?fast=1&seed=3&store=local')
       if (scene === '3d') await sceneReady(page)
       await castForBaitTake(page)
-      // chụp 3D chậm: giãn mốc đớp ra (chế độ nhanh chỉ vài trăm ms) để kịp chụp từng pha
-      const strip = await page.evaluate(() => {
-        const s = (globalThis as unknown as { __canThu: { getState(): { now: number; game: { bite: { strip: object } } }; setState(p: object): void } }).__canThu
-        const { now, game } = s.getState()
-        const start = now + 3000
-        const strip = { ...game.bite.strip, start, end: start + 2400 }
-        s.setState({ game: { ...game, bite: { ...game.bite, strip, dissolveAt: strip.end } } })
-        return strip
-      })
+      const strip = await stretchTake(page)
       const shots: [string, number][] = [
         ['1-approach', strip.start - 300],
         ['2-grab', strip.start + 100],
