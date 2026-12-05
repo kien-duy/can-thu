@@ -868,6 +868,7 @@ export const vi = {
   'acc.deleted': 'Đã xoá.',
   'acc.deleteForever': 'Xoá vĩnh viễn',
   'acc.cancel': 'Thôi',
+  'acc.working': 'Đang xử lý…',
   // Bảng xếp hạng
   'board.biggest': 'Cá to nhất',
   'board.weight': 'Tổng kg',

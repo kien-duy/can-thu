@@ -875,6 +875,15 @@ h2[tabindex='-1']:focus {
   opacity: 0.45;
   cursor: not-allowed;
 }
+/* nút tài khoản đang chờ server: chưa tắt hẳn (giữ focus cho người dùng bàn phím) nhưng không bấm thêm được */
+.danger:disabled,
+button[aria-busy='true'] {
+  opacity: 0.6;
+  cursor: progress;
+}
+.danger:disabled {
+  cursor: not-allowed;
+}
 .warn {
   color: var(--alert);
 }

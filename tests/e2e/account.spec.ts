@@ -38,8 +38,31 @@ test('khách câu được cá, không có ô email + mật khẩu, xoá tài kh
   await expect(page.getByTestId('google-off')).toBeVisible()
   await expect(page.getByTestId('link-google')).toHaveCount(0)
 
+  // mở bước xác nhận: focus vào lời cảnh báo; "Thôi" thì về lại nút "Xoá tài khoản"
   await page.getByRole('button', { name: 'Xoá tài khoản' }).click()
-  await page.getByRole('button', { name: 'Xoá vĩnh viễn' }).click()
+  await expect(page.getByTestId('delete-warn')).toBeFocused()
+  await page.getByTestId('delete-cancel').click()
+  await expect(page.getByTestId('delete-account')).toBeFocused()
+  await page.getByRole('button', { name: 'Xoá tài khoản' }).click()
+  // server trả lời chậm: nút báo đang xử lý, bấm thêm không gửi thêm yêu cầu
+  let deletes = 0
+  let answer = () => {}
+  const held = new Promise<void>((r) => (answer = r))
+  await page.route('**/api/account', async (r) => {
+    if (r.request().method() !== 'DELETE') return r.fallback()
+    deletes++
+    await held
+    await r.fallback()
+  })
+  const forever = page.getByTestId('delete-forever')
+  await forever.click()
+  await expect(forever).toHaveAttribute('aria-busy', 'true')
+  await expect(forever).toHaveText('Đang xử lý…')
+  await expect(page.getByTestId('delete-cancel')).toBeDisabled()
+  await forever.click({ force: true })
+  await forever.click({ force: true })
+  expect(deletes).toBe(1)
+  answer()
   // trang tải lại: khách mới, chưa có ca nào, xu về mức đầu
   await expect(page.getByTestId('ticket-1')).toBeVisible({ timeout: 15_000 })
   await expect(app(page)).not.toHaveAttribute('data-shift', 'on')

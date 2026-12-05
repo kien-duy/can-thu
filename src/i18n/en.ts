@@ -869,6 +869,7 @@ export const en: Dict = {
   'acc.deleted': 'Deleted.',
   'acc.deleteForever': 'Delete forever',
   'acc.cancel': 'Cancel',
+  'acc.working': 'Working…',
   // Bảng xếp hạng
   'board.biggest': 'Biggest fish',
   'board.weight': 'Total kg',

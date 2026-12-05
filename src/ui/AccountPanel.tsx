@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { activeTitle } from '../game/achievements'
 import { levelOf, xpForLevel } from '../game/player'
 import { useGame } from '../game/store'
@@ -88,17 +88,40 @@ export function AccountPanel() {
   const toast = useGame((s) => s.toast)
   const google = useGoogleEnabled(repo)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  // việc đang chờ server (liên kết Google, đăng xuất, xoá): các nút tài khoản tắt hết, nút đang chạy đổi chữ
+  const [busy, setBusy] = useState<'link' | 'logout' | 'delete' | null>(null)
+  const pending = useRef(false)
+  const warn = useRef<HTMLParagraphElement>(null)
+  const delBtn = useRef<HTMLButtonElement>(null)
+  const asked = useRef(false)
+  // mở bước xác nhận thì nút "Xoá" biến mất: đưa focus vào lời cảnh báo (trình đọc màn hình đọc nó, Tab tiếp là
+  // "Xoá vĩnh viễn", "Thôi"); thôi thì về lại nút "Xoá"
+  useEffect(() => {
+    if (confirmDelete) {
+      asked.current = true
+      warn.current?.focus({ preventScroll: true })
+    } else if (asked.current) delBtn.current?.focus({ preventScroll: true })
+  }, [confirmDelete])
   const t = useT()
   const level = levelOf(player.xp)
-  const run = async (f: () => Promise<void>, okText: string, refresh = true) => {
+  const run = async (key: NonNullable<typeof busy>, f: () => Promise<void>, okText: string, refresh = true) => {
+    // ref thay vì state: hai lần bấm sát nhau trước khi React vẽ lại vẫn chỉ gửi một yêu cầu. Nút đang chạy chỉ
+    // aria-disabled (không `disabled`) để focus không rơi về <body>; các nút khác tắt hẳn
+    if (pending.current) return
+    pending.current = true
+    setBusy(key)
     try {
       await f()
       toast(okText)
       if (refresh) await useGame.getState().refreshAccount()
     } catch (e) {
       toast(errorText(e), 'error')
+    } finally {
+      pending.current = false
+      setBusy(null)
     }
   }
+  const working = t('acc.working')
   return (
     <Sheet title={t('app.account')}>
       <div className="stack">
@@ -128,8 +151,16 @@ export function AccountPanel() {
             <p>{t('acc.guest')}</p>
             {google ? (
               <>
-                <button type="button" className="primary" data-testid="link-google" onClick={() => void run(() => repo.linkGoogle(), t('acc.toGoogle'), false)}>
-                  {t('acc.linkGoogle')}
+                <button
+                  type="button"
+                  className="primary"
+                  data-testid="link-google"
+                  disabled={busy !== null && busy !== 'link'}
+                  aria-disabled={busy === 'link' || undefined}
+                  aria-busy={busy === 'link' || undefined}
+                  onClick={() => void run('link', () => repo.linkGoogle(), t('acc.toGoogle'), false)}
+                >
+                  {busy === 'link' ? working : t('acc.linkGoogle')}
                 </button>
                 <p className="muted small">{t('acc.loginWarn')}</p>
               </>
@@ -148,39 +179,49 @@ export function AccountPanel() {
             <button
               type="button"
               className="ghost"
+              data-testid="logout"
+              disabled={busy !== null && busy !== 'logout'}
+              aria-disabled={busy === 'logout' || undefined}
+              aria-busy={busy === 'logout' || undefined}
               onClick={() =>
-                void run(async () => {
+                void run('logout', async () => {
                   await repo.logout()
                   location.reload()
                 }, t('acc.signedOut'))
               }
             >
-              {t('acc.logout')}
+              {busy === 'logout' ? working : t('acc.logout')}
             </button>
           </>
         )}
         <h3>{t('acc.delete')}</h3>
         {!confirmDelete ? (
-          <button type="button" className="danger" onClick={() => setConfirmDelete(true)}>
+          <button type="button" className="danger" data-testid="delete-account" ref={delBtn} disabled={busy !== null} onClick={() => setConfirmDelete(true)}>
             {account?.mode === 'local' ? t('acc.deleteLocal') : t('acc.deleteAccount')}
           </button>
         ) : (
           <div className="stack">
-            <p className="warn">{t('acc.deleteWarn')}</p>
+            <p className="warn" ref={warn} tabIndex={-1} data-testid="delete-warn">
+              {t('acc.deleteWarn')}
+            </p>
             <div className="row">
               <button
                 type="button"
                 className="danger"
+                data-testid="delete-forever"
+                disabled={busy !== null && busy !== 'delete'}
+                aria-disabled={busy === 'delete' || undefined}
+                aria-busy={busy === 'delete' || undefined}
                 onClick={() =>
-                  void run(async () => {
+                  void run('delete', async () => {
                     await repo.deleteAccount()
                     location.reload()
                   }, t('acc.deleted'))
                 }
               >
-                {t('acc.deleteForever')}
+                {busy === 'delete' ? working : t('acc.deleteForever')}
               </button>
-              <button type="button" className="ghost" onClick={() => setConfirmDelete(false)}>
+              <button type="button" className="ghost" data-testid="delete-cancel" disabled={busy !== null} onClick={() => setConfirmDelete(false)}>
                 {t('acc.cancel')}
               </button>
             </div>
