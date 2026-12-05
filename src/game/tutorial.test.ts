@@ -15,6 +15,7 @@ import {
   type Snapshot,
   shouldAutoStart,
   STEPS,
+  stepNo,
   type Tutorial,
   type TutorialEvent,
 } from './tutorial'
@@ -25,89 +26,76 @@ const run = (t: Tutorial, ...es: TutorialEvent[]) => es.reduce(reduceTutorial, t
 const inShift = { inShift: true }
 
 describe('máy trạng thái hướng dẫn', () => {
-  it('đi hết các bước khi người chơi làm đúng từng việc', () => {
+  it('đi hết các bước khi người chơi làm đúng từng việc: 7 bước đếm tới thẻ cá', () => {
     let t = run(FRESH, snap({}))
     expect(t.step).toBe('ticket')
     t = run(t, snap(inShift))
-    expect(t.step).toBe('openPrep')
-    t = run(t, snap({ ...inShift, panel: 'tray' }))
     expect(t.step).toBe('sound')
-    t = run(t, snap({ ...inShift, panel: 'tray', sounded: true }))
-    expect(t.step).toBe('mix')
-    // giữ chậu đang có (người mới có sẵn chậu mồi)
-    t = run(t, { type: 'next' }, snap({ ...inShift, panel: 'tray', sounded: true }))
-    expect(t.step).toBe('closePrep')
+    // dò đáy ngay trên thẻ: khỏi mở bảng Chuẩn bị
     t = run(t, snap({ ...inShift, sounded: true }))
     expect(t.step).toBe('cast')
     t = run(t, snap({ ...inShift, sounded: true, phase: 'charging' }))
     expect(t.step).toBe('cast')
+    // đợi cá và giật là một bước
     t = run(t, snap({ ...inShift, sounded: true, phase: 'sinking', wait: 'settling' }))
-    expect(t.step).toBe('wait')
-    t = run(t, snap({ ...inShift, sounded: true, phase: 'waiting', wait: 'quiet' }))
-    expect(t.step).toBe('wait')
+    expect(t.step).toBe('bite')
     t = run(t, snap({ ...inShift, sounded: true, phase: 'waiting', wait: 'nibbling' }))
-    expect(t.step).toBe('strike')
-    // phao trả về giữa hai đợt rỉa: vẫn ở bước giật, không lùi
+    expect(t.step).toBe('bite')
     t = run(t, snap({ ...inShift, sounded: true, phase: 'waiting', wait: 'after' }))
-    expect(t.step).toBe('strike')
+    expect(t.step).toBe('bite')
     t = run(t, snap({ ...inShift, sounded: true, phase: 'fighting' }))
     expect(t.step).toBe('fight')
     t = run(t, snap({ ...inShift, sounded: true, phase: 'landable' }))
     expect(t.step).toBe('land')
     t = run(t, snap({ ...inShift, sounded: true, phase: 'result', result: 'landed' }))
     expect(t.step).toBe('catch')
+    // không còn bước Sổ tay riêng: "Tiếp" là tới thẻ kết
     t = run(t, { type: 'next' })
-    expect(t.step).toBe('handbook')
-    t = run(t, snap({ ...inShift, sounded: true, phase: 'result', result: 'landed', panel: 'handbook' }))
     expect(t.step).toBe('done')
     t = run(t, { type: 'next' })
     expect(t.status).toBe('done')
   })
 
+  it('đếm bước: 7 bước, bước trộn mồi (chỉ khi hết mồi) mang số của bước quăng', () => {
+    expect(COUNTED).toBe(7)
+    expect(STEPS.filter((s) => s !== 'mix' && s !== 'done')).toEqual(['ticket', 'sound', 'cast', 'bite', 'fight', 'land', 'catch'])
+    expect(stepNo('ticket')).toBe(1)
+    expect(stepNo('cast')).toBe(3)
+    expect(stepNo('mix')).toBe(3)
+    expect(stepNo('catch')).toBe(7)
+  })
+
   it('bước đã xong theo trạng thái game thì tự bỏ qua (đã có ca, đã dò đáy)', () => {
-    const t = run(FRESH, snap({ inShift: true, panel: 'tray', sounded: true }))
-    expect(t.step).toBe('mix')
+    expect(run(FRESH, snap({ inShift: true, sounded: true })).step).toBe('cast')
   })
 
-  it('trộn mồi trước khi tới bước mồi thì tới nơi là bỏ qua', () => {
-    let t = run(FRESH, snap(inShift), { type: 'mixed' })
-    expect(t.step).toBe('openPrep')
-    t = run(t, snap({ ...inShift, panel: 'tray', sounded: true }))
-    expect(t.step).toBe('closePrep')
-    t = run(t, snap({ ...inShift, sounded: true }))
-    expect(t.step).toBe('cast')
+  it('mở Sổ tay ở bước thẻ cá cũng là đi tiếp', () => {
+    expect(run({ ...FRESH, step: 'catch' }, snap({ ...inShift, sounded: true, phase: 'result', result: 'landed', panel: 'handbook' })).step).toBe('done')
   })
 
-  it('không còn bước đồ nghề, xả mồi: 12 bước đếm, đóng Chuẩn bị là tới bước quăng', () => {
-    expect(STEPS).not.toContain('gear')
-    expect(STEPS).not.toContain('chum')
-    expect(COUNTED).toBe(12)
-    expect(run({ ...FRESH, step: 'closePrep' }, snap({ ...inShift, sounded: true })).step).toBe('cast')
-  })
-
-  it('bước mồi bấm "Giữ chậu" được; bước phải làm thì không', () => {
-    expect(run({ ...FRESH, step: 'mix' }, { type: 'next' }).step).toBe('closePrep')
+  it('bước phải làm thì "Tiếp" không đi', () => {
     expect(run({ ...FRESH, step: 'sound' }, { type: 'next' }).step).toBe('sound')
-    expect(run({ ...FRESH, step: 'strike' }, { type: 'next' }).step).toBe('strike')
+    expect(run({ ...FRESH, step: 'bite' }, { type: 'next' }).step).toBe('bite')
+    expect(run({ ...FRESH, step: 'mix' }, { type: 'next' }).step).toBe('mix')
   })
 
-  it('quăng luôn khi chưa chuẩn bị: đi theo lượt câu, lỡ cá thì quay về bước còn dở', () => {
+  it('quăng luôn khi chưa dò đáy: đi theo lượt câu, lỡ cá thì quay về bước dò đáy', () => {
     let t = run(FRESH, snap(inShift), snap({ ...inShift, phase: 'sinking', wait: 'settling' }))
-    expect(t.step).toBe('wait')
-    expect(t.back).toBe('openPrep')
+    expect(t.step).toBe('bite')
+    expect(t.back).toBe('sound')
     t = run(t, snap({ ...inShift, phase: 'result', result: 'too_early' }))
-    expect(t.step).toBe('openPrep')
+    expect(t.step).toBe('sound')
     expect(t.note).toBe('too_early')
     expect(t.back).toBeUndefined()
   })
 
   it('lỡ cá thì về bước quăng kèm lý do; quăng hỏng thì ghi lý do ngay ở bước quăng', () => {
-    const casting: Tutorial = { ...FRESH, step: 'cast', did: { mixed: true } }
+    const casting: Tutorial = { ...FRESH, step: 'cast' }
     const s = { ...inShift, sounded: true }
     let t = run(casting, snap({ ...s, phase: 'result', result: 'short_cast' }))
     expect(t).toMatchObject({ step: 'cast', note: 'short_cast' })
     t = run(t, snap({ ...s, phase: 'sinking', wait: 'settling' }))
-    expect(t).toMatchObject({ step: 'wait', note: undefined })
+    expect(t).toMatchObject({ step: 'bite', note: undefined })
     t = run(t, snap({ ...s, phase: 'waiting', wait: 'window' }), snap({ ...s, phase: 'result', result: 'too_late' }))
     expect(t).toMatchObject({ step: 'cast', note: 'too_late' })
     t = run(t, snap({ ...s, phase: 'fighting' }), snap({ ...s, phase: 'result', result: 'broke' }))
@@ -119,21 +107,28 @@ describe('máy trạng thái hướng dẫn', () => {
     expect(t.step).toBe('fight')
   })
 
-  it('hết mồi ở bước quăng thì quay về bước trộn mồi', () => {
-    const t = run({ ...FRESH, step: 'cast', did: { mixed: true } }, snap({ ...inShift, sounded: true, hasBait: false }))
-    expect(t).toMatchObject({ step: 'mix', note: 'noBait', did: { mixed: false } })
+  it('hết mồi ở bước quăng thì chen bước trộn mồi; trộn xong (có mồi) thì về bước quăng', () => {
+    let t = run({ ...FRESH, step: 'cast' }, snap({ ...inShift, sounded: true, hasBait: false }))
+    expect(t).toMatchObject({ step: 'mix', note: 'noBait' })
+    t = run(t, snap({ ...inShift, sounded: true, hasBait: false, panel: 'tray' }))
+    expect(t.step).toBe('mix')
+    t = run(t, snap({ ...inShift, sounded: true, hasBait: true, panel: 'tray' }))
+    expect(t.step).toBe('cast')
+    // quăng luôn từ bước trộn (vd. có mồi sống trên lưỡi): đi theo, lỡ cá thì về bước quăng
+    t = run({ ...FRESH, step: 'mix' }, snap({ ...inShift, sounded: true, phase: 'sinking', wait: 'settling' }))
+    expect(t).toMatchObject({ step: 'bite', back: undefined })
   })
 
   it('tải lại trang giữa lượt câu (game về pha chờ quăng) thì về bước quăng', () => {
-    const t = run({ ...FRESH, step: 'strike' }, snap({ ...inShift, sounded: true }))
+    const t = run({ ...FRESH, step: 'bite' }, snap({ ...inShift, sounded: true }))
     expect(t.step).toBe('cast')
   })
 
   it('hết ca khi chưa câu được thì về bước mua vé; đang hiện bảng tổng kết thì đứng yên', () => {
-    const t: Tutorial = { ...FRESH, step: 'wait' }
-    expect(run(t, snap({ inShift: true, shiftOver: true, phase: 'waiting' })).step).toBe('wait')
+    const t: Tutorial = { ...FRESH, step: 'bite' }
+    expect(run(t, snap({ inShift: true, shiftOver: true, phase: 'waiting' })).step).toBe('bite')
     expect(run(t, snap({})).step).toBe('ticket')
-    expect(run({ ...FRESH, step: 'handbook' }, snap({})).step).toBe('done')
+    expect(run({ ...FRESH, step: 'catch' }, snap({})).step).toBe('done')
   })
 
   it('chưa tải xong, đã tắt: không làm gì', () => {
@@ -142,10 +137,10 @@ describe('máy trạng thái hướng dẫn', () => {
   })
 
   it('tắt rồi mở lại từ menu thì chạy lại từ đầu', () => {
-    const off = run({ ...FRESH, step: 'fight', did: { mixed: true } }, { type: 'quit' })
+    const off = run({ ...FRESH, step: 'fight' }, { type: 'quit' })
     expect(off.status).toBe('off')
-    const again = run(off, { type: 'start' }, snap({ inShift: true, panel: 'tray', sounded: true }))
-    expect(again).toMatchObject({ status: 'on', step: 'mix', did: {} })
+    const again = run(off, { type: 'start' }, snap({ inShift: true, sounded: true }))
+    expect(again).toMatchObject({ status: 'on', step: 'cast' })
   })
 })
 
@@ -153,12 +148,31 @@ describe('lưu và tự mở', () => {
   it('đọc bản lưu, bỏ giá trị sai', () => {
     expect(parseTutorial(undefined)).toBeUndefined()
     expect(parseTutorial({ status: 'x' })).toBeUndefined()
-    expect(parseTutorial({ status: 'on', step: 'nope', did: { mixed: 'yes', chummed: true } })).toEqual({ status: 'on', step: 'ticket', did: {} })
-    // bản lưu cũ đang ở bước đã bỏ: đi tiếp ở bước ngay sau
-    expect(parseTutorial({ status: 'on', step: 'gear', did: { mixed: true } })).toEqual({ status: 'on', step: 'closePrep', did: { mixed: true } })
-    expect(parseTutorial({ status: 'on', step: 'chum', did: {}, back: 'gear' })).toEqual({ status: 'on', step: 'cast', did: {}, back: 'closePrep' })
-    expect(parseTutorial({ status: 'off', step: 'cast', did: {}, back: 'sound' })).toEqual({ status: 'off', step: 'cast', did: {}, back: 'sound' })
-    for (const step of STEPS) expect(parseTutorial(JSON.parse(JSON.stringify({ ...FRESH, step })))?.step).toBe(step)
+    expect(parseTutorial({ status: 'on', step: 'nope', did: { mixed: 'yes' } })).toEqual({ status: 'on', step: 'ticket' })
+    expect(parseTutorial({ status: 'off', step: 'cast', back: 'sound' })).toEqual({ status: 'off', step: 'cast', back: 'sound' })
+    // bản lưu mới (v: 2) giữ nguyên tên bước, kể cả bước trộn mồi
+    for (const step of STEPS) expect(parseTutorial(JSON.parse(JSON.stringify({ v: 2, ...FRESH, step })))?.step).toBe(step)
+  })
+
+  it('bản lưu của hướng dẫn 12 bước cũ (người đang dở): về bước thay nó trong bản rút gọn', () => {
+    const old = (step: string, back?: string) => parseTutorial({ status: 'on', step, did: { mixed: true }, ...(back ? { back } : {}) })?.step
+    expect(old('ticket')).toBe('ticket')
+    expect(old('openPrep')).toBe('sound')
+    expect(old('sound')).toBe('sound')
+    // bước "xem chậu mồi" cũ: về bước quăng (hết mồi thì bước quăng tự chen bước trộn)
+    expect(old('mix')).toBe('cast')
+    expect(old('closePrep')).toBe('cast')
+    expect(old('gear')).toBe('cast')
+    expect(old('chum')).toBe('cast')
+    expect(old('wait')).toBe('bite')
+    expect(old('strike')).toBe('bite')
+    expect(old('handbook')).toBe('done')
+    expect(old('catch')).toBe('catch')
+    expect(parseTutorial({ status: 'on', step: 'wait', back: 'openPrep' })).toEqual({ status: 'on', step: 'bite', back: 'sound' })
+    expect(parseTutorial({ status: 'on', step: 'wait', back: 'mix' })).toEqual({ status: 'on', step: 'bite' })
+    // bản lưu cũ ở bước "xem chậu" mà chậu đã hết: bước quăng chen bước trộn mồi
+    const t = run(parseTutorial({ status: 'on', step: 'mix', did: {} })!, snap({ inShift: true, sounded: true, hasBait: false }))
+    expect(t.step).toBe('mix')
   })
 
   it('chỉ tự mở cho người mới hẳn: chưa có bản lưu, chưa có ca nào', () => {

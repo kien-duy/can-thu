@@ -58,16 +58,11 @@ async function follow(page: Page, until: string): Promise<string[]> {
         }
         await page.getByTestId('coach-next').click()
         break
-      case 'mix':
-        // bước mồi: thẻ chỉ tới chậu đang có (mở tab Mồi trước nếu cần), rồi bấm "Giữ chậu này"
-        if (target === 'bowl') {
-          await expect(page.getByTestId('bowl')).toContainText('còn 40 lần móc')
-          await page.getByTestId('coach-keep').click()
-          await expect(coach(page)).not.toHaveAttribute('data-step', 'mix')
-        } else {
-          await page.getByTestId(target!).first().click()
-          await expect(coach(page)).not.toHaveAttribute('data-target', target!)
-        }
+      case 'sound':
+        // dò đáy ngay trên thẻ, khỏi mở bảng Chuẩn bị; thẻ nói luôn chậu mồi có sẵn
+        await expect(coach(page)).toContainText('còn 40 lần móc')
+        await page.getByTestId('coach-sound').click()
+        await expect(coach(page)).not.toHaveAttribute('data-step', 'sound')
         break
       case 'cast':
         if ((await app(page).getAttribute('data-phase')) === 'result') {
@@ -81,11 +76,9 @@ async function follow(page: Page, until: string): Promise<string[]> {
         await page.mouse.up()
         await expect(coach(page)).not.toHaveAttribute('data-step', 'cast')
         break
-      case 'wait':
+      case 'bite':
+        // đợi cá và giật là một bước
         expect(target).toMatch(/^float-/)
-        await expect(coach(page)).not.toHaveAttribute('data-step', 'wait', { timeout: 30_000 })
-        break
-      case 'strike':
         await strikeOnWindow(page)
         break
       case 'fight':
@@ -126,10 +119,9 @@ for (const size of [
     await expect(coach(page)).toHaveAttribute('data-step', 'ticket')
     await expect(coach(page)).toHaveAttribute('data-target', 'ticket-1')
     const steps = await follow(page, 'done')
-    expect(steps.slice(0, 6)).toEqual(['ticket', 'openPrep', 'sound', 'mix', 'closePrep', 'cast'])
-    expect(steps).toContain('fight')
-    expect(steps).not.toContain('gear')
-    expect(steps).not.toContain('chum')
+    // hướng dẫn rút gọn: 7 bước đếm (vé, dò đáy, quăng, đợi và giật, kéo, vớt, thẻ cá) rồi thẻ kết
+    expect(steps).toEqual(['ticket', 'sound', 'cast', 'bite', 'fight', 'land', 'catch', 'done'])
+    await expect(coach(page)).toContainText('đồ trang trí')
     await expect(page.getByTestId('hud-keepnet')).toHaveText('1')
     // bước mồi giữ chậu rô phi có sẵn (không tốn nguyên liệu), bước dò đáy đã dò
     const st = await page.evaluate(() => {
@@ -157,16 +149,19 @@ test('tải lại giữa chừng thì tiếp tục; Esc tắt; mở lại từ t
     localStorage.setItem('can-thu:view', 'office')
   })
   await page.goto('/?fast=1&seed=3&store=local')
-  await follow(page, 'mix')
+  await follow(page, 'sound')
   await expect(coach(page)).toContainText('Rô phi (tanh, hơi chua)')
   await expect(coach(page)).toContainText('còn 40 lần móc')
+  await expect(coach(page)).toContainText('Bước 2/7')
   await page.reload()
   await expect(app(page)).toHaveAttribute('data-shift', 'on')
-  // về bước còn dở (bảng Chuẩn bị đã đóng: thẻ chỉ nút Chuẩn bị trước)
-  await expect(coach(page)).toHaveAttribute('data-step', 'mix')
-  await expect(coach(page)).toHaveAttribute('data-target', 'open-tray')
-  // Esc trong bảng chỉ đóng bảng; Esc ngoài bảng tắt hướng dẫn
+  // về bước còn dở
+  await expect(coach(page)).toHaveAttribute('data-step', 'sound')
+  // bảng Chuẩn bị mở ở tab Cần: vòng chỉ nút "Dò đáy" thật trong bảng
   await page.getByTestId('open-tray').click()
+  await page.getByTestId('tab-rig').click()
+  await expect(coach(page)).toHaveAttribute('data-target', 'sound-bottom')
+  // Esc trong bảng chỉ đóng bảng; Esc ngoài bảng tắt hướng dẫn
   await page.keyboard.press('Escape')
   await expect(coach(page)).toBeVisible()
   await page.keyboard.press('Escape')
@@ -177,9 +172,9 @@ test('tải lại giữa chừng thì tiếp tục; Esc tắt; mở lại từ t
   await page.getByTestId('open-help').click()
   await expect(page.getByTestId('howto-tells')).toContainText('Rô phi đen')
   await page.getByTestId('start-tutorial').click()
-  await expect(coach(page)).toHaveAttribute('data-step', 'openPrep')
-  await page.getByTestId('open-tray').click()
-  await expect(coach(page)).toHaveAttribute('data-step', 'mix')
+  await expect(coach(page)).toHaveAttribute('data-step', 'sound')
+  await page.getByTestId('coach-sound').click()
+  await expect(coach(page)).toHaveAttribute('data-step', 'cast')
 })
 
 test('người đã chơi (đã có ca) mà chưa có bản lưu hướng dẫn: không tự mở', async ({ page }) => {
@@ -207,22 +202,28 @@ test('điện thoại 375: thẻ hướng dẫn không che vùng cần xem; bả
   })
   await page.goto('/?fast=1&seed=3&store=local')
   await expect(coach(page)).toHaveAttribute('data-step', 'ticket')
-  await page.waitForTimeout(400)
+  await page.waitForTimeout(1000) // thẻ đặt chỗ, màn chọn vé cuộn cho đủ chỗ
   const overlaps = async (sel: string) => {
     const a = (await coach(page).boundingBox())!
     const b = (await page.locator(sel).first().boundingBox())!
     return Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y)) > 0
   }
-  // bước 1: thẻ không che nút vé đang được chỉ
+  // bước 1: thẻ không che nút vé đang được chỉ, cũng không che danh sách thẻ hồ
+  expect(await overlaps('.loc-row'), 'thẻ hướng dẫn che danh sách hồ').toBe(false)
   expect(await overlaps('[data-testid="ticket-1"]'), 'thẻ hướng dẫn che nút vé').toBe(false)
-  // bước dò đáy (bảng Chuẩn bị, tab Cần): thẻ không che nhóm nút dò đáy và kiểu cân đầu tiên
+  // bước dò đáy, người chơi tự mở bảng Chuẩn bị ở tab Cần: thẻ không che nhóm nút dò đáy và kiểu cân đầu tiên
   await follow(page, 'sound')
-  if ((await coach(page).getAttribute('data-target')) !== 'sound-bottom') await page.getByTestId((await coach(page).getAttribute('data-target'))!).click()
+  await page.getByTestId('open-tray').click()
+  await page.getByTestId('tab-rig').click()
   await expect(coach(page)).toHaveAttribute('data-target', 'sound-bottom')
   await page.waitForTimeout(400)
   expect(await overlaps('[data-testid="depth-row"]'), 'thẻ hướng dẫn che nhóm nút dò đáy').toBe(false)
   expect(await overlaps('.choice-list > li:first-child'), 'thẻ hướng dẫn che kiểu cân đầu tiên').toBe(false)
   await follow(page, 'cast')
+  // dò xong mà bảng Chuẩn bị còn mở (che nút "Giữ để quăng"): vòng chỉ nút Đóng
+  await expect(coach(page)).toHaveAttribute('data-target', 'sheet-close')
+  await page.getByTestId('sheet-close').click()
+  await expect(coach(page)).toHaveAttribute('data-target', 'primary')
   // bước quăng: mở Cửa hàng đè lên nút "Giữ để quăng" thì vòng không vẽ lên món đồ trong cửa hàng mà chỉ nút Đóng
   await page.getByTestId('open-shop').click()
   await expect(coach(page)).toHaveAttribute('data-target', 'sheet-close')

@@ -1,11 +1,11 @@
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ingredientOf, LOCATIONS } from '../content'
-import { hasHookBait } from '../game/player'
+import { hasHookBait, soundBottom } from '../game/player'
 import { readDevice } from '../game/prefs'
 import { useGame } from '../game/store'
 import { useTips } from '../game/tips'
-import { autoMixTip, bowlFit, COUNTED, likelySpecies, mainSpecies, type Snapshot, type StepId, rememberOff, sendTutorial, shouldAutoStart, stepNo, useTutorial } from '../game/tutorial'
+import { autoMixTip, COUNTED, likelySpecies, mainSpecies, type Snapshot, type StepId, rememberOff, sendTutorial, shouldAutoStart, stepNo, useTutorial } from '../game/tutorial'
 import { bowlLabel } from '../game/labels'
 import { type Key, nm, num, t as tr, tc, ticketLength, useT, xu } from '../i18n'
 import { waitStatus } from '../sim/game'
@@ -34,7 +34,7 @@ interface View {
   lines: string[]
   targets: Target[]
   /** nút trên thẻ */
-  actions: ('next' | 'keep' | 'finish' | 'help')[]
+  actions: ('next' | 'sound' | 'finish' | 'help')[]
   /** bước lúc dây dưới nước: tránh che khung phao và nút chính */
   line?: boolean
   /** chỗ nên để hở nếu được (bộ chọn CSS): cả vùng chứa chỗ được chỉ, chữ người chơi cần đọc cùng lúc */
@@ -78,35 +78,26 @@ function viewFor(step: StepId, c: ReturnType<typeof useCtx>): View {
         avoid: ['.loc-row', '[data-testid="loc-blurb"]', '.ticket-row'],
       }
     }
-    case 'openPrep':
-      return { title: tr('tut.openPrep.title'), lines: [tr('tut.openPrep.body')], targets: [{ ids: ['open-tray'] }], actions: [] }
-    case 'sound':
+    case 'sound': {
+      // dò ngay trên thẻ (khỏi mở Chuẩn bị, lật tab); bảng Chuẩn bị đang mở ở tab Cần thì vòng chỉ nút thật trong đó
+      const bowl = player.bowl && player.bowl.uses > 0 ? player.bowl : null
       return {
         title: tr('tut.sound.title'),
-        lines: [tr('tut.sound.body'), tr(fish.layer === 'bottom' ? 'tut.sound.whyBottom' : 'tut.sound.whyMid', { fish: nm(fish) })],
-        targets: [{ ids: ['sound-bottom'] }, tab('rig', 'tray.tabRig'), goTray()],
-        actions: [],
+        lines: withNote([
+          tr('tut.sound.body'),
+          tr(fish.layer === 'bottom' ? 'tut.sound.whyBottom' : 'tut.sound.whyMid', { fish: nm(fish) }),
+          ...(bowl ? [tr('tut.sound.bowl', { name: bowlLabel(bowl.label), n: bowl.uses })] : []),
+        ]),
+        targets: [{ ids: ['sound-bottom'] }],
+        actions: ['sound'],
         avoid: ['[data-testid="depth-row"]', '.choice-list > li:first-child'],
       }
+    }
     case 'mix': {
-      // người mới có sẵn chậu mồi: bước này chỉ là xem chậu đang có, giữ chậu là đi tiếp; hết mồi mới phải trộn
-      const bowl = player.bowl && player.bowl.uses > 0 ? player.bowl : null
-      if (bowl) {
-        const fit = bowlFit(loc, bowl.axes, water)
-        return {
-          title: tr('tut.bowl.title'),
-          lines: withNote([
-            tr('tut.bowl.body', { name: bowlLabel(bowl.label), n: bowl.uses }),
-            tr('tut.bowl.why', { fish: nm(fit.fish), pct: Math.round(fit.match * 100), c: num(water, { max: 1 }) }),
-            tr('tut.bowl.new'),
-          ]),
-          targets: [{ ids: ['bowl'] }, tab('bait', 'tray.tabBait'), goTray()],
-          actions: ['keep'],
-        }
-      }
-      // cách dễ nhất cho người mới: "Tự động trộn" (bài mẫu cho loài chính), thiếu nguyên liệu thì "Mua bù rồi trộn"
+      // chỉ tới đây khi chậu hết mồi: cách dễ nhất là "Tự động trộn" (bài mẫu cho loài chính), thiếu nguyên liệu thì
+      // "Mua bù rồi trộn"
       const tip = autoMixTip(loc, c.seat, c.hour, water, player.stock, player.coins)
-      if (!tip) return { title: tr('tut.mix.title'), lines: withNote([tr('tut.mix.none')]), targets: [tab('bait', 'tray.tabBait'), goTray()], actions: player.bowl ? ['keep'] : [] }
+      if (!tip) return { title: tr('tut.mix.title'), lines: withNote([tr('tut.mix.none')]), targets: [tab('bait', 'tray.tabBait'), goTray()], actions: [] }
       const list = Object.entries(tip.template.scoops)
         .map(([id, n]) => `${num(n)} ${nm(ingredientOf(id))}`)
         .join(' + ')
@@ -116,14 +107,11 @@ function viewFor(step: StepId, c: ReturnType<typeof useCtx>): View {
         lines: withNote([
           tip.short.length ? tr('tut.mix.bodyBuy', { ...body, xu: xu(tip.xu) }) : tr('tut.mix.body', body),
           tr('tut.mix.why', { fish: nm(tip.fish), pct: Math.round(tip.template.match * 100) }),
-          tr('tut.mix.custom'),
         ]),
         targets: [{ ids: [tip.short.length ? 'auto-mix-buy' : 'auto-mix'] }, tab('bait', 'tray.tabBait'), goTray()],
         actions: [],
       }
     }
-    case 'closePrep':
-      return { title: tr('tut.closePrep.title'), lines: [tr('tut.closePrep.body')], targets: [{ ids: ['sheet-close'] }], actions: [] }
     case 'cast': {
       const again = c.phase === 'result'
       return {
@@ -134,14 +122,13 @@ function viewFor(step: StepId, c: ReturnType<typeof useCtx>): View {
         line: true,
       }
     }
-    case 'wait':
-      return { title: tr('tut.wait.title'), lines: [tr('tut.wait.body'), tr('tut.wait.why')], targets: [{ ids: ['float-view', 'float-slot'] }], actions: [], line: true }
-    case 'strike': {
+    case 'bite': {
+      // đợi cá và giật là một bước: phao đứng yên là đợi, phao báo thật là giật
       const bait = player.bowl?.axes ?? null
       const sp = likelySpecies(loc, bait, water, 1)[0]!
       return {
-        title: tr('tut.strike.title'),
-        lines: [tr(TOUCH ? 'tut.strike.bodyTouch' : 'tut.strike.body'), tr('tut.strike.tell', { fish: nm(sp), tell: tc(sp, 'floatTell') })],
+        title: tr('tut.bite.title'),
+        lines: [tr(TOUCH ? 'tut.bite.bodyTouch' : 'tut.bite.body'), tr('tut.bite.tell', { fish: nm(sp), tell: tc(sp, 'floatTell') })],
         targets: [{ ids: ['float-view', 'float-slot'] }],
         actions: [],
         line: true,
@@ -155,10 +142,8 @@ function viewFor(step: StepId, c: ReturnType<typeof useCtx>): View {
       return { title: tr('tut.land.title'), lines: [tr('tut.land.body')], targets: [{ ids: ['primary'] }], actions: [], line: true }
     case 'catch':
       return { title: tr('tut.catch.title'), lines: [tr('tut.catch.body'), tr('tut.catch.why')], targets: [{ ids: ['catch-card'] }, { ids: ['hud-keepnet'] }], actions: ['next'] }
-    case 'handbook':
-      return { title: tr('tut.handbook.title'), lines: [tr('tut.handbook.body')], targets: [{ ids: ['open-handbook'] }], actions: [] }
     case 'done':
-      return { title: tr('tut.done.title'), lines: [tr('tut.done.body')], targets: [], actions: ['finish', 'help'] }
+      return { title: tr('tut.done.title'), lines: [tr('tut.done.body'), tr('tut.done.shop')], targets: [], actions: ['finish', 'help'] }
   }
 }
 
@@ -213,6 +198,8 @@ interface Pos {
   y: number
   w: number
   arrow?: Arrow
+  /** phần diện tích che những thứ cần để hở (đã nhân độ quan trọng): 0 = không che gì */
+  score: number
 }
 
 /** Mũi nhọn trên mép thẻ chỉ về phía chỗ được chỉ (thẻ nằm hẳn một phía của chỗ đó thì mới có). */
@@ -251,7 +238,7 @@ function place(target: Box | null, card: { w: number; h: number }, keep: { box: 
   cands.push({ x: clampX(vw / 2 - full / 2, full), y: actionTop - gap - card.h, w: full })
   // không chỗ nào trên hở hẳn (điện thoại, chỗ được chỉ nằm giữa một vùng lớn): dò dọc màn tìm khe che ít nhất
   for (let y = m; y + card.h <= vh - m; y += 8) cands.push({ x: clampX(vw / 2 - full / 2, full), y, w: full })
-  let best: Pos = cands[0]!
+  let best: Pos = { ...cands[0]!, score: Infinity }
   let bestScore = Infinity
   for (const c of cands) {
     // thẻ hẹp hơn thì cao hơn: ước theo tỉ lệ bề rộng
@@ -260,8 +247,44 @@ function place(target: Box | null, card: { w: number; h: number }, keep: { box: 
     const box = { x: c.x, y: clampY(c.y, h), w: c.w, h }
     const score = out + keep.reduce((a, k) => a + k.w * overlap(box, k.box), 0)
     if (score < bestScore) {
-      best = { ...c, y: box.y, arrow: arrowFor(box, target) }
+      best = { ...c, y: box.y, arrow: arrowFor(box, target), score }
       bestScore = score
+    }
+  }
+  return best
+}
+
+/** Khung cuộn gần nhất chứa phần tử (màn chọn vé, bảng trượt), nếu còn cuộn được. */
+function scrollerOf(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const oy = getComputedStyle(p).overflowY
+    if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight + 1) return p
+  }
+  return null
+}
+
+/**
+ * Không chỗ nào đặt thẻ mà hở được hết (điện thoại, chỗ được chỉ nằm giữa một khung dài): thử cuộn khung chứa chỗ được
+ * chỉ lên/xuống, lấy độ cuộn ít nhất mà thẻ che ít nhất (chỗ được chỉ vẫn nằm trọn trong khung). 0 = khỏi cuộn.
+ */
+function roomByScroll(sc: HTMLElement, target: Box, card: { w: number; h: number }, keep: { box: Box; w: number; el?: Element }[], now: number, vw: number, vh: number): number {
+  const frame = sc.getBoundingClientRect()
+  const lo = -sc.scrollTop
+  const hi = sc.scrollHeight - sc.clientHeight - sc.scrollTop
+  const shifts: number[] = []
+  for (let d = 16; d <= Math.max(-lo, hi); d += 16) shifts.push(d, -d)
+  let best = 0
+  let bestScore = now
+  for (const dy of shifts) {
+    if (dy < lo || dy > hi) continue
+    const t = { ...target, y: target.y - dy }
+    if (t.y < frame.top || t.y + t.h > frame.bottom) continue
+    const moved = keep.map((k) => (k.el && sc.contains(k.el) ? { box: { ...k.box, y: k.box.y - dy }, w: k.w } : k))
+    const p = place(t, card, moved, vw, vh)
+    if (p.score < bestScore) {
+      best = dy
+      bestScore = p.score
+      if (p.score === 0) break
     }
   }
   return best
@@ -304,10 +327,8 @@ export function Tutorial() {
       sendTutorial({ type: 'snap', s: snapOf(s) })
     }
     send()
-    const unsub = useGame.subscribe((s, p) => {
+    const unsub = useGame.subscribe((s) => {
       if (useTutorial.getState().t.status !== 'on') return
-      // lúc tải (bản lưu thay cho người chơi mới) không tính là trộn mồi
-      if (s.player !== p.player && s.booted && p.booted && s.player.bowl && s.player.bowl !== p.player.bowl && s.player.stock !== p.player.stock) sendTutorial({ type: 'mixed' })
       sendTutorial({ type: 'snap', s: snapOf(s) })
     })
     // mở lại từ menu: chụp ngay, khỏi đợi store đổi
@@ -368,6 +389,7 @@ function Coach({ step, view, panelOpen, t }: { step: StepId; view: View; panelOp
   // chỗ được chỉ đang nằm dưới bảng hay hộp thoại: thẻ thu gọn cũng nằm dưới bảng, khỏi đè lên hàng trong bảng
   const [under, setUnder] = useState(false)
   const lastEl = useRef<HTMLElement | null>(null)
+  const roomFor = useRef<HTMLElement | null>(null)
   // thẻ vẽ lại theo store (phút, pha, túi đồ); việc đo chỉ chạy lại khi đổi chỗ được chỉ
   const viewRef = useRef(view)
   useLayoutEffect(() => {
@@ -406,12 +428,12 @@ function Coach({ step, view, panelOpen, t }: { step: StepId; view: View; panelOp
       setSheet(modal ?? document.querySelector('.sheet') ?? document.querySelector('.overlay [role=dialog]'))
       const card = cardRef.current
       if (!card) return
-      const keep: { box: Box; w: number }[] = []
-      if (tb) keep.push({ box: tb, w: 4 })
+      const keep: { box: Box; w: number; el?: Element }[] = []
+      if (tb && r) keep.push({ box: tb, w: 4, el: r.el })
       // vùng chứa chỗ được chỉ (cả danh sách thẻ hồ, cả nhóm nút dò đáy...) và chữ cần đọc cùng lúc
       for (const sel of view.avoid ?? []) {
         for (const el of document.querySelectorAll<HTMLElement>(sel)) {
-          if (el.getClientRects().length > 0) keep.push({ box: boxOf(el.getBoundingClientRect()), w: 1 })
+          if (el.getClientRects().length > 0) keep.push({ box: boxOf(el.getBoundingClientRect()), w: 1, el })
         }
       }
       if (!panelOpen) {
@@ -422,7 +444,15 @@ function Coach({ step, view, panelOpen, t }: { step: StepId; view: View; panelOp
           if (fl) keep.push({ box: boxOf(fl.getBoundingClientRect()), w: 4 })
         }
       }
-      const next = place(tb, { w: card.offsetWidth, h: card.offsetHeight }, keep, vw, vh)
+      const size = { w: card.offsetWidth, h: card.offsetHeight }
+      const next = place(tb, size, keep, vw, vh)
+      // thẻ vẫn che thứ cần xem: cuộn khung chứa chỗ được chỉ một lần mỗi chỗ (không giành cuộn với người chơi)
+      if (r && tb && next.score > 0 && roomFor.current !== r.el) {
+        roomFor.current = r.el
+        const sc = scrollerOf(r.el)
+        const dy = sc ? roomByScroll(sc, tb, size, keep, next.score, vw, vh) : 0
+        if (sc && dy !== 0) sc.scrollBy({ top: dy, behavior: reducedMotion() ? 'auto' : 'smooth' })
+      }
       setPos((old) => (old && Math.abs(old.x - next.x) + Math.abs(old.y - next.y) + Math.abs(old.w - next.w) < 2 && old.arrow?.side === next.arrow?.side && Math.abs((old.arrow?.at ?? 0) - (next.arrow?.at ?? 0)) < 2 ? old : next))
     }
     measure()
@@ -499,9 +529,17 @@ function Coach({ step, view, panelOpen, t }: { step: StepId; view: View; panelOp
                 {t('tut.openHelp')}
               </button>
             )}
-            {view.actions.includes('keep') && (
-              <button type="button" className="primary" data-testid="coach-keep" onClick={() => sendTutorial({ type: 'next' })}>
-                {t('tut.keepBowl')}
+            {view.actions.includes('sound') && (
+              <button
+                type="button"
+                className="primary"
+                data-testid="coach-sound"
+                onClick={() => {
+                  const g = useGame.getState()
+                  g.apply((p) => soundBottom(p, g.cfg.location))
+                }}
+              >
+                {t('rig.sound')}
               </button>
             )}
             {step !== 'done' && (

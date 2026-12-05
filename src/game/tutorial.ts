@@ -1,12 +1,12 @@
 /**
  * Hướng dẫn từng bước cho người mới (localStorage `can-thu:tutorial`, riêng máy này).
  *
- * Một máy trạng thái thuần: mỗi bước chỉ sang bước sau khi người chơi thật sự làm việc đó (mua vé, mở Chuẩn bị,
- * dò đáy, xem chậu mồi, quăng, giật, kéo, vớt...). Tiến độ đọc từ trạng thái thật của game (ảnh chụp `Snapshot` lấy
- * từ store, cùng vài sự kiện: vừa trộn chậu, bấm "Tiếp"); không giả kết quả nào. Người mới có sẵn chậu mồi nên bước
- * mồi chỉ là xem chậu đang có (giữ chậu là đi tiếp); chậu hết mồi thì bước đó mới là trộn chậu mới. Lỡ cá (giật sớm, đứt
- * dây...) thì quay về bước quăng kèm một lời giải thích. Người chơi làm trước một bước (quăng luôn chưa dò đáy)
- * thì hướng dẫn đi theo người chơi, cá xong lượt thì quay lại bước còn dở.
+ * Một máy trạng thái thuần: mỗi bước chỉ sang bước sau khi người chơi thật sự làm việc đó (mua vé, dò đáy, quăng,
+ * giật, kéo, vớt...). Tiến độ đọc từ trạng thái thật của game (ảnh chụp `Snapshot` lấy từ store, cùng sự kiện bấm
+ * "Tiếp"); không giả kết quả nào. Ngắn nhất có thể tới con cá đầu: dò đáy bấm ngay trên thẻ (khỏi mở Chuẩn bị, lật
+ * tab), người mới có sẵn chậu mồi nên không có bước mồi; chỉ khi chậu hết mồi mới chen bước trộn chậu mới (không đếm,
+ * coi như một phần bước quăng). Đợi cá và giật là một bước. Lỡ cá (giật sớm, đứt dây...) thì quay về bước quăng kèm
+ * một lời giải thích. Người chơi quăng luôn chưa dò đáy thì hướng dẫn đi theo, cá xong lượt thì quay lại bước dò đáy.
  *
  * Phần gợi ý mồi, loài hay gặp cũng là hàm thuần (đọc content/, công thức trong src/sim/setup.ts), để test được.
  */
@@ -16,7 +16,7 @@ import type { Phase, Result, WaitStatus } from '../sim/game'
 import { baitMatch, tempFactor } from '../sim/setup'
 import { mainMixSpecies, type Shortfall, shortfallOf, shortfallXu, templateMix, type TemplateMix } from './recipes'
 
-export const STEPS = ['ticket', 'openPrep', 'sound', 'mix', 'closePrep', 'cast', 'wait', 'strike', 'fight', 'land', 'catch', 'handbook', 'done'] as const
+export const STEPS = ['ticket', 'sound', 'mix', 'cast', 'bite', 'fight', 'land', 'catch', 'done'] as const
 export type StepId = (typeof STEPS)[number]
 
 /** Lý do quay về bước quăng: kết quả lượt vừa rồi, hoặc hết mồi. */
@@ -26,8 +26,6 @@ export interface Tutorial {
   /** 'on' = đang hướng dẫn; 'off' = người chơi tắt (hoặc người đã quen, không tự mở); 'done' = đã đi hết */
   status: 'on' | 'off' | 'done'
   step: StepId
-  /** việc đã làm trước khi tới bước của nó (trộn mồi lúc còn ở bước dò đáy...): tới bước đó thì bỏ qua */
-  did: { mixed?: boolean }
   /** lời giải thích khi quay về bước quăng (lượt trước lỡ cá vì sao) */
   note?: RetryNote
   /** người chơi quăng luôn khi còn ở bước chuẩn bị này: lượt câu xong thì quay về đây */
@@ -51,30 +49,27 @@ export interface Snapshot {
 
 export type TutorialEvent =
   | { type: 'snap'; s: Snapshot }
-  /** vừa trộn một chậu mồi mới (bài gợi ý hay tự trộn đều tính) */
-  | { type: 'mixed' }
-  /** bấm "Tiếp" ở bước chỉ đọc, hoặc "Giữ chậu đang có" ở bước mồi */
+  /** bấm "Tiếp" ở bước chỉ đọc */
   | { type: 'next' }
   | { type: 'quit' }
   /** mở lại từ menu: chạy lại từ đầu (bước đã xong tự bỏ qua theo snapshot kế tiếp) */
   | { type: 'start' }
 
-export const OFF: Tutorial = { status: 'off', step: 'ticket', did: {} }
-export const FRESH: Tutorial = { status: 'on', step: 'ticket', did: {} }
+export const OFF: Tutorial = { status: 'off', step: 'ticket' }
+export const FRESH: Tutorial = { status: 'on', step: 'ticket' }
 
-/** Các bước tính trong "Bước n/N" (bước cuối là lời chào kết, không đếm). */
-export const COUNTED = STEPS.length - 1
-export const stepNo = (step: StepId) => STEPS.indexOf(step) + 1
+/** Các bước tính trong "Bước n/N": bước trộn mồi chỉ chen vào khi hết mồi (tính chung số với bước quăng), bước cuối là lời chào kết. */
+const COUNTED_STEPS: readonly StepId[] = STEPS.filter((s) => s !== 'mix' && s !== 'done')
+export const COUNTED = COUNTED_STEPS.length
+export const stepNo = (step: StepId) => (step === 'mix' ? COUNTED_STEPS.indexOf('cast') : step === 'done' ? COUNTED : COUNTED_STEPS.indexOf(step)) + 1
 
 /** Bước chỉ đọc: sang bước sau bằng nút "Tiếp". */
 export const INFO_STEPS: readonly StepId[] = ['catch', 'done']
-/** Bước bấm "Tiếp" được dù chưa làm: bước mồi (giữ chậu đang có). */
-export const SKIPPABLE: readonly StepId[] = ['mix']
 
 const at = (s: StepId) => STEPS.indexOf(s)
 /** Các bước trước khi dây xuống nước: người chơi quăng luôn thì đi theo. */
-const PREP: readonly StepId[] = ['openPrep', 'sound', 'mix', 'closePrep', 'cast']
-const LINE_STEPS: readonly StepId[] = ['wait', 'strike', 'fight', 'land']
+const PREP: readonly StepId[] = ['sound', 'mix', 'cast']
+const LINE_STEPS: readonly StepId[] = ['bite', 'fight', 'land']
 
 function retry(t: Tutorial, note: RetryNote): Tutorial {
   return { ...t, step: t.back ?? 'cast', back: undefined, note }
@@ -82,7 +77,7 @@ function retry(t: Tutorial, note: RetryNote): Tutorial {
 
 /** Bước theo pha đang câu (dây đã xuống nước), hoặc null nếu pha này không thuộc bước nào. */
 function lineStep(s: Snapshot): StepId | null {
-  if (s.phase === 'sinking' || s.phase === 'waiting') return s.wait === 'nibbling' || s.wait === 'window' ? 'strike' : 'wait'
+  if (s.phase === 'sinking' || s.phase === 'waiting') return 'bite'
   if (s.phase === 'fighting') return 'fight'
   if (s.phase === 'landable') return 'land'
   return null
@@ -94,39 +89,33 @@ function stepOnce(t: Tutorial, s: Snapshot): Tutorial {
   // dây đang dưới nước khi còn ở bước chuẩn bị: đi theo người chơi, nhớ bước còn dở để quay lại
   if (PREP.includes(step)) {
     const ls = lineStep(s)
-    if (ls) return { ...t, step: ls, note: undefined, back: step === 'cast' ? t.back : (t.back ?? step) }
+    if (ls) return { ...t, step: ls, note: undefined, back: step === 'cast' || step === 'mix' ? t.back : (t.back ?? step) }
   }
   switch (step) {
     case 'ticket':
-      return s.inShift ? { ...t, step: 'openPrep' } : t
-    case 'openPrep':
-      return s.panel === 'tray' ? { ...t, step: 'sound' } : t
+      return s.inShift ? { ...t, step: 'sound' } : t
     case 'sound':
-      return s.sounded ? { ...t, step: 'mix' } : t
+      return s.sounded ? { ...t, step: 'cast' } : t
     case 'mix':
-      return t.did.mixed ? { ...t, step: 'closePrep' } : t
-    case 'closePrep':
-      return s.panel !== 'tray' ? { ...t, step: 'cast' } : t
+      // trộn xong chậu mới (bài gợi ý hay tự trộn đều được) là có mồi: về bước quăng
+      return s.hasBait ? { ...t, step: 'cast' } : t
     case 'cast':
       if (s.phase === 'result' && s.result === 'short_cast' && t.note !== 'short_cast') return { ...t, note: 'short_cast' }
-      if (s.phase === 'ready' && !s.hasBait) return { ...t, step: 'mix', note: 'noBait', did: { ...t.did, mixed: false } }
+      if (s.phase === 'ready' && !s.hasBait) return { ...t, step: 'mix', note: 'noBait' }
       return t
-    case 'wait':
-    case 'strike':
+    case 'bite':
     case 'fight':
     case 'land': {
       if (s.phase === 'result') return s.result === 'landed' ? { ...t, step: 'catch', back: undefined, note: undefined } : retry(t, s.result ?? 'nothing')
       // tải lại trang giữa lượt câu: game về pha chờ quăng
       if (s.phase === 'ready' || s.phase === 'charging') return { ...t, step: 'cast' }
       const ls = lineStep(s)
-      // chỉ tiến, không lùi (cá rỉa xong đợt này, phao trả về: vẫn ở bước giật); riêng cá đuối mà không vớt kịp,
-      // lặn xuống kéo tiếp thì về bước kéo
+      // chỉ tiến, không lùi; riêng cá đuối mà không vớt kịp, lặn xuống kéo tiếp thì về bước kéo
       if (ls === 'fight' && step === 'land') return { ...t, step: 'fight' }
       return ls && at(ls) > at(step) ? { ...t, step: ls } : t
     }
     case 'catch':
-      return s.panel === 'handbook' ? { ...t, step: 'done' } : t
-    case 'handbook':
+      // mở Sổ tay xem con vừa câu cũng là đi tiếp
       return s.panel === 'handbook' ? { ...t, step: 'done' } : t
     case 'done':
       return t
@@ -144,7 +133,7 @@ function onSnap(t: Tutorial, s: Snapshot): Tutorial {
   // đi tiếp cho tới khi đứng yên (mỗi bước đã xong theo snapshot thì bỏ qua luôn); giới hạn để không lặp mãi
   for (let i = 0; i < STEPS.length + 2; i++) {
     const next = stepOnce(cur, s)
-    if (next === cur || (next.step === cur.step && next.note === cur.note && next.did === cur.did)) return next
+    if (next === cur || (next.step === cur.step && next.note === cur.note)) return next
     cur = next
   }
   return cur
@@ -158,16 +147,11 @@ export function reduceTutorial(t: Tutorial, e: TutorialEvent): Tutorial {
       return t.status === 'on' ? { ...t, status: 'off' } : t
     case 'snap':
       return onSnap(t, e.s)
-    case 'mixed':
-      if (t.status !== 'on' || t.did.mixed) return t
-      return { ...t, did: { ...t.did, mixed: true }, note: t.step === 'mix' ? undefined : t.note }
     case 'next':
       if (t.status !== 'on') return t
       switch (t.step) {
-        case 'mix':
-          return { ...t, step: 'closePrep', note: undefined, did: { ...t.did, mixed: true } }
         case 'catch':
-          return { ...t, step: 'handbook' }
+          return { ...t, step: 'done' }
         case 'done':
           return { ...t, status: 'done' }
         default:
@@ -201,22 +185,33 @@ export function shouldAutoStart(stored: Tutorial | undefined, h: History): boole
   return !stored && h.caught === 0 && h.shifts === 0 && !h.inShift && h.xp === 0 && h.minutes === 0
 }
 
-/** Bước đã bỏ (bản lưu cũ đang ở bước đó): đi tiếp ở bước ngay sau. */
-const RENAMED: Record<string, StepId> = { gear: 'closePrep', chum: 'cast' }
+/**
+ * Bước đã bỏ hay gộp (bản lưu cũ đang ở bước đó, kể cả người đang dở hướng dẫn 12 bước cũ): đi tiếp ở bước thay nó.
+ * Bước cũ "xem chậu mồi" về bước quăng (hết mồi thì bước quăng tự chen bước trộn mồi); "đợi cá", "giật" gộp thành một.
+ */
+const RENAMED: Record<string, StepId> = {
+  gear: 'cast',
+  chum: 'cast',
+  openPrep: 'sound',
+  mix: 'cast',
+  closePrep: 'cast',
+  wait: 'bite',
+  strike: 'bite',
+  handbook: 'done',
+}
 
 export function parseTutorial(raw: unknown): Tutorial | undefined {
   if (!raw || typeof raw !== 'object') return undefined
   const r = raw as Record<string, unknown>
   const status = r.status === 'on' || r.status === 'off' || r.status === 'done' ? r.status : undefined
   if (!status) return undefined
-  const stepRaw = typeof r.step === 'string' ? (RENAMED[r.step] ?? r.step) : undefined
+  // bản lưu từ phiên bản có bước "mix" là xem chậu (chưa có `v`): đổi tên theo RENAMED; bản mới ghi `v: 2`
+  const map = (x: unknown) => (typeof x === 'string' ? (r.v === 2 ? x : (RENAMED[x] ?? x)) : undefined)
+  const stepRaw = map(r.step)
   const step = (STEPS as readonly string[]).includes(stepRaw as string) ? (stepRaw as StepId) : 'ticket'
-  const d = r.did && typeof r.did === 'object' ? (r.did as Record<string, unknown>) : {}
-  const did: Tutorial['did'] = {}
-  if (d.mixed === true) did.mixed = true
-  const backRaw = typeof r.back === 'string' ? (RENAMED[r.back] ?? r.back) : undefined
-  const back = (PREP as readonly string[]).includes(backRaw as string) ? (backRaw as StepId) : undefined
-  return { status, step, did, ...(back ? { back } : {}) }
+  const backRaw = map(r.back)
+  const back = backRaw === 'sound' ? backRaw : undefined
+  return { status, step, ...(back ? { back } : {}) }
 }
 
 // ---------------------------------------------------------------- gợi ý theo hồ, nước, mồi
@@ -296,7 +291,8 @@ export const useTutorial = create<{ t: Tutorial; stored: boolean }>(() => {
 
 function save(t: Tutorial) {
   try {
-    const keep: Tutorial = { status: t.status, step: t.step, did: t.did, ...(t.back ? { back: t.back } : {}) }
+    // v: 2 = tên bước theo hướng dẫn rút gọn (parseTutorial đổi tên bước của bản lưu cũ)
+    const keep = { v: 2, status: t.status, step: t.step, ...(t.back ? { back: t.back } : {}) }
     localStorage.setItem(KEY, JSON.stringify(keep))
   } catch {
     /* chế độ riêng tư: chỉ nhớ trong phiên */
@@ -314,6 +310,6 @@ export function sendTutorial(e: TutorialEvent) {
   const next = reduceTutorial(t, e)
   if (next === t) return
   useTutorial.setState({ t: next, stored: true })
-  // chỉ ghi khi đổi bước, trạng thái hay việc đã làm (lời giải thích lượt trước không cần nhớ qua lần tải lại)
-  if (next.status !== t.status || next.step !== t.step || next.did !== t.did || next.back !== t.back) save(next)
+  // chỉ ghi khi đổi bước hay trạng thái (lời giải thích lượt trước không cần nhớ qua lần tải lại)
+  if (next.status !== t.status || next.step !== t.step || next.back !== t.back) save(next)
 }

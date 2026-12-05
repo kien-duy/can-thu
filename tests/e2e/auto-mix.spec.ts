@@ -106,7 +106,7 @@ test('bài mẫu của hồ: dòng đầu là loài chính, cá săn mồi "Ăn 
 test.describe('hướng dẫn người mới', () => {
   // người mới thật: không có bản lưu hướng dẫn (config tắt hướng dẫn cho mọi test khác)
   test.use({ storageState: { cookies: [], origins: [] } })
-  test('chậu hết mồi: bước trộn mồi chỉ vào "Tự động trộn" (hay "Mua bù rồi trộn" khi kho thiếu), bấm là sang bước sau', async ({ page }) => {
+  test('chậu hết mồi: bước trộn mồi chỉ vào "Tự động trộn" (hay "Mua bù rồi trộn" khi kho thiếu), trộn xong là về bước quăng', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('can-thu:view', 'office'))
     await page.goto('/?fast=1&seed=3&store=local')
     const coach = page.getByTestId('coach')
@@ -116,11 +116,13 @@ test.describe('hướng dẫn người mới', () => {
       const s = (globalThis as unknown as { __canThu: St }).__canThu
       s.setState({ player: { ...s.getState().player, bowl: null } })
     })
+    // dò đáy ngay trên thẻ; chậu đã hết nên bước quăng chen bước trộn mồi (vẫn mang số bước quăng)
+    await expect(coach).toHaveAttribute('data-step', 'sound')
+    await page.getByTestId('coach-sound').click()
+    await expect(coach).toHaveAttribute('data-step', 'mix')
+    await expect(coach).toContainText('Bước 3/7')
     await expect(coach).toHaveAttribute('data-target', 'open-tray')
     await page.getByTestId('open-tray').click()
-    await expect(coach).toHaveAttribute('data-target', 'sound-bottom')
-    await page.getByTestId('sound-bottom').click()
-    await expect(coach).toHaveAttribute('data-step', 'mix')
     await expect(coach).toHaveAttribute('data-target', 'tab-bait')
     await page.getByTestId('tab-bait').click()
     await expect(coach).toHaveAttribute('data-target', /^auto-mix(-buy)?$/)
@@ -128,7 +130,9 @@ test.describe('hướng dẫn người mới', () => {
     const target = (await coach.getAttribute('data-target'))!
     await page.getByTestId(target).click()
     await expect(page.getByTestId('bowl')).toContainText('Bài mẫu cho Rô phi đen · còn 40 lần móc')
-    await expect(coach).toHaveAttribute('data-step', 'closePrep')
+    // có mồi rồi: về bước quăng, bảng Chuẩn bị còn che nút quăng nên vòng chỉ nút Đóng
+    await expect(coach).toHaveAttribute('data-step', 'cast')
+    await expect(coach).toHaveAttribute('data-target', 'sheet-close')
   })
 })
 
