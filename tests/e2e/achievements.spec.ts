@@ -105,3 +105,19 @@ test('mặt cắt 2D vẽ đồ trang trí: phao, dây, áo nón, đệm ghế, 
   await page.waitForTimeout(1500)
   await shot(page, 'desktop-cosmetics-2d.png', info.outputPath('cosmetics-2d.png'))
 })
+
+test('thành tích tặng đồ trang trí: nút "Dùng ngay" trong thông báo dùng luôn món đó', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('can-thu:v1')) return
+    const stats = { night: 0, rain: 10, flood: 0, caiman: 0, lateRound: 0, view2d: 0, minutes: 0, xuEarned: 0, starterBestG: 0, profitShifts: 0, quests: 0, released: 0, bestG: {} }
+    const state = { schema: 5, ach: { tiers: { doi_mua: 1 }, stats } }
+    localStorage.setItem('can-thu:v1', JSON.stringify({ sessions: [], catches: [], player: { version: 1, coins: 500, xp: 0, state } }))
+  })
+  await page.goto('/?fast=1&seed=3&store=local')
+  const toast = page.getByTestId('toast-ach')
+  await expect(toast).toContainText('Ô sọc mưa')
+  await toast.getByRole('button', { name: 'Dùng ngay' }).click()
+  await expect(page.locator('.toast', { hasText: 'Đang dùng ô sọc mưa.' })).toBeVisible()
+  const shade = await page.evaluate(() => (globalThis as unknown as { __canThu: { getState(): { player: { cosmetics: { equipped: { shade?: string } } } } } }).__canThu.getState().player.cosmetics.equipped.shade)
+  expect(shade).toBe('o_soc_mua')
+})

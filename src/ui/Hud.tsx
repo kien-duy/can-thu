@@ -705,6 +705,37 @@ function ToastArt({ m }: { m: Toast }) {
   return <IconInfo size={22} />
 }
 
+/**
+ * Nút trong thông báo: dải thông báo không nhận chạm (chạm xuyên xuống cảnh), chỉ nút nhận. Dải không bị `inert` khi
+ * có bảng mở (App.tsx) và nằm trước các bảng trong trang, nên đang mở bảng thì Shift+Tab từ tiêu đề bảng là tới nút.
+ */
+function ToastButtons({ m }: { m: Toast }) {
+  const t = useT()
+  const dismiss = useGame((s) => s.dismissToast)
+  return (
+    <>
+      {m.action && (
+        <button
+          type="button"
+          className="toast__btn toast__action"
+          data-testid="toast-action"
+          onClick={() => {
+            dismiss(m.id)
+            m.action!.run()
+          }}
+        >
+          {m.action.label}
+        </button>
+      )}
+      {m.sticky && (
+        <button type="button" className="toast__btn toast__x" data-testid="toast-dismiss" aria-label={t('toast.dismiss')} title={t('toast.dismiss')} onClick={() => dismiss(m.id)}>
+          ×
+        </button>
+      )}
+    </>
+  )
+}
+
 export function Toasts() {
   const toasts = useGame((s) => s.toasts)
   const err = useGame((s) => s.repoError)
@@ -714,7 +745,7 @@ export function Toasts() {
     <div className="toasts">
       <div className="toasts__live" aria-live="polite">
         {toasts.map((m) => (
-          <div key={m.id} className={`toast${m.tone === 'error' ? ' toast--error' : m.tone === 'ach' ? ' toast--ach' : ''}`} data-testid={m.tone === 'ach' ? 'toast-ach' : undefined} data-icon={m.icon}>
+          <div key={m.id} className={`toast${m.tone === 'error' ? ' toast--error' : m.tone === 'ach' ? ' toast--ach' : ''}`} data-testid={m.tone === 'ach' ? 'toast-ach' : undefined} data-icon={m.icon} data-toast-id={m.id}>
             <span className="toast__art">
               <ToastArt m={m} />
             </span>
@@ -728,6 +759,7 @@ export function Toasts() {
             ) : (
               <span className="toast__text">{m.text}</span>
             )}
+            <ToastButtons m={m} />
           </div>
         ))}
         {err && (

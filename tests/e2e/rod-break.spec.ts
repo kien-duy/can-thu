@@ -36,7 +36,8 @@ test('dây khoẻ hơn cần: Đồ nghề cảnh báo; ghì quá tải thì gã
   await page.keyboard.down('Space')
   await expect(app(page)).toHaveAttribute('data-phase', 'result', { timeout: 10_000 })
   await page.keyboard.up('Space')
-  await expect(page.getByText('Rắc! Gãy cần Cần carbon 4m5. Đã lắp lại Cần tre 3m6.')).toBeVisible()
+  const broke = page.locator('.toast', { hasText: 'Rắc! Gãy cần Cần carbon 4m5. Đã lắp lại Cần tre 3m6.' })
+  await expect(broke).toBeVisible()
   await expect(page.getByTestId('hint')).toContainText('gãy cần')
   const rods = await page.evaluate(() => {
     const store = (globalThis as unknown as { __canThu: { getState(): { player: { owned: { rods: string[] }; equipped: { rod: string } } } } }).__canThu
@@ -44,6 +45,11 @@ test('dây khoẻ hơn cần: Đồ nghề cảnh báo; ghì quá tải thì gã
     return { owned: player.owned.rods, equipped: player.equipped.rod }
   })
   expect(rods).toEqual({ owned: ['can_tre_36', 'canh_tre'], equipped: 'can_tre_36' })
+  // thông báo gãy cần có nút tới thẳng thẻ Đồ nghề của cửa hàng
+  await broke.getByRole('button', { name: 'Mở cửa hàng' }).click()
+  await expect(page.getByRole('dialog', { name: 'Cửa hàng' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Đồ nghề' })).toHaveAttribute('aria-selected', 'true')
+  await expect(broke).toHaveCount(0)
 })
 
 test('cửa hàng: người mới cần tre, dây 1.5 có cảnh báo cần gãy trước thẻo; dây đang có thì không', async ({ page }) => {

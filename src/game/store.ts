@@ -27,7 +27,7 @@ import { GAME_HOUR_MS, TIME_SCALE } from '../sim/speed'
 import { countResult, emptyStats, parseStats, type ShiftStats } from './shiftStats'
 import * as A from './achievements'
 import { prefersReducedMotion } from './cameraView'
-import { cosmeticOf } from './cosmetics'
+import { cosmeticOf, equipCosmetic } from './cosmetics'
 import * as N from './neighbours'
 import { type TrayRecipe, type TrayRecipeInput, trayRecipeOf } from './recipes'
 import { advanceQuests, bowlRecipeId, dailyQuests, type Quest, type QuestEvent } from './quests'
@@ -86,6 +86,15 @@ export interface Toast {
   /** chữ ngắn hiện trên màn hình (có hình đi kèm nói thay phần còn lại); không có thì hiện `text` */
   short?: string
   icon?: ToastIcon
+  /** nút trong thông báo (vd. "Mở cửa hàng", "Dùng ngay", "Thử lại"); bấm thì làm việc đó và đóng thông báo */
+  action?: ToastAction
+  /** giữ tới khi người chơi bấm × (mặc định: thông báo lỗi) */
+  sticky?: boolean
+}
+
+export interface ToastAction {
+  label: string
+  run: () => void
 }
 
 /** Thẻ "Câu được!" (src/ui/CatchCard.tsx): con cá vừa vớt lên; id đổi mỗi con. */
@@ -185,7 +194,13 @@ interface Store {
   clearRecipeRequest(): void
   /** mở Cửa hàng ở một thẻ (vd. 'bait' = Nguyên liệu mồi khi thiếu nguyên liệu trộn bài) */
   openShop(tab: 'gear' | 'bait' | 'looks'): void
-  toast(text: string, tone?: Toast['tone'], more?: Pick<Toast, 'short' | 'icon'>): void
+  /**
+   * Hiện một thông báo. Lỗi giữ tới khi người chơi đóng (×); thông báo có nút tự tắt chậm hơn và không tắt khi nút
+   * đang được focus hay trỏ chuột; còn lại tự tắt sau TOAST_MS. Cùng chữ với một thông báo đang hiện thì thay chỗ.
+   * `sticky: false` cho lỗi kiểu sự kiện trong ca (kẻ trộm tới, cá bị nuốt): tự tắt như thường.
+   */
+  toast(text: string, tone?: Toast['tone'], more?: Pick<Toast, 'short' | 'icon' | 'action' | 'sticky'>): void
+  dismissToast(id: number): void
   /** áp một thao tác lên tiến độ; lỗi thì báo bằng toast. Trả về true nếu thành công. */
   apply(op: (p: P.PlayerState) => P.Op | P.PlayerState): boolean
   /** free: chủ hồ cho ghi sổ (khi hết xu), để người chơi không bị kẹt */
@@ -362,8 +377,20 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
 
   toast(text, tone = 'ok', more) {
     const id = ++toastId
-    set((s) => ({ toasts: [...s.toasts.slice(-3), { id, text, tone, ...more }] }))
-    setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), TOAST_MS)
+    const sticky = more?.sticky ?? tone === 'error'
+    set((s) => ({ toasts: [...s.toasts.filter((t) => t.text !== text).slice(-3), { id, text, tone, ...more, sticky }] }))
+    if (sticky) return
+    // có nút: để lâu hơn cho kịp bấm (cả bằng bàn phím); đang focus hay trỏ chuột vào thì đợi thêm
+    const expire = () => {
+      const el = document.querySelector(`[data-toast-id="${id}"]`)
+      if (el && (el.contains(document.activeElement) || el.matches(':hover'))) return void setTimeout(expire, 2000)
+      get().dismissToast(id)
+    }
+    setTimeout(expire, more?.action ? TOAST_ACTION_MS : TOAST_MS)
+  },
+
+  dismissToast(id) {
+    set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }))
   },
 
   apply(op) {
@@ -471,6 +498,8 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
           : session.kind === 'paid_shift'
             ? tr(net >= 0 ? 'store.weighedProfit' : 'store.weighedLoss', { n, earned, net: Math.abs(net) })
             : tr('store.soldDealer', { n, earned }),
+      'ok',
+      earned > 0 ? { action: shopAction() } : undefined,
     )
     checkAchievements()
     try {
@@ -605,6 +634,8 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
 
 /** Thông báo góc trên hiện bao lâu (chữ đã ngắn, có hình đi kèm, nên không cần lâu). */
 const TOAST_MS = 3800
+/** Thông báo có nút (không phải lỗi) hiện bao lâu. */
+const TOAST_ACTION_MS = 10_000
 /** Lời hàng xóm hiện bao lâu trong bong bóng. */
 export const CHAT_SHOW_MS = 7000
 /** Món mua ở quán để cạnh người câu bao lâu (ăn uống xong thì cất). */
@@ -858,13 +889,13 @@ function tickThieves(t: number) {
     for (const s of stolen) {
       const sp = speciesOf(s.fish.speciesId)
       const text = `${tr(`thief.stole.${kind.id}` as 'thief.stole.meo', { fish: nm(sp).toLowerCase(), kg: kgText(s.fish.weightG, 1) })}${size > 1 ? ` ${tr('thief.more', { n: size })}` : ''}`
-      st.toast(text, 'error', { icon: 'creature' })
+      st.toast(text, 'error', { icon: 'creature', sticky: false })
     }
     stolen.length = 0
   }
   for (const s of stolen) {
     const sp = speciesOf(s.fish.speciesId)
-    st.toast(tr(`thief.stole.${kind.id}` as 'thief.stole.meo', { fish: nm(sp).toLowerCase(), kg: kgText(s.fish.weightG, 1) }), 'error', { icon: 'creature' })
+    st.toast(tr(`thief.stole.${kind.id}` as 'thief.stole.meo', { fish: nm(sp).toLowerCase(), kg: kgText(s.fish.weightG, 1) }), 'error', { icon: 'creature', sticky: false })
   }
   // hẹn đợt kế tiếp khi thùng có cá trộm được (đếm từ lúc này: con cá đầu tiên, hay lúc tổng kết đợt trước)
   if (AUTO_THIEVES && thiefWave === undefined && thiefActive === undefined && stealable(keepnet)) {
@@ -881,7 +912,7 @@ function tickThieves(t: number) {
       thieves = [...thieves, ...runs]
       thiefActive = wave.n
       const who = name.toLowerCase()
-      st.toast(wave.size > 1 ? tr('thief.comingN', { n: wave.size, who }) : tr('thief.coming', { who: name }), 'error', { short: tr('thief.comingShort', { who: name }), icon: 'creature' })
+      st.toast(wave.size > 1 ? tr('thief.comingN', { n: wave.size, who }) : tr('thief.coming', { who: name }), 'error', { short: tr('thief.comingShort', { who: name }), icon: 'creature', sticky: false })
     }
   }
   // xong hẳn (đã chạy khỏi cảnh): bỏ khỏi danh sách
@@ -1014,7 +1045,18 @@ function checkAchievements(when: 'boot' | 'play' = 'play') {
     when === 'boot' && r.unlocked.length > 2
       ? tr('store.achBoot', { n: r.unlocked.length })
       : A.unlockText(r.unlocked, name)
-  st.toast(text, 'ach', { short: when === 'boot' && r.unlocked.length > 2 ? undefined : A.unlockShort(r.unlocked), icon: 'trophy' })
+  // đồ trang trí được tặng (không tự dùng, game/cosmetics.ts grantCosmetic): nút "Dùng ngay" mặc luôn
+  const gifts = r.unlocked.flatMap((u) => (u.cosmetic ? [cosmeticOf(u.cosmetic)] : [])).filter((c) => !!c)
+  const action: ToastAction | undefined = gifts.length
+    ? {
+        label: tr('toast.useNow'),
+        run: () => {
+          const s = useGame.getState()
+          for (const c of gifts) if (s.apply((p) => equipCosmetic(p, c.slot, c.id))) s.toast(tr('shop.equipped', { name: nm(c).toLowerCase() }))
+        },
+      }
+    : undefined
+  st.toast(text, 'ach', { short: when === 'boot' && r.unlocked.length > 2 ? undefined : A.unlockShort(r.unlocked), icon: 'trophy', action })
   const say = { id: ++toastId, text }
   useGame.setState({ unlockSay: say })
   setTimeout(() => {
@@ -1051,14 +1093,14 @@ function onTransition(prev: GameState, next: GameState) {
   if (next.phase === 'fighting' || next.phase === 'result') st.alerts.clear()
   // con săn mồi to nuốt luôn con cá đang mắc (sim/predation.ts): trận kéo đổi sang con to
   if (next.fight?.swallowedFrom && !prev.fight?.swallowedFrom) {
-    st.toast(tr('store.swallowed', { by: nm(speciesOf(next.fight.speciesId)).toLowerCase(), name: nm(speciesOf(next.fight.swallowedFrom)).toLowerCase() }), 'error')
+    st.toast(tr('store.swallowed', { by: nm(speciesOf(next.fight.speciesId)).toLowerCase(), name: nm(speciesOf(next.fight.swallowedFrom)).toLowerCase() }), 'error', { sticky: false })
   }
   // đứt thẻo, gãy cần, cá to cắt thẻo ở hồ có snapCostXu (Sông Amazon): buộc lại thẻo, lưỡi mới tốn xu
   if (next.phase === 'result' && prev.phase !== 'result' && next.result && st.session) {
     const r = P.snapCost(st.player, st.cfg.location, next.result)
     if (r.paid > 0) {
       st.apply(() => r.state)
-      st.toast(tr('store.snapCost', { xu: xuText(r.paid) }), 'error')
+      st.toast(tr('store.snapCost', { xu: xuText(r.paid) }), 'error', { sticky: false })
     }
   }
   if (next.phase === 'result' && prev.phase !== 'result' && next.result && st.session) {
@@ -1073,7 +1115,7 @@ function onTransition(prev: GameState, next: GameState) {
     const broken = rodOf(next.result.rodId ?? st.player.equipped.rod)
     st.apply((p) => P.breakRod(p, broken.id))
     const now = useGame.getState().player.equipped.rod
-    st.toast(P.isFreeRod(broken.id) ? tr('store.twigNew') : P.isFreeRod(now) ? tr('store.rodBrokeTwig', { rod: nm(broken) }) : tr('store.rodBroke', { rod: nm(broken), next: nm(rodOf(now)) }), 'error')
+    st.toast(P.isFreeRod(broken.id) ? tr('store.twigNew') : P.isFreeRod(now) ? tr('store.rodBrokeTwig', { rod: nm(broken) }) : tr('store.rodBroke', { rod: nm(broken), next: nm(rodOf(now)) }), 'error', { action: shopAction() })
   } else if (next.phase === 'result' && (prev.phase === 'fighting' || prev.phase === 'landable') && next.fight) {
     // trận kéo xong (vớt được, đứt thẻo, sổng): cần mòn theo sức cá đã giật; cắt dây thoát cá sấu thì mòn thêm
     wearAfterFight(next.cast?.rodId ?? st.player.equipped.rod, next.fight, st.cfg.location.wearMul, next.result?.kind === 'caiman_cut' ? next.result.cutWear : 0)
@@ -1092,6 +1134,20 @@ function onTransition(prev: GameState, next: GameState) {
   }
 }
 
+/** Nút "Mở cửa hàng" (thẻ Đồ nghề) cho thông báo gãy cần, lên cấp mở đồ mới. */
+function shopAction(): ToastAction {
+  return { label: tr('toast.openShop'), run: () => useGame.getState().openShop('gear') }
+}
+
+/** Lên cấp: báo những gì vừa mở (chỗ câu, đồ nghề, thùng cá), tối đa ba tên; có đồ mới thì kèm nút mở cửa hàng. */
+function announceLevel(from: number, to: number) {
+  const u = P.levelUnlocks(from, to)
+  if (u.length === 0) return
+  const names = u.slice(0, 3).map((x) => nm(x))
+  const items = u.length > 3 ? tr('store.levelMore', { items: names.join(', '), n: u.length - 3 }) : names.join(', ')
+  useGame.getState().toast(tr('store.levelUnlocks', { n: to, items }), 'ok', u.some((x) => x.kind !== 'location') ? { action: shopAction() } : undefined)
+}
+
 function wearAfterFight(rodId: string, fight: FightState, wearMul?: number, extra = 0) {
   const st = useGame.getState()
   const rod = rodOf(rodId)
@@ -1100,8 +1156,8 @@ function wearAfterFight(rodId: string, fight: FightState, wearMul?: number, extr
   st.apply(() => r.state)
   const now = useGame.getState().player
   if (r.event === 'low') st.toast(tr('store.rodLow', { rod: nm(rod), pct: Math.round(P.rodCondition(now, rod.id) * 100) }), 'error')
-  else if (r.event === 'twig') st.toast(tr('store.twigNew'), 'error')
-  else if (r.event === 'worn') st.toast(P.isFreeRod(now.equipped.rod) ? tr('store.rodWornTwig', { rod: nm(rod) }) : tr('store.rodWorn', { rod: nm(rod), next: nm(rodOf(now.equipped.rod)) }), 'error')
+  else if (r.event === 'twig') st.toast(tr('store.twigNew'), 'error', { sticky: false })
+  else if (r.event === 'worn') st.toast(P.isFreeRod(now.equipped.rod) ? tr('store.rodWornTwig', { rod: nm(rod) }) : tr('store.rodWorn', { rod: nm(rod), next: nm(rodOf(now.equipped.rod)) }), 'error', { action: shopAction() })
 }
 
 async function saveCatch(g: GameState) {
@@ -1155,6 +1211,7 @@ async function saveCatch(g: GameState) {
   questEvent({ type: 'catch', speciesId: fish.speciesId, weightG: fish.weightG, locationId: session.locationId, recipeId })
   // cá lên bờ, trang mới, kỷ lục, lên cấp: gộp vào một thẻ "Câu được!" thay cho ba bốn dòng thông báo chồng nhau
   useGame.setState({ catchCard: { id: ++toastId, speciesId: fish.speciesId, weightG: fish.weightG, isNew, isRecord: !isNew && fish.weightG > prevRecord, levelUp: after > before ? after : undefined } })
+  if (after > before) announceLevel(before, after)
   // cá huyền thoại (cả trắm đen khủng): thêm một dòng báo nhỏ cạnh thẻ "Câu được!" viền vàng
   const sp = speciesOf(fish.speciesId)
   if (catchRarity(sp, fish.weightG) === 'legendary') st.toast(tr('store.legend', { name: isTrophy(sp, fish.weightG) ? nm(sp.trophy!) : nm(sp) }))

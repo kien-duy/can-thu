@@ -113,6 +113,49 @@ test.describe('thông báo nằm trên bảng trượt', () => {
   })
 })
 
+test.describe('thông báo có nút', () => {
+  type S = { getState(): { toast(text: string, tone?: string, more?: object): void; openShop(tab: string): void; toasts: unknown[] } }
+  const store = (page: Page) => page.evaluateHandle(() => (globalThis as unknown as { __canThu: S }).__canThu)
+
+  test('lỗi giữ tới khi bấm ×; nút trong thông báo bấm được, cả bằng bàn phím khi đang mở bảng', async ({ page }) => {
+    await enterShift(page)
+    const st = await store(page)
+    await st.evaluate((s) => s.getState().toast('Lỗi thử: chưa làm được', 'error'))
+    const err = page.locator('.toast', { hasText: 'Lỗi thử: chưa làm được' })
+    await page.waitForTimeout(4500)
+    await expect(err, 'lỗi không tự tắt').toBeVisible()
+    await err.getByRole('button', { name: 'Đóng thông báo' }).click()
+    await expect(err).toHaveCount(0)
+
+    // đang mở bảng: Shift+Tab từ tiêu đề bảng tới được nút trong thông báo
+    await page.getByTestId('open-tray').click()
+    const sheet = page.getByRole('dialog', { name: 'Chuẩn bị' })
+    await expect(sheet).toBeVisible()
+    await st.evaluate((s) =>
+      s.getState().toast('Có việc cần làm', 'error', { action: { label: 'Mở cửa hàng', run: () => s.getState().openShop('gear') } }),
+    )
+    const t = page.locator('.toast', { hasText: 'Có việc cần làm' })
+    await expect(t).toBeVisible()
+    await expect(sheet.getByRole('heading', { level: 2 })).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Shift+Tab')
+    await expect(t.getByRole('button', { name: 'Mở cửa hàng' })).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog', { name: 'Cửa hàng' })).toBeVisible()
+    await expect(t).toHaveCount(0)
+  })
+
+  test('cùng một chữ không chồng hai thông báo', async ({ page }) => {
+    await enterShift(page)
+    const st = await store(page)
+    await st.evaluate((s) => {
+      s.getState().toast('Không đủ xu', 'error')
+      s.getState().toast('Không đủ xu', 'error')
+    })
+    await expect(page.locator('.toast', { hasText: 'Không đủ xu' })).toHaveCount(1)
+  })
+})
+
 /** Tương phản các cặp token màu: chữ (cần ≥ 4,5 : 1) và icon, viền (≥ 3 : 1). */
 async function tokenRatios(page: Page) {
   return page.evaluate(() => {

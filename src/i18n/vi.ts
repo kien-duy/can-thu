@@ -267,6 +267,11 @@ export const vi = {
   'store.newPage': 'Trang mới trong sổ tay: {name}.',
   'store.record': '{name} {kg} kg: kỷ lục mới của bạn.',
   'store.levelUp': 'Lên cấp {n}.',
+  'toast.openShop': 'Mở cửa hàng',
+  'toast.useNow': 'Dùng ngay',
+  'toast.dismiss': 'Đóng thông báo',
+  'store.levelUnlocks': 'Lên cấp {n}: mở {items}.',
+  'store.levelMore': '{items} và {n} thứ khác',
   'store.catchSaveFail': 'Chưa lưu được con cá này lên server: {why}',
   // thương hiệu, báo động, thông báo hệ thống
   'brand': 'Cần Thủ',

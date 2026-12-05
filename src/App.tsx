@@ -36,8 +36,9 @@ import { pipSupported } from './game/pip'
  * Phần trang nằm sau hộp thoại (màn chọn chỗ, tờ "Hết ca", các bảng): đặt `inert` khi có hộp thoại mở, để Tab, chạm
  * và trình đọc màn hình không lọt ra phía sau, kể cả thẻ "Câu được!", lời hỏi bật thông báo và lớp "tới nơi ngay".
  * Không nằm trong danh sách: thẻ hướng dẫn (chỉ vào nút trong bảng), báo bản mới (`.update-toast`, phải bấm được lúc
- * nào cũng được) và dải thông báo `.toasts`: không có nút nào để Tab tới, và là vùng aria-live đọc kết quả việc làm
- * trong bảng (mua đồ, lỗi lưu); `inert` thì trình đọc màn hình thôi đọc.
+ * nào cũng được) và dải thông báo `.toasts`: là vùng aria-live đọc kết quả việc làm trong bảng (mua đồ, lỗi lưu),
+ * `inert` thì trình đọc màn hình thôi đọc; nút trong thông báo ("Mở cửa hàng", "Thử lại", ×) vẫn phải bấm được khi
+ * đang mở bảng (dải nằm trước bảng trong trang: Shift+Tab từ tiêu đề bảng là tới).
  */
 const BEHIND = [
   ':scope > .topbar',

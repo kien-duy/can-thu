@@ -5,6 +5,7 @@ import {
   buyIngredient,
   buyTicket,
   levelOf,
+  levelUnlocks,
   mixBowl,
   newPlayer,
   parsePlayer,
@@ -147,5 +148,21 @@ describe('nâng bản lưu cũ (schema 1 → 2: thành tích, danh hiệu, đồ
   it('bản mới đọc lại y nguyên', () => {
     const p = { ...newPlayer(), title: 'tap_su', ach: { tiers: { ca_vao_rong: 1 }, stats: { ...newPlayer().ach.stats, night: 3, bestG: { ho_dong_xanh: 900 } } }, cosmetics: { owned: ['day_do'], equipped: { line: 'day_do' as const } } }
     expect(parsePlayer(JSON.parse(JSON.stringify(p)))).toEqual(p)
+  })
+})
+
+describe('levelUnlocks', () => {
+  it('chỉ những gì có minLevel trong (from, to]: lên cấp 2 mở chỗ câu, đồ cấp 2', () => {
+    const u = levelUnlocks(1, 2)
+    expect(u.length).toBeGreaterThan(0)
+    expect(u.some((x) => x.kind === 'location')).toBe(true)
+    expect(u.some((x) => x.kind === 'gear')).toBe(true)
+    const lv2 = LOCATIONS.filter((l) => l.minLevel === 2).map((l) => l.id)
+    expect(u.filter((x) => x.kind === 'location').map((x) => x.id)).toEqual(lv2)
+  })
+  it('không lên cấp, hay cấp không mở gì: rỗng; lên nhiều cấp một lúc thì gộp', () => {
+    expect(levelUnlocks(2, 2)).toEqual([])
+    expect(levelUnlocks(50, 51)).toEqual([])
+    expect(levelUnlocks(1, 4).length).toBe(levelUnlocks(1, 2).length + levelUnlocks(2, 3).length + levelUnlocks(3, 4).length)
   })
 })

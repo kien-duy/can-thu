@@ -3550,6 +3550,35 @@ button[aria-busy='true'] {
 .toast__text {
   min-width: 0;
 }
+/* nút trong thông báo ("Mở cửa hàng", "Thử lại", ×): dải thông báo không nhận chạm, riêng nút thì nhận */
+.toast__btn {
+  pointer-events: auto;
+  flex: none;
+  min-height: 32px;
+  min-width: 32px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.toast__action {
+  margin-left: auto;
+  border: 1px solid var(--primary);
+  background: none;
+  color: var(--primary);
+  padding: 4px 12px;
+}
+.toast__x {
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
+}
+.toast__text + .toast__x,
+.toast__text + .sr-only + .toast__x {
+  margin-left: auto;
+}
 .npc-chat__who {
   font-size: 0.9em;
   color: var(--text-muted);

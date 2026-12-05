@@ -269,6 +269,11 @@ export const en: Dict = {
   'store.newPage': 'New handbook page: {name}.',
   'store.record': '{name}, {kg} kg: a new personal best.',
   'store.levelUp': 'Level {n}!',
+  'toast.openShop': 'Open shop',
+  'toast.useNow': 'Use now',
+  'toast.dismiss': 'Dismiss',
+  'store.levelUnlocks': 'Level {n}: unlocked {items}.',
+  'store.levelMore': '{items} and {n} more',
   'store.catchSaveFail': 'Couldn\'t save this catch to the server: {why}',
   // thương hiệu, báo động, thông báo hệ thống
   'brand': 'Cần Thủ',

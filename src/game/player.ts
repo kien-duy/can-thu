@@ -4,7 +4,7 @@
  * Lưu lên server ở cột jsonb `player_state.state` (xu và xp nằm ở cột riêng).
  */
 import { z } from 'zod'
-import { BAIT, boxOf, floatOf, GEAR, THIEVES, hookOf, ingredientOf, type LiveBait, liveBaitOf, type Location, lineOf, rigOf, rodOf, STALL, type StallItem } from '../content'
+import { BAIT, boxOf, floatOf, GEAR, THIEVES, hookOf, ingredientOf, type LiveBait, liveBaitOf, type Location, LOCATIONS, lineOf, rigOf, rodOf, STALL, type StallItem } from '../content'
 import type { WeatherKind } from '../data/types'
 import type { Phase, Result } from '../sim/game'
 import { seatOf, seatsOf } from '../sim/seat'
@@ -204,6 +204,24 @@ export function levelOf(xp: number): number {
 }
 export function xpForLevel(level: number): number {
   return 60 * (level - 1) ** 2
+}
+
+/** Một món hay một chỗ câu vừa mở khi lên cấp (để báo lúc lên cấp). */
+export interface LevelUnlock {
+  kind: 'location' | 'gear' | 'box'
+  id: string
+  nameVi: string
+  en: { name: string }
+}
+
+/** Những gì mở khi lên từ cấp `from` tới cấp `to`: chỗ câu, đồ nghề, thùng cá có minLevel trong (from, to]. */
+export function levelUnlocks(from: number, to: number): LevelUnlock[] {
+  const opened = (l: number) => l > from && l <= to
+  return [
+    ...LOCATIONS.filter((l) => opened(l.minLevel)).map((l) => ({ kind: 'location' as const, id: l.id, nameVi: l.nameVi, en: l.en })),
+    ...[...GEAR.rods, ...GEAR.lines, ...GEAR.floats, ...GEAR.hooks].filter((g) => opened(g.minLevel)).map((g) => ({ kind: 'gear' as const, id: g.id, nameVi: g.nameVi, en: g.en })),
+    ...THIEVES.boxes.filter((b) => opened(b.minLevel)).map((b) => ({ kind: 'box' as const, id: b.id, nameVi: b.nameVi, en: b.en })),
+  ]
 }
 
 export function catchXp(weightG: number, isNewSpecies: boolean): number {
