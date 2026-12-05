@@ -747,7 +747,8 @@ h2[tabindex='-1']:focus {
 .update-toast {
   position: fixed;
   z-index: var(--z-update);
-  top: max(12px, env(safe-area-inset-top));
+  /* ngay dưới thanh trên (--hud-bottom, App.tsx): không che các nút có chữ của thanh trên */
+  top: max(12px, env(safe-area-inset-top), calc(var(--hud-bottom, 0px) + 8px));
   left: 50%;
   transform: translateX(-50%);
   width: min(420px, calc(100% - 16px));

@@ -61,7 +61,10 @@ export function notifyShort(n: number): void {
  * mua ngay, thông báo có nút "Hoàn tác".
  */
 export function requestPurchase(item: Purchase, name: string, done: string, art?: ReactNode): void {
-  const p = useGame.getState().player
+  const g = useGame.getState()
+  // chưa tải được tiến độ thật (mất mạng lúc mở game): báo ngay, không mở bảng hỏi rồi mới báo (store.apply cũng chặn)
+  if (g.playerSource === 'none') return void g.toast(tr('store.notLoadedBuy'), 'error')
+  const p = g.player
   const price = priceOf(p, item)
   const short = shortOf(p, price)
   if (short > 0) return notifyShort(short)
