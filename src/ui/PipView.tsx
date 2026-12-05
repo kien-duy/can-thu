@@ -11,7 +11,8 @@ import { nm, t as tr, useLang, useT } from '../i18n'
 import { chargePower, type GameState, waitStatus } from '../sim/game'
 import { bindGameKeys, primaryDown, primaryUp } from './controls'
 import { FloatSvg } from './FloatView'
-import { CutLineButton, Meter, PowerGauge, SteerButton } from './Hud'
+import { CutLineButton, PowerGauge, SteerButton } from './Hud'
+import { Meter } from './Meter'
 import { FishOnIcon, RodIcon } from './HudIcons'
 import { IconBack, IconFish, IconLineTension } from './icons'
 import { comingThieves, ThiefChase } from './ThiefChase'
@@ -142,7 +143,7 @@ function PipBody({ win }: { win: Window }) {
           <ThiefChase />
           {fighting && game.fight && (
             <div className="pip__meters" data-testid="pip-fight">
-              <Meter label={t('fight.tension')} icon={<IconLineTension size={16} />} value={game.fight.tension} tone={game.fight.tension > 0.8 ? 'alert' : 'primary'} />
+              <Meter label={t('fight.tension')} icon={<IconLineTension size={16} />} value={game.fight.tension} tone={game.fight.tension > 0.8 ? 'alert' : 'primary'} iconSize={16} />
               <Meter label={t('fight.stamina')} icon={<IconFish size={16} />} value={game.fight.stamina} tone="leaf" />
             </div>
           )}

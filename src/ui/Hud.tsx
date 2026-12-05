@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useEffect, useState } from 'react'
+import { type CSSProperties, useEffect, useState } from 'react'
 import { liveBaitOf, rodOf } from '../content'
 import { activeTitle } from '../game/achievements'
 import { actionFor, announceFor, hintIsAnnounced, steerCue } from '../game/hints'
@@ -43,6 +43,7 @@ import type { Toast } from '../game/store'
 import { xu } from '../i18n'
 import { shiftRemaining } from './Shift'
 import { ThiefChase } from './ThiefChase'
+import { Meter } from './Meter'
 import { THIEVES } from '../content'
 
 /** Icon trời theo cái nhìn thấy lúc này (đêm của ngày nắng là trời quang: vẽ trăng). */
@@ -612,17 +613,6 @@ export function SteerButton({ side, active, cue }: { side: -1 | 1; active: boole
 }
 
 /** Thanh đo có icon thay nhãn chữ; tên thanh nằm ở aria-label (trình đọc màn hình) và title (tooltip). */
-export function Meter({ label, icon, value, tone }: { label: string; icon: ReactNode; value: number; tone: 'leaf' | 'primary' | 'alert' }) {
-  return (
-    <div className="meter" title={label}>
-      <span className="meter__icon">{icon}</span>
-      <span className="meter__track" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value * 100)}>
-        <span className={`meter__fill meter__fill--${tone}`} style={{ width: `${Math.min(1, value) * 100}%` }} />
-      </span>
-    </div>
-  )
-}
-
 /** Hình bên trái thông báo. */
 function ToastArt({ m }: { m: Toast }) {
   if (m.icon === 'creature') return <IconCreature size={22} />

@@ -694,6 +694,13 @@ h2[tabindex='-1']:focus {
 .meter__fill--alert {
   background: var(--alert);
 }
+/* mức nguy hiểm không chỉ bằng màu: phần tô kẻ sọc chéo, icon thành dấu cảnh báo (Meter.tsx) */
+.meter--danger .meter__fill {
+  background-image: repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.45) 0 4px, transparent 4px 8px);
+}
+.meter--danger .meter__icon {
+  color: var(--alert);
+}
 
 .toasts {
   position: fixed;
