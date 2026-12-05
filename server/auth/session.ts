@@ -16,10 +16,23 @@ export function sessionCookie(): string {
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex')
 
-export async function createSession(db: DB, userId: string): Promise<string> {
+/** `lifetimeMs`: phiên ngắn hạn (vd. lời chuyển sang tài khoản Google đang chờ người chơi chọn, server/app.ts). */
+export async function createSession(db: DB, userId: string, lifetimeMs = SESSION_LIFETIME_MS): Promise<string> {
   const token = randomBytes(32).toString('base64url')
-  await db.insert(authSessions).values({ id: hashToken(token), userId, expiresAt: new Date(Date.now() + SESSION_LIFETIME_MS) })
+  await db.insert(authSessions).values({ id: hashToken(token), userId, expiresAt: new Date(Date.now() + lifetimeMs) })
   return token
+}
+
+/** Người dùng của token, hoặc null; không gia hạn, không ghi mốc mở game (cho phiên ngắn hạn đang chờ). */
+export async function peekSession(db: DB, token: string | undefined | null): Promise<User | null> {
+  if (!token) return null
+  const rows = await db
+    .select({ user: users })
+    .from(authSessions)
+    .innerJoin(users, eq(users.id, authSessions.userId))
+    .where(and(eq(authSessions.id, hashToken(token)), gt(authSessions.expiresAt, new Date())))
+    .limit(1)
+  return rows[0]?.user ?? null
 }
 
 /**

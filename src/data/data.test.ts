@@ -127,6 +127,26 @@ describe('bản sao tiến độ trên máy', () => {
     await box.deleteAccount()
     expect(box.readPlayerCache()).toBeNull()
   })
+
+  it('chọn "Dùng bản Google" sau ?google=conflict: bỏ hàng đợi và bản sao của khách; "Giữ bản khách" thì giữ nguyên', async () => {
+    const { OutboxRepository } = await import('./outbox')
+    const choices: string[] = []
+    const inner = Object.assign(new LocalRepository(memStorage()), {
+      resolveGoogle: async (c: 'google' | 'guest') => void choices.push(c),
+    })
+    const storage = memStorage()
+    const box = new OutboxRepository(inner, storage)
+    const cache = { version: 2, coins: 320, xp: 5, state: {}, unsynced: true, at: 1 }
+    box.writePlayerCache(cache)
+    storage.setItem('can-thu:outbox:v1', JSON.stringify([{ op: 'recordSighting', creatureId: 'co', locationId: 'ho_dong_xanh', seenAt: 1 }]))
+    await box.resolveGoogle('guest')
+    expect(box.readPlayerCache()).toEqual(cache)
+    expect(box.pending()).toHaveLength(1)
+    await box.resolveGoogle('google')
+    expect(choices).toEqual(['guest', 'google'])
+    expect(box.readPlayerCache()).toBeNull()
+    expect(box.pending()).toEqual([])
+  })
 })
 
 describe('ca đang mở khi mất mạng', () => {

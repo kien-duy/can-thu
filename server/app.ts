@@ -5,9 +5,9 @@ import { and, eq, isNull, ne, sql } from 'drizzle-orm'
 import { Hono, type Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { z } from 'zod'
-import type { Account } from '../src/data/types'
+import type { Account, GooglePending, SaveSummary } from '../src/data/types'
 import { safeReturnTo } from '../src/game/route'
-import { createSession, deleteSession, SESSION_LIFETIME_MS, sessionCookie, userForToken } from './auth/session'
+import { createSession, deleteSession, peekSession, SESSION_LIFETIME_MS, sessionCookie, userForToken } from './auth/session'
 import type { DB } from './db/client'
 import { users, type User } from './db/schema'
 import * as G from './game'
@@ -39,6 +39,7 @@ const MESSAGES: Record<string, string> = {
   name_chars: 'Tên chỉ gồm chữ, số, khoảng trắng và dấu _ - . (phải có ít nhất một chữ).',
   name_blocked: 'Tên này không dùng được. Chọn tên khác nhé.',
   name_taken: 'Tên này đã có người dùng. Thử thêm một chữ hay một con số.',
+  no_pending: 'Lần đăng nhập Google này đã hết hạn. Đăng nhập lại nhé.',
   rename_slow_down: 'Bạn đổi tên nhiều quá. Đợi một lúc rồi đổi tiếp.',
 }
 
@@ -147,7 +148,10 @@ export function createApp(opts: AppOptions) {
     return u
   }
 
-  /** Chuyển cookie sang người dùng khác. Khách cũ không còn đường quay lại nên bị xoá (giao diện đã báo trước). */
+  /**
+   * Chuyển cookie sang người dùng khác. Khách cũ không còn đường quay lại nên bị xoá: chỉ gọi khi khách chưa có gì
+   * (G.hasProgress), hoặc người chơi đã chọn "Dùng bản Google" trong hộp hỏi (POST /auth/google/pending).
+   */
   async function switchTo(c: Context<Env>, from: User | null, to: User) {
     const db = c.var.db
     await deleteSession(db, getCookie(c, sessionCookie()))
@@ -193,6 +197,22 @@ export function createApp(opts: AppOptions) {
   // ---------------------------------------------------------------- Google (chỉ khi có OAuth client)
 
   const STATE_COOKIE = 'can_thu_google_state'
+  /**
+   * Google đã có tài khoản mà khách trên máy này đã có tiến độ: chưa chuyển, chưa xoá gì. Cookie này giữ một phiên
+   * ngắn hạn (PENDING_MS) của tài khoản Google; phiên khách vẫn nguyên. Người chơi chọn trong hộp hỏi: "Dùng bản
+   * Google" thì mới xoá khách và chuyển sang phiên Google; "Giữ bản khách" thì bỏ phiên chờ, khách giữ nguyên, không
+   * liên kết. Để quá hạn thì như chọn giữ khách.
+   */
+  const PENDING_COOKIE = 'can_thu_google_pending'
+  const PENDING_MS = 10 * 60_000
+  const clearPending = async (c: Context<Env>) => {
+    await deleteSession(c.var.db, getCookie(c, PENDING_COOKIE))
+    deleteCookie(c, PENDING_COOKIE, { path: '/api/auth/google' })
+  }
+  const summary = async (db: DB, u: User): Promise<SaveSummary> => {
+    const p = await G.loadPlayer(db, u.id)
+    return { coins: p?.coins ?? 0, xp: p?.xp ?? 0, displayName: u.displayName ?? undefined, email: u.email ?? undefined }
+  }
   const origin = (c: Context) => opts.publicUrl?.replace(/\/$/, '') ?? new URL(c.req.url).origin
   const callbackUrl = (c: Context) => `${origin(c)}/api/auth/google/callback`
 
@@ -216,7 +236,8 @@ export function createApp(opts: AppOptions) {
 
   app.get('/auth/google/callback', async (c) => {
     /**
-     * Kết quả gửi về trang game (src/game/store.ts boot): linked, signed_in; cancelled = người chơi bấm huỷ ở trang
+     * Kết quả gửi về trang game (src/game/store.ts boot): linked, signed_in; conflict = Google đã có tài khoản mà khách
+     * đã có tiến độ, chờ người chơi chọn (PENDING_COOKIE); cancelled = người chơi bấm huỷ ở trang
      * Google (không phải lỗi); expired = state không khớp hay đã hết hạn (để quá 10 phút, mở ở tab khác), bấm lại là
      * được; failed = Google trả lỗi, đổi mã không được; off = server chưa bật Google.
      */
@@ -226,7 +247,7 @@ export function createApp(opts: AppOptions) {
     const dot = saved?.indexOf('.') ?? -1
     const state = saved && dot >= 0 ? saved.slice(0, dot) : saved
     const returnTo = saved && dot >= 0 ? safeReturnTo(saved.slice(dot + 1)) : null
-    const back = (result: 'linked' | 'signed_in' | 'cancelled' | 'expired' | 'failed' | 'off') => c.redirect(`${origin(c)}/?google=${result}${returnTo ? `#${returnTo}` : ''}`)
+    const back = (result: 'linked' | 'signed_in' | 'conflict' | 'cancelled' | 'expired' | 'failed' | 'off') => c.redirect(`${origin(c)}/?google=${result}${returnTo ? `#${returnTo}` : ''}`)
     if (!opts.google) return back('off')
     const err = c.req.query('error')
     if (err) return back(err === 'access_denied' ? 'cancelled' : 'failed')
@@ -253,7 +274,20 @@ export function createApp(opts: AppOptions) {
     const me = await currentUser(c)
     const [owner] = await db.select().from(users).where(eq(users.googleSub, claims.sub))
     if (owner) {
-      if (!me || owner.id !== me.id) await switchTo(c, me, owner)
+      if (me && owner.id === me.id) return back('signed_in')
+      if (me?.isGuest && (await G.hasProgress(db, me.id))) {
+        // không bao giờ xoá khách trong im lặng: giữ phiên Google chờ, trang game hỏi người chơi
+        await clearPending(c)
+        setCookie(c, PENDING_COOKIE, await createSession(db, owner.id, PENDING_MS), {
+          httpOnly: true,
+          sameSite: 'Lax',
+          secure: isSecure(c),
+          path: '/api/auth/google',
+          maxAge: PENDING_MS / 1000,
+        })
+        return back('conflict')
+      }
+      await switchTo(c, me, owner)
       return back('signed_in')
     }
     const email = claims.email_verified ? claims.email?.toLowerCase() : undefined
@@ -279,6 +313,35 @@ export function createApp(opts: AppOptions) {
     await ensureDisplayName(db, u!)
     await switchTo(c, me, u!)
     return back('signed_in')
+  })
+
+  /** Hai bản để người chơi chọn (hộp hỏi sau ?google=conflict). Không có lời chuyển nào đang chờ: 404 no_pending. */
+  app.get('/auth/google/pending', async (c) => {
+    const db = c.var.db
+    const me = await requireUser(c)
+    const owner = await peekSession(db, getCookie(c, PENDING_COOKIE))
+    if (!owner || owner.id === me.id) return fail(c, 404, 'no_pending')
+    const out: GooglePending = { guest: await summary(db, me), google: await summary(db, owner) }
+    return c.json(out)
+  })
+
+  /** Người chơi chọn: 'google' = bỏ khách trên máy này (xoá hẳn), sang tài khoản Google; 'guest' = giữ khách, không liên kết. */
+  app.post('/auth/google/pending', async (c) => {
+    const { choice } = await body(c, z.object({ choice: z.enum(['google', 'guest']) }))
+    const db = c.var.db
+    const me = await requireUser(c)
+    if (choice === 'guest') {
+      await clearPending(c)
+      return c.json(toAccount(me))
+    }
+    const owner = await peekSession(db, getCookie(c, PENDING_COOKIE))
+    if (!owner || owner.id === me.id) {
+      await clearPending(c)
+      return fail(c, 410, 'no_pending')
+    }
+    await clearPending(c)
+    await switchTo(c, me, owner)
+    return c.json(toAccount(owner))
   })
 
   // ---------------------------------------------------------------- game

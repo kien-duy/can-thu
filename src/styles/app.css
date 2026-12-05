@@ -4400,3 +4400,18 @@ button[aria-busy='true'] {
     clip: rect(0 0 0 0);
   }
 }
+
+/* ---------------------------------------------------------------- Hỏi giữ bản nào sau khi đăng nhập Google (ui/GoogleConflict.tsx) */
+/* nằm trên mọi bảng và màn chọn hồ, dưới thông báo (chọn hỏng thì vẫn thấy lời báo lỗi) */
+.google-conflict {
+  z-index: calc(var(--z-sheet) + 1);
+}
+.google-conflict .confirm-buy {
+  width: min(420px, 100%);
+}
+.google-conflict .confirm-buy__actions button {
+  flex: 1;
+}
+.google-conflict .confirm-buy__rows dd {
+  white-space: nowrap;
+}

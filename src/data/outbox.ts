@@ -251,6 +251,17 @@ export class OutboxRepository implements GameRepository {
     await this.flush()
     return this.inner.linkGoogle(returnTo)
   }
+  googlePending() {
+    return this.inner.googlePending()
+  }
+  async resolveGoogle(choice: 'google' | 'guest') {
+    await this.inner.resolveGoogle(choice)
+    // sang tài khoản Google: hàng đợi và bản sao trên máy là của khách vừa bị xoá, không gửi sang tài khoản kia
+    if (choice === 'google') {
+      this.save([])
+      this.clearPlayerCache()
+    }
+  }
   async logout() {
     await this.flush()
     await this.inner.logout()

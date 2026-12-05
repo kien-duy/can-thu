@@ -81,6 +81,7 @@ test('server bật Google: màn chọn vé và bảng Tài khoản dẫn sang Go
   await page.goto('/?fast=1')
   await expect(app(page)).toHaveAttribute('data-repo', 'server')
   await expect(page.getByTestId('picker-login')).toHaveText('Đã có tài khoản? Đăng nhập Google')
+  await expect(page.getByTestId('picker-login-warn')).toContainText('game hỏi bạn giữ bản nào, không tự xoá bản khách')
   await page.getByTestId('picker-login').click()
   await expect(page).toHaveURL(/\/api\/auth\/google$/)
 
@@ -104,6 +105,40 @@ test('server bật Google: màn chọn vé và bảng Tài khoản dẫn sang Go
   // phiên cũ bị xoá: trang tải lại thành khách mới, không còn ca đang mở
   await expect(page.getByTestId('ticket-1')).toBeVisible({ timeout: 15_000 })
   await expect(app(page)).not.toHaveAttribute('data-shift', 'on')
+})
+
+test('đăng nhập vào Google đã có bản lưu (?google=conflict): hỏi giữ bản nào, có cấp và xu; giữ khách thì không đổi gì; dùng Google thì báo bản khách đã bỏ', async ({ page }) => {
+  // server e2e không có OAuth client: giả lời chờ của server (luồng thật có unit test trong server/app.test.ts)
+  const choices: string[] = []
+  await page.route('**/api/auth/google/pending', (r) => {
+    if (r.request().method() === 'GET') return r.fulfill({ json: { guest: { coins: 320, xp: 0, displayName: 'Cần thủ 1234' }, google: { coins: 4200, xp: 2600, email: 'nha@can-thu.test' } } })
+    choices.push((r.request().postDataJSON() as { choice: string }).choice)
+    return r.fulfill({ json: { mode: 'guest', providers: [] } })
+  })
+  await page.goto('/?fast=1&seed=3&google=conflict#shop')
+  const box = page.getByTestId('google-conflict')
+  await expect(box.getByRole('heading', { name: 'Google này đã có bản lưu' })).toBeFocused()
+  await expect(box.getByTestId('gconf-guest-save')).toContainText('Cấp 1')
+  await expect(box.getByTestId('gconf-guest-save')).toContainText('320')
+  await expect(box).toContainText('Bản Google (nha@can-thu.test)')
+  await expect(box.getByTestId('gconf-google-save')).toContainText('4.200')
+  await expect(box).toContainText('bản khách trên máy này bị xoá, không lấy lại được')
+  // phía sau hộp không bấm được (bảng Cửa hàng mở theo #shop)
+  await expect(page.locator('.sheet-backdrop')).toHaveAttribute('inert', '')
+  // Esc = giữ bản khách: không liên kết, hộp đóng, bảng phía sau dùng lại được
+  await page.keyboard.press('Escape')
+  await expect(box).toHaveCount(0)
+  await expect(page.locator('.toast', { hasText: 'Đã giữ bản khách trên máy này, chưa liên kết Google.' })).toBeVisible()
+  expect(choices).toEqual(['guest'])
+  await expect(page.locator('.sheet-backdrop')).not.toHaveAttribute('inert', '')
+  await expect.poll(() => page.url()).not.toContain('google=')
+
+  await page.goto('/?fast=1&seed=3&google=conflict')
+  await box.getByTestId('gconf-google').click()
+  // server đã chuyển phiên: trang tải lại ở tài khoản Google, báo rõ bản khách đã bỏ
+  await expect(page.locator('.toast', { hasText: 'Đã đăng nhập bằng Google. Bản khách trên máy này đã bỏ.' })).toBeVisible()
+  expect(choices).toEqual(['guest', 'google'])
+  await expect.poll(() => page.url()).not.toContain('google=')
 })
 
 test('quay về từ Google: huỷ thì chỉ báo nhẹ, không báo lỗi; lỗi thật có nút Thử lại về lại trang Google', async ({ page }) => {

@@ -83,6 +83,23 @@ export interface Account {
   hideFromBoards?: boolean
 }
 
+/** Một bản tiến độ, tóm tắt để người chơi chọn (cấp tính từ xp ở client). */
+export interface SaveSummary {
+  coins: number
+  xp: number
+  displayName?: string
+  email?: string
+}
+
+/**
+ * Đăng nhập Google mà Google đó đã có tài khoản, trong khi khách trên máy này đã có tiến độ: server chưa chuyển, chờ
+ * người chơi chọn giữ bản nào (GET /api/auth/google/pending).
+ */
+export interface GooglePending {
+  guest: SaveSummary
+  google: SaveSummary
+}
+
 export type BoardKind = 'biggest' | 'weight' | 'species'
 export type BoardPeriod = 'all' | 'week'
 
@@ -179,6 +196,10 @@ export interface GameRepository {
    * `returnTo`: đường tới bảng để quay về (src/game/route.ts, vd. "shop/looks"); bỏ trống = bảng đang mở (phần # của URL).
    */
   linkGoogle(returnTo?: string): Promise<void>
+  /** Quay về với ?google=conflict: hai bản để người chơi chọn; không có lời chờ nào (hết hạn, đã chọn) thì null. */
+  googlePending(): Promise<GooglePending | null>
+  /** Chọn sau ?google=conflict: 'google' = bỏ khách trên máy này, sang tài khoản Google; 'guest' = giữ khách, không liên kết. */
+  resolveGoogle(choice: 'google' | 'guest'): Promise<void>
   logout(): Promise<void>
   deleteAccount(): Promise<void>
   /** Bảng xếp hạng thật (chỉ có khi nối server; bản lưu trên máy báo lỗi 'needs_server'). */

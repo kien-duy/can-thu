@@ -114,6 +114,12 @@ export function ShiftPicker() {
             </>
           )}
         </p>
+        {/* Google đó đã có bản lưu thì hỏi giữ bản nào (ui/GoogleConflict.tsx), không tự xoá bản khách (issue #3) */}
+        {guest && google && (
+          <p className="muted small" data-testid="picker-login-warn">
+            {t('pick.loginWarn')}
+          </p>
+        )}
         {invite && (
           <div className="link-prompt" role="note" data-testid="link-prompt">
             <p className="small">

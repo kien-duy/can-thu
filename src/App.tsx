@@ -29,6 +29,7 @@ import { BrowseBar, ShiftPicker, ShiftSummary } from './ui/Shift'
 import { Shop } from './ui/Shop'
 import { Tray } from './ui/Tray'
 import { Tutorial } from './ui/Tutorial'
+import { GoogleConflict } from './ui/GoogleConflict'
 import { PipView } from './ui/PipView'
 import { pipSupported } from './game/pip'
 import { startRouter } from './ui/router'
@@ -214,20 +215,33 @@ export function App() {
   }, [])
 
   const blocked = booted && ((!inShift && !browsing) || shiftOver || panel !== null)
+  // hộp hỏi giữ bản nào sau khi đăng nhập Google (ui/GoogleConflict.tsx): nằm trên mọi thứ, kể cả màn chọn hồ và bảng
+  const conflict = useGame((s) => s.googleConflict !== null)
   // layout effect: chạy trước khi hộp thoại vừa đóng trả focus về nút đã mở nó (useDialogFocus), lúc đó nút phải hết inert
   useLayoutEffect(() => {
     const root = appRef.current
     if (!root) return
+    // hộp hỏi Google mở: mọi thứ khác (màn chọn hồ, bảng) cũng inert; nhớ những gì mình đặt để đóng hộp thì trả lại
+    const held: HTMLElement[] = []
     const apply = () => {
-      for (const el of root.querySelectorAll<HTMLElement>(BEHIND)) el.inert = blocked
+      for (const el of root.querySelectorAll<HTMLElement>(BEHIND)) el.inert = blocked || conflict
+      if (!conflict) return
+      for (const el of root.querySelectorAll<HTMLElement>(':scope > :not(.google-conflict):not(.toasts):not(.update-toast)')) {
+        if (el.inert) continue
+        el.inert = true
+        held.push(el)
+      }
     }
     apply()
-    if (!blocked) return
+    if (!blocked && !conflict) return
     // cảnh 3D tải lười: hiện ra sau khi hộp thoại đã mở thì cũng phải inert
     const mo = new MutationObserver(apply)
     mo.observe(root, { childList: true })
-    return () => mo.disconnect()
-  }, [blocked])
+    return () => {
+      mo.disconnect()
+      for (const el of held) if (!el.matches(BEHIND)) el.inert = false
+    }
+  }, [blocked, conflict])
 
   return (
     <div
@@ -413,6 +427,7 @@ export function App() {
       {panel === 'leaderboard' && <LeaderboardPanel />}
       {panel === 'help' && <HowToPlay />}
       {panel === 'news' && <NewsPaper />}
+      <GoogleConflict />
       <Tutorial />
       <PipView />
     </div>

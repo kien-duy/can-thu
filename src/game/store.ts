@@ -7,6 +7,7 @@ import {
   type CatchRecord,
   createRepository,
   type GameRepository,
+  type GooglePending,
   type HandbookEntry,
   type StoredPlayer,
   OutboxRepository,
@@ -36,7 +37,7 @@ import * as K from './keepnet'
 import { biteMulsOf, dayKey } from './news'
 import * as P from './player'
 import { reconcile, type Snapshot } from './sync'
-import { errorText, isLang, kg as kgText, kgNum, nm, setLang, t as tr, tc, ticketLength, xu as xuText } from '../i18n'
+import { errorCode, errorText, isLang, kg as kgText, kgNum, nm, setLang, t as tr, tc, ticketLength, xu as xuText } from '../i18n'
 import { deviceDefaults, parsePrefs, type Prefs, readDevice } from './prefs'
 import { noteFightStart, noteShiftStart, setTips, useTips } from './tips'
 import { type VisitorWhere, whereOf } from './visitorWhere'
@@ -203,6 +204,10 @@ interface Store {
    */
   tryOn: TryOn | null
   setTryOn(t: TryOn | null): void
+  /** Quay về với ?google=conflict: hai bản đang chờ người chơi chọn (ui/GoogleConflict.tsx); null = không hỏi gì. */
+  googleConflict: GooglePending | null
+  /** Chọn trong hộp hỏi: 'google' thì tải lại trang ở tài khoản Google (bản khách đã bị xoá), 'guest' thì giữ nguyên. */
+  resolveGoogle(choice: 'google' | 'guest'): Promise<void>
 
   boot(): Promise<void>
   /** Nút "Thử lại" (HUD, thông báo lỗi lưu): gửi lại hàng đợi offline và lưu lại tiến độ ngay. */
@@ -314,12 +319,29 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
   setTryOn(tryOn) {
     set({ tryOn })
   },
+  googleConflict: null,
+  async resolveGoogle(choice) {
+    try {
+      await get().repo.resolveGoogle(choice)
+    } catch (e) {
+      // hết hạn (để quá 10 phút, đã chọn ở tab khác): đóng hộp hỏi, khách vẫn nguyên
+      if (errorCode(e) === 'no_pending') set({ googleConflict: null })
+      return void get().toast(errText(e), 'error')
+    }
+    if (choice === 'guest') {
+      set({ googleConflict: null })
+      return void get().toast(tr('store.googleKept'))
+    }
+    // tải lại ở phiên Google: mọi thứ (tiến độ, ca, sổ tay) đọc lại từ đầu; báo bản khách đã bỏ (boot, ?google=switched)
+    location.replace(`${location.pathname}?google=switched${location.hash}`)
+  },
 
   async boot() {
     const { repo } = get()
     const outbox = repo instanceof OutboxRepository ? repo : null
     // quay về từ Google đăng nhập: có thể đã sang tài khoản khác, bản sao trên máy là của tài khoản cũ
-    if (new URLSearchParams(location.search).get('google') === 'signed_in') outbox?.clearPlayerCache()
+    const back = new URLSearchParams(location.search).get('google')
+    if (back === 'signed_in' || back === 'switched') outbox?.clearPlayerCache()
     const cached = outbox?.readPlayerCache() ?? null
     let reached = false
     try {
@@ -375,6 +397,14 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
       const retry = { label: tr('hud.retry'), run: () => void get().repo.linkGoogle().catch((e: unknown) => get().toast(errText(e), 'error')) }
       if (google === 'linked') toast(tr('store.googleLinked'))
       else if (google === 'signed_in') toast(tr('store.googleIn'))
+      else if (google === 'switched') toast(tr('store.googleSwitched'))
+      else if (google === 'conflict') {
+        // Google đã có tài khoản, khách trên máy này có tiến độ: server chưa xoá gì, hỏi giữ bản nào
+        void repo
+          .googlePending()
+          .then((p) => (p ? set({ googleConflict: p }) : toast(tr('apierr.no_pending'), 'error')))
+          .catch((e: unknown) => toast(errText(e), 'error'))
+      }
       else if (google === 'cancelled') toast(tr('store.googleCancelled'))
       else if (google === 'off') toast(tr('store.googleOff'), 'error')
       else toast(tr(google === 'expired' ? 'store.googleExpired' : 'store.googleFail'), 'error', { action: retry })

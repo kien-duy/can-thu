@@ -117,6 +117,67 @@ describe('phiên và tài khoản', () => {
     expect((await c.req('GET', '/account')).json).toMatchObject({ mode: 'linked', providers: ['google'] })
   })
 
+  it('khách đã có tiến độ đăng nhập vào Google có sẵn: không xoá gì, hỏi; "Giữ bản khách" thì khách nguyên vẹn, không liên kết', async () => {
+    const g = fakeGoogle()
+    const app = createApp({ db: async () => db, now: () => NOW, google: g.options, publicUrl: 'https://cau.vn' })
+    // tài khoản Google có sẵn (máy khác): 900 xu, 40 xp
+    const sub = randomUUID()
+    const home = browser(app)
+    expect(await g.signIn(home, { sub, email: 'nha@vi.vn' })).toBe('signed_in')
+    expect((await home.req('PUT', '/player', { expectedVersion: 0, coins: 900, xp: 40, state: {} })).json).toEqual({ version: 1 })
+
+    // máy này: khách đã câu được một con
+    const a = browser(app)
+    const guest = (await a.req('POST', '/session')).json
+    const s = shift()
+    await a.req('POST', '/sessions', s)
+    await a.req('POST', '/catches', fish(s.id))
+    expect((await a.req('PUT', '/player', { expectedVersion: 0, coins: 320, xp: 0, state: {} })).json).toEqual({ version: 1 })
+    const guestCookie = a.cookie()
+    expect(await g.signIn(a, { sub })).toBe('conflict')
+    // phiên vẫn là khách, chưa có gì bị xoá
+    expect(a.cookie()).toBe(guestCookie)
+    expect((await a.req('GET', '/account')).json).toMatchObject({ mode: 'guest', displayName: guest.displayName })
+    expect((await a.req('GET', '/auth/google/pending')).json).toEqual({
+      guest: { coins: 320, xp: 0, displayName: guest.displayName },
+      google: { coins: 900, xp: 40, displayName: expect.any(String), email: 'nha@vi.vn' },
+    })
+    // trình duyệt khác không xem được lời chờ của máy này
+    const stranger = browser(app)
+    await stranger.req('POST', '/session')
+    expect((await stranger.req('GET', '/auth/google/pending')).status).toBe(404)
+
+    expect((await a.req('POST', '/auth/google/pending', { choice: 'guest' })).json).toMatchObject({ mode: 'guest' })
+    expect(a.cookie()).toBe(guestCookie)
+    expect((await a.req('GET', '/handbook')).json).toHaveLength(1)
+    expect((await a.req('GET', '/player')).json).toMatchObject({ coins: 320 })
+    expect((await a.req('GET', '/auth/google/pending')).status).toBe(404)
+    // chọn rồi thì lời chờ hết hiệu lực: không chuyển được nữa
+    expect((await a.req('POST', '/auth/google/pending', { choice: 'google' })).status).toBe(410)
+    expect((await a.req('GET', '/account')).json).toMatchObject({ mode: 'guest' })
+  })
+
+  it('"Dùng bản Google" sau khi hỏi: sang tài khoản Google, khách trên máy này bị xoá', async () => {
+    const g = fakeGoogle()
+    const app = createApp({ db: async () => db, now: () => NOW, google: g.options })
+    const sub = randomUUID()
+    const home = browser(app)
+    await g.signIn(home, { sub })
+    await home.req('PUT', '/player', { expectedVersion: 0, coins: 777, xp: 10, state: {} })
+
+    const a = browser(app)
+    await a.req('POST', '/session')
+    await a.req('PUT', '/player', { expectedVersion: 0, coins: 500, xp: 25, state: {} }) // có kinh nghiệm, chưa câu cá
+    const guestCookie = a.cookie()
+    expect(await g.signIn(a, { sub })).toBe('conflict')
+    expect((await a.req('POST', '/auth/google/pending', { choice: 'google' })).json).toMatchObject({ mode: 'linked', providers: ['google'] })
+    expect(a.cookie()).not.toBe(guestCookie)
+    expect((await a.req('GET', '/player')).json).toMatchObject({ coins: 777, xp: 10 })
+    // phiên khách cũ không còn dùng được (khách đã bị xoá)
+    const old = await app.request('/api/account', { headers: { cookie: guestCookie } })
+    expect(old.status).toBe(401)
+  })
+
   it('Google mới chưa có ai: tạo tài khoản; email trùng người khác thì không lưu email', async () => {
     const g = fakeGoogle()
     const app = createApp({ db: async () => db, now: () => NOW, google: g.options })

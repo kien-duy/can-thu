@@ -88,6 +88,17 @@ export async function loadPlayer(db: DB, userId: string): Promise<StoredPlayer |
   return row ? { version: row.version, coins: row.coins, xp: row.xp, state: row.state } : null
 }
 
+/**
+ * Người chơi đã có gì đáng giữ chưa: có kinh nghiệm hay đã câu được con cá nào. Khách chưa có gì thì đăng nhập vào
+ * một tài khoản Google có sẵn mà bỏ khách luôn cũng không mất gì (không cần hỏi, server/app.ts).
+ */
+export async function hasProgress(db: DB, userId: string): Promise<boolean> {
+  const [p] = await db.select({ xp: playerState.xp }).from(playerState).where(eq(playerState.userId, userId))
+  if (p && p.xp > 0) return true
+  const [c] = await db.select({ id: catches.id }).from(catches).where(eq(catches.userId, userId)).limit(1)
+  return !!c
+}
+
 /** Chỉ ghi khi version trên server bằng version client đang giữ. Trả về version mới, hoặc -1 nếu máy khác vừa lưu. */
 export async function savePlayer(db: DB, userId: string, p: z.infer<typeof playerBody>): Promise<number> {
   if (JSON.stringify(p.state ?? {}).length > MAX_STATE_BYTES) throw new GameError('state_too_large', 413)

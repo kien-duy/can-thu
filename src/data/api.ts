@@ -1,5 +1,5 @@
 import { safeReturnTo } from '../game/route'
-import type { Account, CatchRecord, GameRepository, HandbookEntry, Leaderboard, LeaderboardQuery, ProfilePatch, SessionOutcome, SessionRecord, Sighting, StoredPlayer } from './types'
+import type { Account, CatchRecord, GameRepository, GooglePending, HandbookEntry, Leaderboard, LeaderboardQuery, ProfilePatch, SessionOutcome, SessionRecord, Sighting, StoredPlayer } from './types'
 
 export class ApiError extends Error {
   constructor(
@@ -76,6 +76,17 @@ export class ApiRepository implements GameRepository {
     // quay về đúng bảng đang đứng (server kiểm lại theo danh sách đường, src/game/route.ts)
     const back = safeReturnTo(returnTo ?? location.hash)
     location.assign(this.base + '/auth/google' + (back ? `?returnTo=${encodeURIComponent(back)}` : ''))
+  }
+  async googlePending() {
+    try {
+      return await this.call<GooglePending>('GET', '/auth/google/pending')
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'no_pending') return null
+      throw e
+    }
+  }
+  async resolveGoogle(choice: 'google' | 'guest') {
+    await this.call('POST', '/auth/google/pending', { choice })
   }
   async logout() {
     await this.call('POST', '/auth/logout')

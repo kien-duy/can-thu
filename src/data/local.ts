@@ -136,6 +136,14 @@ export class LocalRepository implements GameRepository {
     throw new LocalOnlyError()
   }
 
+  async googlePending() {
+    return null
+  }
+
+  async resolveGoogle(): Promise<never> {
+    throw new LocalOnlyError()
+  }
+
   async logout() {}
 
   async deleteAccount() {
