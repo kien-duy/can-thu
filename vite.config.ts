@@ -23,5 +23,9 @@ export default defineConfig({
     include: ['src/**/*.test.ts', 'server/**/*.test.ts'],
     env: { PGLITE_DIR: 'memory' },
     environment: 'node',
+    // nhiều test mô phỏng qua mọi loài, mọi hồ (độ hiếm, kinh tế, "Tự chọn", thời gian kéo cá): thêm loài là chậm thêm,
+    // trên máy CI có lúc quá 5 s mặc định dù máy nhà chạy 3–4 s (run 47539142870: src/sim/rarity.test.ts sau khi thêm
+    // 4 loài Amazon). Test treo thật vẫn bị cắt ở 30 s
+    testTimeout: 30_000,
   },
 })
