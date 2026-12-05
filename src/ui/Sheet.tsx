@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useRef } from 'react'
+import { type KeyboardEvent, type ReactNode, useId, useRef } from 'react'
 import { useGame } from '../game/store'
 import { useT } from '../i18n'
 import { useDialogFocus } from './dialog'
@@ -28,15 +28,55 @@ export function Sheet({ title, aside, children, onClose }: { title: string; asid
   )
 }
 
-export function Tabs<T extends string>({ value, options, onChange }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) {
+/**
+ * Thẻ tab trong bảng (Cửa hàng, Chuẩn bị, Sổ tay...), nội dung tab đang chọn là `children` (nằm trong tabpanel). Như
+ * nhóm radio chọn hồ (ui/Shift.tsx): Tab vào tab đang chọn, mũi tên trái/phải đổi tab, Home/End về tab đầu, cuối.
+ */
+export function Tabs<T extends string>({ value, options, onChange, children }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void; children?: ReactNode }) {
+  const id = useId()
+  const tabs = useRef<(HTMLButtonElement | null)[]>([])
+  const tabId = (v: T) => `${id}-tab-${v}`
+  const panelId = `${id}-panel`
+  const onKey = (e: KeyboardEvent, i: number) => {
+    const n = options.length
+    const to = ({ ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: n - 1 } as Record<string, number>)[e.key]
+    if (to === undefined) return
+    e.preventDefault()
+    const j = (to + n) % n
+    onChange(options[j]!.id)
+    tabs.current[j]?.focus()
+  }
   return (
-    <div className="tabs" role="tablist">
-      {options.map((o) => (
-        <button key={o.id} type="button" role="tab" data-testid={`tab-${o.id}`} aria-selected={value === o.id} className={value === o.id ? 'is-active' : ''} onClick={() => onChange(o.id)}>
-          {o.label}
-        </button>
-      ))}
-    </div>
+    <>
+      <div className="tabs" role="tablist">
+        {options.map((o, i) => {
+          const on = value === o.id
+          return (
+            <button
+              key={o.id}
+              ref={(el) => {
+                tabs.current[i] = el
+              }}
+              type="button"
+              role="tab"
+              id={tabId(o.id)}
+              data-testid={`tab-${o.id}`}
+              aria-selected={on}
+              aria-controls={on ? panelId : undefined}
+              tabIndex={on ? 0 : -1}
+              className={on ? 'is-active' : ''}
+              onClick={() => onChange(o.id)}
+              onKeyDown={(e) => onKey(e, i)}
+            >
+              {o.label}
+            </button>
+          )
+        })}
+      </div>
+      <div role="tabpanel" id={panelId} aria-labelledby={tabId(value)} data-testid="tabpanel">
+        {children}
+      </div>
+    </>
   )
 }
 

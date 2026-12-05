@@ -63,77 +63,78 @@ export function LeaderboardPanel() {
   return (
     <Sheet title={t('app.leaderboard')}>
       <div className="leaderboard" data-testid="leaderboard" data-loading={loading ? 'yes' : 'no'}>
-        <Tabs value={board} onChange={setBoard} options={BOARD_IDS.map((id) => ({ id, label: t(`board.${id}`) }))} />
-        <div className="board-filters">
-          <label>
-            <span className="muted small">{t('pick.locations')}</span>
-            <select data-testid="board-location" value={location} onChange={(e) => pickLocation(e.target.value)}>
-              <option value={ALL}>{t('board.everywhere')}</option>
-              {LOCATIONS.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {nm(l)}
-                </option>
-              ))}
-            </select>
-          </label>
-          {board === 'biggest' && (
+        <Tabs value={board} onChange={setBoard} options={BOARD_IDS.map((id) => ({ id, label: t(`board.${id}`) }))}>
+          <div className="board-filters">
             <label>
-              <span className="muted small">{t('board.speciesFilter')}</span>
-              <select data-testid="board-species" value={species} onChange={(e) => setSpecies(e.target.value)}>
-                <option value={ALL}>{t('board.allSpecies')}</option>
-                {speciesHere.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {nm(s)}
+              <span className="muted small">{t('pick.locations')}</span>
+              <select data-testid="board-location" value={location} onChange={(e) => pickLocation(e.target.value)}>
+                <option value={ALL}>{t('board.everywhere')}</option>
+                {LOCATIONS.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {nm(l)}
                   </option>
                 ))}
               </select>
             </label>
-          )}
-          <label>
-            <span className="muted small">{t('board.period')}</span>
-            <select data-testid="board-period" value={period} onChange={(e) => setPeriod(e.target.value as BoardPeriod)}>
-              <option value="week">{t('board.week')}</option>
-              <option value="all">{t('board.allTime')}</option>
-            </select>
-          </label>
-        </div>
-
-        {data?.offline && (
-          <p className="warn small" data-testid="board-offline">
-            {t('board.offline', { time: clockLabel(data.offline.fetchedAt), day: dayLabel(data.offline.fetchedAt) })}
-          </p>
-        )}
-        {error && !data && (
-          <div className="stack">
-            <p className="warn" data-testid="board-error">
-              {t('board.error', { error })}
-            </p>
-            <button type="button" className="ghost" onClick={() => setReload((x) => x + 1)}>
-              {t('board.retry')}
-            </button>
+            {board === 'biggest' && (
+              <label>
+                <span className="muted small">{t('board.speciesFilter')}</span>
+                <select data-testid="board-species" value={species} onChange={(e) => setSpecies(e.target.value)}>
+                  <option value={ALL}>{t('board.allSpecies')}</option>
+                  {speciesHere.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {nm(s)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label>
+              <span className="muted small">{t('board.period')}</span>
+              <select data-testid="board-period" value={period} onChange={(e) => setPeriod(e.target.value as BoardPeriod)}>
+                <option value="week">{t('board.week')}</option>
+                <option value="all">{t('board.allTime')}</option>
+              </select>
+            </label>
           </div>
-        )}
-        {!data && !error && <p className="muted">{t('board.loading')}</p>}
-        {data && <Rows data={data} />}
-        {data && (
-          <p className="muted small" data-testid="board-updated">
-            {t('board.updated', { n: data.total, time: clockLabel(data.updatedAt) })}
-            {period === 'week' ? ` · ${t('board.weekFrom', { day: weekLabel(data.weekStart) })}` : ''}
-          </p>
-        )}
 
-        <section className="board-me card">
-          <p className="small">
-            {t('board.myName')} <strong data-testid="board-my-name">{account?.displayName ?? '…'}</strong>
-            {account?.hideFromBoards && <span className="muted"> {t('board.hiddenTag')}</span>}
+          {data?.offline && (
+            <p className="warn small" data-testid="board-offline">
+              {t('board.offline', { time: clockLabel(data.offline.fetchedAt), day: dayLabel(data.offline.fetchedAt) })}
+            </p>
+          )}
+          {error && !data && (
+            <div className="stack">
+              <p className="warn" data-testid="board-error">
+                {t('board.error', { error })}
+              </p>
+              <button type="button" className="ghost" onClick={() => setReload((x) => x + 1)}>
+                {t('board.retry')}
+              </button>
+            </div>
+          )}
+          {!data && !error && <p className="muted">{t('board.loading')}</p>}
+          {data && <Rows data={data} />}
+          {data && (
+            <p className="muted small" data-testid="board-updated">
+              {t('board.updated', { n: data.total, time: clockLabel(data.updatedAt) })}
+              {period === 'week' ? ` · ${t('board.weekFrom', { day: weekLabel(data.weekStart) })}` : ''}
+            </p>
+          )}
+
+          <section className="board-me card">
+            <p className="small">
+              {t('board.myName')} <strong data-testid="board-my-name">{account?.displayName ?? '…'}</strong>
+              {account?.hideFromBoards && <span className="muted"> {t('board.hiddenTag')}</span>}
+            </p>
+            <button type="button" className="ghost ghost--small" data-testid="board-rename" onClick={() => useGame.getState().openPanel('account')}>
+              {t('board.rename')}
+            </button>
+          </section>
+          <p className="muted small">
+            {t('board.fair')}
           </p>
-          <button type="button" className="ghost ghost--small" data-testid="board-rename" onClick={() => useGame.getState().openPanel('account')}>
-            {t('board.rename')}
-          </button>
-        </section>
-        <p className="muted small">
-          {t('board.fair')}
-        </p>
+        </Tabs>
       </div>
     </Sheet>
   )

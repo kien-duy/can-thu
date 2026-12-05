@@ -40,10 +40,11 @@ export function Tray() {
           { id: 'bait', label: t('tray.tabBait') },
           { id: 'gear', label: t('tray.tabGear') },
         ]}
-      />
-      {tab === 'rig' && <RigTab />}
-      {tab === 'bait' && <BaitTab key={req?.id ?? 0} pick={req?.pick ?? null} />}
-      {tab === 'gear' && <GearTab />}
+      >
+        {tab === 'rig' && <RigTab />}
+        {tab === 'bait' && <BaitTab key={req?.id ?? 0} pick={req?.pick ?? null} />}
+        {tab === 'gear' && <GearTab />}
+      </Tabs>
     </Sheet>
   )
 }

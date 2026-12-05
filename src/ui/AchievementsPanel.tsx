@@ -33,58 +33,59 @@ export function AchievementsPanel() {
           { id: 'list', label: t('app.achievements') },
           { id: 'titles', label: t('ach.titles') },
         ]}
-      />
-      {tab === 'list' && (
-        <ul className="choice-list" data-testid="ach-list">
-          {ACHIEVEMENTS.map((a) => {
-            const tier = Math.min(a.tiers.length, A.tierOf(player, a.id))
-            const full = tier >= a.tiers.length
-            const v = A.metricValue(a, player, ctx)
-            const goal = a.tiers[Math.min(tier, a.tiers.length - 1)]!
-            const pct = full ? 100 : Math.min(100, (v / goal.n) * 100)
-            const reward = full ? null : A.rewardText(goal, cosmeticName)
-            return (
-              <li key={a.id} className="ach-item" data-testid={`ach-${a.id}`} data-tier={tier}>
-                <div className="ach-item__head">
-                  <strong>{nm(a)}</strong>
-                  <span className="medals">
-                    {a.tiers.map((_, i) => (
-                      <span
-                        key={i}
-                        className={`medal medal--${MEDAL_CLASS[i]}${i < tier ? ' is-on' : ''}`}
-                        role="img"
-                        aria-label={i < tier ? t('ach.tierOn', { medal: A.medal(i) }) : t('ach.tierOff', { medal: A.medal(i) })}
-                        title={t('ach.tier', { medal: A.medal(i) })}
-                      />
-                    ))}
-                  </span>
-                </div>
-                <div className="muted small">
-                  {full ? t('ach.full', { n: a.tiers.length, goal: A.goalText(a, a.tiers.length - 1) }) : t('ach.next', { medal: A.medal(tier), goal: A.goalText(a, tier) })}
-                </div>
-                <div className="ach-progress">
-                  <span
-                    className="ach-bar"
-                    role="progressbar"
-                    aria-label={t('ach.progress', { name: nm(a) })}
-                    aria-valuemin={0}
-                    aria-valuemax={goal.n}
-                    aria-valuenow={Math.min(v, goal.n)}
-                    aria-valuetext={t('ach.of', { v: A.valueText(a, v), goal: A.valueText(a, goal.n) })}
-                  >
-                    <span className={`ach-bar__fill${full ? ' is-full' : ''}`} style={{ width: `${pct}%` }} />
-                  </span>
-                  <span className="small muted ach-progress__num">
-                    {A.valueText(a, Math.min(v, goal.n))}/{A.valueText(a, goal.n)}
-                  </span>
-                </div>
-                {reward && <div className="small ach-reward">{t('ach.reward', { reward })}</div>}
-              </li>
-            )
-          })}
-        </ul>
-      )}
-      {tab === 'titles' && <Titles />}
+      >
+        {tab === 'list' && (
+          <ul className="choice-list" data-testid="ach-list">
+            {ACHIEVEMENTS.map((a) => {
+              const tier = Math.min(a.tiers.length, A.tierOf(player, a.id))
+              const full = tier >= a.tiers.length
+              const v = A.metricValue(a, player, ctx)
+              const goal = a.tiers[Math.min(tier, a.tiers.length - 1)]!
+              const pct = full ? 100 : Math.min(100, (v / goal.n) * 100)
+              const reward = full ? null : A.rewardText(goal, cosmeticName)
+              return (
+                <li key={a.id} className="ach-item" data-testid={`ach-${a.id}`} data-tier={tier}>
+                  <div className="ach-item__head">
+                    <strong>{nm(a)}</strong>
+                    <span className="medals">
+                      {a.tiers.map((_, i) => (
+                        <span
+                          key={i}
+                          className={`medal medal--${MEDAL_CLASS[i]}${i < tier ? ' is-on' : ''}`}
+                          role="img"
+                          aria-label={i < tier ? t('ach.tierOn', { medal: A.medal(i) }) : t('ach.tierOff', { medal: A.medal(i) })}
+                          title={t('ach.tier', { medal: A.medal(i) })}
+                        />
+                      ))}
+                    </span>
+                  </div>
+                  <div className="muted small">
+                    {full ? t('ach.full', { n: a.tiers.length, goal: A.goalText(a, a.tiers.length - 1) }) : t('ach.next', { medal: A.medal(tier), goal: A.goalText(a, tier) })}
+                  </div>
+                  <div className="ach-progress">
+                    <span
+                      className="ach-bar"
+                      role="progressbar"
+                      aria-label={t('ach.progress', { name: nm(a) })}
+                      aria-valuemin={0}
+                      aria-valuemax={goal.n}
+                      aria-valuenow={Math.min(v, goal.n)}
+                      aria-valuetext={t('ach.of', { v: A.valueText(a, v), goal: A.valueText(a, goal.n) })}
+                    >
+                      <span className={`ach-bar__fill${full ? ' is-full' : ''}`} style={{ width: `${pct}%` }} />
+                    </span>
+                    <span className="small muted ach-progress__num">
+                      {A.valueText(a, Math.min(v, goal.n))}/{A.valueText(a, goal.n)}
+                    </span>
+                  </div>
+                  {reward && <div className="small ach-reward">{t('ach.reward', { reward })}</div>}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        {tab === 'titles' && <Titles />}
+      </Tabs>
     </Sheet>
   )
 }

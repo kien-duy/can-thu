@@ -29,11 +29,12 @@ export function Handbook() {
           { id: 'rhythm', label: t('book.tabRhythm') },
           { id: 'creatures', label: t('book.tabCreatures') },
         ]}
-      />
-      {tab === 'species' && <SpeciesList caught={caught} />}
-      {tab === 'journal' && <Journal />}
-      {tab === 'rhythm' && <RhythmLab unlocked={new Set(caught.keys())} />}
-      {tab === 'creatures' && <Creatures />}
+      >
+        {tab === 'species' && <SpeciesList caught={caught} />}
+        {tab === 'journal' && <Journal />}
+        {tab === 'rhythm' && <RhythmLab unlocked={new Set(caught.keys())} />}
+        {tab === 'creatures' && <Creatures />}
+      </Tabs>
     </Sheet>
   )
 }
