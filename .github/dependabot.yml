@@ -1,0 +1,19 @@
+# Dependabot: mở PR khi gói npm hoặc GitHub Action có bản mới / bản vá bảo mật.
+# Gom minor + patch vào một PR mỗi tuần cho đỡ ồn; bản major vẫn mở PR riêng để chủ dự án xem.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']

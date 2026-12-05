@@ -3,6 +3,7 @@
 import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
+import { secureHeaders } from 'hono/secure-headers'
 import { createApp, optionsFromEnv } from './app'
 import { closeDb, getDb } from './db/client'
 import { startSweeper, sweepIntervalFromEnv } from './sweep'
@@ -12,6 +13,10 @@ const hostname = process.env.HOST ?? '0.0.0.0'
 process.env.PORT = String(port) // tên cookie phiên đọc PORT
 
 const root = new Hono()
+// Header bảo mật mặc định của Hono (nosniff, chặn nhúng iframe từ site khác, HSTS, COOP/CORP same-origin...).
+// Chưa đặt Content-Security-Policy: cần thử với Three.js, Plausible và đăng nhập Google trước (TODO.md).
+// Phải gắn trước mọi route: handler trả lời xong thì middleware gắn sau không chạy.
+root.use('*', secureHeaders())
 // /health cho Cloud Run: Cloud Run giữ riêng mọi đường dẫn tận cùng bằng "z", nên /healthz không tới được từ ngoài.
 // Giữ /healthz cho Playwright (playwright.config.ts) và host khác.
 root.get('/health', (c) => c.json({ ok: true }))

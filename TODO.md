@@ -424,6 +424,15 @@ Chủ dự án muốn bán skin cao cấp mới bằng tiền thật (VND, ví �
 - [ ] #3 Đăng nhập Google từ màn chọn hồ xoá tiến độ khách mà không cảnh báo
 - [ ] 🙋 #4 Thủ tục pháp lý trước khi thu tiền vật phẩm ảo; #5 chọn cổng thanh toán; #6 danh mục và giá skin cao cấp đầu tiên
 
+## 20. Bảo mật (2026-12-05)
+
+- [x] `npm audit fix`: `cross-spawn` 7.0.0–7.1.0 (critical, chèn lệnh, chỉ trên Windows) lên 7.0.6. Còn 4 lỗi moderate ở gói dev, chỉ sửa được bằng bản major nên để Dependabot (xong 2026-12-05)
+- [x] Dependabot (`.github/dependabot.yml`) và bước `npm audit --omit=dev --audit-level=high` trong CI (xong 2026-12-05)
+- [x] Header bảo mật mặc định của Hono (`secureHeaders` trong `server/index.ts`) (xong 2026-12-05)
+- [ ] Content-Security-Policy: thử với Three.js (worker, blob), Plausible và đăng nhập Google; bật dạng `Report-Only` trước
+- [ ] 🙋 Bật CodeQL và Secret Scanning trong Settings → Code security của repo trên GitHub
+- [ ] 🙋 Chạy skill `security-audit` (Cloudflare, đã cài ở `.claude/skills/`): tốn nhiều token vì chạy nhiều agent con
+
 ## Ghi chú cho lần làm tiếp
 
 - Chạy trước mỗi lần push: `npm run typecheck && npm run lint && npm test && npm run build && npx playwright test --project=chromium --project=webkit`. Firefox không mở được trong Playwright trên máy này (lỗi môi trường); CI có chạy Firefox.
