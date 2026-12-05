@@ -11,6 +11,7 @@ Game chạy nhanh gấp đôi giờ thật (`GAME_SPEED = 2` trong `src/sim/spee
 - `?fast=1`: thu nhỏ thời gian chờ hơn nữa (`timeScale` 0,08), và 1 "giờ" vé = 60 giây, để thử nhanh.
 - `?seed=123`: lượt câu tái hiện được.
 - `?store=local`: lưu trên trình duyệt, không gọi server.
+- `#shop/looks`, `#shop/gear`, `#tray/bait`, `#handbook`, `#quests`, `#account`, `#leaderboard`...: mở thẳng bảng đó (`src/game/route.ts`). URL theo bảng đang mở, nút Back đóng bảng trên cùng; đăng nhập Google xong quay về đúng bảng. `#checkout/<mã đơn>` để dành cho trang trả về của cổng thanh toán, chưa làm gì.
 
 ## Chạy trên máy
 

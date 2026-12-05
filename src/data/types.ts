@@ -176,8 +176,9 @@ export interface GameRepository {
   /**
    * Chuyển trình duyệt sang Google (cách đăng nhập duy nhất ngoài khách). Quay về thì: Google chưa có ai thì khách
    * thành tài khoản, mọi thứ giữ nguyên; Google đã có tài khoản (máy khác) thì đăng nhập vào đó, khách trên máy này bị bỏ.
+   * `returnTo`: đường tới bảng để quay về (src/game/route.ts, vd. "shop/looks"); bỏ trống = bảng đang mở (phần # của URL).
    */
-  linkGoogle(): Promise<void>
+  linkGoogle(returnTo?: string): Promise<void>
   logout(): Promise<void>
   deleteAccount(): Promise<void>
   /** Bảng xếp hạng thật (chỉ có khi nối server; bản lưu trên máy báo lỗi 'needs_server'). */

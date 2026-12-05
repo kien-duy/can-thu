@@ -35,7 +35,7 @@ export function HowToPlay() {
   const loc = useGame((s) => (s.session ? s.cfg.location : LOCATIONS[0]!))
   const view = useGame((s) => s.view)
   const hour = useGame((s) => localHour(Math.floor(s.now / 3_600_000) * 3_600_000))
-  const open = (p: Panel) => useGame.getState().openPanel(p)
+  const open = (p: Panel) => useGame.getState().openPanel(p, 'push')
   const office: Link =
     view === 'office'
       ? { label: 'help.goScene', run: () => (useGame.getState().setView('3d'), open(null)) }

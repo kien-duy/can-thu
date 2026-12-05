@@ -150,6 +150,35 @@ describe('phiên và tài khoản', () => {
     expect((await a.req('GET', '/account')).json).toMatchObject({ mode: 'guest', providers: [] })
   })
 
+  it('quay về đúng bảng sau Google (returnTo trong danh sách đường); đường lạ thì về trang game, không chuyển ra trang khác', async () => {
+    const g = fakeGoogle()
+    const app = createApp({ db: async () => db, now: () => NOW, google: g.options, publicUrl: 'https://cau.vn' })
+    const a = browser(app)
+    await a.req('POST', '/session')
+    const via = async (returnTo: string, end: (state: string) => string) => {
+      const start = await a.req('GET', `/auth/google?returnTo=${encodeURIComponent(returnTo)}`)
+      const state = new URL(start.location!).searchParams.get('state')!
+      // state gửi Google không mang đường quay về (chỉ nằm trong cookie httpOnly của server)
+      expect(state).not.toContain('.')
+      return (await a.req('GET', `/auth/google/callback?${end(state)}`)).location
+    }
+    const code = (claims: { sub: string }) => {
+      const c = randomUUID()
+      g.codes.set(c, { aud: 'test-client', email_verified: true, ...claims })
+      return c
+    }
+    const sub = randomUUID()
+    expect(await via('shop/looks', (st) => `code=${code({ sub })}&state=${st}`)).toBe('https://cau.vn/?google=linked#shop/looks')
+    // huỷ ở trang Google, state sai: vẫn về đúng bảng
+    expect(await via('#account', () => 'error=access_denied')).toBe('https://cau.vn/?google=cancelled#account')
+    expect(await via('tray/bait', () => `code=${code({ sub })}&state=sai`)).toBe('https://cau.vn/?google=expired#tray/bait')
+    expect(await via('checkout/ord_1', () => 'error=x')).toBe('https://cau.vn/?google=failed#checkout/ord_1')
+    for (const bad of ['//evil.com', 'https://evil.com', 'shop/../x', 'shop?x', 'nope', '@evil.com', 'shop/looks/x'])
+      expect(await via(bad, () => 'error=access_denied'), bad).toBe('https://cau.vn/?google=cancelled')
+    // không có returnTo: như cũ
+    expect(await g.signIn(a, { sub })).toBe('signed_in')
+  })
+
   it('đăng xuất rồi mở lại game là khách mới; xoá tài khoản thì Google đó thành tài khoản mới trống', async () => {
     const g = fakeGoogle()
     const app = createApp({ db: async () => db, now: () => NOW, google: g.options })

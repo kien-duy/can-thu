@@ -121,7 +121,8 @@ export function bindGameKeys(win: Window, { pip = false }: { pip?: boolean } = {
     if (e.code === 'Escape') {
       if (pip) return
       useSeatWalk.getState().skip() // đang đi đổi chỗ thì tới nơi ngay
-      useGame.getState().openPanel(null)
+      // đóng bảng trên cùng (bảng mở chồng thì về bảng dưới)
+      useGame.getState().closePanel()
       return
     }
     if (e.repeat) {

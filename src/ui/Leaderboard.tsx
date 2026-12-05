@@ -127,7 +127,7 @@ export function LeaderboardPanel() {
               {t('board.myName')} <strong data-testid="board-my-name">{account?.displayName ?? '…'}</strong>
               {account?.hideFromBoards && <span className="muted"> {t('board.hiddenTag')}</span>}
             </p>
-            <button type="button" className="ghost ghost--small" data-testid="board-rename" onClick={() => useGame.getState().openPanel('account')}>
+            <button type="button" className="ghost ghost--small" data-testid="board-rename" onClick={() => useGame.getState().openPanel('account', 'push')}>
               {t('board.rename')}
             </button>
           </section>

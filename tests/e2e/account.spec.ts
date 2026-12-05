@@ -76,7 +76,7 @@ test('server bật Google: màn chọn vé và bảng Tài khoản dẫn sang Go
   await page.route('**/api/auth/config', (r) => r.fulfill({ json: { google: true } }))
   // đường sang Google: chỉ kiểm là trình duyệt đã đi tới đó (không đi tiếp sang accounts.google.com). Service worker
   // có thể nhận lượt điều hướng này trước page.route, nên chỉ so địa chỉ, không so nội dung trang.
-  await page.route('**/api/auth/google', (r) => r.fulfill({ contentType: 'text/html', body: '<p>google giả</p>' }))
+  await page.route(/\/api\/auth\/google(\?.*)?$/, (r) => r.fulfill({ contentType: 'text/html', body: '<p>google giả</p>' }))
 
   await page.goto('/?fast=1')
   await expect(app(page)).toHaveAttribute('data-repo', 'server')
@@ -87,7 +87,8 @@ test('server bật Google: màn chọn vé và bảng Tài khoản dẫn sang Go
   await enterShift(page, '/?fast=1')
   await openAccount(page)
   await page.getByTestId('link-google').click()
-  await expect(page).toHaveURL(/\/api\/auth\/google$/)
+  // liên kết từ bảng Tài khoản: quay về bảng Tài khoản (#account) sau khi Google xong
+  await expect(page).toHaveURL(/\/api\/auth\/google\?returnTo=account$/)
 
   // giả như Google đã liên kết xong (server trả tài khoản đã liên kết), rồi đăng xuất thật trên server
   await page.route('**/api/account', (r) =>

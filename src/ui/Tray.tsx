@@ -24,13 +24,10 @@ type Tab = 'rig' | 'bait' | 'gear'
  */
 export function Tray() {
   const req = useGame((s) => s.trayRecipe)
-  const [tab, setTab] = useState<Tab>(req ? 'bait' : 'rig')
-  // bảng đang mở mà có yêu cầu chọn bài mới: sang tab Mồi (đổi state theo store ngay lúc vẽ, không đợi effect)
-  const [seen, setSeen] = useState(req?.id)
-  if (req && req.id !== seen) {
-    setSeen(req.id)
-    setTab('bait')
-  }
+  // thẻ đang chọn nằm trong store (đường dẫn #tray/bait chọn sẵn; quay về từ Cửa hàng mở chồng vẫn đúng thẻ)
+  // (openTrayWithRecipe chọn sẵn tab Mồi, kể cả khi bảng đang mở)
+  const tab = useGame((s) => s.trayTab ?? (req ? 'bait' : 'rig'))
+  const setTab = (v: Tab) => useGame.setState({ trayTab: v })
   const coins = useGame((s) => s.player.coins)
   // sửa cần đắt thì hỏi lại (ui/ConfirmPurchase.tsx); đóng bảng thì bỏ lần hỏi dở
   const asking = usePurchaseAsk((s) => s.ask !== null)

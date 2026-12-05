@@ -64,7 +64,7 @@ export function fakeGoogle(clientId = 'test-client') {
     const back = await b.req('GET', `/auth/google/callback?code=${code}&state=${state ?? ''}`)
     return new URL(back.location ?? 'http://x/').searchParams.get('google')
   }
-  return { options, signIn, calls }
+  return { options, signIn, calls, codes }
 }
 
 export const weather = { kind: 'sunny' as const, tempC: 28, windMs: 1, waterTempC: 27 }

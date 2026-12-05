@@ -70,7 +70,7 @@ export function QuestsPanel() {
       </ul>
       <div className="sheet-foot">
         <span className="muted small">{t('quest.toAch')}</span>
-        <button type="button" className="ghost" data-testid="quests-to-achievements" onClick={() => useGame.getState().openPanel('achievements')}>
+        <button type="button" className="ghost" data-testid="quests-to-achievements" onClick={() => useGame.getState().openPanel('achievements', 'push')}>
           {t('quest.seeAch')}
         </button>
       </div>

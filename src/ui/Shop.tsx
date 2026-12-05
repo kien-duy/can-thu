@@ -19,10 +19,11 @@ import { endTryOn, startTryOn, TryOnBar } from './TryOn'
 type Tab = 'gear' | 'bait' | 'looks'
 
 export function Shop() {
-  // openShop(tab) chọn sẵn thẻ cho lần mở này; đọc xong thì xoá, lần mở sau về thẻ mặc định
-  const [tab, setTab] = useState<Tab>(() => useGame.getState().shopTab ?? 'gear')
+  // openShop(tab), đường dẫn (#shop/looks) chọn sẵn thẻ; đổi thẻ thì ghi lại vào store (URL theo thẻ, quay về từ bảng
+  // chồng lên vẫn đúng thẻ). Đóng hẳn Cửa hàng thì store quên (lần mở sau về thẻ mặc định).
+  const tab = useGame((s) => s.shopTab ?? 'gear')
+  const setTab = (v: Tab) => useGame.setState({ shopTab: v })
   useEffect(() => {
-    if (useGame.getState().shopTab) useGame.setState({ shopTab: undefined })
     // đóng Cửa hàng thì bỏ luôn lần mua đang hỏi dở
     return () => usePurchaseAsk.setState({ ask: null })
   }, [])

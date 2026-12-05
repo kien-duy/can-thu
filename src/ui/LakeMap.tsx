@@ -394,7 +394,7 @@ function StallPanel({ loc, places }: { loc: Location; places: readonly N.NpcPlac
           ))}
         </ol>
       )}
-      <button type="button" className="ghost ghost--small stall__to-board" data-testid="stall-to-leaderboard" onClick={() => useGame.getState().openPanel('leaderboard')}>
+      <button type="button" className="ghost ghost--small stall__to-board" data-testid="stall-to-leaderboard" onClick={() => useGame.getState().openPanel('leaderboard', 'push')}>
         {t('map.realBoard')}
       </button>
     </section>

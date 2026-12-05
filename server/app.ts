@@ -6,6 +6,7 @@ import { Hono, type Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { z } from 'zod'
 import type { Account } from '../src/data/types'
+import { safeReturnTo } from '../src/game/route'
 import { createSession, deleteSession, SESSION_LIFETIME_MS, sessionCookie, userForToken } from './auth/session'
 import type { DB } from './db/client'
 import { users, type User } from './db/schema'
@@ -198,7 +199,10 @@ export function createApp(opts: AppOptions) {
   app.get('/auth/google', async (c) => {
     if (!opts.google) return fail(c, 404, 'google_off')
     const state = randomBytes(16).toString('base64url')
-    setCookie(c, STATE_COOKIE, state, { httpOnly: true, sameSite: 'Lax', secure: isSecure(c), path: '/api/auth/google', maxAge: 600 })
+    // chỗ quay về sau khi đăng nhập (đường tới bảng, src/game/route.ts): chỉ nhận đường trong danh sách, cất chung cookie
+    // state (httpOnly, 10 phút, chỉ server đọc); lúc quay về kiểm lại lần nữa
+    const returnTo = safeReturnTo(c.req.query('returnTo'))
+    setCookie(c, STATE_COOKIE, returnTo ? `${state}.${returnTo}` : state, { httpOnly: true, sameSite: 'Lax', secure: isSecure(c), path: '/api/auth/google', maxAge: 600 })
     const q = new URLSearchParams({
       client_id: opts.google.clientId,
       redirect_uri: callbackUrl(c),
@@ -216,10 +220,14 @@ export function createApp(opts: AppOptions) {
      * Google (không phải lỗi); expired = state không khớp hay đã hết hạn (để quá 10 phút, mở ở tab khác), bấm lại là
      * được; failed = Google trả lỗi, đổi mã không được; off = server chưa bật Google.
      */
-    const back = (result: 'linked' | 'signed_in' | 'cancelled' | 'expired' | 'failed' | 'off') => c.redirect(`${origin(c)}/?google=${result}`)
-    if (!opts.google) return back('off')
-    const state = getCookie(c, STATE_COOKIE)
+    const saved = getCookie(c, STATE_COOKIE)
     deleteCookie(c, STATE_COOKIE, { path: '/api/auth/google' })
+    // "<state>.<đường quay về>" (state là base64url, không có dấu chấm); đường lạ thì về trang game không bảng
+    const dot = saved?.indexOf('.') ?? -1
+    const state = saved && dot >= 0 ? saved.slice(0, dot) : saved
+    const returnTo = saved && dot >= 0 ? safeReturnTo(saved.slice(dot + 1)) : null
+    const back = (result: 'linked' | 'signed_in' | 'cancelled' | 'expired' | 'failed' | 'off') => c.redirect(`${origin(c)}/?google=${result}${returnTo ? `#${returnTo}` : ''}`)
+    if (!opts.google) return back('off')
     const err = c.req.query('error')
     if (err) return back(err === 'access_denied' ? 'cancelled' : 'failed')
     const code = c.req.query('code')

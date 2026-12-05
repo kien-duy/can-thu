@@ -7,7 +7,8 @@ import { useDialogFocus } from './dialog'
 /** `inert`: đang có hộp thoại nằm trên bảng (vd. hỏi lại trước khi mua, ui/ConfirmPurchase.tsx). */
 export function Sheet({ title, aside, children, onClose, inert }: { title: string; aside?: ReactNode; children: ReactNode; onClose?: () => void; inert?: boolean }) {
   const t = useT()
-  const close = onClose ?? (() => useGame.getState().openPanel(null))
+  // đóng bảng trên cùng: bảng này mở chồng lên bảng khác thì về bảng đó
+  const close = onClose ?? (() => useGame.getState().closePanel())
   const id = useId()
   const head = useRef<HTMLHeadingElement>(null)
   useDialogFocus(head)

@@ -31,6 +31,7 @@ import { Tray } from './ui/Tray'
 import { Tutorial } from './ui/Tutorial'
 import { PipView } from './ui/PipView'
 import { pipSupported } from './game/pip'
+import { startRouter } from './ui/router'
 
 /**
  * Phần trang nằm sau hộp thoại (màn chọn chỗ, tờ "Hết ca", các bảng): đặt `inert` khi có hộp thoại mở, để Tab, chạm
@@ -161,6 +162,8 @@ export function App() {
   useEffect(() => {
     if (booted && looksSeen === null) setTips({ looksSeen: [...looksOwned] })
   }, [booted, looksSeen, looksOwned])
+  // đường dẫn tới bảng (#shop/looks...), nút Back đóng bảng trên cùng: bắt đầu khi đã tải xong tiến độ
+  useEffect(() => (booted ? startRouter() : undefined), [booted])
   useGameLoop()
   useKeyboard()
   useNewsAutoOpen()

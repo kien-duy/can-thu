@@ -1,3 +1,4 @@
+import { safeReturnTo } from '../game/route'
 import type { Account, CatchRecord, GameRepository, HandbookEntry, Leaderboard, LeaderboardQuery, ProfilePatch, SessionOutcome, SessionRecord, Sighting, StoredPlayer } from './types'
 
 export class ApiError extends Error {
@@ -71,8 +72,10 @@ export class ApiRepository implements GameRepository {
   authConfig() {
     return this.call<{ google: boolean }>('GET', '/auth/config')
   }
-  async linkGoogle() {
-    location.assign(this.base + '/auth/google')
+  async linkGoogle(returnTo?: string) {
+    // quay về đúng bảng đang đứng (server kiểm lại theo danh sách đường, src/game/route.ts)
+    const back = safeReturnTo(returnTo ?? location.hash)
+    location.assign(this.base + '/auth/google' + (back ? `?returnTo=${encodeURIComponent(back)}` : ''))
   }
   async logout() {
     await this.call('POST', '/auth/logout')

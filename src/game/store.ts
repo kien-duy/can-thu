@@ -43,6 +43,7 @@ import { type VisitorWhere, whereOf } from './visitorWhere'
 import { rodNote } from './lakeFit'
 import { ScreenAwake, wantAwake } from './wakeLock'
 import { closePip, openPip, pipSupported, setAutoPip } from './pip'
+import type { ShopTab, TrayTab } from './route'
 
 /** cặp hồ + cần đã nhắc "cần không hợp" lúc vào ca (nhắc một lần mỗi cặp trong lần mở game này) */
 const rodNoted = new Set<string>()
@@ -138,7 +139,13 @@ interface Store {
   shiftStats: ShiftStats
   handbook: HandbookEntry[]
   journal: CatchRecord[]
+  /** bảng đang mở (trên cùng) */
   panel: Panel
+  /**
+   * Các bảng nằm dưới bảng đang mở (mở từ trong một bảng khác, vd. Chuẩn bị → "Mua thêm" mở Cửa hàng): đóng bảng trên
+   * cùng (nút Đóng, Esc, nút Back của trình duyệt) thì về bảng ngay dưới. Thấp nhất ở đầu.
+   */
+  panelStack: Exclude<Panel, null>[]
   /**
    * Đóng màn chọn hồ mà chưa vào ca, chỉ để xem đồ nghề, sổ tay, nhiệm vụ, cửa hàng, bảng xếp hạng (góp ý 2026-12-04:
    * trước đây muốn xem phải mua vé). Không lưu: mở game lại vẫn hiện màn chọn hồ. Vào ca thì tự tắt.
@@ -154,8 +161,13 @@ interface Store {
    * làm nổi bài này. `at` đổi mỗi lần bấm để bấm lại cùng bài vẫn nhận ra. Khay đọc xong thì gọi clearRecipeRequest.
    */
   recipeRequest?: { recipeId: string; at: number }
-  /** thẻ mở sẵn khi vào Cửa hàng lần tới (openShop); Cửa hàng đọc lúc mở rồi xoá */
-  shopTab?: 'gear' | 'bait' | 'looks'
+  /**
+   * Thẻ đang chọn ở Cửa hàng, Chuẩn bị: openShop(tab) hay đường dẫn (#shop/looks) chọn sẵn, bảng ghi lại khi đổi thẻ (để
+   * quay lại từ bảng trên vẫn đúng thẻ, URL theo đúng thẻ). Bảng đóng hẳn (không còn trong ngăn bảng) thì xoá: lần mở sau
+   * về thẻ mặc định.
+   */
+  shopTab?: ShopTab
+  trayTab?: TrayTab
   account?: Account
   notifyPrompt: boolean
   toasts: Toast[]
@@ -198,7 +210,14 @@ interface Store {
   dispatch(e: GameEvent): void
   tick(t: number, paused?: boolean): void
   setView(v: ViewMode): void
-  openPanel(p: Panel): void
+  /**
+   * Mở một bảng. Mặc định thay bảng trên cùng (vd. Nhiệm vụ → "Trộn bài này" sang Chuẩn bị, đóng là ra bờ câu);
+   * `'push'`: chồng lên bảng đang mở, đóng là về bảng cũ (đi vòng một chút rồi quay lại: Chuẩn bị → Cửa hàng mua mồi,
+   * Bảng xếp hạng → đổi tên ở Tài khoản). Bảng đó đã nằm dưới trong ngăn thì về thẳng nó. null: đóng hết.
+   */
+  openPanel(p: Panel, how?: 'replace' | 'push'): void
+  /** Đóng bảng trên cùng, về bảng ngay dưới (nếu có). */
+  closePanel(): void
   /** true: đóng màn chọn hồ để xem đồ (chưa vào ca); false: mở lại màn chọn hồ */
   setBrowsing(on: boolean): void
   /**
@@ -278,6 +297,7 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
   handbook: [],
   journal: [],
   panel: null,
+  panelStack: [],
   browsing: false,
   notifyPrompt: false,
   toasts: [],
@@ -355,7 +375,8 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
       else if (google === 'cancelled') toast(tr('store.googleCancelled'))
       else if (google === 'off') toast(tr('store.googleOff'), 'error')
       else toast(tr(google === 'expired' ? 'store.googleExpired' : 'store.googleFail'), 'error', { action: retry })
-      history.replaceState(null, '', location.pathname)
+      // giữ phần #... (đường tới bảng đang đứng trước khi sang Google, src/ui/router.ts mở lại)
+      history.replaceState(null, '', location.pathname + location.hash)
     }
     if (repo instanceof OutboxRepository) {
       // có mạng lại, và cứ 30 s: gửi hàng đợi, lưu lại tiến độ nếu lần trước hỏng
@@ -427,23 +448,34 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
 
   openShop(tab) {
     set({ shopTab: tab })
-    get().openPanel('shop')
+    // mua thêm giữa chừng (Chuẩn bị, Nhiệm vụ...): đóng Cửa hàng là về bảng đang dở
+    get().openPanel('shop', 'push')
   },
 
   setBrowsing(on) {
     set({ browsing: on })
   },
 
-  openPanel(p) {
-    set(p === 'tray' ? { panel: p } : { panel: p, trayRecipe: undefined })
-    // rời Cửa hàng thì thôi thử đồ (hình về đúng đồ đang dùng)
-    if (p !== 'shop' && get().tryOn) set({ tryOn: null })
-    if (p === 'account' || p === 'leaderboard') void get().refreshAccount()
-    if (p === 'handbook') void get().refreshJournal()
+  openPanel(p, how = 'replace') {
+    const { panel, panelStack } = get()
+    if (p === panel) return
+    let stack: Exclude<Panel, null>[] = []
+    if (p !== null && panel !== null) {
+      const i = panelStack.indexOf(p)
+      stack = i >= 0 ? panelStack.slice(0, i) : how === 'push' ? [...panelStack, panel] : panelStack
+    }
+    showPanel(p, stack)
+  },
+
+  closePanel() {
+    const { panel, panelStack } = get()
+    if (panel === null) return
+    showPanel(panelStack.at(-1) ?? null, panelStack.slice(0, -1))
   },
 
   openTrayWithRecipe(recipe) {
-    set({ panel: 'tray', trayRecipe: { id: ++trayRecipeId, pick: trayRecipeOf(recipe) } })
+    get().openPanel('tray')
+    set({ trayRecipe: { id: ++trayRecipeId, pick: trayRecipeOf(recipe) }, trayTab: 'bait' })
   },
 
   toast(text, tone = 'ok', more) {
@@ -722,6 +754,24 @@ export const SNACK_MS = HOUR_MS / 2
 export const mapTime = (t: number) => Math.floor(t / 5000) * 5000
 
 /** Hồ nhìn từ chỗ người chơi đang ngồi. */
+/**
+ * Đặt bảng trên cùng và ngăn bảng dưới nó. Bảng không còn trong ngăn thì quên thẻ đang chọn của nó (lần mở sau về thẻ
+ * mặc định); rời Chuẩn bị thì bỏ bài mồi chọn sẵn; rời Cửa hàng thì thôi thử đồ (hình về đúng đồ đang dùng).
+ */
+function showPanel(p: Panel, stack: Exclude<Panel, null>[]) {
+  const live: Panel[] = p ? [...stack, p] : []
+  useGame.setState({
+    panel: p,
+    panelStack: stack,
+    ...(p === 'tray' ? {} : { trayRecipe: undefined }),
+    ...(live.includes('tray') ? {} : { trayTab: undefined }),
+    ...(live.includes('shop') ? {} : { shopTab: undefined }),
+    ...(p !== 'shop' && useGame.getState().tryOn ? { tryOn: null } : {}),
+  })
+  if (p === 'account' || p === 'leaderboard') void useGame.getState().refreshAccount()
+  if (p === 'handbook') void useGame.getState().refreshJournal()
+}
+
 function seatedFor(p: P.PlayerState, locId: string): Location {
   const base = locationOf(locId)
   return seatedLocation(base, seatOf(base, p.seats[locId]))

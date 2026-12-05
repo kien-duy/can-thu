@@ -55,7 +55,7 @@ const pct = (mul: number) => Math.round(Math.abs(mul - 1) * 100)
 export function NewsPaper() {
   const t = useT()
   const day = useGame((s) => dayKey(s.session ? s.session.startedAt : Date.now()))
-  const close = () => useGame.getState().openPanel(null)
+  const close = () => useGame.getState().closePanel()
   const id = useId()
   const head = useRef<HTMLHeadingElement>(null)
   useDialogFocus(head)

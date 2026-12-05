@@ -34,7 +34,9 @@ test('câu được con cá đầu tiên và thấy nó trong sổ tay', async (
   await page.reload()
   await expect(app(page)).toHaveAttribute('data-shift', 'on')
   await expect(page.getByTestId('hud-keepnet')).toHaveText('1')
-  await page.getByTestId('open-handbook').click()
+  // URL đang là #handbook (src/ui/router.ts): tải lại thì Sổ tay mở lại luôn
+  expect(await page.evaluate(() => location.hash)).toBe('#handbook')
+  await expect(page.getByRole('dialog', { name: 'Sổ tay' })).toBeVisible()
   await expect(page.locator('[data-caught="yes"]')).toHaveCount(1)
   await page.getByRole('tab', { name: 'Nhật ký câu' }).click()
   await expect(page.getByTestId('journal').locator('tbody tr')).toHaveCount(1)

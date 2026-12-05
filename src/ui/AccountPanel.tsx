@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { activeTitle } from '../game/achievements'
 import { levelOf, xpForLevel } from '../game/player'
+import { routeOf, routePath } from '../game/route'
 import { useGame } from '../game/store'
 import { errorText, num, useT } from '../i18n'
 import type { GameRepository } from '../data/types'
@@ -59,7 +60,7 @@ function BoardProfile() {
         />
         <span>{t('acc.hide')}</span>
       </label>
-      <button type="button" className="ghost ghost--small" onClick={() => useGame.getState().openPanel('leaderboard')}>
+      <button type="button" className="ghost ghost--small" onClick={() => useGame.getState().openPanel('leaderboard', 'push')}>
         {t('acc.seeBoard')}
       </button>
     </section>
@@ -138,7 +139,7 @@ export function AccountPanel() {
           <div>
             <div className="muted small">{t('ach.titles')}</div>
             <strong data-testid="account-title">{activeTitle(player) ?? t('acc.noTitle')}</strong>{' '}
-            <button type="button" className="ghost ghost--small" onClick={() => useGame.getState().openPanel('achievements')}>
+            <button type="button" className="ghost ghost--small" onClick={() => useGame.getState().openPanel('achievements', 'push')}>
               {t('acc.change')}
             </button>
           </div>
@@ -159,7 +160,7 @@ export function AccountPanel() {
                   disabled={busy !== null && busy !== 'link'}
                   aria-disabled={busy === 'link' || undefined}
                   aria-busy={busy === 'link' || undefined}
-                  onClick={() => void run('link', () => repo.linkGoogle(), t('acc.toGoogle'), false)}
+                  onClick={() => void run('link', () => repo.linkGoogle(linkReturnTo()), t('acc.toGoogle'), false)}
                 >
                   {busy === 'link' ? working : t('acc.linkGoogle')}
                 </button>
@@ -231,4 +232,13 @@ export function AccountPanel() {
       </div>
     </Sheet>
   )
+}
+
+/**
+ * Liên kết Google xong thì quay về đâu: bảng nằm ngay dưới Tài khoản nếu có (vd. đang ở Cửa hàng thì mở Tài khoản để
+ * liên kết: về lại Cửa hàng, đúng thẻ), không thì về Tài khoản.
+ */
+function linkReturnTo(): string {
+  const g = useGame.getState()
+  return routePath(routeOf(g.panelStack.at(-1) ?? null, { shop: g.shopTab, tray: g.trayTab })) || 'account'
 }

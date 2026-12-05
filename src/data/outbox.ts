@@ -247,9 +247,9 @@ export class OutboxRepository implements GameRepository {
   authConfig() {
     return this.inner.authConfig()
   }
-  async linkGoogle() {
+  async linkGoogle(returnTo?: string) {
     await this.flush()
-    return this.inner.linkGoogle()
+    return this.inner.linkGoogle(returnTo)
   }
   async logout() {
     await this.flush()

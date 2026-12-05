@@ -206,6 +206,9 @@ test('điện thoại 375×812: thông báo không che thẻ trạng thái; bả
   await page.getByTestId('quests-to-achievements').tap()
   await expect(page.getByRole('dialog', { name: 'Thành tích' })).toBeVisible()
   await page.getByRole('button', { name: 'Đóng thành tích' }).tap()
+  // Thành tích mở chồng lên Nhiệm vụ: đóng là về Nhiệm vụ
+  await expect(page.getByRole('dialog', { name: 'Nhiệm vụ' })).toBeVisible()
+  await page.getByTestId('sheet-close').tap()
 
   // mua và dùng phao trang trí, đệm ghế bằng ngón tay
   await page.getByTestId('open-shop').tap()
