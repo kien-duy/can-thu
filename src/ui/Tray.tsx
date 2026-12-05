@@ -12,7 +12,7 @@ import { localHour, skyAt, weatherFor } from '../sim/world'
 import { GearArt, GearStats, RepairButton, RigArt, RigStats, RodDurability } from './gearView'
 import { BowlArt, IngredientArt, IngredientGlyph } from './icons'
 import { CoinBadge } from './CoinBadge'
-import { ConfirmPurchase, requestPurchase, usePurchaseAsk } from './ConfirmPurchase'
+import { ConfirmPurchase, notifyShort, requestPurchase, usePurchaseAsk } from './ConfirmPurchase'
 import { Chip, InfoNote, ItemRow } from './ItemRow'
 import { Sheet, Tabs } from './Sheet'
 
@@ -223,6 +223,9 @@ function BaitTab({ pick }: { pick: TrayRecipe | null }) {
   }
   // chậu đang dùng còn nhiều lần móc: hỏi lại trước khi bỏ chậu đó (bấm nhầm một bài là mất chậu)
   const mixOrAsk = (r: MixReq) => {
+    // nút mua bù không mờ khi thiếu xu: bấm thì nói thiếu bao nhiêu, kiếm ở đâu (issue #10)
+    const need = r.buy ? shortfallXu(shortfallOf(player.stock, r.scoops)) - player.coins : 0
+    if (need > 0) return notifyShort(need)
     if (shouldConfirmMix(player.bowl)) setAsk(r)
     else mix(r)
   }
@@ -276,7 +279,7 @@ function BaitTab({ pick }: { pick: TrayRecipe | null }) {
                 <span className="warn small" data-testid="auto-mix-short">
                   {t('bait.missing', { list: shortList(t, autoShort) })}
                 </span>
-                <button type="button" className="primary" data-testid="auto-mix-buy" disabled={player.coins < autoXu} onClick={() => mixOrAsk(autoReq(true)!)}>
+                <button type="button" className="primary" data-testid="auto-mix-buy" onClick={() => mixOrAsk(autoReq(true)!)}>
                   {t('bait.autoBuy', { xu: xu(autoXu) })}
                 </button>
               </div>
@@ -325,7 +328,7 @@ function BaitTab({ pick }: { pick: TrayRecipe | null }) {
                   {short.length > 0 && (
                     <div className="auto-mix__short">
                       <span className="warn small">{t('bait.missing', { list: shortList(t, short) })}</span>
-                      <button type="button" className="ghost ghost--small" data-testid={`template-buy-${lead.id}`} disabled={player.coins < cost} onClick={() => mixOrAsk(req(true))}>
+                      <button type="button" className="ghost ghost--small" data-testid={`template-buy-${lead.id}`} onClick={() => mixOrAsk(req(true))}>
                         {t('bait.autoBuy', { xu: xu(cost) })}
                       </button>
                     </div>

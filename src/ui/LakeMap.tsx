@@ -10,6 +10,7 @@ import { localHour } from '../sim/world'
 import { mapArt, seatMapPoint, shoreClamp, stallMapPoint } from './scene3d/lakeMap'
 import { highland } from './scene3d/terrain'
 import { CoinBadge } from './CoinBadge'
+import { notifyShort } from './ConfirmPurchase'
 import { Sheet } from './Sheet'
 
 /**
@@ -357,7 +358,7 @@ function StallPanel({ loc, places }: { loc: Location; places: readonly N.NpcPlac
             <div className="shop-item__body">
               <strong>{nm(i)}</strong>
             </div>
-            <button type="button" className="primary" data-testid={`buy-${i.id}`} disabled={coins < i.priceXu} onClick={() => useGame.getState().buySnack(i.id)}>
+            <button type="button" className="primary" data-testid={`buy-${i.id}`} onClick={() => (coins < i.priceXu ? notifyShort(i.priceXu - coins) : useGame.getState().buySnack(i.id))}>
               {xu(i.priceXu)}
             </button>
           </li>

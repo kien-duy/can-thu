@@ -104,7 +104,7 @@ export function RepairButton({ player, rodId, onRepair }: { player: PlayerState;
   const cost = repairCost(player, rodId)
   if (cost <= 0) return null
   return (
-    <button type="button" className="ghost" data-testid={`repair-${rodId}`} disabled={player.coins < cost} aria-label={t('shop.repairLabel', { rod: nm(rodOf(rodId)), price: xu(cost) })} onClick={onRepair}>
+    <button type="button" className="ghost" data-testid={`repair-${rodId}`} aria-label={t('shop.repairLabel', { rod: nm(rodOf(rodId)), price: xu(cost) })} onClick={onRepair}>
       {t('shop.repair', { price: xu(cost) })}
     </button>
   )

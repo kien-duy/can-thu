@@ -752,6 +752,8 @@ export const vi = {
   'buy.title': 'Mua {name}?',
   'buy.repairTitle': 'Sửa {name}?',
   'buy.repairYes': 'Sửa',
+  'buy.earnHint': 'Bán cá cuối ca hoặc làm nhiệm vụ để có thêm xu.',
+  'buy.toQuests': 'Xem nhiệm vụ',
   'buy.price': 'Giá',
   'buy.balance': 'Số dư',
   'buy.balanceAria': 'Số dư từ {from} còn {to}',

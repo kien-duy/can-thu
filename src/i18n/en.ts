@@ -753,6 +753,8 @@ export const en: Dict = {
   'buy.title': 'Buy {name}?',
   'buy.repairTitle': 'Repair your {name}?',
   'buy.repairYes': 'Repair',
+  'buy.earnHint': 'Sell fish at the end of a shift or do quests to earn more.',
+  'buy.toQuests': 'See quests',
   'buy.price': 'Price',
   'buy.balance': 'Balance',
   'buy.balanceAria': 'Balance goes from {from} to {to}',

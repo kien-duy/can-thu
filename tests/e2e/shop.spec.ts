@@ -36,3 +36,20 @@ test('món đắt hỏi lại; Esc chỉ đóng bảng hỏi, Cửa hàng vẫn 
   await expect(page.getByTestId('tab-looks')).toBeVisible()
   expect((await player(page)).cosmetics.owned).toEqual([])
 })
+
+test('thiếu xu: nút giá vẫn bấm được, nói thiếu bao nhiêu và có đường tới Nhiệm vụ', async ({ page }) => {
+  await enterShift(page)
+  await page.getByTestId('open-shop').click()
+  // có 475 xu (500 − vé 25): mua ô xanh 250 xu còn 225, ô cam 250 xu thì thiếu 25
+  await page.getByTestId('tab-looks').click()
+  await page.getByTestId('cosmetic-buy-o_xanh').click()
+  await page.getByTestId('confirm-buy-yes').click()
+  const buy = page.getByTestId('cosmetic-buy-o_cam')
+  await expect(buy).toBeEnabled()
+  await buy.click()
+  await expect(page.getByTestId('confirm-buy')).toHaveCount(0)
+  await expect(page.getByText('Thiếu 25 xu.', { exact: false })).toBeVisible()
+  await page.getByTestId('toast-action').filter({ hasText: 'Xem nhiệm vụ' }).click()
+  await expect(page.getByRole('heading', { name: 'Nhiệm vụ' })).toBeVisible()
+  expect((await player(page)).coins).toBe(225)
+})

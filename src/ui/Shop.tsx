@@ -92,7 +92,7 @@ export function Shop() {
                               {t('hud.level', { n: i.minLevel })}
                             </span>
                           ) : (
-                            <button type="button" className="primary" disabled={player.coins < i.priceXu} aria-describedby={risk ? riskId : undefined} onClick={() => requestPurchase({ kind: 'gear', gear: g.kind, id: i.id }, g.kind === 'rods' ? rodTitle(i as Rod) : nm(i), t('shop.bought', { what: nm(i).toLowerCase() }), <GearArt kind={g.kind} item={i} />)}>
+                            <button type="button" className="primary" aria-describedby={risk ? riskId : undefined} onClick={() => requestPurchase({ kind: 'gear', gear: g.kind, id: i.id }, g.kind === 'rods' ? rodTitle(i as Rod) : nm(i), t('shop.bought', { what: nm(i).toLowerCase() }), <GearArt kind={g.kind} item={i} />)}>
                               {xu(i.priceXu)}
                             </button>
                           )
@@ -117,7 +117,7 @@ export function Shop() {
                     meta={<AxisStats axes={i.axes} />}
                     note={tc(i, 'note')}
                     action={
-                      <button type="button" className="primary" disabled={player.coins < i.packXu} onClick={() => requestPurchase({ kind: 'ingredient', id: i.id }, nm(i), t('shop.bought', { what: t('shop.scoopsOf', { n: i.packScoops, name: nm(i).toLowerCase() }) }), <IngredientArt id={i.id} />)}>
+                      <button type="button" className="primary" onClick={() => requestPurchase({ kind: 'ingredient', id: i.id }, nm(i), t('shop.bought', { what: t('shop.scoopsOf', { n: i.packScoops, name: nm(i).toLowerCase() }) }), <IngredientArt id={i.id} />)}>
                         +{i.packScoops} · {xu(i.packXu)}
                       </button>
                     }
@@ -135,7 +135,7 @@ export function Shop() {
                     badge={<Chip tone={(player.liveStock[l.id] ?? 0) > 0 ? undefined : 'muted'}>{t('shop.liveStock', { n: player.liveStock[l.id] ?? 0 })}</Chip>}
                     note={tc(l, 'note')}
                     action={
-                      <button type="button" className="primary" data-testid={`buy-live-${l.id}`} disabled={player.coins < l.priceXu} onClick={() => requestPurchase({ kind: 'live', id: l.id }, nm(l), t('shop.bought', { what: t('shop.liveBox', { n: l.hooksPerBox, name: nm(l).toLowerCase() }) }), <IngredientArt id={l.id} />)}>
+                      <button type="button" className="primary" data-testid={`buy-live-${l.id}`} onClick={() => requestPurchase({ kind: 'live', id: l.id }, nm(l), t('shop.bought', { what: t('shop.liveBox', { n: l.hooksPerBox, name: nm(l).toLowerCase() }) }), <IngredientArt id={l.id} />)}>
                         +{l.hooksPerBox} · {xu(l.priceXu)}
                       </button>
                     }
@@ -223,7 +223,6 @@ function Looks() {
                       <button
                         type="button"
                         className="primary"
-                        disabled={player.coins < c.priceXu}
                         data-testid={`cosmetic-buy-${c.id}`}
                         onClick={() => requestPurchase({ kind: 'cosmetic', id: c.id }, nm(c), t('shop.boughtUsing', { name: nm(c).toLowerCase() }), <CosmeticArt c={c} />)}
                       >

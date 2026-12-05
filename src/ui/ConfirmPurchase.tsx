@@ -1,6 +1,6 @@
 import { type ReactNode, useId, useRef } from 'react'
 import { create } from 'zustand'
-import { buyWithReceipt, needsConfirm, priceOf, type Purchase, type Receipt, undoPurchase } from '../game/purchase'
+import { buyWithReceipt, needsConfirm, priceOf, type Purchase, type Receipt, shortOf, undoPurchase } from '../game/purchase'
 import { useGame } from '../game/store'
 import { t as tr, useT, xu } from '../i18n'
 import { CoinBadge } from './CoinBadge'
@@ -48,11 +48,24 @@ export function commitPurchase(item: Purchase, done: string, undoable: boolean):
 }
 
 /**
- * Bấm nút giá ở Cửa hàng: món từ ngưỡng (game/purchase.ts CONFIRM_MIN_XU) trở lên thì mở bảng hỏi lại; món rẻ thì
+ * Thiếu xu: nói thiếu bao nhiêu và kiếm ở đâu (bán cá cuối ca, nhiệm vụ), kèm nút mở Nhiệm vụ. Nút mua không bị làm
+ * mờ khi thiếu xu (issue #10): bấm vào là ra lời này.
+ */
+export function notifyShort(n: number): void {
+  const g = useGame.getState()
+  g.toast(`${tr('err.short', { n })} ${tr('buy.earnHint')}`, 'error', { action: { label: tr('buy.toQuests'), run: () => g.openPanel('quests') } })
+}
+
+/**
+ * Bấm nút giá ở Cửa hàng: thiếu xu thì nói thiếu bao nhiêu (notifyShort); món từ ngưỡng (game/purchase.ts CONFIRM_MIN_XU) trở lên thì mở bảng hỏi lại; món rẻ thì
  * mua ngay, thông báo có nút "Hoàn tác".
  */
 export function requestPurchase(item: Purchase, name: string, done: string, art?: ReactNode): void {
-  if (needsConfirm(priceOf(useGame.getState().player, item))) usePurchaseAsk.setState({ ask: { item, name, done, art, repair: item.kind === 'repair' } })
+  const p = useGame.getState().player
+  const price = priceOf(p, item)
+  const short = shortOf(p, price)
+  if (short > 0) return notifyShort(short)
+  if (needsConfirm(price)) usePurchaseAsk.setState({ ask: { item, name, done, art, repair: item.kind === 'repair' } })
   else commitPurchase(item, done, true)
 }
 

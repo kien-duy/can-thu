@@ -61,7 +61,6 @@ export function BoxShop() {
                     type="button"
                     className="primary"
                     data-testid={`box-buy-${b.id}`}
-                    disabled={player.coins < b.priceXu}
                     onClick={() => requestPurchase({ kind: 'box', id: b.id }, nm(b), t('shop.boughtUsing', { name: nm(b).toLowerCase() }), <BoxArt box={b} />)}
                   >
                     {xu(b.priceXu)}
