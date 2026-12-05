@@ -12,25 +12,26 @@ Kinh tế (giá cá, vé, mồi, thu nhập theo giờ, mục tiêu nâng cấp)
 2. **Mô phỏng tách khỏi phần hiển thị.** Một lõi `sim/` không biết gì về React, Three.js hay DOM. Cảnh 3D, chế độ văn phòng và test đều chỉ đọc trạng thái từ lõi này. Nhờ đó chạy test headless được, và tab ẩn vẫn mô phỏng tiếp.
 3. **Mô phỏng tính theo thời điểm, không theo tick.** Mọi sự kiện (cá tới ổ, bắt đầu rỉa, cửa sổ giật, mồi rã) được lên lịch bằng mốc thời gian tuyệt đối từ một RNG có seed. Trình duyệt có bóp timer khi tab ẩn thì kết quả vẫn đúng; chỉ có thông báo là có thể trễ.
 4. **Nội dung là dữ liệu.** Loài, nhịp phao, địa điểm, đồ nghề, nguyên liệu, bài mồi, sinh vật, nhiệm vụ: mỗi thứ là một file JSON trong `content/`, được zod kiểm tra lúc build. Mở rộng độ sâu nghĩa là thêm dữ liệu.
-5. **Một cửa vào dữ liệu.** Mọi đọc/ghi server đi qua interface `GameRepository` (`src/data/`). Bản đầu có `SupabaseRepository` (dùng supabase-js) và `MemoryRepository` (cho test và chơi offline). Khi chuyển sang Cloudflare chỉ cần viết thêm một implementation.
+5. **Một cửa vào dữ liệu.** Mọi đọc/ghi server đi qua interface `GameRepository` (`src/data/`): `ApiRepository` (gọi API của `server/`), `OutboxRepository` (hàng đợi ghi khi mất mạng, bọc quanh `ApiRepository`) và `LocalRepository` (lưu trên máy, cho test và `?store=local`). Đổi nơi lưu chỉ cần viết thêm một implementation.
 
 ## Stack
 
 | layer | choice | why |
 | --- | --- | --- |
-| web | Vite + React 19 + TypeScript (SPA) | chỉ có một màn hình game, không cần SSR; Vite build nhanh, ra file tĩnh deploy thẳng lên Pages |
+| web | Vite + React 19 + TypeScript (SPA) | chỉ có một màn hình game, không cần SSR; Vite build nhanh, server Node phục vụ luôn bản build |
 | 3D | three.js qua React Three Fiber + drei | viết cảnh bằng component React cùng hệ với UI; drei có sẵn Sky, Water, camera controls |
 | UI / styling | CSS Modules + CSS custom properties từ `replica/design/tokens.json` | bảng UI ít, không cần Tailwind; token sáng/tối dùng chung cho UI và chế độ văn phòng |
 | state | Zustand (UI) + lõi `sim/` thuần TS | Zustand đọc được từ cả cây React lẫn vòng render R3F mà không re-render thừa |
 | kiểm tra dữ liệu | zod | dùng chung cho content JSON, jsonb `player_state.state` và payload RPC |
-| database | Postgres trên Supabase | dữ liệu sổ tay có dạng quan hệ; có RLS, RPC và gói miễn phí |
-| auth | Supabase Auth: khách ẩn danh → liên kết Google hoặc email | chơi ngay không cần đăng ký mà dữ liệu vẫn lên server ([anonymous sign-ins](https://supabase.com/docs/guides/auth/auth-anonymous)) |
-| offline | IndexedDB (thư viện `idb`) làm hàng đợi ghi | cá câu lúc mất mạng được giữ lại, gửi lại khi có mạng; id do client sinh nên gửi trùng cũng an toàn |
-| payments / email | không có | không nạp tiền thật; email đăng nhập do Supabase gửi |
-| jobs | pg_cron trong Supabase | một job dọn tài khoản khách bỏ hoang (bên dưới) |
-| test | Vitest (sim, repository, content), Playwright (luồng chơi), `replica/db-test/run.sh` (schema) | lõi sim tất định nên test được mọi nhịp phao không cần trình duyệt |
-| hosting | Cloudflare Pages, Git integration | miễn phí, tự build khi push; có preview cho mỗi PR |
-| CI | GitHub Actions (repo public nên miễn phí): typecheck, Vitest, Playwright, test schema | chạy local trước khi push |
+| server | Hono (Node) trong `server/`, Drizzle ORM | một tiến trình phục vụ cả API (`/api`) lẫn bản build; quy tắc kiểm tra nằm ở route `server/app.ts` + `server/game.ts`, client không chạm DB |
+| database | PGlite trên máy (dev, test, e2e), Postgres Neon khi lên mạng | dữ liệu sổ tay có dạng quan hệ; PGlite chạy ngay trong Node, không phải cài gì; server tự chạy migration (`drizzle/`) lúc khởi động |
+| auth | tự làm: khách tạo ngay khi mở game → liên kết Google OAuth (`/api/auth/google`); không có email + mật khẩu (bỏ từ 2026-12-01) | chơi ngay không cần đăng ký mà dữ liệu vẫn lên server; phiên là cookie httpOnly, DB chỉ lưu hash token |
+| offline | `OutboxRepository`: hàng đợi ghi trong localStorage | cá câu lúc mất mạng được giữ lại, gửi lại khi có mạng; id do client sinh nên gửi trùng cũng an toàn |
+| payments / email | chưa có; xem issue #2 | không gửi email (đăng nhập bằng Google) |
+| jobs | vòng dọn trong server (`server/sweep.ts`): lần đầu sau 5 giây, rồi mỗi `SWEEP_INTERVAL_MIN` phút | xoá phiên hết hạn và tài khoản khách bỏ hoang theo lô |
+| test | Vitest (sim, repository, content, server trên PGlite trong bộ nhớ), Playwright (luồng chơi, chạy trên bản build thật) | lõi sim tất định nên test được mọi nhịp phao không cần trình duyệt |
+| hosting | `Dockerfile` của repo trên Google Cloud Run (Singapore) + Neon, xem [`DEPLOY.md`](../DEPLOY.md) | tắt hẳn khi không ai dùng, mức miễn phí dư cho vài chục người chơi |
+| CI | GitHub Actions (repo public nên miễn phí): typecheck, lint, Vitest, build, Playwright trên ba trình duyệt; deploy chỉ khi chạy tay workflow trên `main` | chạy local trước khi push; push không deploy |
 
 ## Cấu trúc thư mục dự kiến
 
