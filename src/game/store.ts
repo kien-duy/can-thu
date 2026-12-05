@@ -337,8 +337,14 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     // quay về từ Google (server/app.ts chuyển hướng về /?google=...)
     const google = new URLSearchParams(location.search).get('google')
     if (google) {
-      const text: Record<string, string> = { linked: tr('store.googleLinked'), signed_in: tr('store.googleIn') }
-      get().toast(text[google] ?? tr('store.googleFail'), text[google] ? undefined : 'error')
+      const { toast } = get()
+      // huỷ ở trang Google là ý người chơi: báo nhẹ, không phải lỗi; lỗi thật có nút Thử lại (về lại trang Google)
+      const retry = { label: tr('hud.retry'), run: () => void get().repo.linkGoogle().catch((e: unknown) => get().toast(errText(e), 'error')) }
+      if (google === 'linked') toast(tr('store.googleLinked'))
+      else if (google === 'signed_in') toast(tr('store.googleIn'))
+      else if (google === 'cancelled') toast(tr('store.googleCancelled'))
+      else if (google === 'off') toast(tr('store.googleOff'), 'error')
+      else toast(tr(google === 'expired' ? 'store.googleExpired' : 'store.googleFail'), 'error', { action: retry })
       history.replaceState(null, '', location.pathname)
     }
     if (repo instanceof OutboxRepository) {

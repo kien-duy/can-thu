@@ -183,7 +183,20 @@ describe('phiên và tài khoản', () => {
     expect(to.searchParams.get('redirect_uri')).toBe('https://cau.vn/api/auth/google/callback')
     // quay về mà state không khớp thì không làm gì
     const back = await app.request('/api/auth/google/callback?code=x&state=khac')
-    expect(back.headers.get('location')).toBe('https://cau.vn/?google=failed')
+    expect(back.headers.get('location')).toBe('https://cau.vn/?google=expired')
+  })
+
+  it('Google: huỷ ở trang Google là "cancelled", Google báo lỗi khác là "failed", state lệch là "expired"', async () => {
+    const g = fakeGoogle()
+    const app = createApp({ db: async () => db, now: () => NOW, google: g.options, publicUrl: 'https://cau.vn' })
+    const a = browser(app)
+    await a.req('POST', '/session')
+    const state = async () => new URL((await a.req('GET', '/auth/google')).location!).searchParams.get('state')!
+    expect((await a.req('GET', `/auth/google/callback?error=access_denied&state=${await state()}`)).location).toBe('https://cau.vn/?google=cancelled')
+    expect((await a.req('GET', `/auth/google/callback?error=server_error&state=${await state()}`)).location).toBe('https://cau.vn/?google=failed')
+    await state()
+    expect((await a.req('GET', '/auth/google/callback?code=x&state=khac')).location).toBe('https://cau.vn/?google=expired')
+    expect((await a.req('GET', '/account')).json).toMatchObject({ mode: 'guest', providers: [] })
   })
 })
 

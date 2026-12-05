@@ -211,12 +211,20 @@ export function createApp(opts: AppOptions) {
   })
 
   app.get('/auth/google/callback', async (c) => {
-    const back = (result: string) => c.redirect(`${origin(c)}/?google=${result}`)
+    /**
+     * Kết quả gửi về trang game (src/game/store.ts boot): linked, signed_in; cancelled = người chơi bấm huỷ ở trang
+     * Google (không phải lỗi); expired = state không khớp hay đã hết hạn (để quá 10 phút, mở ở tab khác), bấm lại là
+     * được; failed = Google trả lỗi, đổi mã không được; off = server chưa bật Google.
+     */
+    const back = (result: 'linked' | 'signed_in' | 'cancelled' | 'expired' | 'failed' | 'off') => c.redirect(`${origin(c)}/?google=${result}`)
     if (!opts.google) return back('off')
     const state = getCookie(c, STATE_COOKIE)
     deleteCookie(c, STATE_COOKIE, { path: '/api/auth/google' })
+    const err = c.req.query('error')
+    if (err) return back(err === 'access_denied' ? 'cancelled' : 'failed')
     const code = c.req.query('code')
-    if (!code || !state || c.req.query('state') !== state) return back('failed')
+    if (!code) return back('failed')
+    if (!state || c.req.query('state') !== state) return back('expired')
     const res = await (opts.google.fetch ?? fetch)('https://oauth2.googleapis.com/token', {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -227,8 +235,8 @@ export function createApp(opts: AppOptions) {
         redirect_uri: callbackUrl(c),
         grant_type: 'authorization_code',
       }),
-    })
-    if (!res.ok) return back('failed')
+    }).catch(() => null)
+    if (!res?.ok) return back('failed')
     const { id_token } = (await res.json()) as { id_token?: string }
     // id_token nhận thẳng từ Google qua TLS (không qua trình duyệt) nên đọc payload là đủ tin cậy.
     const claims = id_token ? (JSON.parse(Buffer.from(id_token.split('.')[1] ?? '', 'base64url').toString()) as { sub?: string; email?: string; email_verified?: boolean; aud?: string }) : {}

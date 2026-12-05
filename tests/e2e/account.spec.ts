@@ -104,3 +104,19 @@ test('server bật Google: màn chọn vé và bảng Tài khoản dẫn sang Go
   await expect(page.getByTestId('ticket-1')).toBeVisible({ timeout: 15_000 })
   await expect(app(page)).not.toHaveAttribute('data-shift', 'on')
 })
+
+test('quay về từ Google: huỷ thì chỉ báo nhẹ, không báo lỗi; lỗi thật có nút Thử lại về lại trang Google', async ({ page }) => {
+  await page.goto('/?fast=1&seed=3&google=cancelled')
+  const cancelled = page.locator('.toast', { hasText: 'Đã huỷ, chưa liên kết Google.' })
+  await expect(cancelled).toBeVisible()
+  await expect(cancelled).not.toHaveClass(/toast--error/)
+  await expect.poll(() => page.url()).not.toContain('google=')
+
+  await page.goto('/?fast=1&seed=3&google=expired')
+  const expired = page.locator('.toast--error', { hasText: 'phiên đăng nhập đã hết hạn' })
+  await expect(expired).toBeVisible()
+  // server e2e không có OAuth client: giả trang Google để thấy nút Thử lại dẫn đi đâu
+  await page.route('**/api/auth/google', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<p>Google</p>' }))
+  await expired.getByRole('button', { name: 'Thử lại' }).click()
+  await expect(page).toHaveURL(/\/api\/auth\/google$/)
+})
