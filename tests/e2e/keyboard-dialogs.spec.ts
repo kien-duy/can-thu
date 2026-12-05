@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { app, enterShift } from './helpers'
+import { app, castLine, enterShift, strikeOnWindow } from './helpers'
 
 /**
  * Bàn phím và hộp thoại: Space chỉ là phím game khi focus không nằm trên một nút khác và không có hộp thoại nào mở;
@@ -134,4 +134,49 @@ test('hộp thoại giữ focus: Tab đầu tiên nằm trong màn chọn chỗ 
   await page.keyboard.press(tab)
   expect(await focusInDialog(page)).toBe(true)
   await expect(page.locator('.action')).toHaveAttribute('inert', '')
+})
+
+const castPower = (page: Page) => page.evaluate(() => (globalThis as unknown as { __canThu: { getState(): { game: { cast?: { power: number } } } } }).__canThu.getState().game.cast?.power)
+
+test('nút chính có focus: giữ Enter để quăng', async ({ page }) => {
+  await enterShift(page)
+  const primary = page.getByTestId('primary')
+  await primary.focus()
+  await page.keyboard.down('Enter')
+  await expect(app(page)).toHaveAttribute('data-phase', 'charging')
+  await page.waitForTimeout(900)
+  await page.keyboard.up('Enter')
+  await expect(app(page)).toHaveAttribute('data-phase', /sinking|waiting/)
+  expect(await castPower(page)).toBeGreaterThan(0.5)
+})
+
+test('nút chính: `click` trần (trình đọc màn hình, switch access) quăng ngay với lực mặc định', async ({ page }) => {
+  await enterShift(page)
+  // click không có lần nhấn chuột/phím nào đi kèm
+  await page.getByTestId('primary').dispatchEvent('click')
+  await expect(app(page)).toHaveAttribute('data-phase', /sinking|waiting/)
+  expect(await castPower(page)).toBeCloseTo(0.6, 1)
+})
+
+test('nút dòng cá: Enter/Space giữ để nghiêng cần, `click` trần bật/tắt', async ({ page }) => {
+  await enterShift(page)
+  await castLine(page)
+  await strikeOnWindow(page)
+  test.skip((await app(page).getAttribute('data-phase')) === 'result', 'cá sổng ngay khi giật')
+  const left = page.getByTestId('steer-left')
+  await left.focus()
+  await page.keyboard.down('Enter')
+  await expect(left).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.up('Enter')
+  await expect(left).toHaveAttribute('aria-pressed', 'false')
+  await page.keyboard.down('Space')
+  await expect(left).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.up('Space')
+  await expect(left).toHaveAttribute('aria-pressed', 'false')
+  // Space trên nút dòng không phải phím ghì
+  expect(await page.evaluate(() => (globalThis as unknown as { __canThu: { getState(): { game: { reeling: boolean } } } }).__canThu.getState().game.reeling)).toBe(false)
+  await left.dispatchEvent('click')
+  await expect(left).toHaveAttribute('aria-pressed', 'true')
+  await left.dispatchEvent('click')
+  await expect(left).toHaveAttribute('aria-pressed', 'false')
 })

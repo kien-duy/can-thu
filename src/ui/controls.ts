@@ -3,6 +3,7 @@ import { lookingAway, useGame } from '../game/store'
 import { localHour } from '../sim/world'
 import { noteKeyUse } from '../game/tips'
 import { seatWalkBusy, useSeatWalk } from '../game/seatWalk'
+import { CHARGE_FULL_MS, MIN_POWER } from '../sim/game'
 
 /** Một nút hành động chính, cùng nghĩa cho chuột, chạm và phím Space. */
 export function primaryDown() {
@@ -30,6 +31,34 @@ export function primaryUp() {
   const t = Date.now()
   if (game.phase === 'charging') dispatch({ type: 'release', t, hour: localHour(t) })
   if (game.phase === 'fighting' || game.phase === 'landable') dispatch({ type: 'reel', t, on: false })
+}
+
+/** Lực quăng khi bấm nút chính một lần không giữ (trình đọc màn hình, switch access) mà không có ổ mồi để nhắm. */
+export const TAP_POWER = 0.6
+
+/**
+ * Bấm nút chính một lần, không có lúc giữ hay nhả (trình đọc màn hình, switch access gửi `click` trần): quăng ngay với
+ * lực `power` (vạch ổ mồi nếu có, xem ui/Hud.tsx usePrimaryPress), trong trận kéo thì bật/tắt ghì; pha khác như một
+ * lần bấm-nhả.
+ */
+export function primaryTap(power = TAP_POWER) {
+  if (seatWalkBusy()) return useSeatWalk.getState().skip()
+  const { game, dispatch } = useGame.getState()
+  const t = Date.now()
+  switch (game.phase) {
+    case 'ready': {
+      // coi như đã giữ nút đủ lâu để ra đúng lực đó rồi mới nhả
+      const p = Math.min(1, Math.max(MIN_POWER, power))
+      dispatch({ type: 'charge', t: t - Math.round(p * CHARGE_FULL_MS) })
+      // nhả đúng mốc `t`, không đọc lại đồng hồ: lượt `charge` có thể tốn vài trăm ms (mở khoá âm thanh) làm lệch lực
+      return useGame.getState().dispatch({ type: 'release', t, hour: localHour(t) })
+    }
+    case 'fighting':
+      return dispatch({ type: 'reel', t, on: !game.reeling })
+    default:
+      primaryDown()
+      primaryUp()
+  }
 }
 
 /** Dòng cá: nghiêng cần sang trái (-1), phải (1) hoặc về thẳng (0). Ngoài trận kéo thì không có tác dụng. */

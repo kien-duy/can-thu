@@ -9,9 +9,9 @@ import { floatPose } from '../game/pose'
 import { useGame } from '../game/store'
 import { nm, t as tr, useLang, useT } from '../i18n'
 import { chargePower, type GameState, waitStatus } from '../sim/game'
-import { bindGameKeys, primaryDown, primaryUp } from './controls'
+import { bindGameKeys } from './controls'
 import { FloatSvg } from './FloatView'
-import { CutLineButton, PowerGauge, SteerButton } from './Hud'
+import { CutLineButton, PowerGauge, SteerButton, usePrimaryPress } from './Hud'
 import { Meter } from './Meter'
 import { FishOnIcon, RodIcon } from './HudIcons'
 import { IconBack, IconFish, IconLineTension } from './icons'
@@ -78,6 +78,7 @@ function PipBody({ win }: { win: Window }) {
   const player = useGame((s) => s.player)
   const look = lookOf(player)
   const cue = useGame((s) => steerCue(s.game))
+  const press = usePrimaryPress()
   const wait = waitStatus(game, now)
   const wild = useGame((s) => s.cfg.location.alertStyle === 'wild')
   const st = pipStatus({ shiftOn, shiftOver, phase: game.phase, wait, hasBait, wild, caiman: !!game.fight?.hookedCaiman })
@@ -161,17 +162,7 @@ function PipBody({ win }: { win: Window }) {
             data-testid="primary"
             data-power={charging ? power.toFixed(2) : undefined}
             style={charging ? ({ '--power': power } as CSSProperties) : undefined}
-            onPointerDown={(e) => {
-              try {
-                e.currentTarget.setPointerCapture(e.pointerId)
-              } catch {
-                /* thiết bị không hỗ trợ */
-              }
-              primaryDown()
-            }}
-            onPointerUp={primaryUp}
-            onPointerCancel={primaryUp}
-            onContextMenu={(e) => e.preventDefault()}
+            {...press}
           >
             {charging && <span className="action__charge" />}
             <span className="action__label">{a.label}</span>

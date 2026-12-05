@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useState } from 'react'
+import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from 'react'
 import { liveBaitOf, rodOf } from '../content'
 import { activeTitle } from '../game/achievements'
 import { actionFor, announceFor, hintIsAnnounced, steerCue } from '../game/hints'
@@ -12,7 +12,7 @@ import { nm, num, t as tr, useT } from '../i18n'
 import { CHUM, type ChumMode, chumHit, chumReachRadiusM, chumTarget, isHanging } from '../sim/chum'
 import { CHARGE_FULL_MS, chargePower, MIN_POWER, powerForDistance } from '../sim/game'
 import { localHour, type SkyLook, skyAt } from '../sim/world'
-import { primaryDown, primaryUp, steer } from './controls'
+import { primaryDown, primaryTap, primaryUp, steer } from './controls'
 import { BaitIcon, ChumBottomIcon, ChumColumnIcon, ChumIcon, FishDirIcon, HookIcon } from './HudIcons'
 import {
   IconAlert,
@@ -259,6 +259,62 @@ export function PowerGauge({ power }: { power: number }) {
 }
 
 /**
+ * Cách bấm nút chính (HUD và cửa sổ nổi): giữ chuột/ngón tay hay giữ Enter để nạp lực, nhả là quăng; Space đã có phím
+ * tắt toàn cục (controls.ts). `click` không đi kèm lần nhấn nào (trình đọc màn hình, switch access) là một lần bấm
+ * trọn: quăng ngay, nhắm vạch ổ mồi nếu có (primaryTap).
+ */
+export function usePrimaryPress() {
+  const chum = useChumBand()
+  // lần nhấn chuột/ngón tay hay Enter đang được xử lý: `click` trình duyệt bắn theo sau nó không tính thêm lần nữa
+  const pressed = useRef(false)
+  const enter = useRef(false)
+  const up = () => {
+    if (!enter.current) return
+    enter.current = false
+    primaryUp()
+  }
+  return {
+    onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
+      pressed.current = true
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId) // giữ nút dù ngón tay trượt ra ngoài
+      } catch {
+        /* thiết bị không hỗ trợ */
+      }
+      primaryDown()
+    },
+    onPointerUp: primaryUp,
+    onPointerCancel: () => {
+      pressed.current = false
+      primaryUp()
+    },
+    onKeyDown: (e: KeyboardEvent<HTMLButtonElement>) => {
+      // Enter bấm nút ngay lúc nhấn: chặn để không thành một `click` nữa; Space do phím tắt toàn cục lo
+      if (e.key !== 'Enter') return
+      e.preventDefault()
+      if (e.repeat || enter.current) return
+      enter.current = true
+      primaryDown()
+    },
+    onKeyUp: (e: KeyboardEvent<HTMLButtonElement>) => {
+      if (e.key !== 'Enter') return
+      e.preventDefault()
+      up()
+    },
+    // giữ Enter mà focus rời nút thì không nhận được keyup: coi như nhả
+    onBlur: up,
+    onClick: () => {
+      if (pressed.current) {
+        pressed.current = false
+        return
+      }
+      primaryTap(chum?.at)
+    },
+    onContextMenu: (e: { preventDefault(): void }) => e.preventDefault(),
+  }
+}
+
+/**
  * Nút "Cắt dây" thay nút chính khi mắc phải cá sấu (sim/caiman.ts), ở HUD và cửa sổ nổi. Bấm là cắt: mất thẻo, lưỡi,
  * mồi, thoát nạn. Phím Space vẫn là ghì (cố kéo: quá lâu là gãy cần), nên nút này phải bấm bằng chuột, chạm hoặc
  * Enter khi có focus; phím C cũng cắt (controls.ts).
@@ -276,6 +332,7 @@ export function ActionBar() {
   const t = useT()
   const game = useGame((s) => s.game)
   const now = useGame((s) => s.now)
+  const press = usePrimaryPress()
   const hasBait = useGame((s) => hasHookBait(s.player))
   const soundTip = useSoundTip()
   const bowl = useGame((s) => s.player.bowl)
@@ -377,17 +434,7 @@ export function ActionBar() {
             data-testid="primary"
             data-power={charging ? power.toFixed(2) : undefined}
             style={charging ? ({ '--power': power } as CSSProperties) : undefined}
-            onPointerDown={(e) => {
-              try {
-                e.currentTarget.setPointerCapture(e.pointerId) // giữ nút dù ngón tay trượt ra ngoài
-              } catch {
-                /* thiết bị không hỗ trợ */
-              }
-              primaryDown()
-            }}
-            onPointerUp={primaryUp}
-            onPointerCancel={primaryUp}
-            onContextMenu={(e) => e.preventDefault()}
+            {...press}
           >
             {charging && <span className="action__charge" />}
             <span className="action__label">{a.label}</span>
@@ -584,7 +631,11 @@ function FightBars() {
 
 /** Nút dòng cá: giữ để nghiêng cần, nhả ra cần về thẳng. `cue`: đây là nút cần bấm lúc này (viền sáng nhấp nháy). */
 export function SteerButton({ side, active, cue }: { side: -1 | 1; active: boolean; cue: boolean }) {
+  // như nút chính: lần nhấn chuột/ngón tay hay phím đang xử lý thì `click` theo sau không tính
+  const pressed = useRef(false)
+  const key = useRef(false)
   const release = () => steer(0)
+  const isKey = (e: KeyboardEvent) => e.key === 'Enter' || e.key === ' '
   const label = side < 0 ? tr('fight.steerLeft') : tr('fight.steerRight')
   return (
     <button
@@ -596,6 +647,7 @@ export function SteerButton({ side, active, cue }: { side: -1 | 1; active: boole
       title={label}
       aria-pressed={active}
       onPointerDown={(e) => {
+        pressed.current = true
         try {
           e.currentTarget.setPointerCapture(e.pointerId)
         } catch {
@@ -604,7 +656,38 @@ export function SteerButton({ side, active, cue }: { side: -1 | 1; active: boole
         steer(side)
       }}
       onPointerUp={release}
-      onPointerCancel={release}
+      onPointerCancel={() => {
+        pressed.current = false
+        release()
+      }}
+      onKeyDown={(e) => {
+        // Enter/Space giữ để nghiêng cần, nhả ra về thẳng (Space ở đây không phải phím game: controls.ts spaceIsGameKey)
+        if (!isKey(e)) return
+        e.preventDefault()
+        if (e.repeat || key.current) return
+        key.current = true
+        steer(side)
+      }}
+      onKeyUp={(e) => {
+        if (!isKey(e)) return
+        e.preventDefault()
+        if (!key.current) return
+        key.current = false
+        release()
+      }}
+      onBlur={() => {
+        if (!key.current) return
+        key.current = false
+        release()
+      }}
+      onClick={() => {
+        if (pressed.current) {
+          pressed.current = false
+          return
+        }
+        // một lần bấm trọn (trình đọc màn hình, switch access): bật/tắt nghiêng cần, đúng nghĩa aria-pressed
+        steer(active ? 0 : side)
+      }}
       onContextMenu={(e) => e.preventDefault()}
     >
       {side < 0 ? '◀' : '▶'}
