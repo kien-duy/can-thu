@@ -9,6 +9,7 @@ import { seatOf, seatsOf } from '../sim/seat'
 import { localHour } from '../sim/world'
 import { mapArt, seatMapPoint, shoreClamp, stallMapPoint } from './scene3d/lakeMap'
 import { highland } from './scene3d/terrain'
+import { CoinBadge } from './CoinBadge'
 import { Sheet } from './Sheet'
 
 /**
@@ -339,7 +340,10 @@ function StallPanel({ loc, places }: { loc: Location; places: readonly N.NpcPlac
   const sitting = places.filter((p) => p.where.kind === 'stall')
   return (
     <section className="stall" data-testid="stall-panel" ref={ref}>
-      <h3>{loc.stall ? nm(loc.stall) : t('map.stall')}</h3>
+      <div className="stall__head">
+        <h3>{loc.stall ? nm(loc.stall) : t('map.stall')}</h3>
+        <CoinBadge coins={coins} testId="stall-coins" />
+      </div>
       <p className="muted small">{tc(STALL, 'note')}</p>
       {snack && (
         <p className="looks-note" data-testid="snack-now">

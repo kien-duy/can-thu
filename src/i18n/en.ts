@@ -687,6 +687,7 @@ export const en: Dict = {
   'sum.paidDealer': 'The dealer pays {value} ({pct}% of the fee-pond price), ticket {ticket}:',
   'sum.profit': '{v} profit',
   'sum.loss': '{v} loss',
+  'sum.balanceAfter': 'After this shift you have',
   'sum.dealer': 'The market dealer pays {value} ({pct}% of the fee-pond price).',
   'sum.blank': 'The fish weren\'t having it today. Try another recipe, chum the swim, sound the depth again, or fish at dawn or dusk.',
   'sum.stats': 'Bites {bites} · hooked {hooked} · missed {missed}',

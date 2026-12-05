@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { activeTitle } from '../game/achievements'
 import { levelOf, xpForLevel } from '../game/player'
 import { useGame } from '../game/store'
-import { errorText, num, useT, xu } from '../i18n'
+import { errorText, num, useT } from '../i18n'
 import type { GameRepository } from '../data/types'
 import { Sheet } from './Sheet'
+import { CoinBadge } from './CoinBadge'
 
 /** Tên hiện trên bảng xếp hạng và "Ẩn tôi khỏi bảng xếp hạng". Email không bao giờ hiện trên bảng. */
 function BoardProfile() {
@@ -132,7 +133,7 @@ export function AccountPanel() {
           </div>
           <div>
             <div className="muted small">{t('acc.coins')}</div>
-            <strong>{xu(player.coins)}</strong>
+            <CoinBadge coins={player.coins} />
           </div>
           <div>
             <div className="muted small">{t('ach.titles')}</div>

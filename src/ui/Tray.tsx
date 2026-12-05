@@ -11,6 +11,7 @@ import { baitMatch, baitOffsetCm, mixAxes, signalScale, UNSOUNDED_SHORT_CM } fro
 import { localHour, skyAt, weatherFor } from '../sim/world'
 import { GearArt, GearStats, RepairButton, RigArt, RigStats, RodDurability } from './gearView'
 import { BowlArt, IngredientArt, IngredientGlyph } from './icons'
+import { CoinBadge } from './CoinBadge'
 import { Chip, InfoNote, ItemRow } from './ItemRow'
 import { Sheet, Tabs } from './Sheet'
 
@@ -29,9 +30,10 @@ export function Tray() {
     setSeen(req.id)
     setTab('bait')
   }
+  const coins = useGame((s) => s.player.coins)
   const t = useT()
   return (
-    <Sheet title={t('app.prep')}>
+    <Sheet title={t('app.prep')} aside={<CoinBadge coins={coins} testId="tray-coins" />}>
       <Tabs
         value={tab}
         onChange={setTab}

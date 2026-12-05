@@ -7,6 +7,7 @@ import * as P from '../game/player'
 import { useGame } from '../game/store'
 import { nm, t as tr, tc, useT, xu } from '../i18n'
 import { BoxShop } from './BoxShop'
+import { CoinBadge } from './CoinBadge'
 import { AxisStats, GearArt, GearStats, RepairButton, RodDurability } from './gearView'
 import { CosmeticArt, IconCheck, IconLock, IngredientArt } from './icons'
 import { Chip, ItemRow } from './ItemRow'
@@ -37,7 +38,7 @@ export function Shop() {
     { kind: 'hooks' as const, title: t('gear.hooks'), items: GEAR.hooks },
   ]
   return (
-    <Sheet title={t('app.shop')} aside={<span data-testid="shop-coins">{xu(player.coins)}</span>}>
+    <Sheet title={t('app.shop')} aside={<CoinBadge coins={player.coins} testId="shop-coins" />}>
       <Tabs
         value={tab}
         onChange={setTab}

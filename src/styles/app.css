@@ -4171,3 +4171,44 @@ button[aria-busy='true'] {
     text-overflow: ellipsis;
   }
 }
+
+/* ---------------------------------------------------------------- Số dư xu (ui/CoinBadge.tsx) */
+/* cùng một kiểu ở mọi bảng có chi xu: hình đồng xu + số thẳng cột + "xu"; không mờ như chữ phụ ở đầu bảng */
+.coin-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.coin-badge .ico {
+  color: var(--gold);
+}
+.coin-badge__label {
+  color: var(--text-muted);
+  margin-right: 2px;
+}
+.coin-badge__n {
+  font-weight: 700;
+}
+.coin-badge--compact .ico {
+  width: 16px;
+  height: 16px;
+}
+.sheet__head .coin-badge {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 45%, transparent);
+}
+.stall__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.keep__balance {
+  margin: 4px 0 8px;
+}

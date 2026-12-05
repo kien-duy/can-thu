@@ -12,6 +12,7 @@ import { nm, num, tc, ticketLength, useT, xu } from '../i18n'
 import { localHour, weatherFor } from '../sim/world'
 import { FishArt } from './art/FishArt'
 import { LocationArt, LockBadge } from './art/LocationArt'
+import { CoinBadge } from './CoinBadge'
 import { RarityBadge } from './RarityBadge'
 import { useGoogleEnabled } from './AccountPanel'
 import { useDialogFocus } from './dialog'
@@ -88,7 +89,7 @@ export function ShiftPicker() {
           <LangSwitch compact />
         </div>
         <p className="muted">
-          {t('pick.have')} <strong data-testid="coins">{xu(player.coins)}</strong> · {t('hud.level', { n: level })}
+          {t('pick.have')} <CoinBadge coins={player.coins} testId="coins" /> · {t('hud.level', { n: level })}
           {' · '}
           {/* chỉ ghé xem đồ nghề, cửa hàng, nhiệm vụ, bảng xếp hạng mà không mua vé (góp ý 2026-12-04) */}
           <button type="button" className="link" data-testid="picker-browse" onClick={() => useGame.getState().setBrowsing(true)}>
@@ -347,6 +348,7 @@ export function ShiftSummary() {
   const paid = session.kind === 'paid_shift'
   const total = keepnet.reduce((a, c) => a + c.weightG, 0)
   const r = settle(keepnet, fates, locId, day)
+  const coins = useGame((s) => s.player.coins)
   const net = r.earned - session.ticketCoins
   const t = useT()
   const presets: [Fate | 'auto', string][] = [
@@ -432,6 +434,10 @@ export function ShiftSummary() {
             ) : (
               <p>{t('sum.dealer', { value: xu(r.earned), pct: Math.round(factor * 100) })}</p>
             ))}
+          {/* số dư sau ca: xu đang có + tiền bán theo lựa chọn hiện tại (vé đã trừ lúc vào ca) */}
+          <p className="keep__balance" data-testid="balance-after">
+            <CoinBadge coins={coins + r.earned} label={t('sum.balanceAfter')} testId="coins-after" />
+          </p>
           <div className="keep__actions">
             {resumable && (
               <button type="button" className="ghost keep__resume" data-testid="resume-shift" onClick={resume}>

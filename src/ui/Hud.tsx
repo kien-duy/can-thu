@@ -20,7 +20,6 @@ import {
   IconClock,
   IconCloud,
   IconCloudOff,
-  IconCoin,
   IconCreature,
   IconDistance,
   IconFace,
@@ -40,7 +39,7 @@ import {
   IconTrophy,
 } from './icons'
 import type { Toast } from '../game/store'
-import { xu } from '../i18n'
+import { CoinBadge } from './CoinBadge'
 import { shiftRemaining } from './Shift'
 import { ThiefChase } from './ThiefChase'
 import { Meter } from './Meter'
@@ -153,11 +152,7 @@ export function StatusCard() {
           </span>
         </span>
         <span className="stat">
-          <IconCoin size={16} />
-          <span aria-hidden="true">{num(coins, { max: 0 })}</span>
-          <span className="sr-only" data-testid="hud-coins">
-            {xu(coins)}
-          </span>
+          <CoinBadge coins={coins} compact testId="hud-coins" />
         </span>
         {w && (
           <span className="stat" data-testid="hud-sky" data-sky={skyAt(w.kind, hour)}>

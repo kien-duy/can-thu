@@ -686,6 +686,7 @@ export const vi = {
   'sum.paidDealer': 'Lái cá trả {value} (bằng {pct}% giá hồ dịch vụ), vé {ticket}:',
   'sum.profit': 'lãi {v}',
   'sum.loss': 'lỗ {v}',
+  'sum.balanceAfter': 'Sau ca bạn có',
   'sum.dealer': 'Lái cá ở chợ trả {value} (bằng {pct}% giá hồ dịch vụ).',
   'sum.blank': 'Hôm nay cá không ăn. Thử bài mồi khác, xả mồi mở ổ, dò đáy lại, hoặc câu vào sáng sớm hay chiều tà.',
   'sum.stats': 'Lượt cá cắn {bites} · giật dính {hooked} · lỡ {missed}',
