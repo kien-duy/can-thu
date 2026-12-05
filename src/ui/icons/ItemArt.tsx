@@ -113,17 +113,19 @@ export function LineArt({ line, checked }: { line: Line; checked?: boolean }) {
 
 /* ------------------------------------------------------------------ phao */
 
-function FloatShape({ slim, bands, body }: { slim: number; bands?: string[]; body?: string }) {
+/** `stem`: bề ngang cán phao (đồ trang trí vẽ cán to hơn cho thấy rõ hoạ tiết nấc màu). */
+function FloatShape({ slim, bands, body, stem = 2.4 }: { slim: number; bands?: string[]; body?: string; stem?: number }) {
   const w = 5 * slim
   const top = bands ?? []
+  const x = 20 - stem / 2
   return (
     <>
       <path d="M6 15c2-1.2 4-1.2 6 0s4 1.2 6 0M22 15c2-1.2 4-1.2 6 0s4 1.2 6 0" strokeWidth={1.1} strokeOpacity={0.6} />
-      <rect x="18.8" y="3" width="2.4" height="13" rx="1.2" fill={top.length ? 'none' : 'var(--primary)'} stroke="currentColor" strokeWidth={1.1} />
+      <rect x={x} y="3" width={stem} height="13" rx="1.2" fill={top.length ? 'none' : 'var(--primary)'} stroke="currentColor" strokeWidth={1.1} />
       {top.slice(0, 4).map((c, i) => (
-        <rect key={i} x="18.8" y={3 + i * 3.25} width="2.4" height="3.25" fill={c} stroke="none" />
+        <rect key={i} x={x} y={3 + i * 3.25} width={stem} height="3.25" fill={c} stroke="none" />
       ))}
-      {top.length > 0 && <rect x="18.8" y="3" width="2.4" height="13" rx="1.2" stroke="currentColor" strokeWidth={1.1} />}
+      {top.length > 0 && <rect x={x} y="3" width={stem} height="13" rx="1.2" stroke="currentColor" strokeWidth={1.1} />}
       <path d={`M20 16c${w} 3 ${w} 10 0 14c-${w}-4-${w}-11 0-14Z`} fill={body ?? 'currentColor'} fillOpacity={body ? 1 : 0.14} />
       <path d="M20 30v7" />
     </>
@@ -354,13 +356,15 @@ export function IngredientGlyph({ id }: { id: string }) {
 
 /* ------------------------------------------------------------------ đồ trang trí: tô màu thật */
 
-export function CosmeticArt({ c, checked }: { c: Cosmetic; checked?: boolean }) {
+/** `size`: cỡ ô (px), mặc định 44; tab Trang trí dùng 64 để phân biệt hoạ tiết phao. */
+export function CosmeticArt({ c, checked, size }: { c: Cosmetic; checked?: boolean; size?: number }) {
   const main = c.colour ?? c.shirt ?? c.colours?.[0] ?? 'currentColor'
   const stripe = c.stripe ?? main
   let body: ReactNode
   if (c.slot === 'float') {
     const bands = c.colours ?? [main, stripe, main, stripe]
-    body = <FloatShape slim={0.9} bands={bands} body={bands[bands.length - 1]} />
+    // cán to, thân tô màu chính của phao: ở cỡ danh sách vẫn phân biệt được các phao (issue #7)
+    body = <FloatShape slim={0.9} bands={bands} body={bands[0]} stem={4.4} />
   } else if (c.slot === 'line') {
     body = <Spool thick={1.8} colour={main} />
   } else if (c.slot === 'outfit') {
@@ -391,7 +395,11 @@ export function CosmeticArt({ c, checked }: { c: Cosmetic; checked?: boolean }) 
       </>
     )
   }
-  return <Art checked={checked}>{body}</Art>
+  return (
+    <Art checked={checked} size={size}>
+      {body}
+    </Art>
+  )
 }
 
 /* ------------------------------------------------------------------ thùng đựng cá: nắp hờ, nắp gài, có khoá */

@@ -4269,3 +4269,55 @@ button[aria-busy='true'] {
   justify-content: flex-end;
   gap: 4px 8px;
 }
+
+/* ---------------------------------------------------------------- Thử đồ trang trí (ui/TryOn.tsx) */
+/* thay cho bảng Cửa hàng khi đang thử: nằm dưới cùng (chỗ thanh hành động), để thấy khung phao và người câu */
+.try-bar {
+  position: fixed;
+  z-index: var(--z-sheet);
+  left: 50%;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 24px));
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  background: var(--surface);
+}
+.try-bar__text {
+  flex: 1;
+  min-width: 0;
+}
+.try-bar__title {
+  margin: 0;
+  font-size: 16px;
+}
+.try-bar__text p {
+  margin: 2px 0 0;
+}
+.try-bar__actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+@media (max-width: 640px) {
+  .try-bar__actions {
+    flex: 1 1 100%;
+  }
+  .try-bar__actions > * {
+    flex: 1;
+  }
+}
+/* điện thoại: "Thử" xếp trên nút giá (và "Đang dùng" trên "Bỏ") để tên món đủ chỗ cạnh ảnh 64 px */
+@media (max-width: 640px) {
+  .ico-row .ico-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ico-row .ico-actions .ico-state {
+    justify-content: center;
+  }
+}

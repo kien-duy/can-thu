@@ -13,6 +13,7 @@ import { AxisStats, GearArt, GearStats, RepairButton, RodDurability } from './ge
 import { CosmeticArt, IconCheck, IconLock, IngredientArt } from './icons'
 import { Chip, ItemRow } from './ItemRow'
 import { Sheet, Tabs } from './Sheet'
+import { endTryOn, startTryOn, TryOnBar } from './TryOn'
 
 type Tab = 'gear' | 'bait' | 'looks'
 
@@ -25,6 +26,10 @@ export function Shop() {
     return () => usePurchaseAsk.setState({ ask: null })
   }, [])
   const asking = usePurchaseAsk((s) => s.ask !== null)
+  // đang thử đồ trang trí: thanh "Đang thử" thay cho bảng (thấy cảnh); thôi thử thì về đúng dòng món vừa thử
+  const tryOn = useGame((s) => s.tryOn)
+  const [back, setBack] = useState<string | null>(null)
+  useEffect(() => () => endTryOn(), [])
   const player = useGame((s) => s.player)
   const t = useT()
   const repair = (rodId: string) => requestPurchase({ kind: 'repair', id: rodId }, nm(rodOf(rodId)), t('shop.repaired', { rod: nm(rodOf(rodId)) }), <GearArt kind="rods" item={rodOf(rodId)} />)
@@ -34,6 +39,21 @@ export function Shop() {
     { kind: 'floats' as const, title: t('gear.floats'), items: GEAR.floats },
     { kind: 'hooks' as const, title: t('gear.hooks'), items: GEAR.hooks },
   ]
+  if (tryOn) {
+    return (
+      <>
+        <TryOnBar
+          tryOn={tryOn}
+          inert={asking}
+          onEnd={() => {
+            setBack(tryOn.id)
+            endTryOn()
+          }}
+        />
+        <ConfirmPurchase />
+      </>
+    )
+  }
   return (
     <>
       <Sheet title={t('app.shop')} aside={<CoinBadge coins={player.coins} testId="shop-coins" />} inert={asking}>
@@ -46,7 +66,7 @@ export function Shop() {
             { id: 'looks', label: t('shop.tabLooks') },
           ]}
         >
-          {tab === 'looks' && <Looks />}
+          {tab === 'looks' && <Looks back={back} />}
           {tab === 'gear' &&
             groups.map((g) => (
               <section key={g.kind}>
@@ -161,11 +181,19 @@ function rewardOf(id: string): string | null {
 }
 
 /** Đồ trang trí: mua bằng xu hoặc mở bằng thành tích; "Dùng" để mặc, món đang dùng có nút "Bỏ" riêng (về hình mặc định). */
-function Looks() {
+function Looks({ back }: { back: string | null }) {
   const player = useGame((s) => s.player)
   const apply = useGame((s) => s.apply)
   const toast = useGame((s) => s.toast)
   const t = useT()
+  // vừa thôi thử (bảng mở lại): focus và cuộn tới dòng món vừa thử, không về đầu bảng. Chạy trước useDialogFocus của
+  // Sheet (effect con chạy trước cha), nên Sheet thấy focus đã ở trong bảng thì để nguyên
+  useEffect(() => {
+    if (!back) return
+    const el = document.querySelector<HTMLElement>(`[data-testid="cosmetic-${back}"] .ico-row__action button`)
+    el?.focus({ preventScroll: true })
+    el?.scrollIntoView?.({ block: 'center' })
+  }, [back])
   return (
     <>
       <p className="looks-note" data-testid="looks-note">
@@ -184,7 +212,7 @@ function Looks() {
                   key={c.id}
                   testId={`cosmetic-${c.id}`}
                   data={{ 'data-owned': owned ? 'yes' : 'no', 'data-equipped': on ? 'yes' : 'no' }}
-                  art={<CosmeticArt c={c} checked={on} />}
+                  art={<CosmeticArt c={c} checked={on} size={64} />}
                   title={nm(c)}
                   meta={!owned && from ? <span className="small ach-reward">{t('shop.unlockBy', { from })}</span> : owned && !on ? <Chip tone="good">{t('shop.owned')}</Chip> : undefined}
                   note={tc(c, 'note')}
@@ -219,19 +247,27 @@ function Looks() {
                       >
                         {t('shop.use')}
                       </button>
-                    ) : c.priceXu !== undefined ? (
-                      <button
-                        type="button"
-                        className="primary"
-                        data-testid={`cosmetic-buy-${c.id}`}
-                        onClick={() => requestPurchase({ kind: 'cosmetic', id: c.id }, nm(c), t('shop.boughtUsing', { name: nm(c).toLowerCase() }), <CosmeticArt c={c} />)}
-                      >
-                        {xu(c.priceXu)}
-                      </button>
                     ) : (
-                      <span className="ico-state muted small">
-                        <IconLock size={16} />
-                        {t('shop.locked')}
+                      // chưa có: "Thử" (mặc thử trong phiên, không lưu) cạnh nút giá, hoặc khoá nếu chỉ mở bằng thành tích
+                      <span className="ico-actions">
+                        <button type="button" className="ghost ghost--small" data-testid={`cosmetic-try-${c.id}`} aria-label={t('try.label', { name: nm(c).toLowerCase() })} onClick={() => startTryOn(c)}>
+                          {t('try.btn')}
+                        </button>
+                        {c.priceXu !== undefined ? (
+                          <button
+                            type="button"
+                            className="primary"
+                            data-testid={`cosmetic-buy-${c.id}`}
+                            onClick={() => requestPurchase({ kind: 'cosmetic', id: c.id }, nm(c), t('shop.boughtUsing', { name: nm(c).toLowerCase() }), <CosmeticArt c={c} />)}
+                          >
+                            {xu(c.priceXu)}
+                          </button>
+                        ) : (
+                          <span className="ico-state muted small">
+                            <IconLock size={16} />
+                            {t('shop.locked')}
+                          </span>
+                        )}
                       </span>
                     )
                   }

@@ -235,6 +235,7 @@ export function CrossSection() {
   const seed = useGame((s) => s.cfg.seed)
   const loc = useGame((s) => s.cfg.location)
   const player = useGame((s) => s.player)
+  const tryOn = useGame((s) => s.tryOn)
   const visitorState = useGame((s) => s.visitor)
   // kẻ trộm cá, thùng cá, vịt (game/crossSectionThieves.ts)
   const thieves = useGame((s) => s.thieves)
@@ -257,7 +258,7 @@ export function CrossSection() {
   const setup = useMemo(() => setupFor(player, loc, 27), [loc, player])
   const offsetCm = useMemo(() => baitOffsetCm(loc, setup), [loc, setup])
   // đồ trang trí: chỉ đổi màu, không đổi gì trong sim
-  const look = useMemo(() => lookOf(player), [player])
+  const look = useMemo(() => lookOf(player, tryOn), [player, tryOn])
   // màu người câu: cùng nguồn với nhân vật 3D (áo, nón lá, ghế theo đồ trang trí)
   const colours = useMemo(() => anglerColours(look), [look])
   const { k, waterY } = l

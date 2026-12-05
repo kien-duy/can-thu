@@ -28,7 +28,7 @@ import { GAME_HOUR_MS, TIME_SCALE } from '../sim/speed'
 import { countResult, emptyStats, parseStats, type ShiftStats } from './shiftStats'
 import * as A from './achievements'
 import { prefersReducedMotion } from './cameraView'
-import { cosmeticOf, equipCosmetic } from './cosmetics'
+import { cosmeticOf, equipCosmetic, type TryOn } from './cosmetics'
 import * as N from './neighbours'
 import { type TrayRecipe, type TrayRecipeInput, trayRecipeOf } from './recipes'
 import { advanceQuests, bowlRecipeId, dailyQuests, type Quest, type QuestEvent } from './quests'
@@ -185,6 +185,12 @@ interface Store {
   thiefWaves: number
   /** cửa sổ nổi (game/pip.ts, ui/PipView.tsx) đang mở */
   pipOpen: boolean
+  /**
+   * Món đồ trang trí đang thử ở Cửa hàng (nút "Thử"): ghi đè hình trong lookOf(player, tryOn). Chỉ sống trong phiên,
+   * không nằm trong player nên không bao giờ được lưu; rời Cửa hàng thì bỏ.
+   */
+  tryOn: TryOn | null
+  setTryOn(t: TryOn | null): void
 
   boot(): Promise<void>
   /** Nút "Thử lại" (HUD, thông báo lỗi lưu): gửi lại hàng đợi offline và lưu lại tiến độ ngay. */
@@ -284,6 +290,10 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
   thiefSize: 1,
   thiefWaves: 0,
   pipOpen: false,
+  tryOn: null,
+  setTryOn(tryOn) {
+    set({ tryOn })
+  },
 
   async boot() {
     const { repo } = get()
@@ -426,6 +436,8 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
 
   openPanel(p) {
     set(p === 'tray' ? { panel: p } : { panel: p, trayRecipe: undefined })
+    // rời Cửa hàng thì thôi thử đồ (hình về đúng đồ đang dùng)
+    if (p !== 'shop' && get().tryOn) set({ tryOn: null })
     if (p === 'account' || p === 'leaderboard') void get().refreshAccount()
     if (p === 'handbook') void get().refreshJournal()
   },

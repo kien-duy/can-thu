@@ -504,8 +504,8 @@ const UMBRELLA_DEFAULT = { colour: '#2f7a8a', stripe: '#eef3f3' } as const
  * nghiêng nhẹ về phía ghế. Dựng bằng khối như ô của hàng xóm; màu theo đồ trang trí "Ô" nếu đang dùng.
  */
 function PlayerUmbrella({ theme }: { theme: Theme }) {
-  const colour = useGame((s) => lookOf(s.player).shade?.colour) ?? UMBRELLA_DEFAULT.colour
-  const stripe = useGame((s) => lookOf(s.player).shade?.stripe) ?? UMBRELLA_DEFAULT.stripe
+  const colour = useGame((s) => lookOf(s.player, s.tryOn).shade?.colour) ?? UMBRELLA_DEFAULT.colour
+  const stripe = useGame((s) => lookOf(s.player, s.tryOn).shade?.stripe) ?? UMBRELLA_DEFAULT.stripe
   const u = PLAYER_UMBRELLA
   return (
     <group position={[u.x, NEAR_BANK_Y, u.z]} rotation={[0, 0, -u.tilt]}>
@@ -613,7 +613,7 @@ function Float({ night }: { night: boolean }) {
   const last = useRef({ off: 0, ringAt: -10, splashAt: -10, airborne: false })
   const top = useMemo(() => new THREE.Vector3(), [])
   // đồ trang trí "Màu phao": chỉ đổi màu nấc
-  const skin = useGame((s) => lookOf(s.player).floatId)
+  const skin = useGame((s) => lookOf(s.player, s.tryOn).floatId)
   const colours = cosmeticOf(skin)?.colours ?? DEFAULT_LOOK.floatColours
   const glowTex = useMemo(() => glowTexture(), [])
   useEffect(() => () => glowTex.dispose(), [glowTex])
@@ -812,7 +812,7 @@ function RodAndLine({ rootRef, night }: { rootRef: RefObject<THREE.Group | null>
     const geo = new LineGeometry()
     geo.setPositions(new Array(LINE_POINTS * 3).fill(0))
     // dây mặc định vàng huỳnh quang (nổi trên cả trời sáng lẫn nước xanh); đồ trang trí "Màu dây" đổi màu, đổi trong useFrame
-    const l = new Line2(geo, new LineMaterial({ color: lookOf(useGame.getState().player).line3d, linewidth: 2, transparent: true, opacity: 0.9 }))
+    const l = new Line2(geo, new LineMaterial({ color: lookOf(useGame.getState().player, useGame.getState().tryOn).line3d, linewidth: 2, transparent: true, opacity: 0.9 }))
     l.frustumCulled = false // điểm dây đổi mỗi khung hình, khối bao không cập nhật
     return l
   }, [])
@@ -841,9 +841,9 @@ function RodAndLine({ rootRef, night }: { rootRef: RefObject<THREE.Group | null>
   const lineColour = useRef('')
   const lastFightRing = useRef(-10)
   useFrame(({ clock }, delta) => {
-    const { game, now, player } = useGame.getState()
+    const { game, now, player, tryOn } = useGame.getState()
     const rl = rodLook(shownRodId(game.phase, game.cast?.rodId, player.equipped.rod))
-    const colour = lookOf(player).line3d
+    const colour = lookOf(player, tryOn).line3d
     if (colour !== lineColour.current) {
       lineColour.current = colour
       ;(line.material as LineMaterial).color.set(colour)

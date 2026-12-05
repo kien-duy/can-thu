@@ -288,3 +288,16 @@ test.describe('điện thoại 375×812', () => {
     await expect(app(page)).toHaveAttribute('data-phase', 'ready')
   })
 })
+
+test('Cửa hàng → Trang trí → "Thử" áo: camera quay sang người câu, áo đổi màu; bỏ thử thì về góc câu', async ({ page }) => {
+  await enter(page)
+  await page.getByTestId('open-shop').click()
+  await page.getByTestId('tab-looks').click()
+  await page.getByTestId('cosmetic-try-ao_ran_ri').click()
+  await expect(page.getByTestId('try-bar')).toHaveAttribute('data-slot', 'outfit')
+  await expect(app(page)).toHaveAttribute('data-camera', 'orbit')
+  await expect(app(page)).toHaveAttribute('data-angler', 'visible', SLOW)
+  await page.getByTestId('try-end').click()
+  await expect(app(page)).toHaveAttribute('data-camera', 'default', SLOW)
+  await expect(page.getByTestId('tab-looks')).toBeVisible()
+})

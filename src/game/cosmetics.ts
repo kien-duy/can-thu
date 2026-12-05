@@ -39,21 +39,43 @@ export interface Look {
 const byId = new Map(COSMETICS.map((c) => [c.id, c]))
 export const cosmeticOf = (id: string): Cosmetic | undefined => byId.get(id)
 
-/** Món đang dùng ở một ô; món không có trong túi hoặc không còn trong content thì coi như không dùng. */
-function worn(p: PlayerState, slot: CosmeticSlot): Cosmetic | undefined {
+/**
+ * Đang thử một món ở Cửa hàng (nút "Thử", issue #7): chỉ sống trong phiên (store.ts `tryOn`), KHÔNG nằm trong
+ * PlayerState nên không bao giờ được lưu. Món chưa có cũng thử được.
+ */
+export interface TryOn {
+  slot: CosmeticSlot
+  id: string
+}
+
+/** Thử món này: null nếu id lạ. */
+export function tryOnOf(id: string): TryOn | null {
+  const c = byId.get(id)
+  return c ? { slot: c.slot, id } : null
+}
+
+/**
+ * Món đang dùng ở một ô; món không có trong túi hoặc không còn trong content thì coi như không dùng. Đang thử món
+ * ở ô này thì món thử thắng.
+ */
+function worn(p: PlayerState, slot: CosmeticSlot, tryOn?: TryOn | null): Cosmetic | undefined {
+  if (tryOn?.slot === slot) {
+    const c = byId.get(tryOn.id)
+    if (c && c.slot === slot) return c
+  }
   const id = p.cosmetics.equipped[slot]
   if (!id || !p.cosmetics.owned.includes(id)) return undefined
   const c = byId.get(id)
   return c && c.slot === slot ? c : undefined
 }
 
-/** Hình đang mặc, đã lấp mặc định: FloatView, CrossSection, Scene3D đọc từ đây. */
-export function lookOf(p: PlayerState): Look {
-  const f = worn(p, 'float')
-  const l = worn(p, 'line')
-  const o = worn(p, 'outfit')
-  const s = worn(p, 'seat')
-  const sh = worn(p, 'shade')
+/** Hình đang mặc, đã lấp mặc định: FloatView, CrossSection, Scene3D đọc từ đây. `tryOn`: món đang thử (không lưu). */
+export function lookOf(p: PlayerState, tryOn?: TryOn | null): Look {
+  const f = worn(p, 'float', tryOn)
+  const l = worn(p, 'line', tryOn)
+  const o = worn(p, 'outfit', tryOn)
+  const s = worn(p, 'seat', tryOn)
+  const sh = worn(p, 'shade', tryOn)
   return {
     floatId: f?.id ?? 'mac_dinh',
     floatColours: f?.colours ?? DEFAULT_LOOK.floatColours,

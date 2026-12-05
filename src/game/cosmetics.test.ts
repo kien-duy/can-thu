@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { COSMETICS, LOCATIONS, SPECIES } from '../content'
 import { type GameConfig, type GameState, initialState, reduce } from '../sim/game'
-import { buyCosmetic, DEFAULT_LOOK, equipCosmetic, grantCosmetic, lookOf, SLOTS } from './cosmetics'
-import { buyGear, newPlayer, type PlayerState, salePrice, sell, setupFor, soundBottom } from './player'
+import { buyCosmetic, DEFAULT_LOOK, equipCosmetic, grantCosmetic, lookOf, SLOTS, tryOnOf } from './cosmetics'
+import { buyGear, newPlayer, parsePlayer, type PlayerState, salePrice, sell, setupFor, soundBottom } from './player'
 
 const loc = LOCATIONS[0]!
 const forSale = COSMETICS.filter((c) => c.priceXu !== undefined)
@@ -128,5 +128,42 @@ describe('mua, dùng, bỏ đồ trang trí', () => {
     const r = buyCosmetic(p.state, forSale[0]!.id)
     expect(r.ok && r.state.equipped).toEqual(p.state.equipped)
     expect(r.ok && r.state.owned).toEqual(p.state.owned)
+  })
+})
+
+describe('thử đồ trang trí (không mua, không lưu)', () => {
+  const float = COSMETICS.find((c) => c.slot === 'float' && c.priceXu !== undefined)!
+  const shade = COSMETICS.find((c) => c.slot === 'shade')!
+
+  it('lookOf có món thử: hiện món đó dù chưa có, các ô khác giữ nguyên', () => {
+    const p = newPlayer()
+    const look = lookOf(p, tryOnOf(float.id))
+    expect(look.floatId).toBe(float.id)
+    expect(look.floatColours).toEqual(float.colours)
+    expect({ ...look, floatId: 'mac_dinh', floatColours: DEFAULT_LOOK.floatColours }).toEqual(lookOf(p))
+    expect(lookOf(p, tryOnOf(shade.id)).shade?.id).toBe(shade.id)
+  })
+
+  it('thử thắng món đang dùng ở cùng ô; bỏ thử thì về đúng món đang dùng', () => {
+    const [a, b] = COSMETICS.filter((c) => c.slot === 'float' && c.priceXu !== undefined)
+    const r = buyCosmetic({ ...newPlayer(), coins: 10_000 }, a!.id)
+    if (!r.ok) throw new Error(r.error)
+    expect(lookOf(r.state, tryOnOf(b!.id)).floatId).toBe(b!.id)
+    expect(lookOf(r.state, null).floatId).toBe(a!.id)
+  })
+
+  it('món thử không bao giờ vào tiến độ: PlayerState không đổi, bản lưu đọc lại là hình mặc định', () => {
+    const p = newPlayer()
+    const before = JSON.stringify(p)
+    lookOf(p, tryOnOf(float.id))
+    expect(JSON.stringify(p)).toBe(before)
+    const saved = parsePlayer(JSON.parse(JSON.stringify(p)))
+    expect(saved.cosmetics).toEqual({ owned: [], equipped: {} })
+    expect(lookOf(saved).floatId).toBe('mac_dinh')
+  })
+
+  it('id lạ: không thử gì', () => {
+    expect(tryOnOf('khong_co')).toBeNull()
+    expect(lookOf(newPlayer(), { slot: 'float', id: shade.id }).floatId).toBe('mac_dinh')
   })
 })

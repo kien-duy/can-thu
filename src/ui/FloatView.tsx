@@ -32,6 +32,7 @@ export function FloatSvg({
   colours = DEFAULT_LOOK.floatColours,
   skin = 'mac_dinh',
   fit = 'meet',
+  lineColour,
 }: {
   pose: FloatPose
   label?: string
@@ -47,6 +48,8 @@ export function FloatSvg({
   skin?: string
   /** 'slice': phủ kín khung, cắt bớt trên dưới quanh mặt nước (cửa sổ nổi, ui/PipView.tsx); mặc định giữ trọn hình */
   fit?: 'meet' | 'slice'
+  /** đang thử màu dây (Cửa hàng → Thử): vẽ dây trên phao bằng màu đó, đậm hơn cho dễ thấy; không có thì nét mờ như cũ */
+  lineColour?: string
 }) {
   const waterY = 150
   const topY = waterY - (ABOVE - pose.sink) * SEG
@@ -69,7 +72,7 @@ export function FloatSvg({
         {xray && <rect x="0" y={bottomY} width={width} height={height - bottomY} fill="#5b4630" opacity="0.8" />}
         {pose.visible ? (
           <g transform={`rotate(${(pose.tilt * 180) / Math.PI} ${cx} ${waterY})`}>
-            <line x1={cx} x2={cx} y1={0} y2={topY} stroke="var(--text-muted)" strokeWidth="0.8" />
+            <line x1={cx} x2={cx} y1={0} y2={topY} stroke={lineColour ?? 'var(--text-muted)'} strokeWidth={lineColour ? 2 : 0.8} />
             {Array.from({ length: SEGMENTS }, (_, i) => (
               <rect key={i} x={cx - 4} y={topY + i * SEG} width={8} height={SEG - 2} rx={2} fill={colours[i % colours.length]} opacity={topY + i * SEG > waterY ? 0.55 : 1} />
             ))}
@@ -113,9 +116,13 @@ export function FloatView({ size = 'inset' }: { size?: 'inset' | 'full' }) {
   const prefs = useGame((s) => s.prefs)
   const t = useT()
   const player = useGame((s) => s.player)
+  const tryOn = useGame((s) => s.tryOn)
   const loc = useGame((s) => s.cfg.location)
-  const pose = floatPose(game, now)
-  const look = lookOf(player)
+  // đang thử phao hay dây ở Cửa hàng mà chưa quăng: vẽ phao đứng yên để xem món đang thử
+  const pose0 = floatPose(game, now)
+  const trying = tryOn?.slot === 'float' || tryOn?.slot === 'line'
+  const pose = trying && !pose0.visible ? { ...pose0, visible: true, sink: 0, tilt: 0 } : pose0
+  const look = lookOf(player, tryOn)
   const w = waitStatus(game, now)
   const collapsed = useTips((s) => s.floatCollapsed)
   const fishOn = game.phase === 'fighting' || game.phase === 'landable'
@@ -144,6 +151,7 @@ export function FloatView({ size = 'inset' }: { size?: 'inset' | 'full' }) {
         xray={xray}
         colours={look.floatColours}
         skin={look.floatId}
+        lineColour={tryOn?.slot === 'line' ? look.line2d : undefined}
         label={fishOn ? t('float.fighting') : t('float.notCast')}
         labelIcon={fishOn ? <FishOnIcon /> : <RodIcon />}
       />

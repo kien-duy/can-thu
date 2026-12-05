@@ -275,12 +275,12 @@ export function PlayerAngler({ rodRoot, theme, quality }: { rodRoot: RefObject<T
 }
 
 function PlayerRig({ gltf, rodRoot, theme, quality }: { gltf: GLTF; rodRoot: RefObject<THREE.Group | null>; theme: Theme; quality: Quality }) {
-  const shirt = useGame((s) => lookOf(s.player).shirt)
-  const hat = useGame((s) => lookOf(s.player).hat)
-  const hatRim = useGame((s) => lookOf(s.player).hatRim)
-  const seat = useGame((s) => lookOf(s.player).seat?.colour)
+  const shirt = useGame((s) => lookOf(s.player, s.tryOn).shirt)
+  const hat = useGame((s) => lookOf(s.player, s.tryOn).hat)
+  const hatRim = useGame((s) => lookOf(s.player, s.tryOn).hatRim)
+  const seat = useGame((s) => lookOf(s.player, s.tryOn).seat?.colour)
   const rig = useMemo(() => {
-    const r = new CharacterRig(gltf, playerLook(lookOf(useGame.getState().player)), theme, PLAYER_SCALE)
+    const r = new CharacterRig(gltf, playerLook(lookOf(useGame.getState().player, useGame.getState().tryOn)), theme, PLAYER_SCALE)
     r.root.position.copy(PLAYER_AT)
     r.root.rotation.y = Math.PI + PLAYER_YAW
     r.setMode('sit', true)
