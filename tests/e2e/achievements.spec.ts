@@ -48,7 +48,11 @@ test('con cá đầu tiên mở thành tích, chọn danh hiệu, mua và dùng 
   await expect(page.getByTestId('looks-note')).toContainText('Chỉ đổi hình thức')
   const coins = Number((await page.getByTestId('shop-coins').textContent())!.replace(/\D/g, ''))
   await page.getByTestId('cosmetic-buy-phao_la_ma').click()
+  // 120 xu: hỏi lại, ghi giá và số dư trước → sau
+  await expect(page.getByTestId('confirm-after')).toHaveText(`${(coins - 120).toLocaleString('vi-VN')} xu`)
+  await page.getByTestId('confirm-buy-yes').click()
   await expect(page.getByTestId('cosmetic-phao_la_ma')).toHaveAttribute('data-equipped', 'yes')
+  await expect(page.getByTestId('cosmetic-on-phao_la_ma')).toContainText('Đang dùng')
   await expect(page.getByTestId('shop-coins')).toHaveText(`${(coins - 120).toLocaleString('vi-VN')} xu`)
   // đồ chỉ mở bằng thành tích: không có nút mua
   await expect(page.getByTestId('cosmetic-buy-phao_tre_moc')).toHaveCount(0)
@@ -66,7 +70,7 @@ test('con cá đầu tiên mở thành tích, chọn danh hiệu, mua và dùng 
   // bỏ dùng: về phao mặc định
   await page.getByTestId('open-shop').click()
   await page.getByRole('tab', { name: 'Trang trí' }).click()
-  await page.getByTestId('cosmetic-use-phao_la_ma').click()
+  await page.getByTestId('cosmetic-off-phao_la_ma').click()
   await expect(page.getByTestId('cosmetic-phao_la_ma')).toHaveAttribute('data-equipped', 'no')
   await page.getByRole('button', { name: 'Đóng cửa hàng' }).click()
   await expect(page.locator('.float-view')).toHaveAttribute('data-float-skin', 'mac_dinh')
@@ -89,7 +93,11 @@ test('mặt cắt 2D vẽ đồ trang trí: phao, dây, áo nón, đệm ghế, 
   })
   await page.getByTestId('open-shop').click()
   await page.getByRole('tab', { name: 'Trang trí' }).click()
-  for (const id of ['phao_huynh_quang', 'day_do', 'ao_cam_non_xanh', 'dem_ca_ro', 'o_cam']) await page.getByTestId(`cosmetic-buy-${id}`).click()
+  for (const id of ['phao_huynh_quang', 'day_do', 'ao_cam_non_xanh', 'dem_ca_ro', 'o_cam']) {
+    await page.getByTestId(`cosmetic-buy-${id}`).click()
+    // dây đỏ 60 xu mua ngay; các món từ 100 xu hỏi lại
+    if (id !== 'day_do') await page.getByTestId('confirm-buy-yes').click()
+  }
   await shot(page, 'desktop-shop-looks.png', info.outputPath('shop-looks.png'))
   await page.getByRole('button', { name: 'Đóng cửa hàng' }).click()
 

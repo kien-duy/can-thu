@@ -4,14 +4,15 @@ import { useT } from '../i18n'
 import { useDialogFocus } from './dialog'
 
 /** Bảng trượt từ phải: dùng chung cho sổ tay, khay chuẩn bị, cửa hàng, tài khoản. */
-export function Sheet({ title, aside, children, onClose }: { title: string; aside?: ReactNode; children: ReactNode; onClose?: () => void }) {
+/** `inert`: đang có hộp thoại nằm trên bảng (vd. hỏi lại trước khi mua, ui/ConfirmPurchase.tsx). */
+export function Sheet({ title, aside, children, onClose, inert }: { title: string; aside?: ReactNode; children: ReactNode; onClose?: () => void; inert?: boolean }) {
   const t = useT()
   const close = onClose ?? (() => useGame.getState().openPanel(null))
   const id = useId()
   const head = useRef<HTMLHeadingElement>(null)
   useDialogFocus(head)
   return (
-    <div className="sheet-backdrop" onClick={close}>
+    <div className="sheet-backdrop" onClick={close} inert={inert}>
       <aside className="sheet" role="dialog" aria-modal="true" aria-labelledby={id} onClick={(e) => e.stopPropagation()}>
         <header className="sheet__head">
           <h2 id={id} ref={head} tabIndex={-1}>

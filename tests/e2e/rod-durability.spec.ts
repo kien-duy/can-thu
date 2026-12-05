@@ -71,6 +71,7 @@ test('cần mòn hết sau một trận: gãy, rơi về cành tre, cần tre ph
   await page.getByTestId('open-shop').click()
   await expect(page.getByRole('button', { name: '200 xu' })).toBeEnabled()
   await page.getByRole('button', { name: '200 xu' }).click()
+  await page.getByTestId('confirm-buy-yes').click()
   await expect(page.getByText('Đã mua cần tre 3m6.')).toBeVisible()
   await expect(page.getByTestId('dur-can_tre_36')).toHaveAttribute('data-pct', '100')
   const bought = await player(page)

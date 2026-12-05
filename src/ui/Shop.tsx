@@ -8,6 +8,7 @@ import { useGame } from '../game/store'
 import { nm, t as tr, tc, useT, xu } from '../i18n'
 import { BoxShop } from './BoxShop'
 import { CoinBadge } from './CoinBadge'
+import { ConfirmPurchase, requestPurchase, usePurchaseAsk } from './ConfirmPurchase'
 import { AxisStats, GearArt, GearStats, RepairButton, RodDurability } from './gearView'
 import { CosmeticArt, IconCheck, IconLock, IngredientArt } from './icons'
 import { Chip, ItemRow } from './ItemRow'
@@ -20,17 +21,13 @@ export function Shop() {
   const [tab, setTab] = useState<Tab>(() => useGame.getState().shopTab ?? 'gear')
   useEffect(() => {
     if (useGame.getState().shopTab) useGame.setState({ shopTab: undefined })
+    // đóng Cửa hàng thì bỏ luôn lần mua đang hỏi dở
+    return () => usePurchaseAsk.setState({ ask: null })
   }, [])
+  const asking = usePurchaseAsk((s) => s.ask !== null)
   const player = useGame((s) => s.player)
-  const apply = useGame((s) => s.apply)
-  const toast = useGame((s) => s.toast)
   const t = useT()
-  const buy = (op: (p: P.PlayerState) => P.Op, what: string) => {
-    if (apply(op)) toast(t('shop.bought', { what }))
-  }
-  const repair = (rodId: string) => {
-    if (apply((p) => P.repairRod(p, rodId))) toast(t('shop.repaired', { rod: nm(rodOf(rodId)) }))
-  }
+  const repair = (rodId: string) => requestPurchase({ kind: 'repair', id: rodId }, nm(rodOf(rodId)), t('shop.repaired', { rod: nm(rodOf(rodId)) }), <GearArt kind="rods" item={rodOf(rodId)} />)
   const groups = [
     { kind: 'rods' as const, title: t('gear.rods'), items: GEAR.rods },
     { kind: 'lines' as const, title: t('gear.lines'), items: GEAR.lines },
@@ -38,116 +35,119 @@ export function Shop() {
     { kind: 'hooks' as const, title: t('gear.hooks'), items: GEAR.hooks },
   ]
   return (
-    <Sheet title={t('app.shop')} aside={<CoinBadge coins={player.coins} testId="shop-coins" />}>
-      <Tabs
-        value={tab}
-        onChange={setTab}
-        options={[
-          { id: 'gear', label: t('tray.tabGear') },
-          { id: 'bait', label: t('shop.tabBait') },
-          { id: 'looks', label: t('shop.tabLooks') },
-        ]}
-      >
-        {tab === 'looks' && <Looks />}
-        {tab === 'gear' &&
-          groups.map((g) => (
-            <section key={g.kind}>
-              <h3>{g.title}</h3>
+    <>
+      <Sheet title={t('app.shop')} aside={<CoinBadge coins={player.coins} testId="shop-coins" />} inert={asking}>
+        <Tabs
+          value={tab}
+          onChange={setTab}
+          options={[
+            { id: 'gear', label: t('tray.tabGear') },
+            { id: 'bait', label: t('shop.tabBait') },
+            { id: 'looks', label: t('shop.tabLooks') },
+          ]}
+        >
+          {tab === 'looks' && <Looks />}
+          {tab === 'gear' &&
+            groups.map((g) => (
+              <section key={g.kind}>
+                <h3>{g.title}</h3>
+                <ul className="choice-list ico-list">
+                  {g.items.map((i) => {
+                    const owned = player.owned[g.kind].includes(i.id)
+                    const locked = P.levelOf(player.xp) < i.minLevel
+                    const risk = owned ? null : P.shopRisk(player, g.kind, i.id)
+                    const riskId = `shop-risk-${i.id}`
+                    return (
+                      <ItemRow
+                        key={i.id}
+                        art={<GearArt kind={g.kind} item={i} checked={owned} />}
+                        title={g.kind === 'rods' ? rodTitle(i as Rod) : nm(i)}
+                        meta={
+                          <>
+                            <GearStats kind={g.kind} item={i} />
+                            {g.kind === 'rods' && owned && <RodDurability player={player} rodId={i.id} />}
+                          </>
+                        }
+                        note={tc(i, 'note')}
+                        extra={
+                          risk ? (
+                            <div className="warn small ico-row__extra" role="note" id={riskId} data-testid={riskId}>
+                              {risk}
+                            </div>
+                          ) : g.kind === 'rods' && P.isFreeRod(i.id) ? (
+                            <div className="muted small ico-row__extra">{t('shop.twigFree')}</div>
+                          ) : null
+                        }
+                        action={
+                          g.kind === 'rods' && owned && P.repairCost(player, i.id) > 0 ? (
+                            <RepairButton player={player} rodId={i.id} onRepair={() => repair(i.id)} />
+                          ) : owned ? (
+                            <span className="ico-state good">
+                              <IconCheck size={16} />
+                              {t('shop.owned')}
+                            </span>
+                          ) : locked ? (
+                            <span className="ico-state muted">
+                              <IconLock size={16} />
+                              {t('hud.level', { n: i.minLevel })}
+                            </span>
+                          ) : (
+                            <button type="button" className="primary" disabled={player.coins < i.priceXu} aria-describedby={risk ? riskId : undefined} onClick={() => requestPurchase({ kind: 'gear', gear: g.kind, id: i.id }, g.kind === 'rods' ? rodTitle(i as Rod) : nm(i), t('shop.bought', { what: nm(i).toLowerCase() }), <GearArt kind={g.kind} item={i} />)}>
+                              {xu(i.priceXu)}
+                            </button>
+                          )
+                        }
+                      />
+                    )
+                  })}
+                </ul>
+              </section>
+            ))}
+          {/* thùng đựng cá: chống kẻ trộm cá (sim/thieves.ts) */}
+          {tab === 'gear' && <BoxShop />}
+          {tab === 'bait' && (
+            <>
               <ul className="choice-list ico-list">
-                {g.items.map((i) => {
-                  const owned = player.owned[g.kind].includes(i.id)
-                  const locked = P.levelOf(player.xp) < i.minLevel
-                  const risk = owned ? null : P.shopRisk(player, g.kind, i.id)
-                  const riskId = `shop-risk-${i.id}`
-                  return (
-                    <ItemRow
-                      key={i.id}
-                      art={<GearArt kind={g.kind} item={i} checked={owned} />}
-                      title={g.kind === 'rods' ? rodTitle(i as Rod) : nm(i)}
-                      meta={
-                        <>
-                          <GearStats kind={g.kind} item={i} />
-                          {g.kind === 'rods' && owned && <RodDurability player={player} rodId={i.id} />}
-                        </>
-                      }
-                      note={tc(i, 'note')}
-                      extra={
-                        risk ? (
-                          <div className="warn small ico-row__extra" role="note" id={riskId} data-testid={riskId}>
-                            {risk}
-                          </div>
-                        ) : g.kind === 'rods' && P.isFreeRod(i.id) ? (
-                          <div className="muted small ico-row__extra">{t('shop.twigFree')}</div>
-                        ) : null
-                      }
-                      action={
-                        g.kind === 'rods' && owned && P.repairCost(player, i.id) > 0 ? (
-                          <RepairButton player={player} rodId={i.id} onRepair={() => repair(i.id)} />
-                        ) : owned ? (
-                          <span className="ico-state good">
-                            <IconCheck size={16} />
-                            {t('shop.owned')}
-                          </span>
-                        ) : locked ? (
-                          <span className="ico-state muted">
-                            <IconLock size={16} />
-                            {t('hud.level', { n: i.minLevel })}
-                          </span>
-                        ) : (
-                          <button type="button" className="primary" disabled={player.coins < i.priceXu} aria-describedby={risk ? riskId : undefined} onClick={() => buy((p) => P.buyGear(p, g.kind, i.id), nm(i).toLowerCase())}>
-                            {xu(i.priceXu)}
-                          </button>
-                        )
-                      }
-                    />
-                  )
-                })}
+                {BAIT.ingredients.map((i) => (
+                  <ItemRow
+                    key={i.id}
+                    art={<IngredientArt id={i.id} />}
+                    title={nm(i)}
+                    badge={<Chip tone={(player.stock[i.id] ?? 0) > 0 ? undefined : 'muted'}>{t('shop.stock', { n: player.stock[i.id] ?? 0 })}</Chip>}
+                    meta={<AxisStats axes={i.axes} />}
+                    note={tc(i, 'note')}
+                    action={
+                      <button type="button" className="primary" disabled={player.coins < i.packXu} onClick={() => requestPurchase({ kind: 'ingredient', id: i.id }, nm(i), t('shop.bought', { what: t('shop.scoopsOf', { n: i.packScoops, name: nm(i).toLowerCase() }) }), <IngredientArt id={i.id} />)}>
+                        +{i.packScoops} · {xu(i.packXu)}
+                      </button>
+                    }
+                  />
+                ))}
               </ul>
-            </section>
-          ))}
-        {/* thùng đựng cá: chống kẻ trộm cá (sim/thieves.ts) */}
-        {tab === 'gear' && <BoxShop />}
-        {tab === 'bait' && (
-          <>
-            <ul className="choice-list ico-list">
-              {BAIT.ingredients.map((i) => (
-                <ItemRow
-                  key={i.id}
-                  art={<IngredientArt id={i.id} />}
-                  title={nm(i)}
-                  badge={<Chip tone={(player.stock[i.id] ?? 0) > 0 ? undefined : 'muted'}>{t('shop.stock', { n: player.stock[i.id] ?? 0 })}</Chip>}
-                  meta={<AxisStats axes={i.axes} />}
-                  note={tc(i, 'note')}
-                  action={
-                    <button type="button" className="primary" disabled={player.coins < i.packXu} onClick={() => buy((p) => P.buyIngredient(p, i.id), t('shop.scoopsOf', { n: i.packScoops, name: nm(i).toLowerCase() }))}>
-                      +{i.packScoops} · {xu(i.packXu)}
-                    </button>
-                  }
-                />
-              ))}
-            </ul>
-            <h3>{t('shop.liveHead')}</h3>
-            <ul className="choice-list ico-list" data-testid="shop-live">
-              {BAIT.liveBaits.map((l) => (
-                <ItemRow
-                  key={l.id}
-                  testId={`shop-live-${l.id}`}
-                  art={<IngredientArt id={l.id} />}
-                  title={nm(l)}
-                  badge={<Chip tone={(player.liveStock[l.id] ?? 0) > 0 ? undefined : 'muted'}>{t('shop.liveStock', { n: player.liveStock[l.id] ?? 0 })}</Chip>}
-                  note={tc(l, 'note')}
-                  action={
-                    <button type="button" className="primary" data-testid={`buy-live-${l.id}`} disabled={player.coins < l.priceXu} onClick={() => buy((p) => P.buyLiveBait(p, l.id), t('shop.liveBox', { n: l.hooksPerBox, name: nm(l).toLowerCase() }))}>
-                      +{l.hooksPerBox} · {xu(l.priceXu)}
-                    </button>
-                  }
-                />
-              ))}
-            </ul>
-          </>
-        )}
-      </Tabs>
-    </Sheet>
+              <h3>{t('shop.liveHead')}</h3>
+              <ul className="choice-list ico-list" data-testid="shop-live">
+                {BAIT.liveBaits.map((l) => (
+                  <ItemRow
+                    key={l.id}
+                    testId={`shop-live-${l.id}`}
+                    art={<IngredientArt id={l.id} />}
+                    title={nm(l)}
+                    badge={<Chip tone={(player.liveStock[l.id] ?? 0) > 0 ? undefined : 'muted'}>{t('shop.liveStock', { n: player.liveStock[l.id] ?? 0 })}</Chip>}
+                    note={tc(l, 'note')}
+                    action={
+                      <button type="button" className="primary" data-testid={`buy-live-${l.id}`} disabled={player.coins < l.priceXu} onClick={() => requestPurchase({ kind: 'live', id: l.id }, nm(l), t('shop.bought', { what: t('shop.liveBox', { n: l.hooksPerBox, name: nm(l).toLowerCase() }) }), <IngredientArt id={l.id} />)}>
+                        +{l.hooksPerBox} · {xu(l.priceXu)}
+                      </button>
+                    }
+                  />
+                ))}
+              </ul>
+            </>
+          )}
+        </Tabs>
+      </Sheet>
+      <ConfirmPurchase />
+    </>
   )
 }
 
@@ -160,7 +160,7 @@ function rewardOf(id: string): string | null {
   return null
 }
 
-/** Đồ trang trí: mua bằng xu hoặc mở bằng thành tích; bấm để dùng, bấm lại để bỏ (về hình mặc định). */
+/** Đồ trang trí: mua bằng xu hoặc mở bằng thành tích; "Dùng" để mặc, món đang dùng có nút "Bỏ" riêng (về hình mặc định). */
 function Looks() {
   const player = useGame((s) => s.player)
   const apply = useGame((s) => s.apply)
@@ -189,17 +189,35 @@ function Looks() {
                   meta={!owned && from ? <span className="small ach-reward">{t('shop.unlockBy', { from })}</span> : owned && !on ? <Chip tone="good">{t('shop.owned')}</Chip> : undefined}
                   note={tc(c, 'note')}
                   action={
-                    owned ? (
+                    on ? (
+                      // đang dùng: trạng thái (dấu ✓, như thùng ở BoxShop), bỏ dùng là một nút riêng
+                      <span className="ico-actions">
+                        <span className="ico-state good" data-testid={`cosmetic-on-${c.id}`}>
+                          <IconCheck size={16} />
+                          {t('shop.inUse')}
+                        </span>
+                        <button
+                          type="button"
+                          className="ghost ghost--small"
+                          data-testid={`cosmetic-off-${c.id}`}
+                          aria-label={t('shop.offLabel', { name: nm(c).toLowerCase() })}
+                          onClick={() => {
+                            if (apply((p) => C.equipCosmetic(p, slot, null))) toast(t('shop.unequipped', { name: nm(c).toLowerCase() }))
+                          }}
+                        >
+                          {t('shop.off')}
+                        </button>
+                      </span>
+                    ) : owned ? (
                       <button
                         type="button"
-                        className={on ? 'primary' : 'ghost'}
-                        aria-pressed={on}
+                        className="ghost"
                         data-testid={`cosmetic-use-${c.id}`}
                         onClick={() => {
-                          if (apply((p) => C.equipCosmetic(p, slot, on ? null : c.id))) toast(on ? t('shop.unequipped', { name: nm(c).toLowerCase() }) : t('shop.equipped', { name: nm(c).toLowerCase() }))
+                          if (apply((p) => C.equipCosmetic(p, slot, c.id))) toast(t('shop.equipped', { name: nm(c).toLowerCase() }))
                         }}
                       >
-                        {on ? t('shop.inUse') : t('shop.use')}
+                        {t('shop.use')}
                       </button>
                     ) : c.priceXu !== undefined ? (
                       <button
@@ -207,9 +225,7 @@ function Looks() {
                         className="primary"
                         disabled={player.coins < c.priceXu}
                         data-testid={`cosmetic-buy-${c.id}`}
-                        onClick={() => {
-                          if (apply((p) => C.buyCosmetic(p, c.id))) toast(t('shop.boughtUsing', { name: nm(c).toLowerCase() }))
-                        }}
+                        onClick={() => requestPurchase({ kind: 'cosmetic', id: c.id }, nm(c), t('shop.boughtUsing', { name: nm(c).toLowerCase() }), <CosmeticArt c={c} />)}
                       >
                         {xu(c.priceXu)}
                       </button>

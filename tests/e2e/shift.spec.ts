@@ -53,6 +53,13 @@ test('cửa hàng: mua dây 1.5, đủ xu thì trừ, có trong khay đồ ngh�
   await page.getByTestId('open-shop').click()
   await expect(page.getByText('Cấp 2').first()).toBeVisible() // cần carbon, phao cỏ lau cần cấp 2
   await page.getByRole('button', { name: '250 xu' }).click()
+  // 250 xu: hỏi lại trước khi mua; "Thôi" thì không trừ gì
+  await page.getByTestId('confirm-buy-no').click()
+  await expect(page.getByTestId('confirm-buy')).toHaveCount(0)
+  await expect(page.getByTestId('shop-coins')).toHaveText('475 xu')
+  await page.getByRole('button', { name: '250 xu' }).click()
+  await expect(page.getByTestId('confirm-after')).toHaveText('225 xu')
+  await page.getByTestId('confirm-buy-yes').click()
   await expect(page.getByTestId('shop-coins')).toHaveText('225 xu') // 500 − vé 25 − dây 250
   await page.getByRole('button', { name: 'Đóng cửa hàng' }).click()
   await page.getByTestId('open-tray').click()

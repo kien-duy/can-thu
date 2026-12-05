@@ -12,6 +12,7 @@ import { localHour, skyAt, weatherFor } from '../sim/world'
 import { GearArt, GearStats, RepairButton, RigArt, RigStats, RodDurability } from './gearView'
 import { BowlArt, IngredientArt, IngredientGlyph } from './icons'
 import { CoinBadge } from './CoinBadge'
+import { ConfirmPurchase, requestPurchase, usePurchaseAsk } from './ConfirmPurchase'
 import { Chip, InfoNote, ItemRow } from './ItemRow'
 import { Sheet, Tabs } from './Sheet'
 
@@ -31,9 +32,13 @@ export function Tray() {
     setTab('bait')
   }
   const coins = useGame((s) => s.player.coins)
+  // sửa cần đắt thì hỏi lại (ui/ConfirmPurchase.tsx); đóng bảng thì bỏ lần hỏi dở
+  const asking = usePurchaseAsk((s) => s.ask !== null)
+  useEffect(() => () => usePurchaseAsk.setState({ ask: null }), [])
   const t = useT()
   return (
-    <Sheet title={t('app.prep')} aside={<CoinBadge coins={coins} testId="tray-coins" />}>
+    <>
+    <Sheet title={t('app.prep')} aside={<CoinBadge coins={coins} testId="tray-coins" />} inert={asking}>
       <Tabs
         value={tab}
         onChange={setTab}
@@ -48,6 +53,8 @@ export function Tray() {
         {tab === 'gear' && <GearTab />}
       </Tabs>
     </Sheet>
+    <ConfirmPurchase />
+    </>
   )
 }
 
@@ -536,14 +543,11 @@ function GearTab() {
   const line = lineOf(player.equipped.line)
   const fl = floatOf(player.equipped.float)
   const hook = hookOf(player.equipped.hook)
-  const toast = useGame((s) => s.toast)
   const locId = useGame((s) => s.session?.locationId)
   const t = useT()
   // cần đang lắp không hợp cỡ cá của hồ đang câu: chỉ nhắc, không chặn
   const fitNote = locId ? rodNote(rod, locationOf(locId)) : null
-  const repair = (rodId: string) => {
-    if (apply((p) => P.repairRod(p, rodId))) toast(t('shop.repaired', { rod: nm(rodOf(rodId)) }))
-  }
+  const repair = (rodId: string) => requestPurchase({ kind: 'repair', id: rodId }, nm(rodOf(rodId)), t('shop.repaired', { rod: nm(rodOf(rodId)) }), <GearArt kind="rods" item={rodOf(rodId)} />)
   const groups = [
     { kind: 'rods' as const, title: t('gear.rods'), items: GEAR.rods, cur: rod.id },
     { kind: 'lines' as const, title: t('gear.lines'), items: GEAR.lines, cur: line.id },

@@ -158,6 +158,7 @@ test('thùng có nắp mua ở Cửa hàng, kẻ trộm cần thêm thời gian 
   await row.scrollIntoViewIfNeeded()
   await expect(page.getByTestId('box-thung_xop')).toHaveAttribute('data-equipped', 'yes')
   await page.getByTestId('box-buy-thung_nap').click()
+  await page.getByTestId('confirm-buy-yes').click()
   await expect(row).toHaveAttribute('data-equipped', 'yes')
   expect((await state(page)).player.coins).toBe(1700)
   await page.keyboard.press('Escape')
@@ -170,6 +171,7 @@ test('thùng có nắp mua ở Cửa hàng, kẻ trộm cần thêm thời gian 
   // thùng khoá: mèo tới hạn thì bỏ đi, không lấy được gì
   await page.getByTestId('open-shop').click()
   await page.getByTestId('box-buy-thung_khoa').click()
+  await page.getByTestId('confirm-buy-yes').click()
   await expect(page.getByTestId('box-thung_khoa')).toHaveAttribute('data-equipped', 'yes')
   await page.keyboard.press('Escape')
   await waveNow(page)

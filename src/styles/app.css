@@ -4212,3 +4212,60 @@ button[aria-busy='true'] {
 .keep__balance {
   margin: 4px 0 8px;
 }
+
+/* ---------------------------------------------------------------- Hỏi lại trước khi mua (ui/ConfirmPurchase.tsx) */
+/* nằm trên bảng Cửa hàng / Chuẩn bị nhưng dưới thông báo (mua xong vẫn thấy "Đã mua") */
+.confirm-buy__backdrop {
+  z-index: calc(var(--z-sheet) + 1);
+}
+.confirm-buy {
+  width: min(360px, 100%);
+}
+.confirm-buy__art {
+  display: flex;
+  justify-content: center;
+  margin: 4px 0 8px;
+}
+.confirm-buy__art .ico-tile {
+  /* hình món to hơn trong danh sách (inline style của ItemArt đặt 44 px) */
+  width: 72px !important;
+  height: 72px !important;
+}
+.confirm-buy__rows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  align-items: center;
+  margin: 8px 0 16px;
+}
+.confirm-buy__rows dt {
+  color: var(--text-muted);
+}
+.confirm-buy__rows dd {
+  margin: 0;
+}
+.confirm-buy__flow {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.confirm-buy__arrow {
+  color: var(--text-muted);
+}
+.confirm-buy__actions {
+  display: flex;
+  gap: 8px;
+}
+.confirm-buy__actions .primary {
+  flex: 1;
+}
+
+/* món đang dùng: trạng thái ✓ "Đang dùng" kèm nút "Bỏ" riêng */
+.ico-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 8px;
+}

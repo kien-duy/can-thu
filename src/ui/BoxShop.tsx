@@ -3,6 +3,7 @@ import * as P from '../game/player'
 import { useGame } from '../game/store'
 import { nm, num, tc, useT, xu } from '../i18n'
 import { BoxArt, IconCheck, IconLock } from './icons'
+import { requestPurchase } from './ConfirmPurchase'
 import { Chip, ItemRow } from './ItemRow'
 
 /**
@@ -61,7 +62,7 @@ export function BoxShop() {
                     className="primary"
                     data-testid={`box-buy-${b.id}`}
                     disabled={player.coins < b.priceXu}
-                    onClick={() => apply((p) => P.buyBox(p, b.id)) && toast(t('shop.boughtUsing', { name: nm(b).toLowerCase() }))}
+                    onClick={() => requestPurchase({ kind: 'box', id: b.id }, nm(b), t('shop.boughtUsing', { name: nm(b).toLowerCase() }), <BoxArt box={b} />)}
                   >
                     {xu(b.priceXu)}
                   </button>

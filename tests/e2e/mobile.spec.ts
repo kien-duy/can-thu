@@ -215,10 +215,15 @@ test('điện thoại 375×812: thông báo không che thẻ trạng thái; bả
     await page.getByTestId(`cosmetic-buy-${id}`).scrollIntoViewIfNeeded()
     await expectFits(page, [`[data-testid=cosmetic-buy-${id}]`])
     await page.getByTestId(`cosmetic-buy-${id}`).tap()
+    // phao 150 xu: hỏi lại; đệm 80 xu mua ngay
+    if (id === 'phao_tim_chieu') {
+      await expectFits(page, ['[data-testid=confirm-buy-yes]', '[data-testid=confirm-buy-no]'])
+      await page.getByTestId('confirm-buy-yes').tap()
+    }
   }
-  await page.getByTestId('cosmetic-use-phao_tim_chieu').scrollIntoViewIfNeeded()
-  await expect(page.getByTestId('cosmetic-use-phao_tim_chieu')).toHaveAttribute('aria-pressed', 'true')
-  await expectFits(page, ['[data-testid=cosmetic-use-phao_tim_chieu]'])
+  await page.getByTestId('cosmetic-off-phao_tim_chieu').scrollIntoViewIfNeeded()
+  await expect(page.getByTestId('cosmetic-on-phao_tim_chieu')).toBeVisible()
+  await expectFits(page, ['[data-testid=cosmetic-off-phao_tim_chieu]'])
   await page.getByRole('button', { name: 'Đóng cửa hàng' }).tap()
   await expect(page.locator('.float-view')).toHaveAttribute('data-float-skin', 'phao_tim_chieu')
   await expect(page.getByTestId('angler')).toHaveAttribute('data-seat', 'dem_xanh')
