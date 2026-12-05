@@ -4,16 +4,57 @@ import { app, enterShift } from './helpers'
 // Chặn service worker (PWA): trên WebKit nó nhận request /api trước page.route (xem account.spec.ts).
 test.use({ serviceWorkers: 'block' })
 
+// Chế độ xem văn phòng (2D), không cảnh 3D: các test này chỉ đo chuyện lưu. Trình duyệt headless vẽ WebGL bằng CPU,
+// chạy cả bộ song song thì mỗi khung hình 3D chiếm luồng chính cả giây, mở game hay xử lý một câu trả lời của server
+// chậm quá thời hạn của expect (từng làm cả tệp chập chờn khi chạy cả bộ).
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('can-thu:view')) localStorage.setItem('can-thu:view', 'office')
+  })
+})
+
 /**
  * Lưu lên server (không có ?store=local) khi mạng chập chờn: giả mất mạng bằng page.route (huỷ request /api).
  */
 const URL = '/?fast=1&seed=3'
 
-/** Huỷ mọi lần lưu tiến độ (PUT /api/player) cho tới khi gọi hàm trả về. */
+/**
+ * Huỷ mọi lần lưu tiến độ (PUT /api/player) cho tới khi người chơi bấm "Thử lại" (rồi gọi hàm trả về để gỡ hẳn).
+ * Không gỡ trước khi bấm: lúc đó một lần lưu tự hẹn (cá, sinh vật ghé ở ?fast=1 đổi tiến độ, 3 s sau tự lưu) có thể
+ * lọt qua trước, lời báo lỗi tự biến mất và nút Thử lại bị gỡ khỏi trang ngay lúc Playwright đang bấm (từng làm test
+ * chập chờn khi chạy cả bộ).
+ */
 async function failSaves(page: Page) {
-  const handler = (r: import('@playwright/test').Route) => (r.request().method() === 'PUT' ? r.abort('internetdisconnected') : r.fallback())
+  await page.evaluate(() =>
+    document.addEventListener('click', (e) => {
+      if ((e.target as Element | null)?.closest?.('[data-testid="save-retry"]')) (globalThis as { __e2eRetried?: boolean }).__e2eRetried = true
+    }, true),
+  )
+  const handler = async (r: import('@playwright/test').Route) => {
+    if (r.request().method() !== 'PUT') return r.fallback()
+    const retried = await page.evaluate(() => !!(globalThis as { __e2eRetried?: boolean }).__e2eRetried).catch(() => false)
+    return retried ? r.fallback() : r.abort('internetdisconnected')
+  }
   await page.route('**/api/player', handler)
   return () => page.unroute('**/api/player', handler)
+}
+
+/**
+ * Đợi tới khi server giữ đúng tiến độ và ca đang mở như trên máy (lần lưu đang bay đã tới nơi). Không đợi mà cắt
+ * mạng hay tải lại ngay thì lần lưu đó hỏng giữa đường hoặc tới nơi mà mất câu trả lời: test đo nhầm chuyện khác.
+ */
+async function settled(page: Page) {
+  const local = () =>
+    page.evaluate(() => {
+      const s = (globalThis as unknown as { __canThu: { getState(): { player: { coins: number; xp: number }; session?: { id: string } } } }).__canThu.getState()
+      return { coins: s.player.coins, xp: s.player.xp, session: s.session?.id ?? null }
+    })
+  await expect
+    .poll(async () => {
+      const [p, open] = await Promise.all([page.request.get('/api/player').then((r) => r.json()), page.request.get('/api/sessions/open').then((r) => r.json())])
+      return { coins: p?.coins, xp: p?.xp, session: open?.id ?? null }
+    })
+    .toEqual(await local())
 }
 
 test('lưu hỏng: HUD nói "Chưa lưu được, sẽ thử lại", lời báo lỗi không tự tắt; bấm Thử lại khi có mạng thì hết báo', async ({ page }) => {
@@ -31,10 +72,11 @@ test('lưu hỏng: HUD nói "Chưa lưu được, sẽ thử lại", lời báo 
   await page.waitForTimeout(4500)
   await expect(err, 'lời báo lỗi lưu không tự tắt').toBeVisible()
 
-  await restore()
   await err.getByRole('button', { name: 'Thử lại' }).click()
   await expect(warn).toHaveCount(0)
   await expect(err).toHaveCount(0)
+  await restore()
+  await settled(page)
   // tải lại: xu đã trừ tiền vé là bản trên server
   const coins = await page.getByTestId('hud-coins').textContent()
   await page.reload()
@@ -44,6 +86,8 @@ test('lưu hỏng: HUD nói "Chưa lưu được, sẽ thử lại", lời báo 
 
 test('đang chơi mà mất mạng: HUD báo mất mạng; có mạng lại thì tự lưu, hết báo', async ({ page }) => {
   await enterShift(page, URL)
+  // lần lưu vé còn đang bay mà cắt mạng thì nó hỏng: HUD nói "Chưa lưu được" thay vì "Mất mạng" (từng chập chờn)
+  await settled(page)
   await page.context().setOffline(true)
   const warn = page.getByTestId('save-warn')
   await expect(warn).toContainText('Mất mạng')
@@ -88,6 +132,8 @@ test('mở game lúc mất mạng: chơi tiếp bản lưu trên máy (không ph
   await expect(page.getByTestId('ticket-1')).toBeVisible()
   await bump(page, 1234, 300)
   await expect.poll(async () => (await state(page)).coins).toBe(1734)
+  // lần lưu phải tới server trước khi tải lại: tải lại giữa chừng thì bản trên server đổi mà máy này không biết
+  await settled(page)
   await expect(page.getByTestId('save-warn')).toHaveCount(0)
 
   const up = await serverDown(page)
@@ -162,6 +208,7 @@ test('hai máy cùng đổi (máy này mất mạng, máy kia lưu): giữ bản
   await note.getByRole('button', { name: 'Dùng bản máy kia' }).click()
   await expect.poll(() => state(page)).toMatchObject({ coins: 2500, xp: 50 })
   await expect(page.getByTestId('save-warn')).toHaveCount(0)
+  await settled(page)
   // server giữ bản vừa chọn
   await b.reload()
   await expect.poll(() => state(b)).toMatchObject({ booted: true, coins: 2500, xp: 50 })

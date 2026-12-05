@@ -346,17 +346,20 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
       }
     }
     try {
-      const open = await repo.openSession()
-      if (open) {
-        const recent = await repo.recentCatches(200)
-        set({
+      // tải cùng lúc rồi đặt một lần, cùng lúc với booted: đặt ca trước rồi mới đi tải tiếp thì cảnh 3D của hồ dựng
+      // xong (vài giây trên máy yếu) mới gửi được yêu cầu kế, mở game chậm theo
+      const [open, handbook, sightings] = await Promise.all([repo.openSession(), repo.handbook(), repo.sightings()])
+      const recent = open ? await repo.recentCatches(200) : []
+      set({
+        handbook,
+        sightings,
+        ...(open && {
           session: open,
           cfg: { ...get().cfg, location: seatedFor(get().player, open.locationId) },
           keepnet: recent.filter((c) => c.sessionId === open.id && c.fate === 'kept').reverse(),
           shiftStats: parseStats(readPref(STATS_KEY), open.id) ?? emptyStats(),
-        })
-      }
-      set({ handbook: await repo.handbook(), sightings: await repo.sightings() })
+        }),
+      })
       // bản lưu cũ (trước khi có thành tích): mở lại các bậc suy ra được từ sổ tay, báo gộp một lần
       checkAchievements('boot')
     } catch (e) {
