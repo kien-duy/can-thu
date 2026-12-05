@@ -24,6 +24,8 @@ const shots = process.env.NEWBIE_SHOTS
 async function follow(page: Page, until: string): Promise<string[]> {
   const seen: string[] = []
   const shot = new Set<string>()
+  const t0 = Date.now()
+  let words = 0
   for (let guard = 0; guard < 60; guard++) {
     await expect(coach(page)).toBeVisible({ timeout: 30_000 })
     const step = (await coach(page).getAttribute('data-step'))!
@@ -34,7 +36,12 @@ async function follow(page: Page, until: string): Promise<string[]> {
       await page.waitForTimeout(300)
       await page.screenshot({ path: `${shots}/${test.info().project.name}-${page.viewportSize()!.width}-tut-${String(seen.length).padStart(2, '0')}-${step}-${target0}.png` })
     }
-    if (seen.at(-1) !== step) seen.push(step)
+    if (seen.at(-1) !== step) {
+      seen.push(step)
+      // đo: số chữ người mới phải đọc (lời trên thẻ mỗi bước, đếm một lần)
+      words += ((await coach(page).innerText()).match(/\S+/g) ?? []).length
+      if (step === 'catch') console.log(`[đo hướng dẫn] ${page.viewportSize()!.width}px: ${seen.length - 1} bước tới con cá đầu, ${((Date.now() - t0) / 1000).toFixed(1)} s, ${words} chữ`)
+    }
     if (step === until) return seen
     const target = await coach(page).getAttribute('data-target')
     // mỗi bước có lời cho trình đọc màn hình
@@ -188,4 +195,53 @@ test('người đã chơi (đã có ca) mà chưa có bản lưu hướng dẫn:
   await expect(coach(page)).toHaveCount(0)
   // đã ghi lại là không tự mở: tải lại vẫn không hiện
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('can-thu:tutorial') ?? 'null')?.status)).toBe('off')
+})
+
+test('điện thoại 375: thẻ hướng dẫn không che vùng cần xem; bảng che chỗ được chỉ thì vòng chỉ nút Đóng', async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('e2e-set')) return
+    sessionStorage.setItem('e2e-set', '1')
+    localStorage.setItem('can-thu:prefs', JSON.stringify({ scene: '2d' }))
+  })
+  await page.goto('/?fast=1&seed=3&store=local')
+  await expect(coach(page)).toHaveAttribute('data-step', 'ticket')
+  await page.waitForTimeout(400)
+  const overlaps = async (sel: string) => {
+    const a = (await coach(page).boundingBox())!
+    const b = (await page.locator(sel).first().boundingBox())!
+    return Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y)) > 0
+  }
+  // bước 1: thẻ không che nút vé đang được chỉ
+  expect(await overlaps('[data-testid="ticket-1"]'), 'thẻ hướng dẫn che nút vé').toBe(false)
+  // bước dò đáy (bảng Chuẩn bị, tab Cần): thẻ không che nhóm nút dò đáy và kiểu cân đầu tiên
+  await follow(page, 'sound')
+  if ((await coach(page).getAttribute('data-target')) !== 'sound-bottom') await page.getByTestId((await coach(page).getAttribute('data-target'))!).click()
+  await expect(coach(page)).toHaveAttribute('data-target', 'sound-bottom')
+  await page.waitForTimeout(400)
+  expect(await overlaps('[data-testid="depth-row"]'), 'thẻ hướng dẫn che nhóm nút dò đáy').toBe(false)
+  expect(await overlaps('.choice-list > li:first-child'), 'thẻ hướng dẫn che kiểu cân đầu tiên').toBe(false)
+  await follow(page, 'cast')
+  // bước quăng: mở Cửa hàng đè lên nút "Giữ để quăng" thì vòng không vẽ lên món đồ trong cửa hàng mà chỉ nút Đóng
+  await page.getByTestId('open-shop').click()
+  await expect(coach(page)).toHaveAttribute('data-target', 'sheet-close')
+  await expect(coach(page)).toContainText('bấm "Đóng" trước')
+  // (bảng đang trượt vào, vòng đi theo: đợi đứng yên)
+  await expect
+    .poll(async () => {
+      const ring = (await page.getByTestId('coach-ring').boundingBox())!
+      const close = (await page.getByTestId('sheet-close').boundingBox())!
+      return Math.abs(ring.x + ring.width / 2 - (close.x + close.width / 2)) + Math.abs(ring.y + ring.height / 2 - (close.y + close.height / 2))
+    })
+    .toBeLessThan(4)
+  // thu gọn: thẻ nhỏ nằm dưới bảng, không đè hàng trong bảng
+  await coach(page).getByRole('button', { name: 'Thu gọn hướng dẫn' }).click()
+  await expect(page.getByTestId('coach-ring')).toHaveCount(0)
+  const z = await page.getByTestId('coach-expand').evaluate((el) => Number(getComputedStyle(el).zIndex))
+  const zSheet = await page.locator('.sheet-backdrop').evaluate((el) => Number(getComputedStyle(el).zIndex))
+  expect(z).toBeLessThan(zSheet)
+  await page.getByTestId('sheet-close').click()
+  await page.getByTestId('coach-expand').click()
+  await expect(coach(page)).toHaveAttribute('data-target', 'primary')
 })

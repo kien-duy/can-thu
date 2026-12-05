@@ -410,6 +410,7 @@ export const vi = {
   'tut.finish': 'Xong',
   'tut.openHelp': 'Mở Cách chơi',
   'tut.goTray': 'Mở Chuẩn bị (nút hình cặp đồ trên cùng) trước đã.',
+  'tut.closeSheet': 'Chỗ cần bấm nằm dưới bảng này: bấm "Đóng" trước đã.',
   'tut.goTab': 'Bấm thẻ "{tab}" ở đầu bảng.',
   'tut.ticket.title': 'Chọn hồ và mua vé',
   'tut.ticket.body': '{loc} là hồ dịch vụ: vé tính theo giờ thật, hết giờ chủ hồ cân cá mua lại. Bấm vé {d} ({price}) để vào ca.',

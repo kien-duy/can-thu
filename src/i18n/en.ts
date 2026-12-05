@@ -412,6 +412,7 @@ export const en: Dict = {
   'tut.finish': 'Done',
   'tut.openHelp': 'Open How to play',
   'tut.goTray': 'Open Prep first (the case button at the top).',
+  'tut.closeSheet': 'What you need is under this panel: tap "Close" first.',
   'tut.goTab': 'Tap the "{tab}" tab at the top of the panel.',
   'tut.ticket.title': 'Pick a lake, buy a ticket',
   'tut.ticket.body': '{loc} is a fee pond: tickets run on real hours, and at the end the owner weighs and buys your fish. Tap the {d} ticket ({price}) to start.',

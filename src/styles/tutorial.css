@@ -124,6 +124,10 @@
   font-size: 14px;
   font-weight: 600;
 }
+/* chỗ được chỉ nằm dưới bảng đang mở: thẻ thu gọn nằm dưới bảng (đóng bảng là thấy lại), không đè hàng trong bảng */
+.coach-pill--under {
+  z-index: calc(var(--z-overlay) - 1);
+}
 
 @media (prefers-reduced-motion: reduce) {
   .coach-ring {

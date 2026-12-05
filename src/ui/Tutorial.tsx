@@ -37,7 +37,7 @@ interface View {
   actions: ('next' | 'keep' | 'finish' | 'help')[]
   /** bước lúc dây dưới nước: tránh che khung phao và nút chính */
   line?: boolean
-  /** chỗ nên để hở nếu được (chữ người chơi cần đọc cùng lúc) */
+  /** chỗ nên để hở nếu được (bộ chọn CSS): cả vùng chứa chỗ được chỉ, chữ người chơi cần đọc cùng lúc */
   avoid?: string[]
 }
 
@@ -75,7 +75,7 @@ function viewFor(step: StepId, c: ReturnType<typeof useCtx>): View {
         lines: [tr('tut.ticket.why'), tk ? tr('tut.ticket.body', { loc: nm(first), d: ticketLength(tk.hours), price: xu(tk.priceXu) }) : tr('tut.ticket.free', { loc: nm(first) })],
         targets: [{ ids: tk ? [`ticket-${tk.hours}`] : ['go-free'] }, { ids: [`loc-${first.id}`], how: tr('tut.ticket.pickLoc', { loc: nm(first) }) }],
         actions: [],
-        avoid: [`loc-${first.id}`, 'loc-blurb'],
+        avoid: ['.loc-row', '[data-testid="loc-blurb"]', '.ticket-row'],
       }
     }
     case 'openPrep':
@@ -86,6 +86,7 @@ function viewFor(step: StepId, c: ReturnType<typeof useCtx>): View {
         lines: [tr('tut.sound.body'), tr(fish.layer === 'bottom' ? 'tut.sound.whyBottom' : 'tut.sound.whyMid', { fish: nm(fish) })],
         targets: [{ ids: ['sound-bottom'] }, tab('rig', 'tray.tabRig'), goTray()],
         actions: [],
+        avoid: ['[data-testid="depth-row"]', '.choice-list > li:first-child'],
       }
     case 'mix': {
       // người mới có sẵn chậu mồi: bước này chỉ là xem chậu đang có, giữ chậu là đi tiếp; hết mồi mới phải trộn
@@ -170,6 +171,19 @@ function visibleEl(id: string): HTMLElement | null {
   return null
 }
 
+/**
+ * Hộp thoại đang ở trên cùng (bảng trượt, màn chọn vé, hỏi lại trước khi mua, thanh thử đồ...): hộp aria-modal đang
+ * hiện, không nằm dưới một lớp `inert` (bảng bị hộp hỏi lại phủ lên thì bị inert), lấy cái sau cùng trong trang.
+ */
+function topModal(): HTMLElement | null {
+  let top: HTMLElement | null = null
+  for (const el of document.querySelectorAll<HTMLElement>('[aria-modal="true"]')) {
+    if (el.getClientRects().length === 0 || el.closest('[inert]')) continue
+    top = el
+  }
+  return top
+}
+
 function resolve(targets: Target[]): { el: HTMLElement; id: string; how?: string } | null {
   for (const tg of targets) {
     for (const id of tg.ids) {
@@ -214,7 +228,8 @@ function arrowFor(card: Box, target: Box | null): Arrow | undefined {
   return undefined
 }
 
-function place(target: Box | null, card: { w: number; h: number }, keep: Box[], vw: number, vh: number): Pos {
+/** `keep`: thứ cần để hở; `w` = độ quan trọng (chỗ được chỉ, nút chính nặng hơn vùng chứa xung quanh). */
+function place(target: Box | null, card: { w: number; h: number }, keep: { box: Box; w: number }[], vw: number, vh: number): Pos {
   const m = vw < 600 ? 12 : 16
   const gap = 12
   const full = Math.min(360, vw - 2 * m)
@@ -234,6 +249,8 @@ function place(target: Box | null, card: { w: number; h: number }, keep: Box[], 
   }
   cands.push({ x: clampX(vw / 2 - full / 2, full), y: hudBottom + 8, w: full })
   cands.push({ x: clampX(vw / 2 - full / 2, full), y: actionTop - gap - card.h, w: full })
+  // không chỗ nào trên hở hẳn (điện thoại, chỗ được chỉ nằm giữa một vùng lớn): dò dọc màn tìm khe che ít nhất
+  for (let y = m; y + card.h <= vh - m; y += 8) cands.push({ x: clampX(vw / 2 - full / 2, full), y, w: full })
   let best: Pos = cands[0]!
   let bestScore = Infinity
   for (const c of cands) {
@@ -241,7 +258,7 @@ function place(target: Box | null, card: { w: number; h: number }, keep: Box[], 
     const h = card.h * (card.w / c.w)
     const out = c.y < m || c.y + h > vh - m ? 1e7 : 0
     const box = { x: c.x, y: clampY(c.y, h), w: c.w, h }
-    const score = out + keep.reduce((a, k) => a + overlap(box, k), 0)
+    const score = out + keep.reduce((a, k) => a + k.w * overlap(box, k.box), 0)
     if (score < bestScore) {
       best = { ...c, y: box.y, arrow: arrowFor(box, target) }
       bestScore = score
@@ -348,6 +365,8 @@ function Coach({ step, view, panelOpen, t }: { step: StepId; view: View; panelOp
   const [targetId, setTargetId] = useState<string | undefined>()
   const [pos, setPos] = useState<Pos | null>(null)
   const [sheet, setSheet] = useState<Element | null>(null)
+  // chỗ được chỉ đang nằm dưới bảng hay hộp thoại: thẻ thu gọn cũng nằm dưới bảng, khỏi đè lên hàng trong bảng
+  const [under, setUnder] = useState(false)
   const lastEl = useRef<HTMLElement | null>(null)
   // thẻ vẽ lại theo store (phút, pha, túi đồ); việc đo chỉ chạy lại khi đổi chỗ được chỉ
   const viewRef = useRef(view)
@@ -360,7 +379,18 @@ function Coach({ step, view, panelOpen, t }: { step: StepId; view: View; panelOp
   useLayoutEffect(() => {
     const measure = () => {
       const view = viewRef.current
-      const r = resolve(view.targets)
+      const found = resolve(view.targets)
+      // chỗ được chỉ nằm dưới một bảng hay hộp thoại đang mở: không vẽ vòng lên thứ trên bảng; chỉ nút Đóng của bảng
+      // (nếu có), không thì thôi vòng
+      const modal = topModal()
+      let r = found
+      let covered = false
+      if (found && modal && !modal.contains(found.el)) {
+        covered = true
+        const close = modal.querySelector<HTMLElement>('[data-testid="sheet-close"]')
+        r = close && close.getClientRects().length > 0 ? { el: close, id: 'sheet-close', how: tr('tut.closeSheet') } : null
+      }
+      setUnder(covered)
       const vw = innerWidth
       const vh = innerHeight
       if (r && r.el !== lastEl.current) {
@@ -373,21 +403,23 @@ function Coach({ step, view, panelOpen, t }: { step: StepId; view: View; panelOp
       setHow(r?.how)
       setTargetId(r?.id)
       // bảng đang mở, hoặc màn chọn chỗ (cũng là hộp thoại aria-modal)
-      setSheet(document.querySelector('.sheet') ?? document.querySelector('.overlay [role=dialog]'))
+      setSheet(modal ?? document.querySelector('.sheet') ?? document.querySelector('.overlay [role=dialog]'))
       const card = cardRef.current
       if (!card) return
-      const keep: Box[] = []
-      if (tb) keep.push(tb)
-      for (const id of view.avoid ?? []) {
-        const el = visibleEl(id)
-        if (el) keep.push(boxOf(el.getBoundingClientRect()))
+      const keep: { box: Box; w: number }[] = []
+      if (tb) keep.push({ box: tb, w: 4 })
+      // vùng chứa chỗ được chỉ (cả danh sách thẻ hồ, cả nhóm nút dò đáy...) và chữ cần đọc cùng lúc
+      for (const sel of view.avoid ?? []) {
+        for (const el of document.querySelectorAll<HTMLElement>(sel)) {
+          if (el.getClientRects().length > 0) keep.push({ box: boxOf(el.getBoundingClientRect()), w: 1 })
+        }
       }
       if (!panelOpen) {
         const primary = visibleEl('primary')
-        if (primary) keep.push(boxOf(primary.getBoundingClientRect()))
+        if (primary) keep.push({ box: boxOf(primary.getBoundingClientRect()), w: 4 })
         if (view.line) {
           const fl = visibleEl('float-view') ?? visibleEl('float-slot')
-          if (fl) keep.push(boxOf(fl.getBoundingClientRect()))
+          if (fl) keep.push({ box: boxOf(fl.getBoundingClientRect()), w: 4 })
         }
       }
       const next = place(tb, { w: card.offsetWidth, h: card.offsetHeight }, keep, vw, vh)
@@ -424,7 +456,7 @@ function Coach({ step, view, panelOpen, t }: { step: StepId; view: View; panelOp
       {sheet ? createPortal(live, sheet) : live}
       {ring && !collapsed && <div className="coach-ring" data-testid="coach-ring" aria-hidden="true" style={{ left: ring.x - 5, top: ring.y - 5, width: ring.w + 10, height: ring.h + 10 }} />}
       {collapsed ? (
-        <button type="button" className="coach-pill" data-testid="coach-expand" onClick={() => setCollapsed(false)}>
+        <button type="button" className={`coach-pill${under ? ' coach-pill--under' : ''}`} data-testid="coach-expand" onClick={() => setCollapsed(false)}>
           {t('tut.expand', { n })}
         </button>
       ) : (

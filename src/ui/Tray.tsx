@@ -93,7 +93,7 @@ function RigTab() {
         </div>
       </div>
       <p>{where}</p>
-      <div className="row">
+      <div className="row" data-testid="depth-row">
         <button type="button" className="primary" data-testid="sound-bottom" onClick={() => apply((p) => P.soundBottom(p, loc))}>
           {t('rig.sound')}
         </button>
