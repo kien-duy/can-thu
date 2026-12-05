@@ -1,5 +1,6 @@
 # Dependabot: mở PR khi gói npm hoặc GitHub Action có bản mới / bản vá bảo mật.
-# Gom minor + patch vào một PR mỗi tuần cho đỡ ồn; bản major vẫn mở PR riêng để chủ dự án xem.
+# Gom minor + patch vào một PR mỗi tuần cho đỡ ồn. Bỏ qua bản major: nâng major là việc chủ dự án quyết định
+# (CLAUDE.md), và lần đầu cả 4 PR major (eslint 10, typescript 7, @types/node 26) đều hỏng vì xung đột peer.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -7,6 +8,9 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
     groups:
       npm-minor-patch:
         update-types: [minor, patch]

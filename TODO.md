@@ -426,8 +426,8 @@ Chủ dự án muốn bán skin cao cấp mới bằng tiền thật (VND, ví �
 
 ## 20. Bảo mật (2026-12-05)
 
-- [x] `npm audit fix`: `cross-spawn` 7.0.0–7.1.0 (critical, chèn lệnh, chỉ trên Windows) lên 7.0.6. Còn 4 lỗi moderate ở gói dev, chỉ sửa được bằng bản major nên để Dependabot (xong 2026-12-05)
-- [x] Dependabot (`.github/dependabot.yml`) và bước `npm audit --omit=dev --audit-level=high` trong CI (xong 2026-12-05)
+- [x] `npm audit fix`: `cross-spawn` 7.0.6 → 7.1.2 (critical, chèn lệnh, chỉ trên Windows), `minimatch` 11.0.9 → 11.0.10. Còn 4 lỗi moderate ở gói dev, chỉ sửa được bằng bản major (xong 2026-12-05)
+- [x] Dependabot (`.github/dependabot.yml`, bỏ qua bản major: lần đầu mở 4 PR major đều hỏng vì xung đột peer) và bước `npm audit --omit=dev --audit-level=high` trong CI (xong 2026-12-05)
 - [x] Header bảo mật mặc định của Hono (`secureHeaders` trong `server/index.ts`) (xong 2026-12-05)
 - [ ] Content-Security-Policy: thử với Three.js (worker, blob), Plausible và đăng nhập Google; bật dạng `Report-Only` trước
 - [ ] 🙋 Bật CodeQL và Secret Scanning trong Settings → Code security của repo trên GitHub
@@ -440,4 +440,5 @@ Chủ dự án muốn bán skin cao cấp mới bằng tiền thật (VND, ví �
 - DB trên máy nằm ở `.data/pglite` (xoá là về trống). Đổi `server/db/schema.ts` thì `npm run db:generate`.
 - e2e chạy với `locale: 'vi-VN'` (game chọn ngôn ngữ theo trình duyệt); test tiếng Anh tự đặt `en-US`. Chụp ảnh tiếng Anh: `I18N_SHOTS=<thư mục> npx playwright test tests/e2e/i18n.spec.ts`.
 - e2e chạy bản production thật (`npm start`, PGlite trong bộ nhớ) ở cổng 4173.
+- Sửa `package-lock.json` bằng Node 22 (`.nvmrc`), như CI. npm 11 (Node 24) bỏ `@emnapi/*` khỏi lockfile và `npm ci` trên CI hỏng (2026-12-05).
 - `?fast=1&seed=3&store=local` để thử nhanh; ở `?fast=1` store được gắn vào `globalThis.__canThu` cho e2e.
