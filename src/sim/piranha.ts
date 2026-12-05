@@ -14,6 +14,8 @@ import { sampleWeight, type Twitch } from './bite'
 import { between, type Rng } from './rng'
 
 export interface Strip {
+  /** 'caiman': không phải đàn piranha mà cá sấu đớp mất mồi cá sống (sim/caiman.ts planBaitTake); speciesId khi đó là 'caiman' */
+  by?: 'caiman'
   speciesId: string
   /** đàn tới (ms) */
   start: number

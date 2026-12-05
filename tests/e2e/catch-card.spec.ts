@@ -1,5 +1,9 @@
 import { expect, type Page, test } from '@playwright/test'
 import { app, castLine, enterShift, fightUntilLandable, strikeOnWindow } from './helpers'
+import species from '../../content/species.json' with { type: 'json' }
+
+/** số loài trong sổ tay (thêm loài thì không phải sửa test) */
+const SPECIES_COUNT = species.length
 
 /**
  * Hình minh hoạ: ảnh bìa chỗ câu, thẻ "Câu được!", hình cá và bóng mờ trong sổ tay.
@@ -59,7 +63,7 @@ for (const viewport of SIZES)
     test.setTimeout(120_000)
     await enterShift(page)
     await page.getByTestId('open-handbook').click()
-    await expect(page.locator('[data-caught="no"] .art-fish--shadow')).toHaveCount(39)
+    await expect(page.locator('[data-caught="no"] .art-fish--shadow')).toHaveCount(SPECIES_COUNT)
     // bậc hiếm hiện cả khi chưa câu; huyền thoại chưa câu có gợi ý điều kiện săn
     await expect(page.getByTestId('species-chinh_hoa').getByTestId('rarity')).toHaveText('Hiếm')
     await expect(page.getByTestId('species-anh_vu').getByTestId('rarity')).toHaveText('Huyền thoại')
@@ -92,7 +96,7 @@ for (const viewport of SIZES)
     // sổ tay: loài vừa câu hiện hình cá, còn lại vẫn là bóng mờ
     await page.getByTestId('open-handbook').click()
     await expect(page.getByTestId(`species-${species}`).getByRole('img', { name: /^Hình cá / })).toBeVisible()
-    await expect(page.locator('[data-caught="no"] .art-fish--shadow')).toHaveCount(38)
+    await expect(page.locator('[data-caught="no"] .art-fish--shadow')).toHaveCount(SPECIES_COUNT - 1)
     await page.getByTestId(`species-${species}`).evaluate((el) => {
       el.scrollIntoView({ block: 'start' })
       el.closest('.sheet')?.scrollBy(0, -72)

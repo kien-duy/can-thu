@@ -71,7 +71,7 @@ export function actionFor(s: GameState, now: number, ctx: HintContext = { hasBai
     case 'landable':
       return { label: t('act.land'), hint: t('hint.landable'), short: t('hint.landableShort'), mode: 'tap', urgent: true }
     case 'result':
-      return { label: t('act.again'), hint: resultText(s), short: s.result?.kind === 'bait_gone' ? t('res.baitGoneShort') : s.result?.kind === 'stripped' ? t('res.strippedShort') : undefined, mode: 'tap' }
+      return { label: t('act.again'), hint: resultText(s), short: s.result?.kind === 'bait_gone' ? t('res.baitGoneShort') : s.result?.kind === 'stripped' ? t(s.result.by === 'caiman' ? 'res.caimanBaitShort' : 'res.strippedShort') : undefined, mode: 'tap' }
   }
 }
 
@@ -155,7 +155,7 @@ function resultText(s: GameState): string {
     case 'bait_gone':
       return t('res.baitGone')
     case 'stripped':
-      return t('res.stripped')
+      return t(r.by === 'caiman' ? 'res.caimanBait' : 'res.stripped')
     case 'robbed':
       return t(r.cut ? 'res.robbedCut' : 'res.robbedHead', { by: nm(speciesOf(r.by)).toLowerCase(), name })
     case 'gone':

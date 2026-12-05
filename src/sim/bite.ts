@@ -1,8 +1,9 @@
 import type { Location, Species } from '../content'
 import { between, createRng, type Rng, weighted } from './rng'
 import { chumFit, chumLevelsOf, DROP_BITE_SEC, dropBiteChance, NO_CHUM } from './chum'
-import { baitOffsetCm, dissolveMs, floodWeight, lakeWeightMul, type Setup, signalScale, speciesWeight, waitFactor } from './setup'
+import { baitOffsetCm, dissolveMs, floodWeight, giantMul, giantWeight, lakeWeightMul, type Setup, signalScale, speciesWeight, waitFactor } from './setup'
 import { planStrip, type Strip } from './piranha'
+import { planBaitTake } from './caiman'
 import { huntFactor, normalMaxG, rollTrophy } from './rarity'
 import { rodFit } from './rodFit'
 
@@ -147,7 +148,8 @@ export function speciesWeights(loc: Location, speciesList: readonly Species[], h
     const s = byId.get(ls.id)!
     // cá huyền thoại: đủ điều kiện săn thì nhân trọng số ở hồ (tính cả vào base, để không làm cá tới nhanh hơn);
     // hồ nhiều huyền thoại (legendaryMul) và ngày lũ cũng vậy
-    const lakeW = ls.weight * huntFactor(s, hour, loc, setup) * lakeWeightMul(s, loc, setup?.flood)
+    // mồi cá sống: cá khủng (rất hiếm, huyền thoại) nhân thêm (sim/setup.ts giantMul)
+    const lakeW = ls.weight * huntFactor(s, hour, loc, setup) * lakeWeightMul(s, loc, setup?.flood) * giantMul(s, setup)
     const base = lakeW * hourFactor(s, hour)
     return { item: s, base, weight: setup ? speciesWeight(s, lakeW, hourFactor(s, hour), loc, setup) : base }
   })
@@ -231,7 +233,9 @@ export function planSpeciesBite(
   const normalG = sampleWeight(rng, species, entry)
   // chỉ loài có hạng cỡ khủng mới rút thêm một số: cùng seed, các loài khác ra y như trước
   // ngày lũ: cá to vào bờ, cân lệch lên (chỉ đổi số đã rút, không rút thêm)
-  const weightG = rollTrophy(rng, species, o.hour, loc, o.setup, entry?.weightG?.[1]) ?? floodWeight(normalG, weightRange(species, entry).max, loc, o.setup?.flood)
+  // mồi cá sống: cân lệch lên nữa (chỉ đổi số đã rút)
+  const maxG = weightRange(species, entry).max
+  const weightG = rollTrophy(rng, species, o.hour, loc, o.setup, entry?.weightG?.[1]) ?? giantWeight(floodWeight(normalG, maxG, loc, o.setup?.flood), maxG, o.setup)
   // cần quá cứng so với con cá: phao báo nhỏ đi (sim/rodFit.ts). Áp sau khi rút số, nên cùng seed vẫn ra đúng con cá
   const stiff = o.setup?.ratingH ? rodFit(o.setup.ratingH, weightG).signalMul : 1
   if (stiff !== 1) for (const w of twitches) w.amp *= stiff
@@ -259,16 +263,22 @@ export function planSpeciesBite(
         amp: amp * stiff,
       })
     : undefined
-  if (sw) {
-    twitches.push(...sw.twitches)
+  // cá sấu đớp mồi cá sống (chỉ khi móc cá mồi ở hồ có caiman.baitTake): dòng số riêng, rút sau cùng, nên mồi khác,
+  // hồ khác ra y như trước. Cá sấu tới trước cá thật và trước đàn piranha thì nó lấy mồi, đàn piranha không còn gì rỉa
+  const take = o.setup?.live?.fish && loc.caiman?.baitTake
+    ? planBaitTake(createRng(Math.floor(rng() * 0x1_0000_0000)), loc, { settledAt: o.settledAt, scale, fishAt: empty ? Infinity : nibbleStart, dissolveAt, amp: amp * stiff })
+    : undefined
+  const theft = take && (!sw || take.strip.start < sw.strip.start) ? take : sw
+  if (theft) {
+    twitches.push(...theft.twitches)
     twitches.sort((a, b) => a.at - b.at)
   }
-  const stripped = !!sw?.strip.cleaned
+  const stripped = !!theft?.strip.cleaned
   return {
     // rỉa sạch: lượt thành lưỡi trống lúc đàn rỉa xong (như mồi rã sớm)
-    dissolveAt: stripped ? sw!.strip.end : dissolveAt,
+    dissolveAt: stripped ? theft!.strip.end : dissolveAt,
     empty: empty || stripped,
-    ...(sw ? { strip: sw.strip } : {}),
+    ...(theft ? { strip: theft.strip } : {}),
     castAt: o.castAt,
     nibbleStart,
     strikeOpen,

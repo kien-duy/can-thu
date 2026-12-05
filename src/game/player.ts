@@ -417,9 +417,9 @@ export function topUpAndMix(p: PlayerState, scoops: Record<string, number>, labe
   return mixBowl(q, scoops, label)
 }
 
-/** Mỗi lần quăng móc một viên mồi (chậu) hoặc một con mồi sống. Hết chậu thì lưỡi không mồi. */
-export function useBait(p: PlayerState): PlayerState {
-  const live = liveOnHook(p)
+/** Mỗi lần quăng móc một viên mồi (chậu) hoặc một con mồi sống. Hết chậu thì lưỡi không mồi. `locId`: hồ đang câu. */
+export function useBait(p: PlayerState, locId?: string): PlayerState {
+  const live = liveOnHook(p, locId)
   if (live) {
     const left = (p.liveStock[live.id] ?? 0) - 1
     // hết hộp thì quay về móc mồi từ chậu
@@ -440,25 +440,49 @@ export function buyLiveBait(p: PlayerState, id: string): Op {
   return ok({ ...p, coins: p.coins - l.priceXu, liveStock: { ...p.liveStock, [id]: (p.liveStock[id] ?? 0) + l.hooksPerBox } })
 }
 
-/** Chọn mồi móc: HOOK_BOWL (chậu đang trộn) hoặc một mồi sống còn trong hộp. */
-export function chooseHookBait(p: PlayerState, choice: string): Op {
+/** Chọn mồi móc: HOOK_BOWL (chậu đang trộn) hoặc một mồi sống còn trong hộp (mồi chỉ dùng ở vài hồ: phải đang ở đó). */
+export function chooseHookBait(p: PlayerState, choice: string, locId?: string): Op {
   if (choice === HOOK_BOWL) return ok({ ...p, hookBait: HOOK_BOWL })
   const l = liveBaitOf(choice)
   if (!l) return fail(tr('err.noIngredient'))
+  if (!liveAllowedAt(l, locId)) return fail(tr('err.liveOnlyAt', { name: nm(l), loc: l.onlyAt!.map((x) => nm(LOCATIONS.find((y) => y.id === x)!)).join(', ') }))
   if ((p.liveStock[choice] ?? 0) <= 0) return fail(tr('err.noLive', { name: nm(l) }))
   return ok({ ...p, hookBait: choice })
 }
 
-/** Mồi sống đang móc (đang chọn và còn trong hộp); không có = móc từ chậu. */
-export function liveOnHook(p: PlayerState): LiveBait | undefined {
+/** Mồi sống này móc được ở hồ `locId` không (mồi có `onlyAt`: chỉ ở các hồ đó; không biết hồ thì không). */
+export function liveAllowedAt(l: Pick<LiveBait, 'onlyAt'>, locId: string | undefined): boolean {
+  return !l.onlyAt || (!!locId && l.onlyAt.includes(locId))
+}
+
+/**
+ * Mồi sống đang móc (đang chọn, còn trong hộp, và dùng được ở hồ `locId`); không có = móc từ chậu. Cá mồi sống chỉ
+ * dùng ở Sông Amazon: ở hồ khác lưỡi quay về chậu, lựa chọn vẫn giữ cho lần sau ra sông.
+ */
+export function liveOnHook(p: PlayerState, locId?: string): LiveBait | undefined {
   if (p.hookBait === HOOK_BOWL) return undefined
   const l = liveBaitOf(p.hookBait)
-  return l && (p.liveStock[l.id] ?? 0) > 0 ? l : undefined
+  return l && (p.liveStock[l.id] ?? 0) > 0 && liveAllowedAt(l, locId) ? l : undefined
 }
 
 /** Lần quăng tới có mồi trên lưỡi không (mồi sống còn hộp, hoặc chậu còn lần móc). */
-export function hasHookBait(p: PlayerState): boolean {
-  return !!liveOnHook(p) || (!!p.bowl && p.bowl.uses > 0)
+export function hasHookBait(p: PlayerState, locId?: string): boolean {
+  return !!liveOnHook(p, locId) || (!!p.bowl && p.bowl.uses > 0)
+}
+
+/** Mồi sống làm được từ cá vừa câu ở hồ `locId` (LiveBait.fromCatch): con nặng tới maxG. Không có thì undefined. */
+export function catchBaitFor(locId: string, weightG: number): LiveBait | undefined {
+  return BAIT.liveBaits.find((l) => l.fromCatch && weightG <= l.fromCatch.maxG && liveAllowedAt(l, locId))
+}
+
+/**
+ * Dùng con cá vừa câu làm mồi: cộng một lần móc mồi cá sống và chọn luôn mồi đó cho lần quăng tới. Con cá rời rọng
+ * (store.ts catchToBait), không bán, không thả lấy kinh nghiệm.
+ */
+export function catchToBait(p: PlayerState, locId: string, weightG: number): Op {
+  const l = catchBaitFor(locId, weightG)
+  if (!l) return fail(tr('err.notBait'))
+  return ok({ ...p, liveStock: { ...p.liveStock, [l.id]: (p.liveStock[l.id] ?? 0) + 1 }, hookBait: l.id })
 }
 
 // ---------------------------------------------------------------- cân phao
@@ -573,8 +597,8 @@ export function claimQuest(p: PlayerState, q: Quest): Op {
 }
 
 /** Mồi trên lưỡi cho Setup: mồi sống (vị và loại mồi) hoặc chậu mồi trộn. */
-function hookSetup(p: PlayerState): Pick<Setup, 'bait' | 'live'> {
-  const live = liveOnHook(p)
+function hookSetup(p: PlayerState, locId: string): Pick<Setup, 'bait' | 'live'> {
+  const live = liveOnHook(p, locId)
   if (live) return { bait: live.axes, live }
   return { bait: p.bowl && p.bowl.uses > 0 ? p.bowl.axes : null }
 }
@@ -585,7 +609,7 @@ export function setupFor(p: PlayerState, loc: Location, waterTempC: number, t = 
   const rod = rodOf(p.equipped.rod)
   const line = lineOf(p.equipped.line)
   return {
-    ...hookSetup(p),
+    ...hookSetup(p, loc.id),
     rig: rigOf(p.equipped.rig),
     float: floatOf(p.equipped.float),
     line,

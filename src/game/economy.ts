@@ -260,7 +260,7 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
     let s: GameState = reduce(cfg, { ...initialState(t), casts: Math.floor(rng() * 1e6) }, { type: 'charge', t })
     const rel = t + Math.max(0.2, power) * CHARGE_FULL_MS
     s = reduce(cfg, s, { type: 'release', t: rel, hour: hourAt(rel), setup: setupFor(p, loc, water, rel, weather.kind, biteMul, weather.flood) })
-    p = takeBait(p)
+    p = takeBait(p, loc.id)
     if (c.live) hooks++
     else uses++
     const bite = s.bite!

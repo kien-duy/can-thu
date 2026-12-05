@@ -429,12 +429,13 @@ function LiveRow({ species }: { species: readonly Species[] }) {
   const apply = useGame((s) => s.apply)
   const toast = useGame((s) => s.toast)
   const t = useT()
-  const onHook = P.liveOnHook(player)
-  // mồi sống còn hộp: hộp nhiều lần móc nhất
-  const have = [...BAIT.liveBaits].filter((l) => (player.liveStock[l.id] ?? 0) > 0).sort((a, b) => (player.liveStock[b.id] ?? 0) - (player.liveStock[a.id] ?? 0))[0]
+  const locId = useGame((s) => s.session?.locationId ?? s.cfg.location.id)
+  const onHook = P.liveOnHook(player, locId)
+  // mồi sống còn hộp (dùng được ở hồ này): hộp nhiều lần móc nhất
+  const have = [...BAIT.liveBaits].filter((l) => (player.liveStock[l.id] ?? 0) > 0 && P.liveAllowedAt(l, locId)).sort((a, b) => (player.liveStock[b.id] ?? 0) - (player.liveStock[a.id] ?? 0))[0]
   const choose = () => {
     if (!have) return useGame.getState().openShop('bait')
-    if (apply((p) => P.chooseHookBait(p, have.id))) toast(t('bait.hookChosen', { name: nm(have).toLowerCase() }))
+    if (apply((p) => P.chooseHookBait(p, have.id, locId))) toast(t('bait.hookChosen', { name: nm(have).toLowerCase() }))
   }
   return (
     <ItemRow
@@ -467,15 +468,18 @@ function HookBaitPick() {
   const toast = useGame((s) => s.toast)
   const t = useT()
   const id = useId()
-  const live = P.liveOnHook(player)
+  const locId = useGame((s) => s.session?.locationId ?? s.cfg.location.id)
+  const live = P.liveOnHook(player, locId)
   const cur = live ? live.id : P.HOOK_BOWL
+  // mồi chỉ dùng ở vài hồ (cá mồi sống: Sông Amazon) thì chỉ hiện ở đó
+  const here = BAIT.liveBaits.filter((l) => P.liveAllowedAt(l, locId))
   const opts = [
     { id: P.HOOK_BOWL, name: t('bait.hookBowl'), left: player.bowl?.uses ?? 0 },
-    ...BAIT.liveBaits.map((l) => ({ id: l.id, name: nm(l), left: player.liveStock[l.id] ?? 0 })),
+    ...here.map((l) => ({ id: l.id, name: nm(l), left: player.liveStock[l.id] ?? 0 })),
   ]
-  const anyLive = BAIT.liveBaits.some((l) => (player.liveStock[l.id] ?? 0) > 0)
+  const anyLive = here.some((l) => (player.liveStock[l.id] ?? 0) > 0)
   const choose = (o: (typeof opts)[number]) => {
-    if (o.id !== cur && apply((p) => P.chooseHookBait(p, o.id))) toast(t('bait.hookChosen', { name: o.name.toLowerCase() }))
+    if (o.id !== cur && apply((p) => P.chooseHookBait(p, o.id, locId))) toast(t('bait.hookChosen', { name: o.name.toLowerCase() }))
   }
   return (
     <section className="hook-bait" data-testid="hook-bait" data-current={cur}>

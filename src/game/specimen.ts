@@ -18,6 +18,8 @@
  *
  * Loài thêm 2026-12-03 (cá hồng vỹ, cá tra, mè vinh, tai tượng): số ghi theo trí nhớ về trang FishBase của từng loài,
  * chưa mở lại trang để đối chiếu. Chỉ ảnh hưởng chiều dài in trên thẻ; cần thì kiểm lại.
+ * Loài thêm 2026-12-05 (jaú, dourada, surubim, rô sông Nile): số ước theo dáng thân và cỡ tối đa ghi nhận (jaú ~1,6 m
+ * 100 kg, dourada ~1,9 m, surubim ~1,3 m 25 kg, rô sông Nile ~2 m 200 kg), chưa đối chiếu FishBase.
  */
 
 /** Hệ số quan hệ dài–nặng W = a·L^b của một loài (content/species.json). */

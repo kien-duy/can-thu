@@ -317,6 +317,15 @@ const INGREDIENT: Record<string, ReactNode> = {
       <path d="M27 24c-3 0-5 2-5 4 1 2 3 2 5 1 1-1 2-3 0-5Z" strokeWidth={1.2} />
     </>
   ),
+  // cá mồi sống (Sông Amazon): xô nước, con cá nhỏ nhô đầu
+  ca_moi: (
+    <>
+      <path d="M9 18h22l-2 14a2 2 0 0 1-2 2H13a2 2 0 0 1-2-2Z" {...SOFT} />
+      <path d="M9 18h22M12 23h16" strokeWidth={1.1} />
+      <path d="M14 13c3-4 9-4 12 0-3 4-9 4-12 0ZM26 13l4-3v6Z" />
+      <circle cx="17" cy="12.6" r="0.9" />
+    </>
+  ),
   // ốc
   oc_xay: (
     <>

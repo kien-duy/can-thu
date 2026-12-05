@@ -168,6 +168,22 @@ export function floodWeight(weightG: number, maxG: number, loc: Pick<Location, '
   return Math.round(weightG + (maxG - weightG) * loc.flood.sizeShift)
 }
 
+/**
+ * Mồi cá sống (LiveBait.fish, chỉ ở hồ trong `onlyAt`): cá rất hiếm và huyền thoại nhân `rareMul` trọng số ở hồ (tính
+ * vào base như điều kiện săn, để không làm cá tới nhanh hơn). Mồi khác, loài khác: 1.
+ */
+export function giantMul(s: Pick<Species, 'rarity'>, setup: Pick<Setup, 'live'> | undefined): number {
+  const f = setup?.live?.fish
+  return f && (s.rarity === 'very_rare' || s.rarity === 'legendary') ? f.rareMul : 1
+}
+
+/** Mồi cá sống: cân rút ra kéo về phía cân tối đa `fish.sizeShift` phần đường (cá to mới nuốt nổi con cá mồi). */
+export function giantWeight(weightG: number, maxG: number, setup: Pick<Setup, 'live'> | undefined): number {
+  const f = setup?.live?.fish
+  if (!f || weightG >= maxG) return weightG
+  return Math.round(weightG + (maxG - weightG) * f.sizeShift)
+}
+
 export function speciesWeight(s: Species, base: number, hourF: number, loc: Location, setup: Setup): number {
   const offsetCm = baitOffsetCm(loc, setup)
   const bait = baitFactor(s, setup)

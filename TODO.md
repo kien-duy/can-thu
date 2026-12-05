@@ -438,6 +438,22 @@ Chủ dự án muốn bán skin cao cấp mới bằng tiền thật (VND, ví �
 - [ ] 🙋 Bật CodeQL và Secret Scanning trong Settings → Code security của repo trên GitHub
 - [ ] 🙋 Chạy skill `security-audit` (Cloudflare, đã cài ở `.claude/skills/`): tốn nhiều token vì chạy nhiều agent con
 
+## 21. Sông Amazon: thêm cá khủng và mồi cá sống (2026-12-05)
+
+Chủ dự án muốn thêm cá khủng ở Sông Amazon (ví dụ cá rô sông Nile) và mồi cá sống. Đã hỏi về sinh thái: rô sông Nile sống ở châu Phi; chủ dự án chốt thêm cả loài Amazon thật lẫn rô sông Nile (sổ tay ghi là cá ngoại lai sổng từ trại nuôi). Độ hiếm theo bậc thang. Số cân bằng chủ dự án duyệt 2026-12-05 (bảng ở `replica/economy.md` mục "Sông Amazon: cá khủng mới và mồi cá sống (2026-12-05)").
+
+- [x] Bốn loài mới ở Sông Amazon (xong 2026-12-05; cỡ / giá xu mỗi kg / trọng số ở hồ): cá trê hổ surubim `surubim` (thường, 2–25 kg / 18 / 1), cá trê vàng dourada `dourada` (hiếm, 5–40 kg / 22 / 0,13), cá rô sông Nile `ro_song_nile` (rất hiếm, ngoại lai, 5–120 kg / 10 / 0,013), cá trê jaú `jau` (huyền thoại, 15–100 kg / 7 / 0,0005; săn: 20–3 giờ, Cửa lạch rừng, mồi sát đáy, ×40). Sổ tay, chữ vi + en, hình SVG tạm (`src/ui/art/fish.ts`), màu 3D (`src/ui/scene3d/fish.ts`), thành tích "Kẻ nằm dưới ghềnh" (danh hiệu "Thợ săn ghềnh thác")
+  - jaú 0,0005 (không phải 0,001 như hải tượng, piraiba): ba huyền thoại 0,001 thì phần huyền thoại ở Amazon vượt trần 0,02 % (`src/sim/rarity.test.ts`)
+  - dourada 22 xu/kg (đề xuất đầu 12): giá dưới ~21,6 xu/kg thì "Tự chọn" thả cá hiếm ở Amazon, tiền bán tụt dưới 85 % (`src/game/keepnet.test.ts`)
+  - rô sông Nile cỡ thường 15 kg: cá không phải huyền thoại phải dài dưới 110 cm ở cỡ thường (`src/game/specimen.test.ts`)
+  - "Của hiếm" bậc vàng 4 → 5 loài hiếm (thêm dourada; bậc vàng đòi đúng số loài hiếm)
+  - test dòng cần (`src/sim/steer.test.ts`): đếm đứt dây chỉ ở loài mà giữ cần thẳng còn giữ được quá nửa số con; thêm cá khổng lồ kéo tổng về 1:1 dù từng loài vẫn thiệt khi dòng cần cùng hướng cá
+- [x] Mồi cá sống `ca_moi` (xong 2026-12-05), chỉ ở Sông Amazon (`onlyAt`): mua ở Cửa hàng → Mồi (90 xu một xô 5 con), hoặc bấm "Làm mồi câu" trên thẻ "Câu được!" với con cá tới 2 kg (cá rời rọng, ghi 'released', không bán, không lấy kinh nghiệm thả; tự chọn làm mồi móc). Cá rất hiếm và huyền thoại cắn nhiều gấp 3, cân dời 20 % về phía cân tối đa (`src/sim/setup.ts` giantMul, giantWeight). Cá sấu đớp mất mồi 12 % số lần quăng, sau 15–90 s (`caiman.baitTake`, `src/sim/caiman.ts` planBaitTake): phao bị lôi chìm một cái, lưỡi trống. Hồ khác không có lựa chọn này; đã chọn rồi sang hồ khác thì lưỡi quay về chậu. Test: `src/sim/livefish.test.ts`, `src/game/livefish.test.ts`, e2e `tests/e2e/amazon.spec.ts` "mồi cá sống"
+  - lãi/h Sông Amazon (chăm, vé 2 giờ): tôm sống 1.623 → 1.818 (thêm loài), cá mồi sống 2.211 (tiền mồi 723/h); nửa idle móc cá mồi lỗ ~31 xu/h (chủ dự án chốt: cá mồi dành cho người chơi chăm). `npm run economy -- --only song_amazon --live ca_moi`
+- [ ] 🙋 Ảnh thật cho 4 loài mới: prompt Gemini trong `replica/gemini-prompts-amazon-2.html` (bấm "Chép" từng loài). Có ảnh rồi thì tách nền, đóng khung như 8 loài trước, bỏ khỏi `PENDING_PHOTOS` (`src/ui/art/photos.test.ts`), thêm vào `photos.ts` và `ASSETS.md`. Trong lúc chờ: hình SVG vẽ theo tham số
+- [ ] 🙋 Hình cá mồi sống: biểu tượng xô cá (`src/ui/icons/ItemArt.tsx` `ca_moi`) vẽ tạm; cá sấu đớp mồi chưa có hình riêng ở 2D/3D (chỉ phao bị lôi chìm và tiếng quẫy nước như piranha). Muốn có cảnh cá sấu đớp thì nói
+- [ ] 🙋 Cá mồi sống chưa đưa vào cấu hình đo chuẩn của Amazon (`ECON_SETUPS` vẫn móc tôm sống): muốn mục tiêu lãi/h của Amazon tính theo cá mồi thì đổi
+
 ## Ghi chú cho lần làm tiếp
 
 - Chạy trước mỗi lần push: `npm run typecheck && npm run lint && npm test && npm run build && npx playwright test --project=chromium --project=webkit`. Firefox không mở được trong Playwright trên máy này (lỗi môi trường); CI có chạy Firefox.

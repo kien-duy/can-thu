@@ -713,3 +713,20 @@ Kinh nghiệm theo cân (`catchXp` = cân / 100 g), nên hồ cá to cho rất n
 | Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 4 h (0 xu) | chăm | 28,9 | 14,5 | 84,2 | 2.213 | 0 | 141 | 426 | 142 | **1.503** | 3.006 | 30 % | 1 % |
 | Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 4 h (0 xu) | nửa idle nhanh | 14,6 | 7,3 | 41,9 | 1.122 | 0 | 114 | 221 | 77 | **711** | 1.422 | 57 % | 10 % |
 | Sông Amazon, cấp 8, cần 50H, dây 6.0, lưỡi 12, tôm sống, không xả | 4 h (0 xu) | nửa idle | 4,2 | 2,1 | 12,6 | 344 | 0 | 108 | 66 | 23 | **147** | 294 | 87 % | 38 % |
+
+## Sông Amazon: cá khủng mới và mồi cá sống (2026-12-05)
+
+`npm run economy -- --only song_amazon` (tôm sống) và `--live ca_moi` (cá mồi sống), 100 ca mỗi cấu hình. Cấp 8, cần 50H, dây 6.0, lưỡi 12, không xả. Chủ dự án duyệt 2026-12-05.
+
+Loài mới (cỡ / xu mỗi kg / trọng số): surubim 2–25 kg / 18 / 1; dourada (hiếm) 5–40 kg / 22 / 0,13; rô sông Nile (rất hiếm) 5–120 kg / 10 / 0,013; jaú (huyền thoại) 15–100 kg / 7 / 0,0005. Cá mồi sống: 90 xu / 5 con, cá rất hiếm và huyền thoại ×3, cân dời 20 % về cân tối đa, cá sấu đớp mồi 12 % lần quăng.
+
+| Vé, kiểu | Trước (tôm sống) | Sau, tôm sống | Sau, cá mồi sống |
+|---|---:|---:|---:|
+| 1 h, chăm | 1.699 | 1.821 | 2.236 |
+| 2 h, chăm | 1.623 | 1.818 | 2.211 |
+| 2 h, nửa idle nhanh | 706 | 805 | 989 |
+| 2 h, nửa idle | 165 | 118 | -31 |
+| 4 h, chăm | 1.503 | 1.799 | 2.119 |
+
+Cá mồi (2 h, chăm): 162 kg/h so với 108 kg/h khi móc tôm sống; tiền mồi 723 xu/h so với 142. Nửa idle móc cá mồi thì lỗ vì mỗi lần quăng tốn 18 xu mà ít khi giật kịp.
+

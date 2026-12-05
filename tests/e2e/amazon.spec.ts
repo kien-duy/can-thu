@@ -450,3 +450,78 @@ test.describe('ảnh duyệt Sông Amazon', () => {
       }
     })
 })
+
+/**
+ * Mồi cá sống (chủ dự án yêu cầu 2026-12-05): chỉ ở Sông Amazon. Mua xô cá mồi ở Cửa hàng → Mồi, hoặc lấy con cá vừa
+ * câu (tới 2 kg) làm mồi từ thẻ "Câu được!"; cá sấu có khi đớp mất con cá mồi.
+ */
+test.describe('mồi cá sống', () => {
+  type Live = { getState(): { player: { liveStock: Record<string, number>; hookBait: string }; keepnet: { id: string }[] } }
+  const live = (page: Page) => page.evaluate(() => (globalThis as unknown as { __canThu: Live }).__canThu.getState())
+
+  test('mua xô cá mồi, móc ở Sông Amazon; cá sấu đớp mất mồi thì lưỡi trống', async ({ page }) => {
+    test.setTimeout(90_000)
+    await enterAmazon(page)
+    await page.getByTestId('open-shop').click()
+    await page.getByTestId('tab-bait').click()
+    await page.getByTestId('buy-live-ca_moi').click()
+    await expect(page.getByTestId('shop-live-ca_moi')).toContainText('5')
+    await page.getByTestId('sheet-close').click()
+    await page.getByTestId('open-tray').click()
+    await page.getByTestId('tab-bait').click()
+    await page.getByTestId('hook-ca_moi').click()
+    await expect(page.getByTestId('hook-bait')).toHaveAttribute('data-current', 'ca_moi')
+    await page.getByTestId('sheet-close').click()
+    await expect(page.getByTestId('bait-chip')).toHaveAttribute('data-live', 'ca_moi')
+    // cá sấu chắc chắn tới đớp mồi, không có piranha
+    await page.evaluate(() => {
+      const s = (globalThis as unknown as { __canThu: Store }).__canThu
+      const { cfg } = s.getState()
+      const loc = cfg.location as Loc & { caiman: { baitTake: object }; piranha: object }
+      const location = { ...loc, piranha: { ...loc.piranha, chance: 0 }, caiman: { ...loc.caiman, chance: 0, baitTake: { chance: 1, atSec: [1, 2] } } }
+      s.setState({ cfg: { ...cfg, location } })
+    })
+    await castLine(page)
+    await expect.poll(async () => (await live(page)).player.liveStock.ca_moi).toBe(4)
+    await expect(app(page)).toHaveAttribute('data-phase', 'result', { timeout: 30_000 })
+    await expect(page.getByTestId('hint')).toContainText('Cá sấu đớp mất')
+  })
+
+  test('thẻ "Câu được!": con cá nhỏ làm mồi được, rời rọng, móc luôn', async ({ page }) => {
+    await enterAmazon(page)
+    await page.evaluate(() => {
+      const s = (globalThis as unknown as { __canThu: { getState(): { session: { id: string } }; setState(p: object): void } }).__canThu
+      const sessionId = s.getState().session.id
+      const rec = { id: 'e2e-ca', sessionId, speciesId: 'piranha', locationId: 'song_amazon', weightG: 500, caughtAt: Date.now(), localHour: 9, weatherKind: 'sunny', bait: {}, rig: {}, fate: 'kept' }
+      s.setState({ keepnet: [rec], catchCard: { id: 999, catchId: 'e2e-ca', speciesId: 'piranha', weightG: 500, isNew: false, isRecord: false } })
+    })
+    await page.getByTestId('catch-to-bait').click()
+    await expect(page.getByTestId('catch-baited')).toBeVisible()
+    const st = await live(page)
+    expect(st.player.liveStock.ca_moi).toBe(1)
+    expect(st.player.hookBait).toBe('ca_moi')
+    expect(st.keepnet).toHaveLength(0)
+    await expect(page.getByTestId('bait-chip')).toHaveAttribute('data-live', 'ca_moi')
+  })
+
+  test('hồ khác: không có lựa chọn cá mồi, thẻ "Câu được!" không có nút làm mồi', async ({ page }) => {
+    await seedAngler(page)
+    await page.goto('/?fast=1&seed=3&store=local')
+    await page.getByTestId('loc-ho_dong_xanh').click()
+    await page.getByTestId('ticket-1').click()
+    await expect(app(page)).toHaveAttribute('data-shift', 'on')
+    await page.getByTestId('open-tray').click()
+    await page.getByTestId('tab-bait').click()
+    await expect(page.getByTestId('hook-bait')).toBeVisible()
+    await expect(page.getByTestId('hook-ca_moi')).toHaveCount(0)
+    await page.getByTestId('sheet-close').click()
+    await page.evaluate(() => {
+      const s = (globalThis as unknown as { __canThu: { getState(): { session: { id: string } }; setState(p: object): void } }).__canThu
+      const sessionId = s.getState().session.id
+      const rec = { id: 'e2e-ca', sessionId, speciesId: 'ro_phi_den', locationId: 'ho_dong_xanh', weightG: 500, caughtAt: Date.now(), localHour: 9, weatherKind: 'sunny', bait: {}, rig: {}, fate: 'kept' }
+      s.setState({ keepnet: [rec], catchCard: { id: 999, catchId: 'e2e-ca', speciesId: 'ro_phi_den', weightG: 500, isNew: false, isRecord: false } })
+    })
+    await expect(page.getByTestId('catch-card')).toBeVisible()
+    await expect(page.getByTestId('catch-to-bait')).toHaveCount(0)
+  })
+})

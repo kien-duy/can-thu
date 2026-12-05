@@ -11,7 +11,9 @@
  * Gieo từ một dòng số riêng (không đụng chuỗi số của trận kéo), chỉ khi hồ có `caiman`, nên các hồ khác giữ nguyên.
  */
 import type { Location } from '../content'
-import { createRng } from './rng'
+import type { Twitch } from './bite'
+import type { Strip } from './piranha'
+import { between, createRng, type Rng } from './rng'
 
 export interface CaimanState {
   /** ghì quá ngần này (ms, cộng dồn) thì quá tải nặng */
@@ -58,4 +60,29 @@ export function caimanTick(
   const runOut = draggedMs >= c.dragMs
   const next: CaimanState = { ...c, heldMs, draggedMs, ...(runOut ? { runOut: true as const } : {}) }
   return { caiman: next, tension, distanceM, overloaded: heldMs >= c.holdMs || runOut }
+}
+
+/** Phao bị cá sấu lôi chìm bao lâu (ms giờ game, thu theo chế độ nhanh nhưng không dưới 1/4) trước khi mồi mất. */
+export const BAIT_TAKE_MS: readonly [number, number] = [900, 1600]
+
+/**
+ * Cá sấu đớp mồi cá sống (hồ có `caiman.baitTake`, chỉ gọi khi lưỡi móc mồi có `fish`). Có `chance` một con tới sau
+ * `atSec` giây kể từ lúc mồi chìm; cá thật tới trước, hoặc mồi đã hết, thì không có gì. Phao bị lôi chìm mạnh một cái
+ * rồi nổi lên: mồi mất (Strip `cleaned`, `by: 'caiman'`), không giật dính được gì. Không có thì undefined.
+ */
+export function planBaitTake(
+  rng: Rng,
+  loc: Pick<Location, 'caiman'>,
+  o: { settledAt: number; scale: number; fishAt: number; dissolveAt: number; amp: number },
+): { strip: Strip; twitches: Twitch[] } | undefined {
+  const b = loc.caiman?.baitTake
+  if (!b || rng() >= b.chance) return undefined
+  const start = o.settledAt + between(rng, b.atSec[0], b.atSec[1]) * 1000 * o.scale
+  if (start >= o.fishAt || start >= o.dissolveAt) return undefined
+  const durMs = between(rng, BAIT_TAKE_MS[0], BAIT_TAKE_MS[1]) * Math.max(o.scale, 0.25)
+  const end = start + durMs
+  return {
+    strip: { by: 'caiman', speciesId: 'caiman', start, end, cleaned: true, hookable: false, weightG: 0 },
+    twitches: [{ at: start, durMs, amp: 3 * o.amp }],
+  }
 }

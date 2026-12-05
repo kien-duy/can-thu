@@ -60,6 +60,11 @@ const SPEC: Record<string, { shape: FishShape } & FishTint> = {
   duoi_motoro: { shape: 'disc', back: '#5a4630', belly: '#efe6d6', fin: '#e08a3a' },
   hai_tuong: { shape: 'long', back: '#45503e', belly: '#b04a3a', fin: '#7a3a30' },
   piraiba: { shape: 'long', back: '#5f6466', belly: '#e6e4de', fin: '#6c7072' },
+  // thêm 2026-12-05
+  jau: { shape: 'long', back: '#6a5a3e', belly: '#d6caac', fin: '#5c4e36' },
+  dourada: { shape: 'long', back: '#a89660', belly: '#eee4c6', fin: '#8a7a4c' },
+  surubim: { shape: 'long', back: '#585c54', belly: '#eeece4', fin: '#686a60' },
+  ro_song_nile: { shape: 'long', back: '#7a8a82', belly: '#e6eae2', fin: '#8c988e' },
 }
 
 /** Hệ số béo theo dáng (W = K·L³/100, gam và cm): cá thân cao nặng hơn cá thon cùng chiều dài. */

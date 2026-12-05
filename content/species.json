@@ -3322,5 +3322,365 @@
       "depth": "Flat on the sandy bottom, in shallow water with a slow current.",
       "floatTell": "The float stands still a long time, trembles, then sinks slowly right under: wait until it is well down, then pull steadily."
     }
+  },
+  {
+    "id": "jau",
+    "rarity": "legendary",
+    "nameVi": "Cá trê jaú",
+    "scientific": "Zungaro zungaro",
+    "weightG": [
+      15000,
+      100000
+    ],
+    "typicalG": 30000,
+    "lengthWeight": {
+      "a": 0.0195,
+      "b": 3.0
+    },
+    "summary": "Cá trê jaú: thân to bè, da sần màu nâu đất lốm đốm, đầu dẹt rộng như cái xẻng. Nằm im dưới đáy chỗ nước xiết chân ghềnh, đêm mới ra rình cá. Mắc câu là chui vào hốc đá, ghì chết đáy.",
+    "facts": [
+      "Một trong những loài cá da trơn to nhất Nam Mỹ: dài tới 1,6 m, nặng hơn 100 kg.",
+      "Ưa hố sâu dưới chân ghềnh thác, chỗ nước chảy xiết có hang hốc đá.",
+      "Ban ngày nằm im trong hốc; đêm xuống mới ra săn cá chim, cá trê nhỏ.",
+      "Thịt ngon, bị đánh bắt nhiều nên con thật to giờ rất hiếm gặp."
+    ],
+    "depth": "Sát đáy, hố sâu chỗ nước xiết, quanh hốc đá.",
+    "layer": "bottom",
+    "diet": "predator",
+    "leaderWear": 0.4,
+    "floatTell": "Phao nhích nặng nề một cái rồi đứng im rất lâu; rồi lún dần, chìm hẳn và dây căng ra: đợi chìm hẳn mới giật, giật mạnh.",
+    "activeHours": [
+      19,
+      20,
+      21,
+      22,
+      23,
+      0,
+      1,
+      2,
+      3
+    ],
+    "waterTempC": [
+      24,
+      32
+    ],
+    "prefs": {
+      "fishy": 1.0,
+      "sweet": 0.0,
+      "sour": 0.1,
+      "loose": 0.1
+    },
+    "tempSensitivity": 0.3,
+    "priceXuPerKg": 7,
+    "fight": {
+      "power": 1.0,
+      "stamina": 0.95,
+      "surge": 0.55
+    },
+    "bite": {
+      "nibbleSec": [
+        18,
+        40
+      ],
+      "windowSec": 1.8,
+      "decoy": {
+        "amp": 0.3,
+        "everySec": [
+          4.0,
+          8.0
+        ]
+      },
+      "signal": {
+        "kind": "slow_sink",
+        "amp": 2.6
+      }
+    },
+    "hunt": {
+      "hours": [
+        20,
+        21,
+        22,
+        23,
+        0,
+        1,
+        2,
+        3
+      ],
+      "seats": [
+        "lach_rung"
+      ],
+      "layer": "bottom",
+      "boost": 40,
+      "hint": "Ban đêm (20–3 giờ), ở Cửa lạch rừng chỗ nước xiết, mồi nằm sát đáy.",
+      "en": {
+        "hint": "At night (8 pm–3 am), at the Forest creek mouth where the water runs fast, with the bait right on the bottom."
+      }
+    },
+    "en": {
+      "name": "Jau catfish",
+      "summary": "The jau: a huge, heavy-bodied catfish with mottled earth-brown skin and a broad, shovel-flat head. It lies still on the bottom of fast water below rapids and comes out at night to ambush fish. Once hooked it dives into a rock hole and holds the bottom.",
+      "facts": [
+        "One of the largest catfish in South America: up to 1.6 m long and over 100 kg.",
+        "Likes deep holes below rapids, in fast water with rock caves.",
+        "Hides in a hole by day; only at night does it come out to hunt pacu and smaller catfish.",
+        "Its meat is prized and it is heavily fished, so really big ones are now rare."
+      ],
+      "depth": "On the bottom, in deep holes in fast water, around rock caves.",
+      "floatTell": "The float moves once, heavily, then stands still for a long time; then it sinks slowly right under and the line tightens: wait until it is fully down, then strike hard."
+    }
+  },
+  {
+    "id": "dourada",
+    "rarity": "rare",
+    "nameVi": "Cá trê vàng dourada",
+    "scientific": "Brachyplatystoma rousseauxii",
+    "weightG": [
+      5000,
+      40000
+    ],
+    "typicalG": 12000,
+    "lengthWeight": {
+      "a": 0.0062,
+      "b": 3.08
+    },
+    "summary": "Cá trê vàng (dourada): thân thon dài màu vàng ánh bạc, đầu bạc, đuôi chẻ sâu. Loài cá di cư xa nhất thế giới nước ngọt, bơi hàng nghìn cây số ngược sông lên tận chân dãy Andes để đẻ.",
+    "facts": [
+      "Đi về dài nhất trong các loài cá nước ngọt: gần 12.000 km giữa cửa sông Amazon và thượng nguồn ở dãy Andes.",
+      "Cá con lớn lên ở cửa sông, cá lớn ngược dòng theo lòng sông chính.",
+      "Săn cá ở tầng đáy lòng sông sâu, đi theo đàn cá mồi.",
+      "Dài tới gần 2 m; con 10–20 kg là cỡ ngư dân hay gặp."
+    ],
+    "depth": "Sát đáy lòng sông chính, chỗ nước sâu có dòng chảy.",
+    "layer": "bottom",
+    "diet": "predator",
+    "leaderWear": 0.4,
+    "floatTell": "Phao run khẽ vài lần, rồi bị kéo chìm dứt khoát và trôi sang ngang theo dòng: giật khi phao chìm hẳn.",
+    "activeHours": [
+      5,
+      6,
+      7,
+      18,
+      19,
+      20,
+      21,
+      22
+    ],
+    "waterTempC": [
+      24,
+      32
+    ],
+    "prefs": {
+      "fishy": 1.0,
+      "sweet": 0.0,
+      "sour": 0.1,
+      "loose": 0.2
+    },
+    "tempSensitivity": 0.3,
+    "priceXuPerKg": 22,
+    "fight": {
+      "power": 0.85,
+      "stamina": 0.9,
+      "surge": 0.75
+    },
+    "bite": {
+      "nibbleSec": [
+        15,
+        35
+      ],
+      "windowSec": 1.2,
+      "decoy": {
+        "amp": 0.3,
+        "everySec": [
+          3.0,
+          6.0
+        ]
+      },
+      "signal": {
+        "kind": "sink",
+        "amp": 2.6
+      }
+    },
+    "en": {
+      "name": "Dourada catfish",
+      "summary": "The dourada, or gilded catfish: long and slim, golden-silver, with a silver head and a deeply forked tail. It makes the longest migration of any freshwater fish, swimming thousands of kilometres upriver to the foot of the Andes to spawn.",
+      "facts": [
+        "The longest round trip of any freshwater fish: almost 12,000 km between the Amazon estuary and the headwaters in the Andes.",
+        "Young fish grow up in the estuary; adults travel upstream along the main channel.",
+        "Hunts fish near the bottom of the deep channel, following shoals of baitfish.",
+        "Grows to nearly 2 m; fish of 10–20 kg are what fishermen usually meet."
+      ],
+      "depth": "On the bottom of the main channel, in deep moving water.",
+      "floatTell": "The float trembles a few times, then is pulled firmly under and drifts sideways with the current: strike when it is fully down."
+    }
+  },
+  {
+    "id": "surubim",
+    "nameVi": "Cá trê hổ surubim",
+    "scientific": "Pseudoplatystoma tigrinum",
+    "weightG": [
+      2000,
+      25000
+    ],
+    "typicalG": 6000,
+    "lengthWeight": {
+      "a": 0.0068,
+      "b": 3.1
+    },
+    "summary": "Cá trê hổ (surubim, tiger shovelnose): thân thon dài vằn đen như da hổ, đầu dẹt như cái xẻng, râu dài. Đêm ra rình ở cửa lạch, đớp cá nhỏ trôi theo dòng.",
+    "facts": [
+      "Vằn đen ngang thân như da hổ, bụng trắng; mỗi con có kiểu vằn riêng.",
+      "Đầu dẹt bè như cái xẻng xúc, ba đôi râu dài để dò mồi trong nước đục.",
+      "Săn đêm ở cửa lạch và mép bãi, chỗ cá nhỏ bị dòng nước cuốn qua.",
+      "Thịt trắng ngon, là cá được ưa chuộng ở chợ cá ven sông Amazon."
+    ],
+    "depth": "Sát đáy, cửa lạch và mép dòng chảy.",
+    "layer": "bottom",
+    "diet": "predator",
+    "leaderWear": 0.3,
+    "floatTell": "Phao nhấp một cái nhẹ, đứng lại, rồi bị kéo chìm vút: giật ngay khi phao chìm.",
+    "activeHours": [
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "waterTempC": [
+      24,
+      32
+    ],
+    "prefs": {
+      "fishy": 1.0,
+      "sweet": 0.0,
+      "sour": 0.1,
+      "loose": 0.2
+    },
+    "priceXuPerKg": 18,
+    "fight": {
+      "power": 0.7,
+      "stamina": 0.7,
+      "surge": 0.6
+    },
+    "bite": {
+      "nibbleSec": [
+        15,
+        35
+      ],
+      "windowSec": 1.0,
+      "decoy": {
+        "amp": 0.35,
+        "everySec": [
+          2.0,
+          4.5
+        ]
+      },
+      "signal": {
+        "kind": "sink",
+        "amp": 2.8
+      }
+    },
+    "en": {
+      "name": "Tiger shovelnose catfish",
+      "summary": "The surubim, or tiger shovelnose: a long, slim catfish with black tiger stripes, a flat shovel-shaped head and long whiskers. At night it waits at creek mouths for small fish swept past by the current.",
+      "facts": [
+        "Black stripes across the body like a tiger, with a white belly; every fish has its own pattern.",
+        "A wide, flat head like a shovel, with three pairs of long whiskers to find prey in muddy water.",
+        "Hunts at night at creek mouths and the edges of sandbars, where small fish are carried past.",
+        "Its white flesh is delicious, a favourite at fish markets along the Amazon."
+      ],
+      "depth": "On the bottom, at creek mouths and the edge of the current.",
+      "floatTell": "The float dips once gently, pauses, then is dragged under fast: strike as soon as it goes down."
+    }
+  },
+  {
+    "id": "ro_song_nile",
+    "rarity": "very_rare",
+    "nameVi": "Cá rô sông Nile",
+    "scientific": "Lates niloticus",
+    "weightG": [
+      5000,
+      120000
+    ],
+    "typicalG": 15000,
+    "lengthWeight": {
+      "a": 0.0098,
+      "b": 3.07
+    },
+    "summary": "Cá rô sông Nile: cá săn mồi khổng lồ của châu Phi, thân bạc, mắt vàng, dài tới 2 m. Không phải cá của sông Amazon: con này lạc tới từ một trại nuôi, sống sót và lớn lên trong rừng ngập.",
+    "facts": [
+      "Quê ở sông Nile, hồ Chad, hồ Volta; không có tự nhiên ở Nam Mỹ.",
+      "Thả vào hồ Victoria những năm 1950, nó ăn tuyệt chủng hàng trăm loài cá rô nhỏ bản địa: một trong 100 loài ngoại lai xâm hại tệ nhất thế giới.",
+      "Mắt ánh vàng, phản quang trong đêm; săn cá ở tầng giữa lúc trời nhá nhem.",
+      "Con to nhất được ghi nhận nặng gần 200 kg."
+    ],
+    "depth": "Tầng giữa, quanh cây đổ và chỗ nước lặng sâu.",
+    "layer": "mid",
+    "diet": "predator",
+    "leaderWear": 0.3,
+    "floatTell": "Phao im, rồi bị lôi chìm vụt một mạch dài, dây xé nước: giật ngay, rồi giữ chặt cần, cá chạy rất xa.",
+    "activeHours": [
+      5,
+      6,
+      7,
+      8,
+      17,
+      18,
+      19,
+      20
+    ],
+    "waterTempC": [
+      24,
+      32
+    ],
+    "prefs": {
+      "fishy": 1.0,
+      "sweet": 0.0,
+      "sour": 0.1,
+      "loose": 0.2
+    },
+    "tempSensitivity": 0.3,
+    "priceXuPerKg": 10,
+    "fight": {
+      "power": 0.95,
+      "stamina": 0.85,
+      "surge": 0.85
+    },
+    "bite": {
+      "nibbleSec": [
+        15,
+        35
+      ],
+      "windowSec": 1.0,
+      "decoy": {
+        "amp": 0.3,
+        "everySec": [
+          3.0,
+          6.0
+        ]
+      },
+      "signal": {
+        "kind": "dart",
+        "amp": 2.8
+      }
+    },
+    "en": {
+      "name": "Nile perch",
+      "summary": "The Nile perch: Africa's giant predator, silver with golden eyes, up to 2 m long. It doesn't belong in the Amazon: this one escaped from a fish farm, survived and grew big in the flooded forest.",
+      "facts": [
+        "Native to the Nile, Lake Chad and Lake Volta; it does not live wild in South America.",
+        "Released into Lake Victoria in the 1950s, it ate hundreds of small native cichlid species to extinction: one of the world's 100 worst invasive species.",
+        "Its golden eyes shine at night; it hunts fish in mid-water at dusk and dawn.",
+        "The biggest on record weighed close to 200 kg."
+      ],
+      "depth": "Mid-water, around fallen trees and in deep, still water.",
+      "floatTell": "The float sits still, then is ripped under in one long run as the line cuts the water: strike at once and hold the rod hard, it runs a long way."
+    }
   }
 ]

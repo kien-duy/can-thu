@@ -50,7 +50,7 @@ export type Result =
   | { kind: 'gone'; speciesId: string }
   | { kind: 'bait_gone' }
   /** đàn piranha rỉa sạch mồi trên lưỡi (sim/piranha.ts): nhấc cần thấy lưỡi trống */
-  | { kind: 'stripped' }
+  | { kind: 'stripped'; by?: 'caiman' }
   /** con săn mồi to (`by`) đớp mất con cá đang kéo (sim/predation.ts); cut = thẻo bị cắt đứt, không thì còn cái đầu */
   | { kind: 'robbed'; speciesId: string; by: string; cut: boolean; weightG: number }
   /** caiman: mắc phải cá sấu (sim/caiman.ts) rồi ghì quá lâu hoặc để nó lôi hết dây */
@@ -180,6 +180,8 @@ export function reduce(cfg: GameConfig, s: GameState, e: GameEvent): GameState {
           lastTick: e.t,
         }
       }
+      // cá sấu đang lôi mồi cá sống: giật cũng hụt, mồi mất
+      if (swarm?.by === 'caiman') return { ...s, phase: 'result', result: { kind: 'stripped', by: 'caiman' } }
       if (swarm) return { ...s, phase: 'result', result: { kind: 'too_early', speciesId: swarm.speciesId } }
       const result: Result =
         r === 'nothing' ? { kind: 'nothing' } : { kind: r, speciesId: bite.speciesId }
@@ -226,7 +228,8 @@ export function floatSpotM(s: GameState): number | undefined {
 function tick(_cfg: GameConfig, s: GameState, t: number, paused: boolean): GameState {
   if (s.phase === 'sinking' && t >= s.cast!.settledAt) s = { ...s, phase: 'waiting' }
   if (s.phase === 'waiting' && s.bite!.empty && t > s.bite!.dissolveAt) {
-    return { ...s, phase: 'result', result: s.bite!.strip?.cleaned ? { kind: 'stripped' } : { kind: 'bait_gone' }, lastTick: t }
+    const strip = s.bite!.strip
+    return { ...s, phase: 'result', result: strip?.cleaned ? (strip.by ? { kind: 'stripped', by: strip.by } : { kind: 'stripped' }) : { kind: 'bait_gone' }, lastTick: t }
   }
   if (s.phase === 'waiting' && !s.bite!.empty && t > lastRound(s.bite!).strikeClose + LEAVE_AFTER_MS) {
     return { ...s, phase: 'result', result: { kind: 'gone', speciesId: s.bite!.speciesId }, lastTick: t }

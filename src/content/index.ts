@@ -295,6 +295,12 @@ export const LocationSchema = z.object({
       holdSec: z.number().min(0.5).max(20),
       dragSec: z.number().min(2).max(60),
       cutWear: z.number().min(0).max(500),
+      /**
+       * Cá sấu đớp mồi cá sống (mồi sống có `fish`, src/sim/caiman.ts planBaitTake): mỗi lần quăng có `chance` một con
+       * tới sau `atSec` giây (giờ game) kể từ lúc mồi chìm, nếu cá thật chưa tới trước: phao bị lôi chìm một cái rồi
+       * nổi lên, mồi mất, lưỡi trống. Giật lúc đó cũng hụt.
+       */
+      baitTake: z.object({ chance: unit, atSec: range }).optional(),
     })
     .optional(),
   en: en({ name: text, summary: text }),
@@ -362,6 +368,16 @@ export const LiveBaitSchema = z.object({
   hooksPerBox: z.number().int().positive(),
   axes: AxesSchema,
   appeal: z.object({ predator: z.number().min(0).max(3), omnivore: z.number().min(0).max(3) }),
+  /** chỉ móc được ở các hồ này (cá mồi sống: Sông Amazon); hồ khác thì lưỡi quay về mồi chậu. Không ghi = mọi hồ */
+  onlyAt: z.array(id).min(1).optional(),
+  /**
+   * Mồi là con cá còn sống (src/sim/setup.ts giantMul, giantWeight): cá rất hiếm và huyền thoại của hồ nhân trọng số
+   * `rareMul`; cân rút ra kéo về phía cân tối đa `sizeShift` phần đường (như ngày lũ). Hồ có `caiman.baitTake` thì
+   * cá sấu có khi đớp mất con cá mồi (src/sim/caiman.ts planBaitTake).
+   */
+  fish: z.object({ rareMul: z.number().min(1).max(10), sizeShift: unit }).optional(),
+  /** dùng cá vừa câu được làm mồi (một con = một lần móc): con nặng tới `maxG` (src/game/player.ts catchToBait) */
+  fromCatch: z.object({ maxG: z.number().int().positive() }).optional(),
   en: enNameNote,
 })
 
@@ -679,6 +695,7 @@ for (const k of Object.keys(BAIT.starterStock)) if (!ingredientIds.has(k)) throw
   for (const l of BAIT.liveBaits) {
     if (l.id === 'bowl' || liveIds.has(l.id) || ingredientIds.has(l.id)) throw new Error(`content: mồi sống ${l.id} trùng id`)
     liveIds.add(l.id)
+    for (const loc of l.onlyAt ?? []) if (!LOCATIONS.some((x) => x.id === loc)) throw new Error(`content: mồi sống ${l.id} trỏ tới hồ không có: ${loc}`)
   }
 }
 {

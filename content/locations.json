@@ -1174,7 +1174,14 @@
       "chance": 0.02,
       "holdSec": 3,
       "dragSec": 12,
-      "cutWear": 60
+      "cutWear": 60,
+      "baitTake": {
+        "chance": 0.12,
+        "atSec": [
+          15,
+          90
+        ]
+      }
     },
     "species": [
       {
@@ -1242,6 +1249,22 @@
       {
         "id": "piraiba",
         "weight": 0.001
+      },
+      {
+        "id": "surubim",
+        "weight": 1
+      },
+      {
+        "id": "dourada",
+        "weight": 0.13
+      },
+      {
+        "id": "ro_song_nile",
+        "weight": 0.013
+      },
+      {
+        "id": "jau",
+        "weight": 0.0005
       }
     ],
     "seats": [

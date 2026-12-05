@@ -89,6 +89,11 @@ export const FISH: Record<string, FishSpec> = {
   tambaqui: { nose: 16, ped: 142, peak: 72, top: 34, bot: 30, pedH: 11, mouthY: 4, brow: 0.85, tail: 'notch', tailLen: 30, tailH: 24, dorsal: [70, 96, 14], anal: [108, 138, 10, 'long'], adipose: [124, 132, 6], back: '#3a3c34', belly: '#c8b46a', fin: '#2e302a', eye: 3.5, gill: 34 },
   // đuối: hình bên này vẽ nghiêng, nên vẽ cái đĩa tròn dẹt (thân cao, mõm và cuống ngắn) với đuôi roi dài mảnh, mắt nằm trên lưng
   duoi_motoro: { nose: 30, ped: 128, peak: 79, top: 38, bot: 38, pedH: 3, mouthY: 0, brow: 1, tail: 'notch', tailLen: 60, tailH: 4, dorsal: [130, 136, 3], back: '#6a5034', belly: '#e8dcc4', fin: '#5a4430', eye: 3, eyeDy: -12, gill: 20, pattern: ['spots'] },
+  // thêm 2026-12-05 (chưa có ảnh): ba loài trê khổng lồ Amazon và cá rô sông Nile (ngoại lai)
+  jau: { nose: 2, ped: 150, peak: 50, top: 20, bot: 16, pedH: 9, mouthY: 2, brow: 0.12, tail: 'round', tailLen: 26, tailH: 18, dorsal: [50, 64, 16], anal: [112, 138, 10], adipose: [104, 138, 7], barbels: 34, back: '#6a5a3e', belly: '#d8ccae', fin: '#5e5036', eye: 2, gill: 38, pattern: ['spots'] },
+  dourada: { nose: 4, ped: 154, peak: 52, top: 16, bot: 14, pedH: 6, mouthY: 2, brow: 0.2, tail: 'fork', tailLen: 38, tailH: 24, dorsal: [52, 66, 20], anal: [114, 136, 9], adipose: [116, 138, 6], barbels: 30, back: '#a89660', belly: '#efe6c8', fin: '#8a7a4c', eye: 2.5, gill: 34 },
+  surubim: { nose: 2, ped: 156, peak: 54, top: 14, bot: 12, pedH: 6, mouthY: 2, brow: 0.1, tail: 'fork', tailLen: 34, tailH: 20, dorsal: [56, 70, 16], anal: [116, 138, 8], adipose: [118, 138, 5], barbels: 40, back: '#5a5e56', belly: '#f0eee6', fin: '#6a6c62', eye: 2.5, gill: 32, pattern: ['bars', 'dots'] },
+  ro_song_nile: { nose: 12, ped: 148, peak: 64, top: 27, bot: 22, pedH: 11, mouthY: 4, brow: 0.7, tail: 'round', tailLen: 28, tailH: 22, dorsal: [48, 132, 16, 'spiny'], anal: [112, 138, 11], back: '#7a8a82', belly: '#e8ece4', fin: '#8e9a90', eye: 4.5, gill: 36, pattern: ['scales'] },
 }
 
 const FALLBACK: FishSpec = { nose: 12, ped: 150, peak: 66, top: 22, bot: 20, pedH: 8, tail: 'fork', tailLen: 34, tailH: 20, dorsal: [70, 96, 14], anal: [122, 140, 9], back: '#5b6b70', belly: '#d8dfe1', fin: '#86969c' }

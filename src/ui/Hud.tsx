@@ -336,11 +336,11 @@ export function ActionBar() {
   const game = useGame((s) => s.game)
   const now = useGame((s) => s.now)
   const press = usePrimaryPress()
-  const hasBait = useGame((s) => hasHookBait(s.player))
+  const hasBait = useGame((s) => hasHookBait(s.player, s.session?.locationId ?? s.cfg.location.id))
   const soundTip = useSoundTip()
   const bowl = useGame((s) => s.player.bowl)
   // mồi sống đang móc (thay cho chậu): tên và số lần móc còn trong hộp
-  const liveId = useGame((s) => liveOnHook(s.player)?.id)
+  const liveId = useGame((s) => liveOnHook(s.player, s.session?.locationId ?? s.cfg.location.id)?.id)
   const liveLeft = useGame((s) => (liveId ? (s.player.liveStock[liveId] ?? 0) : 0))
   const fightStyle = useGame((s) => s.prefs.fightStyle)
   const thiefHere = useGame((s) => !!s.session && !!THIEVES.locations[s.session.locationId])
@@ -580,7 +580,7 @@ function CastCoach() {
 function Announcer() {
   const game = useGame((s) => s.game)
   const now = useGame((s) => s.now)
-  const hasBait = useGame((s) => hasHookBait(s.player))
+  const hasBait = useGame((s) => hasHookBait(s.player, s.session?.locationId ?? s.cfg.location.id))
   const sounded = !useSoundTip() // cùng điều kiện với ActionBar: lời đọc trùng đúng lời gợi ý trên màn hình
   const fightStyle = useGame((s) => s.prefs.fightStyle)
   const unlock = useGame((s) => s.unlockSay)

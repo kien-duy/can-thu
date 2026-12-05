@@ -7,6 +7,7 @@
 //   npm run economy -- --mix        bài cố định / "Tự động trộn" (80 %) / tự trộn tay sát nhất: chênh lãi mỗi giờ
 //   npm run economy -- --release    bán hay thả lúc hết ca (game/keepnet.ts): kinh nghiệm, "Tự chọn", tỉ giá xu/kinh nghiệm
 //   npm run economy -- --only song_amazon   chỉ đo một nơi
+//   npm run economy -- --only song_amazon --live ca_moi   Sông Amazon móc cá mồi sống thay tôm sống
 //   npm run economy -- --news       tin chợ cá (game/news.ts): thu nhập có tin so với không tin, theo tháng 11 và 12/2026
 //                                   (mô phỏng ca câu), và hệ số theo từng tháng của 2027 tính thẳng từ bảng loài
 import { LOCATIONS } from '../src/content'
@@ -19,7 +20,9 @@ const n = Number(args[args.indexOf('--n') + 1]) || 100
 const free = args.includes('--free')
 const timeScale = args.includes('--slow') ? 1 : undefined
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : undefined
-const SETUPS = only ? ECON_SETUPS.filter((s) => s.locId === only) : ECON_SETUPS
+// --live ca_moi: thay mồi sống của các cấu hình có mồi sống (Sông Amazon) bằng mồi khác, để so trước/sau
+const liveArg = args.includes('--live') ? args[args.indexOf('--live') + 1] : undefined
+const SETUPS = (only ? ECON_SETUPS.filter((s) => s.locId === only) : ECON_SETUPS).map((s) => (liveArg && s.live ? { ...s, live: liveArg } : s))
 if (free) for (const l of LOCATIONS) for (const t of l.tickets) (t as { priceXu: number }).priceXu = 0
 
 const STYLES: [PlayStyle, string][] = [

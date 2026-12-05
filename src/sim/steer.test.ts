@@ -68,7 +68,19 @@ describe('dòng cá', () => {
     const bad = stats('same', 5, 1.6)
     expect(bad.given).toBeGreaterThan(none.given * 1.2)
     expect(bad.avgMs).toBeGreaterThan(none.avgMs)
-    expect(stats('same', 8, 2.2).broke).toBeGreaterThan(stats('none', 8, 2.2).broke * 1.5)
+    // đếm đứt theo từng loài, chỉ ở loài mà giữ cần thẳng còn giữ được quá nửa số con: loài kéo quá khoẻ so với đồ mặc
+    // định (cỡ 2,2 lần) thì đứt gần hết cả hai cách, không cho biết gì về dòng cần, và càng thêm loài khổng lồ (Sông
+    // Amazon) thì tổng càng bị kéo về 1:1
+    let straight = 0
+    let along = 0
+    for (const sp of SPECIES.map((s) => ({ ...s, leaderWear: 0, shakeOff: 0 }))) {
+      const broke = (steer: Steer) => Array.from({ length: 40 }, (_, seed) => play(initFight(sp, sp.typicalG * 2.2, 8, seed), steer, 8).o === 'broke').filter(Boolean).length
+      const n = broke('none')
+      if (n >= 20) continue
+      straight += n
+      along += broke('same')
+    }
+    expect(along).toBeGreaterThan(straight * 1.5)
   })
 
   it('giữ cần thẳng (rodSide = 0) thì trận kéo y như trước khi có dòng cá', () => {

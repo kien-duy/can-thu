@@ -60,7 +60,7 @@ export function pipText(st: PipStatus, g: GameState): string {
       const r = g.result
       if (r?.kind === 'landed') return tr('pip.landed', { name: nm(speciesOf(r.fish.speciesId)) })
       if (r?.kind === 'bait_gone') return tr('res.baitGoneShort')
-      if (r?.kind === 'stripped') return tr('res.strippedShort')
+      if (r?.kind === 'stripped') return tr(r.by === 'caiman' ? 'res.caimanBaitShort' : 'res.strippedShort')
       if (r?.kind === 'caiman_cut') return tr('pip.caimanCut')
       return tr('pip.missed')
     }
@@ -72,7 +72,7 @@ function PipBody({ win }: { win: Window }) {
   const lang = useLang()
   const game = useGame((s) => s.game)
   const now = useGame((s) => s.now)
-  const hasBait = useGame((s) => hasHookBait(s.player))
+  const hasBait = useGame((s) => hasHookBait(s.player, s.session?.locationId ?? s.cfg.location.id))
   const shiftOn = useGame((s) => !!s.session)
   const shiftOver = useGame((s) => s.shiftOver)
   const player = useGame((s) => s.player)
