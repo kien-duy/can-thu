@@ -3588,7 +3588,8 @@ button[aria-busy='true'] {
   margin-left: auto;
 }
 .npc-chat__who {
-  font-size: 0.9em;
+  /* điện thoại dọc: bong bóng 13 px, 0,9em là 11,7 px, dưới mức tối thiểu 12 px */
+  font-size: max(12px, 0.9em);
   color: var(--text-muted);
 }
 @media (max-width: 640px) and (orientation: portrait) {
