@@ -234,7 +234,16 @@ test('góc rộng: vào trận kéo thì camera về góc ngồi câu (thấy c�
   // góc ngồi câu: camera là mắt người câu, không vẽ thân (ở góc rộng thì thấy thân)
   await expect(app(page)).toHaveAttribute('data-angler', 'hidden', SLOW)
   await expect(app(page)).toHaveAttribute('data-camera', 'default')
-  await expect(app(page)).toHaveAttribute('data-phase', 'result', { timeout: 60_000 })
+  // Kết thúc trận ngay: đẩy cá ra quá ESCAPE_DISTANCE_M (25 m), nhịp tick sau là sổng. Chờ cá tự chạy xa thì hỏng
+  // trên CI webkit: vẽ 3D bằng CPU dưới 1 khung hình/giây, mỗi tick trận kéo chỉ tiến tối đa MAX_FIGHT_TICK_MS (1 s)
+  // nên thời gian game chậm hơn đồng hồ thật nhiều lần, quá 60 s vẫn "fighting" (PR #34, #35, 2026-12-05).
+  await page.evaluate(() => {
+    type Game = { phase: string; fight?: { distanceM: number } }
+    const store = (globalThis as unknown as { __canThu: { getState(): { game: Game }; setState(s: object): void } }).__canThu
+    const { game } = store.getState()
+    if (game.fight) store.setState({ game: { ...game, fight: { ...game.fight, distanceM: 30 } } })
+  })
+  await expect(app(page)).toHaveAttribute('data-phase', 'result', SLOW)
   await expect(app(page)).toHaveAttribute('data-angler', 'visible', SLOW)
 })
 
