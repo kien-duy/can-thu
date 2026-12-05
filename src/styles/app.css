@@ -1076,7 +1076,7 @@ h2[tabindex='-1']:focus {
 .stepper {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 .stepper button {
   width: 30px;
@@ -1422,6 +1422,15 @@ h2[tabindex='-1']:focus {
     width: 44px;
     height: 44px;
   }
+  /* nút dạng chữ gạch chân ("Cách chơi", "Chỉ xem đồ", "Đăng nhập", "thêm/bớt"): vùng chạm đủ cao dù chữ nhỏ */
+  .link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+    vertical-align: middle;
+  }
   .row input {
     min-height: 44px;
   }
@@ -1451,7 +1460,7 @@ h2[tabindex='-1']:focus {
   .topbar__actions {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 4px;
+    gap: 8px;
   }
   .topbar__actions > .ghost,
   .more summary {
@@ -3175,6 +3184,15 @@ h2[tabindex='-1']:focus {
   font-size: 22px;
   line-height: 1;
   cursor: pointer;
+}
+/* màn cảm ứng: nút × đủ 44 px, sát góc hơn để lớn lên mà không lấn vào chữ */
+@media (pointer: coarse), (max-width: 640px) {
+  .art-catch__close {
+    top: 0;
+    right: 0;
+    width: 44px;
+    height: 44px;
+  }
 }
 .art-catch__burst {
   position: absolute;

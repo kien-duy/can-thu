@@ -122,3 +122,18 @@ for (const viewport of SIZES)
     if ((await card.getAttribute('data-species')) === first) await expect(card).toHaveAttribute('data-new', 'no')
   })
   })
+
+test.describe('điện thoại', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+  test('nút đóng thẻ "Câu được!" đủ 44 px', async ({ page }) => {
+    await enterShift(page)
+    await page.evaluate(() =>
+      (globalThis as unknown as { __canThu: { setState(p: object): void } }).__canThu.setState({ catchCard: { id: 9_999, speciesId: 'chep', weightG: 1_850, isNew: true, isRecord: false } }),
+    )
+    const close = page.getByTestId('catch-card').getByRole('button', { name: 'Đóng thẻ câu được cá' })
+    await expect(close).toBeVisible()
+    // cỡ khung (offset*), không tính lúc thẻ đang phóng to vào màn
+    const [w, h] = await close.evaluate((el: HTMLElement) => [el.offsetWidth, el.offsetHeight])
+    expect(Math.min(w, h)).toBeGreaterThanOrEqual(44)
+  })
+})

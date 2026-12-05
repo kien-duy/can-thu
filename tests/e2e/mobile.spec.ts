@@ -82,7 +82,8 @@ test('điện thoại: mọi cỡ màn đều vừa, nút đủ to, mặc địn
   const ctx = await phone(browser, browserName)
   const page = await ctx.newPage()
   await page.goto('/?fast=1&seed=3&store=local')
-  await expectFits(page, ['[data-testid=ticket-1]'])
+  // nút dạng chữ ("Cách chơi", "Chỉ xem đồ") cũng đủ 44 px
+  await expectFits(page, ['[data-testid=ticket-1]', '[data-testid=picker-help]', '[data-testid=picker-browse]'])
   await page.getByTestId('ticket-1').tap()
   await expect(app(page)).toHaveAttribute('data-shift', 'on')
   // chưa lưu cài đặt nào, màn cảm ứng: kéo cá bằng ngón tay
