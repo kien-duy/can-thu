@@ -82,6 +82,37 @@ for (const viewport of SIZES)
       })
   })
 
+/** Phần tử trên cùng ở giữa thông báo mới nhất có thuộc thông báo không (không bị lớp khác che). */
+async function toastOnTop(page: Page) {
+  return page.evaluate(() => {
+    // thông báo không nhận chuột (pointer-events: none) nên elementFromPoint bỏ qua; bật tạm để dò
+    const css = document.head.appendChild(document.createElement('style'))
+    css.textContent = '.toasts, .toasts * { pointer-events: auto !important }'
+    const els = document.querySelectorAll('.toasts .toast')
+    const r = els[els.length - 1].getBoundingClientRect()
+    const top = !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.toasts')
+    css.remove()
+    return top
+  })
+}
+
+test.describe('thông báo nằm trên bảng trượt', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+  test('mở cửa hàng rồi có thông báo: vẫn thấy; menu Thêm đang mở thì menu nằm trên', async ({ page }) => {
+    await enterShift(page)
+    await page.getByTestId('open-shop').click()
+    await expect(page.locator('.sheet-backdrop')).toBeVisible()
+    await page.evaluate(() => (globalThis as unknown as { __canThu: Store }).__canThu.getState().toast('Đã mua Phao kẹo bông'))
+    await expect(page.locator('.toast', { hasText: 'Đã mua Phao kẹo bông' })).toBeVisible()
+    expect(await toastOnTop(page), 'bảng trượt che thông báo').toBe(true)
+    await page.getByTestId('sheet-close').click()
+    await expect(page.locator('.sheet-backdrop')).toHaveCount(0)
+    await page.getByTestId('more').click()
+    const z = await page.evaluate(() => [getComputedStyle(document.querySelector('.toasts')!).zIndex, getComputedStyle(document.querySelector('.topbar')!).zIndex].map(Number))
+    expect(z[0], 'thông báo dưới menu Thêm đang mở').toBeLessThan(z[1])
+  })
+})
+
 test.describe('giao diện tối', () => {
   test.use({ colorScheme: 'dark' })
   test('--leaf và --alert trên --surface, --bg đạt tương phản ≥ 4,5 : 1', async ({ page }) => {

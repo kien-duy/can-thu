@@ -14,6 +14,14 @@
   --on-leaf: #ffffff;
   --on-alert: #ffffff;
   color-scheme: light dark;
+  /* thang z-index các lớp phủ cả màn (thấp lên cao). Số nhỏ hơn 7 chỉ dùng trong từng vùng (HUD, thẻ, nút). */
+  --z-menu: 7; /* menu Thêm đang mở */
+  --z-overlay: 8; /* hộp thoại, màn chọn vé */
+  --z-sheet: 10; /* bảng trượt (cửa hàng, tài khoản...) */
+  --z-toast: 12; /* thông báo: trên bảng và hộp thoại, để mua xong vẫn thấy xác nhận */
+  --z-coach-ring: 15; /* vòng sáng hướng dẫn */
+  --z-coach: 16; /* thẻ hướng dẫn */
+  --z-update: 20; /* "Có bản mới" */
 }
 
 @media (prefers-color-scheme: dark) {

@@ -697,7 +697,7 @@ h2[tabindex='-1']:focus {
 
 .toasts {
   position: fixed;
-  z-index: 5;
+  z-index: var(--z-toast);
   top: 84px;
   left: 50%;
   transform: translateX(-50%);
@@ -722,7 +722,7 @@ h2[tabindex='-1']:focus {
 /* "Có bản mới": nằm trên cả bảng trượt và màn chọn vé để lúc nào cũng bấm được */
 .update-toast {
   position: fixed;
-  z-index: 20;
+  z-index: var(--z-update);
   top: max(12px, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
@@ -738,7 +738,7 @@ h2[tabindex='-1']:focus {
 
 .sheet-backdrop {
   position: fixed;
-  z-index: 10;
+  z-index: var(--z-sheet);
   inset: 0;
   background: rgb(15 26 31 / 0.45);
   display: flex;
@@ -1108,7 +1108,7 @@ h2[tabindex='-1']:focus {
 }
 .overlay {
   position: fixed;
-  z-index: 8;
+  z-index: var(--z-overlay);
   inset: 0;
   display: grid;
   place-items: center;
@@ -2164,9 +2164,13 @@ h2[tabindex='-1']:focus {
 }
 /* menu Thêm đang mở nằm trên thanh hành động (menu dài hơn từ khi có Sơ đồ hồ); màn thấp thì cuộn trong menu */
 .topbar:has(.more[open]) {
-  /* trên cả thông báo (.toasts 5) và lời xin bật thông báo (6): trên điện thoại chúng nằm ngay giữa màn, che mất
-     "Tài khoản", "Kết thúc ca"; dưới hộp thoại (.overlay 8) và bảng trượt (10) */
-  z-index: 7;
+  /* trên cả thông báo và lời xin bật thông báo (6): trên điện thoại chúng nằm ngay giữa màn, che mất
+     "Tài khoản", "Kết thúc ca"; dưới hộp thoại (.overlay) và bảng trượt. Bấm mục nào menu cũng đóng nên không
+     bao giờ mở cùng bảng trượt; lúc menu mở thì hạ thông báo xuống dưới menu. */
+  z-index: var(--z-menu);
+}
+:root:has(.topbar .more[open]) .toasts {
+  z-index: calc(var(--z-menu) - 1);
 }
 .more__menu {
   max-height: calc(100dvh - var(--hud-bottom, 120px) - 12px);
@@ -3994,7 +3998,7 @@ h2[tabindex='-1']:focus {
 
 /*
  * Chỗ đặt thông báo (chồng .toasts: thông báo + lời hàng xóm). Không che khung phao (.float-view), thẻ "Câu được!",
- * nút chính, nút "Đuổi" kẻ trộm. Thẻ hướng dẫn (.coach, z 16) và hộp thoại (.overlay 8) nằm trên thông báo (5).
+ * nút chính, nút "Đuổi" kẻ trộm. Thông báo nằm trên bảng trượt và hộp thoại, dưới thẻ hướng dẫn (thang ở tokens.css).
  * Máy tính: cột bên trái dưới thẻ trạng thái. Ở 3D và mặt cắt 2D khung phao ở bên phải; ở chế độ văn phòng khung
  * phao ở giữa (rộng ≤ 200 px), nên cột hẹp lại cho khỏi chạm; lúc thẻ "Câu được!" (rộng 300 px, giữa màn) đang hiện
  * thì hẹp thêm, thẻ và thông báo nằm cạnh nhau. Không có thẻ thì cột lại rộng như cũ.

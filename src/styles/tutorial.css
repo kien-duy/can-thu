@@ -1,9 +1,9 @@
 /* Hướng dẫn từng bước (src/ui/Tutorial.tsx) và trang Cách chơi (src/ui/HowToPlay.tsx). */
 
-/* vòng sáng quanh nút cần bấm: nằm trên cả bảng trượt (z 10) và màn chọn vé (z 8), không nhận chuột */
+/* vòng sáng quanh nút cần bấm: nằm trên cả bảng trượt và màn chọn vé, không nhận chuột */
 .coach-ring {
   position: fixed;
-  z-index: 15;
+  z-index: var(--z-coach-ring);
   pointer-events: none;
   border: 4px solid var(--primary);
   border-radius: 14px;
@@ -28,7 +28,7 @@
 /* thẻ hướng dẫn: chuột, chạm xuyên qua (rê kéo cá, nút chính vẫn bấm được dưới thẻ), chỉ các nút trên thẻ nhận */
 .coach {
   position: fixed;
-  z-index: 16;
+  z-index: var(--z-coach);
   pointer-events: none;
   max-height: calc(100% - 24px);
   overflow: hidden;
@@ -112,7 +112,7 @@
 /* thẻ thu gọn: một nút nhỏ góc dưới bên trái, trên thanh hành động */
 .coach-pill {
   position: fixed;
-  z-index: 16;
+  z-index: var(--z-coach);
   left: 12px;
   bottom: calc(var(--coach-pill-bottom, 168px) + env(safe-area-inset-bottom));
   padding: 6px 12px;
