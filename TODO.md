@@ -420,9 +420,14 @@ Chủ dự án chốt: "hồ càng cao càng lãi"; người chơi phàn nàn V�
 
 Chủ dự án muốn bán skin cao cấp mới bằng tiền thật (VND, ví điện tử VN, web/PWA), chưa bán xu, bắt liên kết Google trước khi mua. Kết quả audit nằm ở issue trên GitHub, không chép vào đây: tổng hợp ở https://github.com/kien-duy/can-thu/issues/32 (#2–#31, nhãn `ux-audit`, `monetization`, `P0`/`P1`/`P2`).
 
-- [ ] #2 Server giữ sổ giao dịch và quyền sở hữu cho món mua bằng tiền thật: chặn mọi issue `monetization`
-- [ ] #3 Đăng nhập Google từ màn chọn hồ xoá tiến độ khách mà không cảnh báo
+- [x] Sửa các issue tự quyết được: #3, #7, #9–#21, #23–#31 (xong 2026-12-05, commit có `Closes #N` nên tự đóng khi lên `main`). Chủ dự án đã duyệt: rút ngắn hướng dẫn (#29, 12 bước còn 7, 538 chữ còn 372), và khi hai máy cùng đổi tiến độ lúc mất mạng thì giữ bản nhiều kinh nghiệm hơn (#13, toast có nút đổi sang bản kia)
+- [ ] #2 Sổ giao dịch: đã có bảng `orders`/`entitlements`, `GET /entitlements`, server bỏ skin `premium` chưa có quyền khi lưu, `npm run entitlement` cho hỗ trợ, xoá tài khoản giữ đơn hàng (user_id null). Còn `POST /orders`, route IPN và code cổng thanh toán: chờ #5
+- [ ] #22 Cỡ chữ đã tối thiểu 12 px; chưa chuyển thang chữ sang rem vì nút ổ mồi 50×60, huy hiệu 18 px cố định bằng px sẽ tràn khi tăng cỡ chữ trình duyệt. 🙋 Cần thử trên máy thật trước khi đổi
 - [ ] 🙋 #4 Thủ tục pháp lý trước khi thu tiền vật phẩm ảo; #5 chọn cổng thanh toán; #6 danh mục và giá skin cao cấp đầu tiên
+- [ ] 🙋 #8 Áo/nón, đệm, dây khó thấy trong góc nhìn mặc định: quyết định thiết kế đi cùng #6 (gợi ý đợt đầu bán phao và ô che)
+- [ ] 🙋 Đơn hàng hiện chỉ lưu tên món và loại tiền, không lưu email người mua (giữ riêng tư). Kế toán có cần email không thì quyết khi làm #5
+- [ ] Chưa có xác nhận hay hoàn tác cho "mua bù rồi trộn" trong Chuẩn bị và đồ ăn ở quán nước (mua xong là dùng luôn); cửa sổ nổi chưa hiện đồ đang thử
+- [ ] Kiểm trên máy thật (iPhone): nhãn 5 nút thanh trên ở 360–375 px, hộp xác nhận mua, nút "Thử" đồ trang trí, đường dẫn `#shop/looks` và nút Back
 
 ## 20. Bảo mật (2026-12-05)
 
