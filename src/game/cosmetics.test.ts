@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { COSMETICS, LOCATIONS, SPECIES } from '../content'
+import { COSMETICS, LOCATIONS, parseCosmetics, SPECIES } from '../content'
 import { type GameConfig, type GameState, initialState, reduce } from '../sim/game'
-import { buyCosmetic, DEFAULT_LOOK, equipCosmetic, grantCosmetic, lookOf, SLOTS, tryOnOf } from './cosmetics'
+import { applyEntitlements, buyCosmetic, DEFAULT_LOOK, equipCosmetic, grantCosmetic, lookOf, PREMIUM_IDS, SLOTS, tryOnOf } from './cosmetics'
 import { buyGear, newPlayer, parsePlayer, type PlayerState, salePrice, sell, setupFor, soundBottom } from './player'
 
 const loc = LOCATIONS[0]!
@@ -165,5 +165,49 @@ describe('thử đồ trang trí (không mua, không lưu)', () => {
   it('id lạ: không thử gì', () => {
     expect(tryOnOf('khong_co')).toBeNull()
     expect(lookOf(newPlayer(), { slot: 'float', id: shade.id }).floatId).toBe('mac_dinh')
+  })
+})
+
+describe('món trả tiền thật (premium, issue #2)', () => {
+  // chưa có món premium thật: thử bằng một món giả (id của phao bán bằng xu, coi như premium trong test này)
+  const fake = COSMETICS.find((c) => c.slot === 'float' && c.priceXu !== undefined)!
+  const premium = new Set([fake.id])
+  const other = COSMETICS.find((c) => c.slot === 'line' && c.priceXu !== undefined)!
+  const wearing = (ids: string[], equipped: Record<string, string>): PlayerState => ({ ...newPlayer(), cosmetics: { owned: ids, equipped } })
+
+  it('content thật chưa có món premium nào', () => {
+    expect([...PREMIUM_IDS]).toEqual([])
+  })
+
+  it('có trong bản lưu mà server chưa cấp quyền (sửa bản lưu): bỏ khỏi túi và thôi dùng; món thường giữ nguyên', () => {
+    const p = wearing([fake.id, other.id], { float: fake.id, line: other.id })
+    const q = applyEntitlements(p, [], premium)
+    expect(q.cosmetics).toEqual({ owned: [other.id], equipped: { line: other.id } })
+    expect(lookOf(q).floatId).toBe('mac_dinh')
+  })
+
+  it('server cấp quyền: vào túi, dùng được, đang dùng thì giữ', () => {
+    const q = applyEntitlements(newPlayer(), [fake.id], premium)
+    expect(q.cosmetics.owned).toEqual([fake.id])
+    const r = equipCosmetic(q, 'float', fake.id)
+    expect(r.ok).toBe(true)
+    const worn = r.ok ? r.state : q
+    expect(applyEntitlements(worn, [fake.id], premium)).toBe(worn) // không đổi gì thì trả về đúng object
+    expect(lookOf(worn).floatId).toBe(fake.id)
+    // thu hồi (hoàn tiền): bỏ ra, về hình mặc định
+    expect(applyEntitlements(worn, [], premium).cosmetics).toEqual({ owned: [], equipped: {} })
+  })
+
+  it('không đổi gì thì trả về đúng object (store áp mỗi lần player đổi, không được lặp vô tận)', () => {
+    const p = wearing([other.id], { line: other.id })
+    expect(applyEntitlements(p, [], premium)).toBe(p)
+    expect(applyEntitlements(p, ['khong_co'], premium)).toBe(p)
+  })
+
+  it('content: premium hợp lệ khi không có giá xu; có giá xu thì báo lỗi', () => {
+    const item = { id: 'phao_vang', slot: 'float', nameVi: 'Phao vàng', note: 'Thử.', colours: ['#F2C94C', '#FFFFFF', '#F2C94C', '#1E2A2F'], en: { name: 'Gold float', note: 'Test.' } }
+    expect(parseCosmetics({ items: [{ ...item, premium: true }] })[0]!.premium).toBe(true)
+    expect(() => parseCosmetics({ items: [{ ...item, premium: true, priceXu: 100 }] })).toThrow(/premium/)
+    expect(() => parseCosmetics({ items: [{ ...item, premium: false }] })).toThrow()
   })
 })

@@ -41,7 +41,8 @@ export function unlockAll(p: PlayerState): PlayerState {
     // không có khoá = còn nguyên (player.ts rodDurability)
     durability: {},
     stock,
-    cosmetics: { ...p.cosmetics, owned: union(p.cosmetics.owned, COSMETICS) },
+    // món trả tiền thật (premium) không mở ở đây: chỉ có khi server cấp quyền (npm run entitlement)
+    cosmetics: { ...p.cosmetics, owned: union(p.cosmetics.owned, COSMETICS.filter((c) => !c.premium)) },
     notifyAsked: true,
     hookTipShown: true,
     schema: STATE_SCHEMA_VERSION,

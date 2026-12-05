@@ -20,6 +20,8 @@ const BOARDS_KEEP = 12
 const PLAYER_KEY = 'can-thu:player-cache:v1'
 /** Ca đang mở lần cuối biết được: mất mạng lúc tải lại trang giữa ca thì vẫn vào lại đúng ca đó. */
 const SESSION_KEY = 'can-thu:open-session:v1'
+/** Quyền sở hữu lần cuối tải được (món trả tiền thật): mất mạng lúc mở game thì món đã mua vẫn mặc được. */
+const ENTITLEMENTS_KEY = 'can-thu:entitlements:v1'
 
 /**
  * Bản sao tiến độ trên máy. `version` = version trên server mà bản này dựa vào; `unsynced` = có thay đổi chưa lên
@@ -145,6 +147,7 @@ export class OutboxRepository implements GameRepository {
     try {
       this.storage.removeItem?.(PLAYER_KEY)
       this.storage.removeItem?.(SESSION_KEY)
+      this.storage.removeItem?.(ENTITLEMENTS_KEY)
     } catch {
       /* bỏ qua */
     }
@@ -246,6 +249,34 @@ export class OutboxRepository implements GameRepository {
   }
   authConfig() {
     return this.inner.authConfig()
+  }
+  /**
+   * Quyền sở hữu trên server; tải được thì nhớ lại. Mất mạng thì dùng bản nhớ lần trước (chỉ là bản sao để mặc món đã
+   * mua; server vẫn tự lọc khi lưu), chưa có thì ném lỗi như thường.
+   */
+  async entitlements() {
+    try {
+      const list = await this.inner.entitlements()
+      try {
+        this.storage.setItem(ENTITLEMENTS_KEY, JSON.stringify(list))
+      } catch {
+        /* đầy bộ nhớ: bỏ qua */
+      }
+      return list
+    } catch (e) {
+      const kept = this.keptEntitlements()
+      if (kept) return kept
+      throw e
+    }
+  }
+  /** Quyền sở hữu nhớ lần trước, hoặc null nếu chưa có (hay bản nhớ hỏng). */
+  keptEntitlements(): string[] | null {
+    try {
+      const v = JSON.parse(this.storage.getItem(ENTITLEMENTS_KEY) ?? 'null') as unknown
+      return Array.isArray(v) && v.every((x) => typeof x === 'string') ? v : null
+    } catch {
+      return null
+    }
   }
   async linkGoogle(returnTo?: string) {
     await this.flush()

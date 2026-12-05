@@ -72,6 +72,9 @@ export class ApiRepository implements GameRepository {
   authConfig() {
     return this.call<{ google: boolean }>('GET', '/auth/config')
   }
+  async entitlements() {
+    return (await this.call<{ sku: string }[]>('GET', '/entitlements')).map((e) => e.sku)
+  }
   async linkGoogle(returnTo?: string) {
     // quay về đúng bảng đang đứng (server kiểm lại theo danh sách đường, src/game/route.ts)
     const back = safeReturnTo(returnTo ?? location.hash)

@@ -183,4 +183,62 @@ export const wildlifeSightings = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.creatureId] }), check('sighting_times', sql`${t.timesSeen} > 0`)],
 )
 
+/**
+ * Sổ giao dịch mua bằng tiền thật (issue #2). Chưa chọn cổng thanh toán (issue #5): bảng này và
+ * server/entitlements.ts là phần nền, chưa có đường IPN nào.
+ *
+ * Xoá tài khoản: KHÔNG xoá đơn. user_id thành null (on delete set null), đơn ở lại để đối chiếu kế toán, hoàn tiền,
+ * khiếu nại với cổng thanh toán; quyền sở hữu (entitlements) thì xoá theo user. `snapshot` chỉ giữ những gì cần cho
+ * kế toán mà không định danh người mua (tên món, đơn vị tiền lúc đặt); người trả tiền thì cổng thanh toán giữ.
+ */
+export const orders = pgTable(
+  'orders',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    /** mã món (đồ trang trí trả tiền thật: trùng id trong content/cosmetics.json) */
+    sku: text('sku').notNull(),
+    amountVnd: integer('amount_vnd').notNull(),
+    /** cổng thanh toán (chưa chọn, issue #5); null khi đơn chưa gửi sang cổng nào */
+    provider: text('provider'),
+    /** mã giao dịch phía cổng: duy nhất theo cổng, để IPN gửi lại nhiều lần cũng chỉ ghi một lần */
+    providerRef: text('provider_ref'),
+    status: text('status', { enum: ['pending', 'paid', 'refunded', 'cancelled'] })
+      .notNull()
+      .default('pending'),
+    /** {itemName, currency} lúc đặt: nội dung có thể đổi tên món về sau, sổ sách vẫn đúng */
+    snapshot: jsonb('snapshot').notNull().default({}),
+    createdAt: createdAt(),
+    paidAt: tstz('paid_at'),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check('order_status', sql`${t.status} in ('pending','paid','refunded','cancelled')`),
+    check('order_amount', sql`${t.amountVnd} >= 0`),
+    check('order_paid_at', sql`${t.status} not in ('paid','refunded') or ${t.paidAt} is not null`),
+    uniqueIndex('orders_provider_ref').on(t.provider, t.providerRef),
+    index('orders_user').on(t.userId, t.createdAt.desc()),
+  ],
+)
+
+/**
+ * Quyền sở hữu do server cấp, client không ghi được: món trả tiền thật (purchase), quà thành tích hay hỗ trợ cấp tay
+ * (admin, scripts/entitlement.ts). Mỗi người một dòng cho mỗi sku. Xoá tài khoản thì xoá theo (cascade).
+ */
+export const entitlements = pgTable(
+  'entitlements',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    sku: text('sku').notNull(),
+    source: text('source', { enum: ['purchase', 'achievement', 'admin'] }).notNull(),
+    orderId: uuid('order_id').references(() => orders.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.sku] }), check('entitlement_source', sql`${t.source} in ('purchase','achievement','admin')`)],
+)
+
 export type User = typeof users.$inferSelect
+export type Order = typeof orders.$inferSelect
+export type Entitlement = typeof entitlements.$inferSelect

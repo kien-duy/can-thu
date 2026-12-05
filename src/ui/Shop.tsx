@@ -182,6 +182,9 @@ function rewardOf(id: string): string | null {
   return null
 }
 
+/** Món trả tiền thật chưa có thì chưa bày (chưa có cổng thanh toán, issue #5); đã có (server cấp quyền) thì hiện như món thường. */
+const listed = (c: { id: string; premium?: true }, owned: readonly string[]) => !c.premium || owned.includes(c.id)
+
 /** Đồ trang trí: mua bằng xu hoặc mở bằng thành tích; "Dùng" để mặc, món đang dùng có nút "Bỏ" riêng (về hình mặc định). */
 function Looks({ back }: { back: string | null }) {
   const player = useGame((s) => s.player)
@@ -210,11 +213,11 @@ function Looks({ back }: { back: string | null }) {
             {C.slotLabel(slot)}
             {/* đã có bao nhiêu món ở ô này (cả đồ thưởng thành tích) */}
             <span className="muted small" data-testid={`looks-count-${slot}`}>
-              {t('shop.ownedCount', { n: COSMETICS.filter((c) => c.slot === slot && owned.includes(c.id)).length, total: COSMETICS.filter((c) => c.slot === slot).length })}
+              {t('shop.ownedCount', { n: COSMETICS.filter((c) => c.slot === slot && owned.includes(c.id)).length, total: COSMETICS.filter((c) => c.slot === slot && listed(c, owned)).length })}
             </span>
           </h3>
           <ul className="choice-list ico-list">
-            {COSMETICS.filter((c) => c.slot === slot).map((c) => {
+            {COSMETICS.filter((c) => c.slot === slot && listed(c, owned)).map((c) => {
               const owned = player.cosmetics.owned.includes(c.id)
               const on = owned && player.cosmetics.equipped[slot] === c.id
               const from = c.priceXu === undefined ? rewardOf(c.id) : null

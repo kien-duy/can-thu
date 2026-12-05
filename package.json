@@ -21,6 +21,7 @@
     "db:generate": "drizzle-kit generate",
     "icons": "tsx scripts/icons.ts",
     "unlock": "tsx scripts/unlock.ts",
+    "entitlement": "tsx scripts/entitlement.ts",
     "economy": "tsx scripts/economy.ts"
   },
   "dependencies": {

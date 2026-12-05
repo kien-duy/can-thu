@@ -3,7 +3,7 @@ import { eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSession, LAST_SEEN_EVERY_MS, userForToken } from './auth/session'
 import { memoryDb, type DB } from './db/client'
-import { authSessions, catches, fishingSessions, playerState, users, wildlifeSightings } from './db/schema'
+import { authSessions, catches, entitlements, fishingSessions, orders, playerState, users, wildlifeSightings } from './db/schema'
 import { newPlayer } from '../src/game/player'
 import { GUEST_BATCH, GUEST_IDLE_MS, GUEST_MAX_BATCHES, startSweeper, sweep, sweepGuests, sweepIntervalFromEnv } from './sweep'
 
@@ -65,7 +65,7 @@ const startState = () => {
 }
 
 describe('dọn DB', () => {
-  it('chỉ xoá khách trắng: giữ khách có cá, có sinh vật, có xu, xp, đồ mua, tài khoản Google và khách mới', async () => {
+  it('chỉ xoá khách trắng: giữ khách có cá, có sinh vật, có xu, xp, đồ mua, món server cấp, đơn mua, tài khoản Google và khách mới', async () => {
     const blank = await player({ lastSeenAt: old })
     const blankSaved = await player({ lastSeenAt: old }, { progress: startState() })
     const blankNoState = await player({ lastSeenAt: old }, { progress: null })
@@ -79,12 +79,17 @@ describe('dọn DB', () => {
     const boughtGear = await player({ lastSeenAt: old }, { progress: { ...s, state: { ...s.state, owned: { ...s.state.owned, rods: [...s.state.owned.rods, 'can_carbon_45'] } } } })
     const boughtCosmetic = await player({ lastSeenAt: old }, { progress: { ...s, state: { ...s.state, cosmetics: { owned: ['phao_la_ma'], equipped: {} } } } })
     const googleUser = await player({ lastSeenAt: old, isGuest: false, googleSub: randomUUID(), email: `a${randomUUID()}@x.vn` })
+    // món server cấp (cấp tay, trả tiền thật) hay chỉ có một đơn mua: không phải khách trắng dù bản lưu như người mới
+    const entitled = await player({ lastSeenAt: old }, { progress: startState() })
+    await db.insert(entitlements).values({ userId: entitled, sku: 'phao_la_ma', source: 'admin' })
+    const ordered = await player({ lastSeenAt: old }, { progress: startState() })
+    await db.insert(orders).values({ userId: ordered, sku: 'phao_la_ma', amountVnd: 10_000 })
     const fresh = await player({ lastSeenAt: ago(GUEST_IDLE_MS - DAY) })
 
     const r = await sweep(db, NOW)
     expect(r.guests).toBe(3)
     for (const id of [blank, blankSaved, blankNoState]) expect(await exists(id)).toBe(false)
-    for (const id of [withFish, withSighting, moreCoins, fewerCoins, withXp, boughtGear, boughtCosmetic, googleUser, fresh]) expect(await exists(id)).toBe(true)
+    for (const id of [withFish, withSighting, moreCoins, fewerCoins, withXp, boughtGear, boughtCosmetic, googleUser, entitled, ordered, fresh]) expect(await exists(id)).toBe(true)
 
     // dữ liệu phụ thuộc của khách bị xoá đi theo, của người còn lại thì giữ nguyên
     for (const t of [authSessions, playerState, fishingSessions, wildlifeSightings] as const) {

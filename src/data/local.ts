@@ -132,6 +132,10 @@ export class LocalRepository implements GameRepository {
     return { google: false }
   }
 
+  async entitlements(): Promise<string[]> {
+    return []
+  }
+
   async linkGoogle() {
     throw new LocalOnlyError()
   }

@@ -29,7 +29,7 @@ import { GAME_HOUR_MS, TIME_SCALE } from '../sim/speed'
 import { countResult, emptyStats, parseStats, type ShiftStats } from './shiftStats'
 import * as A from './achievements'
 import { prefersReducedMotion } from './cameraView'
-import { cosmeticOf, equipCosmetic, type TryOn } from './cosmetics'
+import { applyEntitlements, cosmeticOf, equipCosmetic, type TryOn } from './cosmetics'
 import * as N from './neighbours'
 import { type TrayRecipe, type TrayRecipeInput, trayRecipeOf } from './recipes'
 import { advanceQuests, bowlRecipeId, dailyQuests, type Quest, type QuestEvent } from './quests'
@@ -204,6 +204,11 @@ interface Store {
    */
   tryOn: TryOn | null
   setTryOn(t: TryOn | null): void
+  /**
+   * Mã các món server cấp quyền sở hữu (GET /api/entitlements; mất mạng thì bản nhớ lần trước). Món trả tiền thật chỉ
+   * nằm trong túi khi có ở đây (game/cosmetics.ts applyEntitlements, áp mỗi khi player hay danh sách này đổi).
+   */
+  entitlements: string[]
   /** Quay về với ?google=conflict: hai bản đang chờ người chơi chọn (ui/GoogleConflict.tsx); null = không hỏi gì. */
   googleConflict: GooglePending | null
   /** Chọn trong hộp hỏi: 'google' thì tải lại trang ở tài khoản Google (bản khách đã bị xoá), 'guest' thì giữ nguyên. */
@@ -319,6 +324,7 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
   setTryOn(tryOn) {
     set({ tryOn })
   },
+  entitlements: [],
   googleConflict: null,
   async resolveGoogle(choice) {
     try {
@@ -343,10 +349,14 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     const back = new URLSearchParams(location.search).get('google')
     if (back === 'signed_in' || back === 'switched') outbox?.clearPlayerCache()
     const cached = outbox?.readPlayerCache() ?? null
+    // quyền sở hữu trước bản lưu: nạp bản lưu khi chưa có quyền thì món đã mua bị coi là không có, thôi dùng
+    set({ entitlements: outbox?.keptEntitlements() ?? [] })
     let reached = false
     try {
       await repo.init()
-      const stored = await repo.loadPlayer()
+      // quyền sở hữu tải hỏng thì giữ bản nhớ lần trước, không coi là mất mạng (server vẫn tự lọc khi lưu)
+      const [stored, ents] = await Promise.all([repo.loadPlayer(), repo.entitlements().catch(() => get().entitlements)])
+      set({ entitlements: ents })
       reached = true
       set({ playerSource: 'repo' })
       if (cached?.unsynced) {
@@ -1262,7 +1272,8 @@ function reconnect(): Promise<void> {
     const { repo } = useGame.getState()
     try {
       await repo.init()
-      const server = await repo.loadPlayer()
+      const [server, ents] = await Promise.all([repo.loadPlayer(), repo.entitlements().catch(() => useGame.getState().entitlements)])
+      useGame.setState({ entitlements: ents })
       const was = useGame.getState().playerSource
       useGame.setState({ playerSource: 'repo', repoError: undefined })
       if (was === 'none') {
@@ -1280,6 +1291,14 @@ function reconnect(): Promise<void> {
   })()
   return reconnecting
 }
+
+// món trả tiền thật chỉ có khi server cấp quyền: bản lưu (kể cả bản sao trên máy, bản sửa tay) có món premium mà không
+// có quyền thì bỏ, có quyền thì cho vào túi (game/cosmetics.ts). Server cũng lọc khi lưu (server/entitlements.ts).
+useGame.subscribe((s, prev) => {
+  if (s.player === prev.player && s.entitlements === prev.entitlements) return
+  const fixed = applyEntitlements(s.player, s.entitlements)
+  if (fixed !== s.player) useGame.setState({ player: fixed })
+})
 
 // rời tab, đóng tab, tải lại trang: lưu ngay phần đang chờ
 const flushSave = () => {

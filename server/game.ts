@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { CREATURES, LOCATIONS, SPECIES } from '../src/content'
 import type { CatchRecord, HandbookEntry, SessionRecord, Sighting, StoredPlayer } from '../src/data/types'
 import type { DB } from './db/client'
-import { catches, fishingSessions, playerState, wildlifeSightings } from './db/schema'
+import { catches, entitlements, fishingSessions, playerState, wildlifeSightings } from './db/schema'
 import { minFightMs, shiftWeightCapG, type SuspectReason } from './plausible'
 import { seatsOf } from '../src/sim/seat'
 import { mustRelease, salePrice } from '../src/game/keepnet'
@@ -89,14 +89,17 @@ export async function loadPlayer(db: DB, userId: string): Promise<StoredPlayer |
 }
 
 /**
- * Người chơi đã có gì đáng giữ chưa: có kinh nghiệm hay đã câu được con cá nào. Khách chưa có gì thì đăng nhập vào
+ * Người chơi đã có gì đáng giữ chưa: có kinh nghiệm, đã câu được con cá nào, hay có món server cấp (đồ trả tiền thật). Khách chưa có gì thì đăng nhập vào
  * một tài khoản Google có sẵn mà bỏ khách luôn cũng không mất gì (không cần hỏi, server/app.ts).
  */
 export async function hasProgress(db: DB, userId: string): Promise<boolean> {
   const [p] = await db.select({ xp: playerState.xp }).from(playerState).where(eq(playerState.userId, userId))
   if (p && p.xp > 0) return true
   const [c] = await db.select({ id: catches.id }).from(catches).where(eq(catches.userId, userId)).limit(1)
-  return !!c
+  if (c) return true
+  // đồ đã mua bằng tiền thật, cấp tay (server/entitlements.ts)
+  const [e] = await db.select({ sku: entitlements.sku }).from(entitlements).where(eq(entitlements.userId, userId)).limit(1)
+  return !!e
 }
 
 /** Chỉ ghi khi version trên server bằng version client đang giữ. Trả về version mới, hoặc -1 nếu máy khác vừa lưu. */

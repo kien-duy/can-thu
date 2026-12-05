@@ -10,6 +10,7 @@ import { safeReturnTo } from '../src/game/route'
 import { createSession, deleteSession, peekSession, SESSION_LIFETIME_MS, sessionCookie, userForToken } from './auth/session'
 import type { DB } from './db/client'
 import { users, type User } from './db/schema'
+import * as E from './entitlements'
 import * as G from './game'
 import * as L from './leaderboard'
 import { cleanName, guestName, nameKey, nameProblem } from './names'
@@ -155,7 +156,11 @@ export function createApp(opts: AppOptions) {
   async function switchTo(c: Context<Env>, from: User | null, to: User) {
     const db = c.var.db
     await deleteSession(db, getCookie(c, sessionCookie()))
-    if (from && from.id !== to.id && from.isGuest) await db.delete(users).where(eq(users.id, from.id))
+    if (from && from.id !== to.id && from.isGuest) {
+      // món khách đã trả tiền thật (nếu có) đi theo sang tài khoản kia, không mất cùng khách
+      await E.moveOwnership(db, from.id, to.id)
+      await db.delete(users).where(eq(users.id, from.id))
+    }
     setSession(c, await createSession(db, to.id))
   }
 
@@ -188,7 +193,9 @@ export function createApp(opts: AppOptions) {
 
   app.delete('/account', async (c) => {
     const u = await requireUser(c)
-    await c.var.db.delete(users).where(eq(users.id, u.id)) // xoá dây chuyền mọi bảng có user_id
+    // xoá dây chuyền mọi bảng có user_id, kể cả quyền sở hữu (entitlements); riêng đơn mua bằng tiền thật (orders) ở
+    // lại với user_id = null để đối chiếu kế toán (server/db/schema.ts)
+    await c.var.db.delete(users).where(eq(users.id, u.id))
     boards.clear() // biến khỏi bảng xếp hạng ngay, không đợi hết hạn bộ nhớ đệm
     deleteCookie(c, sessionCookie(), { path: '/' })
     return c.json({ ok: true })
@@ -349,8 +356,14 @@ export function createApp(opts: AppOptions) {
   app.get('/player', async (c) => c.json(await G.loadPlayer(c.var.db, (await requireUser(c)).id)))
   app.put('/player', async (c) => {
     const u = await requireUser(c)
-    return c.json({ version: await G.savePlayer(c.var.db, u.id, await body(c, G.playerBody)) })
+    const p = await body(c, G.playerBody)
+    // món trả tiền thật chỉ giữ khi server đã cấp quyền: sửa bản lưu ở client không tự có được
+    const state = await E.stripUnowned(c.var.db, u.id, p.state)
+    return c.json({ version: await G.savePlayer(c.var.db, u.id, { ...p, state }) })
   })
+
+  /** Quyền sở hữu server cấp (món trả tiền thật, cấp tay khi hỗ trợ). Client coi món premium là có chỉ khi nằm ở đây. */
+  app.get('/entitlements', async (c) => c.json(await E.listEntitlements(c.var.db, (await requireUser(c)).id)))
 
   app.get('/sessions/open', async (c) => c.json(await G.openSession(c.var.db, (await requireUser(c)).id)))
   app.post('/sessions', async (c) => {

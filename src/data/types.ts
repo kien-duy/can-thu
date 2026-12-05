@@ -190,6 +190,8 @@ export interface GameRepository {
   account(): Promise<Account>
   /** Server có bật đăng nhập Google không. */
   authConfig(): Promise<{ google: boolean }>
+  /** Mã các món server cấp quyền sở hữu (món trả tiền thật, cấp tay); bản lưu trên máy (?store=local) không có. */
+  entitlements(): Promise<string[]>
   /**
    * Chuyển trình duyệt sang Google (cách đăng nhập duy nhất ngoài khách). Quay về thì: Google chưa có ai thì khách
    * thành tài khoản, mọi thứ giữ nguyên; Google đã có tài khoản (máy khác) thì đăng nhập vào đó, khách trên máy này bị bỏ.

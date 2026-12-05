@@ -499,13 +499,17 @@ const AchievementSchema = z.object({
   en: en({ name: text, text }),
 })
 
-/** Đồ trang trí: chỉ đổi hình thức. Không có priceXu = chỉ mở bằng thành tích. */
+/**
+ * Đồ trang trí: chỉ đổi hình thức. Không có priceXu = chỉ mở bằng thành tích. `premium`: món trả tiền thật (issue
+ * #2): không bao giờ mua bằng xu, chỉ có khi server cấp quyền (bảng entitlements, sku trùng id); chưa món nào có.
+ */
 const CosmeticSchema = z.object({
   id,
   slot: z.enum(['float', 'outfit', 'line', 'seat', 'shade']),
   nameVi: z.string().min(1),
   note: z.string().min(1),
   priceXu: z.number().int().positive().optional(),
+  premium: z.literal(true).optional(),
   /** phao: màu các nấc, lặp lại từ ngọn xuống */
   colours: z.array(hex).length(4).optional(),
   /** người câu (mặt cắt 2D): áo, nón, viền nón */
@@ -552,7 +556,13 @@ export const QUESTS = QuestsSchema.parse(questsJson)
 export const NEWS = NewsSchema.parse(newsJson)
 export const ACHIEVEMENTS: readonly Achievement[] = z.object({ achievements: z.array(AchievementSchema).min(1) }).parse(achievementsJson).achievements
 export const STALL = StallSchema.parse(stallJson)
-export const COSMETICS: readonly Cosmetic[] = z.object({ items: z.array(CosmeticSchema).min(1) }).parse(cosmeticsJson).items
+/** Đọc và kiểm content/cosmetics.json (tách hàm để test thử được món premium giả, chưa có món thật nào). */
+export function parseCosmetics(json: unknown): Cosmetic[] {
+  const items = z.object({ items: z.array(CosmeticSchema).min(1) }).parse(json).items
+  for (const c of items) if (c.premium && c.priceXu !== undefined) throw new Error(`content: đồ trang trí ${c.id} trả tiền thật (premium) không được có giá xu`)
+  return items
+}
+export const COSMETICS: readonly Cosmetic[] = parseCosmetics(cosmeticsJson)
 export const THIEVES: Thieves = ThievesSchema.parse(thievesJson)
 
 const speciesById = new Map(SPECIES.map((s) => [s.id, s]))
@@ -644,12 +654,13 @@ for (const q of QUESTS.templates) {
       }
       if (t.cosmetic) {
         if (!cosmeticIds.has(t.cosmetic)) throw new Error(`content: thành tích ${a.id} tặng đồ không có: ${t.cosmetic}`)
+        if (COSMETICS.find((c) => c.id === t.cosmetic)?.premium) throw new Error(`content: thành tích ${a.id} tặng đồ trả tiền thật: ${t.cosmetic}`)
         rewarded.add(t.cosmetic)
       }
     }
   }
   // đồ không bán thì phải có thành tích nào đó tặng, không thì không ai có được
-  for (const c of COSMETICS) if (c.priceXu === undefined && !rewarded.has(c.id)) throw new Error(`content: đồ trang trí ${c.id} không bán mà cũng không thành tích nào tặng`)
+  for (const c of COSMETICS) if (c.priceXu === undefined && !c.premium && !rewarded.has(c.id)) throw new Error(`content: đồ trang trí ${c.id} không bán mà cũng không thành tích nào tặng`)
 }
 {
   // mọi hồ có một loại kẻ trộm; địa điểm trong THIEVES.locations và ducks phải là hồ có thật

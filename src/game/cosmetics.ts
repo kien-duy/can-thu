@@ -39,6 +39,34 @@ export interface Look {
 const byId = new Map(COSMETICS.map((c) => [c.id, c]))
 export const cosmeticOf = (id: string): Cosmetic | undefined => byId.get(id)
 
+/** id các món trả tiền thật (content/cosmetics.json `premium: true`, issue #2). Chưa món nào có. */
+export const PREMIUM_IDS: ReadonlySet<string> = new Set(COSMETICS.filter((c) => c.premium).map((c) => c.id))
+
+/**
+ * Quyền sở hữu server cấp (GET /api/entitlements, sku trùng id đồ trang trí) là nguồn sự thật cho món trả tiền thật:
+ * món premium chỉ nằm trong túi khi có trong `ents`; có trong bản lưu mà không có quyền (sửa localStorage, bản cũ
+ * trước khi hoàn tiền) thì bỏ khỏi túi và thôi dùng. Món server cấp (premium hay cấp tay cho món thường) thì có trong
+ * túi. Server cũng lọc y vậy khi lưu (server/entitlements.ts stripPremium). Không đổi gì thì trả về đúng `p`.
+ * `premium`: chỉ để test thay danh sách món trả tiền thật.
+ */
+export function applyEntitlements(p: PlayerState, ents: readonly string[], premium: ReadonlySet<string> = PREMIUM_IDS): PlayerState {
+  const has = new Set(ents)
+  const kept = p.cosmetics.owned.filter((id) => !premium.has(id) || has.has(id))
+  const added = [...has].filter((id) => (byId.has(id) || premium.has(id)) && !kept.includes(id))
+  const ownedChanged = added.length > 0 || kept.length !== p.cosmetics.owned.length
+  const equipped = { ...p.cosmetics.equipped }
+  let equipChanged = false
+  for (const slot of SLOTS) {
+    const id = equipped[slot]
+    if (id && premium.has(id) && !has.has(id)) {
+      delete equipped[slot]
+      equipChanged = true
+    }
+  }
+  if (!ownedChanged && !equipChanged) return p
+  return { ...p, cosmetics: { owned: ownedChanged ? [...kept, ...added] : p.cosmetics.owned, equipped: equipChanged ? equipped : p.cosmetics.equipped } }
+}
+
 /**
  * Đang thử một món ở Cửa hàng (nút "Thử", issue #7): chỉ sống trong phiên (store.ts `tryOn`), KHÔNG nằm trong
  * PlayerState nên không bao giờ được lưu. Món chưa có cũng thử được.
@@ -96,6 +124,8 @@ export function buyCosmetic(p: PlayerState, id: string): Op {
   const c = byId.get(id)
   if (!c) return { ok: false, error: t('err.noItem') }
   if (p.cosmetics.owned.includes(id)) return { ok: false, error: t('err.owned') }
+  // món trả tiền thật: không bao giờ mua bằng xu (content cũng cấm premium có priceXu)
+  if (c.premium) return { ok: false, error: t('err.premium') }
   if (c.priceXu === undefined) return { ok: false, error: t('err.achOnly') }
   if (p.coins < c.priceXu) return { ok: false, error: t('err.short', { n: c.priceXu - p.coins }) }
   return {
@@ -119,6 +149,6 @@ export function equipCosmetic(p: PlayerState, slot: CosmeticSlot, id: string | n
 
 /** Thành tích tặng đồ: cho vào túi (không tự dùng, để không đổi hình người chơi đã chọn). Đã có thì giữ nguyên. */
 export function grantCosmetic(p: PlayerState, id: string): PlayerState {
-  if (p.cosmetics.owned.includes(id) || !byId.has(id)) return p
+  if (p.cosmetics.owned.includes(id) || !byId.has(id) || PREMIUM_IDS.has(id)) return p
   return { ...p, cosmetics: { ...p.cosmetics, owned: [...p.cosmetics.owned, id] } }
 }

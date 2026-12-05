@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { activeTitle } from '../game/achievements'
+import { cosmeticOf } from '../game/cosmetics'
 import { levelOf, xpForLevel } from '../game/player'
 import { routeOf, routePath } from '../game/route'
 import { useGame } from '../game/store'
-import { errorText, num, useT } from '../i18n'
+import { errorText, nm, num, useT } from '../i18n'
 import type { GameRepository } from '../data/types'
 import { Sheet } from './Sheet'
 import { CoinBadge } from './CoinBadge'
@@ -88,6 +89,12 @@ export function AccountPanel() {
   const repo = useGame((s) => s.repo)
   const player = useGame((s) => s.player)
   const toast = useGame((s) => s.toast)
+  // đồ đã mua bằng tiền thật (server cấp quyền): xoá tài khoản là mất, nói rõ từng món trong bước xác nhận
+  const ents = useGame((s) => s.entitlements)
+  const premium = ents.flatMap((id) => {
+    const c = cosmeticOf(id)
+    return c?.premium ? [nm(c)] : []
+  })
   const google = useGoogleEnabled(repo)
   const [confirmDelete, setConfirmDelete] = useState(false)
   // việc đang chờ server (liên kết Google, đăng xuất, xoá): các nút tài khoản tắt hết, nút đang chạy đổi chữ
@@ -205,6 +212,12 @@ export function AccountPanel() {
           <div className="stack">
             <p className="warn" ref={warn} tabIndex={-1} data-testid="delete-warn">
               {t('acc.deleteWarn')}
+              {premium.length > 0 && (
+                <>
+                  {' '}
+                  <strong data-testid="delete-premium">{t('acc.deletePremium', { names: premium.join(', ') })}</strong>
+                </>
+              )}
             </p>
             <div className="row">
               <button

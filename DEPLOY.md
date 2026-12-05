@@ -168,6 +168,21 @@ xếp hạng" (tắt lại trong bảng Tài khoản; `--keep-boards` để lệ
 có cả nhiệm vụ ở sông và hồ núi. Lần tải đầu tiên game chấm lại thành tích: "Lên tay" bậc đồng (cấp 3) mở ngay vì
 đã lên cấp 4; bậc bạc (cấp 5) và vàng (cấp 8) vẫn còn để thử.
 
+## Cấp, thu hồi món trả tiền thật (hỗ trợ người chơi)
+
+Server giữ sổ đơn hàng (`orders`) và quyền sở hữu (`entitlements`); món trả tiền thật (`premium: true` trong
+`content/cosmetics.json`) chỉ có khi server cấp quyền, client sửa bản lưu cũng không tự có (`server/entitlements.ts`).
+Chưa có cổng thanh toán (issue #5). Khi cần cấp tay (mua mà chưa nhận) hay thu hồi (hoàn tiền), chạy trên máy của bạn,
+cùng cách chọn DB như `npm run unlock`:
+
+```bash
+npm run entitlement -- list Cần thủ 4821                      # hoặc email, hoặc id
+npm run entitlement -- grant email@gmail.com --sku <mã món>   # hỏi y/N, --yes để khỏi hỏi
+npm run entitlement -- revoke <id> --sku <mã món>
+```
+
+Xoá tài khoản: quyền sở hữu mất theo, đơn hàng ở lại (user_id để trống) để đối chiếu kế toán.
+
 ## Khi có lỗi
 
 | thấy gì | vì sao, làm gì |

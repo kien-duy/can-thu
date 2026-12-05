@@ -128,6 +128,30 @@ describe('bản sao tiến độ trên máy', () => {
     expect(box.readPlayerCache()).toBeNull()
   })
 
+  it('quyền sở hữu (món trả tiền thật): tải được thì nhớ; mất mạng thì dùng bản nhớ; chưa nhớ thì ném; đăng xuất thì quên', async () => {
+    const { OutboxRepository } = await import('./outbox')
+    let online = true
+    const inner = Object.assign(new LocalRepository(memStorage()), {
+      entitlements: async () => {
+        if (!online) throw new Error('offline')
+        return ['phao_vang']
+      },
+    })
+    const storage = memStorage()
+    const box = new OutboxRepository(inner, storage)
+    online = false
+    await expect(box.entitlements()).rejects.toThrow()
+    online = true
+    expect(await box.entitlements()).toEqual(['phao_vang'])
+    online = false
+    expect(await new OutboxRepository(inner, storage).entitlements()).toEqual(['phao_vang'])
+    storage.setItem('can-thu:entitlements:v1', '{"hỏng":1}')
+    expect(box.keptEntitlements()).toBeNull()
+    storage.setItem('can-thu:entitlements:v1', '["phao_vang"]')
+    await box.logout()
+    expect(box.keptEntitlements()).toBeNull()
+  })
+
   it('chọn "Dùng bản Google" sau ?google=conflict: bỏ hàng đợi và bản sao của khách; "Giữ bản khách" thì giữ nguyên', async () => {
     const { OutboxRepository } = await import('./outbox')
     const choices: string[] = []

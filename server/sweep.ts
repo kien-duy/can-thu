@@ -4,7 +4,7 @@ import { and, inArray, isNull, lt, notExists, sql } from 'drizzle-orm'
 import { newPlayer } from '../src/game/player'
 import { sweepSessions } from './auth/session'
 import type { DB } from './db/client'
-import { catches, playerState, users, wildlifeSightings } from './db/schema'
+import { catches, entitlements, orders, playerState, users, wildlifeSightings } from './db/schema'
 
 const DAY = 24 * 60 * 60 * 1000
 /** Khách "trắng" không mở game quá chừng này thì bị xoá. */
@@ -21,7 +21,8 @@ export interface SweepResult {
 
 /**
  * Điều kiện khách "trắng": chưa để lại gì đáng giữ. is_guest, không email, không Google, last_seen_at cũ hơn
- * `cutoff`, không có con cá nào (`catches`), chưa gặp sinh vật nào (`wildlife_sightings`), và tiến độ
+ * `cutoff`, không có con cá nào (`catches`), chưa gặp sinh vật nào (`wildlife_sightings`), không có quyền sở hữu
+ * hay đơn mua nào (`entitlements`, `orders`), và tiến độ
  * (`player_state`, nếu có) vẫn y như người mới: xu, xp đúng mức khởi đầu, đồ nghề chỉ có bộ được tặng,
  * chưa có đồ trang trí. Mọi món mua (đồ nghề, mồi, vé, quán nước) đều trừ xu, nên đã mua gì là xu khác mức đầu.
  * Bộ đồ tặng đổi trong content/gear.json thì khách cũ không còn khớp và được giữ (lệch về phía an toàn).
@@ -36,6 +37,9 @@ function blankGuest(db: DB, cutoff: Date) {
     lt(users.lastSeenAt, cutoff),
     notExists(db.select({ one: sql`1` }).from(catches).where(sql`${catches.userId} = ${users.id}`)),
     notExists(db.select({ one: sql`1` }).from(wildlifeSightings).where(sql`${wildlifeSightings.userId} = ${users.id}`)),
+    // món trả tiền thật, đơn hàng: không bao giờ là khách trắng
+    notExists(db.select({ one: sql`1` }).from(entitlements).where(sql`${entitlements.userId} = ${users.id}`)),
+    notExists(db.select({ one: sql`1` }).from(orders).where(sql`${orders.userId} = ${users.id}`)),
     notExists(
       db
         .select({ one: sql`1` })
