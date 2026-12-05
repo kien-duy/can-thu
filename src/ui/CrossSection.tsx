@@ -373,7 +373,7 @@ export function CrossSection() {
   const take = bite ? caimanTakePose(bite.strip, t, calm) : undefined
   const takeX = take ? Math.min(w - 40 * k, bait.x + take.away * 90 * k) : 0
   // không chui qua đáy, không nổi lên khỏi mặt nước
-  const takeAt = take ? { x: takeX, y: Math.max(waterY + 6 * k, Math.min(bottomAt(l, takeX) - 6 * k, bait.y + take.depth * 45 * k)) } : null
+  const takeAt = take ? { x: takeX, y: Math.max(waterY + 14 * k, Math.min(bottomAt(l, takeX) - 12 * k, bait.y - 8 * k + take.depth * 45 * k)) } : null
 
   // ------------------------------------------------ dây
   let lineState: 'rig' | 'cast' | 'taut' | 'slack' | 'lifted' | 'chum' = 'rig'

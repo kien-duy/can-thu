@@ -200,15 +200,18 @@ export function HookedCaiman2D({ x, y, l, t, calm }: { x: number; y: number; l: 
   )
 }
 
+/** Cỡ cá sấu đớp mồi ở 2D (cá sấu mắc câu: HOOKED_CAIMAN_2D) */
+export const CAIMAN_TAKE_2D = 2.4
+
 /** Con cá mồi cá sấu ngậm đi: cá nhỏ màu bạc */
 const BAIT_FISH: FishTint = { back: '#6f7f86', belly: '#dfe6e8', fin: '#8f9ca2' }
 
 /**
  * Cá sấu đớp mồi cá sống (game/caimanTake.ts): mõm ở (x, y) là chỗ lưỡi câu; lao tới từ sâu phía xa, há mõm, đớp, lắc
- * đầu giằng mồi, rồi ngậm con cá mồi lặn đi. Cùng cỡ với cá sấu mắc câu.
+ * đầu giằng mồi, rồi ngậm con cá mồi lặn đi. To gấp đôi cá sấu mắc câu (chủ dự án muốn thấy rõ, 2026-12-06).
  */
 export function CaimanTake2D({ x, y, pose, l, calm }: { x: number; y: number; pose: TakePose; l: SceneLayout; calm: boolean }) {
-  const s = l.k * HOOKED_CAIMAN_2D
+  const s = l.k * CAIMAN_TAKE_2D
   // lao tới, lặn đi: chúi mũi theo hướng bơi
   const tilt = pose.stage === 'approach' ? -18 * pose.depth : pose.stage === 'dive' ? 22 * pose.depth : pose.shake * 7
   const fade = pose.stage === 'dive' ? 1 - pose.depth * 0.85 : 1
