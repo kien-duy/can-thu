@@ -2,8 +2,8 @@ import { type RefObject, useEffect } from 'react'
 
 /**
  * Hộp thoại giữ focus: mở ra thì đưa focus vào tiêu đề (h2 có tabIndex -1), Tab đi tiếp từ đó là các nút trong hộp
- * (phần trang phía sau bị `inert`, xem App.tsx). Đóng thì trả focus về nút đã mở hộp, nếu nút đó còn hiện và bấm
- * được, và focus chưa được ai khác lấy (một bảng khác, thẻ hướng dẫn).
+ * (phần trang phía sau bị `inert`, xem App.tsx). Đóng thì trả focus về nút đã mở hộp (nút nằm trong menu đã thu lại
+ * thì về nút mở menu), nếu nút đó còn hiện và bấm được, và focus chưa được ai khác lấy (một bảng khác, thẻ hướng dẫn).
  */
 export function useDialogFocus(heading: RefObject<HTMLElement | null>) {
   useEffect(() => {
@@ -14,8 +14,10 @@ export function useDialogFocus(heading: RefObject<HTMLElement | null>) {
     return () => {
       const now = document.activeElement
       if (now && now !== document.body && now.isConnected) return
-      if (!prev || prev === document.body || !prev.isConnected || prev.closest('[inert]') || prev.getClientRects().length === 0) return
-      prev.focus({ preventScroll: true })
+      // nút mở hộp nằm trong một menu `<details>` đã thu lại (menu "Thêm"): trả focus về nút mở menu
+      const back = prev?.isConnected && prev.getClientRects().length === 0 ? (prev.closest('details:not([open])')?.querySelector('summary') ?? prev) : prev
+      if (!back || back === document.body || !back.isConnected || back.closest('[inert]') || back.getClientRects().length === 0) return
+      back.focus({ preventScroll: true })
     }
   }, [heading])
 }

@@ -193,3 +193,36 @@ test('bảng đang mở: lời hỏi bật thông báo phía sau bị inert, bá
   await page.keyboard.press('Escape')
   await expect(page.locator('.notify-prompt')).not.toHaveAttribute('inert', '')
 })
+
+test('menu "Thêm": đóng bằng Esc, chạm ra ngoài, focus rời menu; bảng mở từ menu đóng thì focus về nút "Thêm"', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await enterShift(page)
+  const more = page.getByTestId('more')
+  const menu = page.locator('details.more')
+  // Esc: menu đóng, focus về nút "Thêm"
+  await more.click()
+  await expect(menu).toHaveAttribute('open', '')
+  await page.keyboard.press('Escape')
+  await expect(menu).not.toHaveAttribute('open', '')
+  await expect(more).toBeFocused()
+  // chạm ra ngoài
+  await more.click()
+  await expect(menu).toHaveAttribute('open', '')
+  await page.mouse.click(640, 420)
+  await expect(menu).not.toHaveAttribute('open', '')
+  // focus sang một nút khác ngoài menu
+  await more.click()
+  await page.getByTestId('open-news').focus()
+  await page.getByTestId('open-handbook').focus()
+  await expect(menu).not.toHaveAttribute('open', '')
+  // mở bảng từ menu bằng bàn phím, Esc đóng bảng: focus về nút "Thêm", không rơi về <body>
+  await more.focus()
+  await page.keyboard.press('Enter')
+  await expect(menu).toHaveAttribute('open', '')
+  await page.getByTestId('open-settings').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(more).toBeFocused()
+})

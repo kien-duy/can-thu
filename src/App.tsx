@@ -70,6 +70,48 @@ function useWide(): boolean {
   )
 }
 
+/**
+ * Menu "Thêm" (`<details>`): đóng khi bấm Esc, chạm ra ngoài hay focus rời menu, không chỉ khi chọn một mục. Đóng
+ * bằng phím hay bằng chọn mục thì focus về nút mở menu: mục vừa chọn bị ẩn theo menu, focus mà ở đó thì rơi về
+ * <body>, và bảng mở từ menu đóng lại sẽ trả focus về nút mở menu (ui/dialog.ts useDialogFocus).
+ */
+function useMoreMenu() {
+  const ref = useRef<HTMLDetailsElement>(null)
+  const close = (refocus: boolean) => {
+    const el = ref.current
+    if (!el?.open) return
+    if (refocus) el.querySelector('summary')?.focus({ preventScroll: true })
+    el.open = false
+  }
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const down = (e: PointerEvent) => {
+      if (el.open && !el.contains(e.target as Node)) el.open = false
+    }
+    const key = (e: KeyboardEvent) => {
+      if (e.code !== 'Escape' || !el.open) return
+      el.querySelector('summary')?.focus({ preventScroll: true })
+      el.open = false
+    }
+    // chỉ khi focus sang hẳn một chỗ khác: bấm chỗ trống trong menu (Safari không focus nút khi bấm chuột) thì
+    // relatedTarget là null, không đóng
+    const out = (e: FocusEvent) => {
+      const to = e.relatedTarget as Node | null
+      if (el.open && to && !el.contains(to)) el.open = false
+    }
+    document.addEventListener('pointerdown', down)
+    document.addEventListener('keydown', key)
+    el.addEventListener('focusout', out)
+    return () => {
+      document.removeEventListener('pointerdown', down)
+      document.removeEventListener('keydown', key)
+      el.removeEventListener('focusout', out)
+    }
+  }, [])
+  return { ref, close }
+}
+
 const Scene3D = lazy(() => import('./ui/Scene3D').then((m) => ({ default: m.Scene3D })))
 
 class SceneBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -137,6 +179,7 @@ export function App() {
   )
   const open = useGame.getState().openPanel
   const appRef = useRef<HTMLDivElement>(null)
+  const { ref: moreRef, close: closeMore } = useMoreMenu()
   const topbarRef = useRef<HTMLElement>(null)
   // mép dưới thanh trên (thẻ trạng thái + menu) và mép trên thanh hành động → biến CSS: trên điện thoại thông báo
   // nằm ngay trên thanh hành động, không che thẻ trạng thái, người câu và phao (xem app.css)
@@ -254,13 +297,13 @@ export function App() {
               <span className="sr-only">{t('pip.open')}</span>
             </button>
           )}
-          <details className="more">
+          <details className="more" ref={moreRef}>
             <summary className="ghost ico-btn ico-btn--icon" data-testid="more" title={t('app.more')}>
               <IconMore />
               <span className="sr-only">{t('app.more')}</span>
             </summary>
             {/* ba nhóm: cảnh và góc nhìn; tiến độ; cài đặt và tài khoản. Kết thúc ca để riêng cuối cùng */}
-            <div className="more__menu card ico-menu" onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')}>
+            <div className="more__menu card ico-menu" onClick={() => closeMore(true)}>
               {inShift && (
                 <button type="button" className="ghost" data-testid="open-map" onClick={() => open('map')}>
                   <IconMap />
