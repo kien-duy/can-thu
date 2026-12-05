@@ -32,7 +32,8 @@ button:focus-visible {
   outline-offset: 2px;
 }
 /* tiêu đề hộp thoại nhận focus bằng code lúc mở (useDialogFocus) chỉ để Tab bắt đầu từ trong hộp: không cần viền */
-h2[tabindex='-1']:focus {
+h2[tabindex='-1']:focus,
+[role='dialog'][tabindex='-1']:focus {
   outline: none;
 }
 .ghost {
@@ -1464,6 +1465,12 @@ button[aria-busy='true'] {
     min-height: 44px;
     min-width: 44px;
     vertical-align: middle;
+  }
+  /* nút chữ nằm giữa đoạn văn: vùng chạm vẫn 44 px nhưng không đẩy dòng cao lên (lề âm trừ phần cao hơn dòng chữ).
+     Không có cái này, dòng "Bạn có … · Chỉ xem đồ" và dòng "… thêm" ở màn chọn vé mỗi dòng cao thêm ~20 px, đẩy nút vé
+     xuống dưới mép màn 390×664 (iPhone 13 có thanh Safari) */
+  p > .link {
+    margin-block: -12px;
   }
   .row input {
     min-height: 44px;

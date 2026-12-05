@@ -52,6 +52,7 @@ function ConflictBox({ ask }: { ask: GooglePending }) {
         className="dialog confirm-buy"
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         aria-labelledby={id}
         aria-describedby={`${id}-warn`}
         data-testid="google-conflict"

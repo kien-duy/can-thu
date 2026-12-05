@@ -81,9 +81,18 @@ test('điện thoại: mọi cỡ màn đều vừa, nút đủ to, mặc địn
   test.setTimeout(90_000)
   const ctx = await phone(browser, browserName)
   const page = await ctx.newPage()
+  // màn chọn vé lần đầu (thẻ hướng dẫn bước 1 đang mở) ở 390×664 (iPhone 13 có thanh Safari): nút vé nằm trong màn mà
+  // không phải cuộn. Chromium (Pixel 7 cao 839) cũng đo ở cỡ này để bắt lỗi trước khi tới CI WebKit
+  await page.setViewportSize({ width: 390, height: 664 })
   await page.goto('/?fast=1&seed=3&store=local')
   // nút dạng chữ ("Cách chơi", "Chỉ xem đồ") cũng đủ 44 px
   await expectFits(page, ['[data-testid=ticket-1]', '[data-testid=picker-help]', '[data-testid=picker-browse]'])
+  // vừa cả khi hộp chưa cuộn (thẻ hướng dẫn có thể đã tự cuộn hộp, trên WebKit có khi đang cuộn dở lúc đo)
+  const unscrolled = await page.getByTestId('ticket-1').evaluate((el) => {
+    const box = el.closest('.dialog')!
+    return { bottom: el.getBoundingClientRect().bottom + box.scrollTop, edge: box.getBoundingClientRect().bottom }
+  })
+  expect(unscrolled.bottom, 'nút vé nằm dưới mép hộp khi chưa cuộn ở 390×664').toBeLessThanOrEqual(unscrolled.edge + 0.5)
   await page.getByTestId('ticket-1').tap()
   await expect(app(page)).toHaveAttribute('data-shift', 'on')
   // chưa lưu cài đặt nào, màn cảm ứng: kéo cá bằng ngón tay

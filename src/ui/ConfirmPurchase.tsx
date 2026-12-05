@@ -107,6 +107,7 @@ function ConfirmBox({ ask }: { ask: Ask }) {
         className="dialog confirm-buy"
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         aria-labelledby={id}
         data-testid="confirm-buy"
         onClick={(e) => e.stopPropagation()}

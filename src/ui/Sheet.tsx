@@ -12,9 +12,12 @@ export function Sheet({ title, aside, children, onClose, inert }: { title: strin
   const id = useId()
   const head = useRef<HTMLHeadingElement>(null)
   useDialogFocus(head)
+  // tabIndex -1 trên khung: khung cuộn được (overflow auto) thì Firefox tự cho nó một điểm dừng Tab nằm trước tiêu đề, nên
+  // Shift+Tab từ tiêu đề dừng ở khung chứ không tới nút trong thông báo như Chrome, Safari. -1: bỏ điểm dừng đó, cuộn bằng
+  // phím vẫn được (focus nằm trong khung). Các hộp thoại `.dialog` (cũng cuộn được) làm như vậy.
   return (
     <div className="sheet-backdrop" onClick={close} inert={inert}>
-      <aside className="sheet" role="dialog" aria-modal="true" aria-labelledby={id} onClick={(e) => e.stopPropagation()}>
+      <aside className="sheet" role="dialog" aria-modal="true" tabIndex={-1} aria-labelledby={id} onClick={(e) => e.stopPropagation()}>
         <header className="sheet__head">
           <h2 id={id} ref={head} tabIndex={-1}>
             {title}

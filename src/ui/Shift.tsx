@@ -78,6 +78,7 @@ export function ShiftPicker() {
         className="dialog dialog--wide"
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         aria-labelledby={id}
         onKeyDown={(e) => {
           // Esc: đóng màn chọn hồ, chỉ xem đồ (chưa vào ca); nút "Chọn hồ câu" ở dưới mở lại
@@ -388,7 +389,7 @@ export function ShiftSummary() {
   }
   return (
     <div className="overlay">
-      <section className="dialog keep" role="dialog" aria-modal="true" aria-labelledby={id}>
+      <section className="dialog keep" role="dialog" aria-modal="true" tabIndex={-1} aria-labelledby={id}>
         <div className="keep__body">
           <h2 id={id} ref={head} tabIndex={-1}>
             {paid ? t('sum.over') : t('sum.home')}
