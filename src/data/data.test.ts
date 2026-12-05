@@ -107,3 +107,51 @@ describe('hàng đợi offline', () => {
     expect((await f.inner.recentCatches(10)).map((c) => c.id)).toEqual(['c2', 'c1'])
   })
 })
+
+describe('bản sao tiến độ trên máy', () => {
+  it('ghi, đọc lại sau khi mở lại; bản hỏng thì coi như không có; đăng xuất, xoá tài khoản thì xoá', async () => {
+    const { OutboxRepository } = await import('./outbox')
+    const storage = memStorage()
+    const box = new OutboxRepository(new LocalRepository(memStorage()), storage)
+    expect(box.readPlayerCache()).toBeNull()
+    box.writePlayerCache({ version: 4, coins: 320, xp: 90, state: { a: 1 }, unsynced: true, at: 7 })
+    expect(new OutboxRepository(new LocalRepository(memStorage()), storage).readPlayerCache()).toEqual({ version: 4, coins: 320, xp: 90, state: { a: 1 }, unsynced: true, at: 7 })
+    storage.setItem('can-thu:player-cache:v1', '{"coins":1}')
+    expect(box.readPlayerCache()).toBeNull()
+    storage.setItem('can-thu:player-cache:v1', '{hỏng')
+    expect(box.readPlayerCache()).toBeNull()
+    box.writePlayerCache({ version: 1, coins: 1, xp: 1, state: {}, unsynced: false, at: 1 })
+    await box.logout()
+    expect(box.readPlayerCache()).toBeNull()
+    box.writePlayerCache({ version: 1, coins: 1, xp: 1, state: {}, unsynced: false, at: 1 })
+    await box.deleteAccount()
+    expect(box.readPlayerCache()).toBeNull()
+  })
+})
+
+describe('ca đang mở khi mất mạng', () => {
+  it('nhớ ca mở lần cuối biết được; mất mạng lúc tải lại thì trả ca đó; kết thúc ca thì quên', async () => {
+    const { OutboxRepository } = await import('./outbox')
+    const inner = new LocalRepository(memStorage())
+    let down = false
+    const wrapped = Object.assign(Object.create(inner), {
+      openSession: async () => {
+        if (down) throw new Error('mất mạng')
+        return inner.openSession()
+      },
+    })
+    const storage = memStorage()
+    const box = new OutboxRepository(wrapped, storage)
+    const s = { id: 'ca1', locationId: 'ho_dong_xanh', kind: 'paid_shift' as const, ticketCoins: 60, startedAt: 1, plannedEndAt: 2, weather: { kind: 'sunny' as const, tempC: 27, windMs: 1, waterTempC: 26 } }
+    await box.startSession(s)
+    expect((await box.openSession())?.id).toBe('ca1')
+    down = true
+    expect((await new OutboxRepository(wrapped, storage).openSession())?.id).toBe('ca1')
+    down = false
+    await box.endSession('ca1', 3, 'sold', 10)
+    down = true
+    expect(await new OutboxRepository(wrapped, storage).openSession()).toBeNull()
+    // máy chưa từng biết ca nào: mất mạng thì báo lỗi như cũ
+    await expect(new OutboxRepository(wrapped, memStorage()).openSession()).rejects.toThrow()
+  })
+})

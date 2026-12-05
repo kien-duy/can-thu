@@ -99,10 +99,14 @@ export function StatusCard() {
   const repoKind = useGame((s) => s.repo.kind)
   const repoError = useGame((s) => s.repoError)
   const saveFailed = useGame((s) => s.saveFailed)
+  const source = useGame((s) => s.playerSource)
+  const booted = useGame((s) => s.booted)
   const online = useOnline()
-  const saveTrouble = !!repoError || saveFailed || !online
-  // nói đúng chuyện đang xảy ra: đã có việc chưa lưu được thì nói thế (kèm Thử lại); chỉ mất mạng thì nói mất mạng
-  const trouble = repoError || saveFailed ? t('hud.saveFail') : t('hud.offline')
+  const notReal = booted && source !== 'repo'
+  const saveTrouble = !!repoError || saveFailed || notReal || !online
+  // nói đúng chuyện đang xảy ra: chưa tải được tiến độ, đang chơi bản sao trên máy, có việc chưa lưu được (kèm Thử
+  // lại); chỉ mất mạng mà chưa có gì phải lưu thì nói mất mạng
+  const trouble = notReal ? t(source === 'cache' ? 'hud.cache' : 'hud.notLoaded') : repoError || saveFailed ? t('hud.saveFail') : t('hud.offline')
   const [open, setOpen] = useState(false)
   const at = minute * 1000
   const w = session?.weather
@@ -172,7 +176,7 @@ export function StatusCard() {
         <div className="status__warn small" data-testid="save-warn">
           <IconCloudOff size={16} />
           <span>{trouble}</span>
-          {(repoError || saveFailed) && online && <RetryButton />}
+          {(repoError || saveFailed || notReal) && online && <RetryButton />}
         </div>
       )}
       <div className="status__details card" id="status-details" data-testid="status-details">

@@ -26,7 +26,7 @@ Kinh tế (giá cá, vé, mồi, thu nhập theo giờ, mục tiêu nâng cấp)
 | server | Hono (Node) trong `server/`, Drizzle ORM | một tiến trình phục vụ cả API (`/api`) lẫn bản build; quy tắc kiểm tra nằm ở route `server/app.ts` + `server/game.ts`, client không chạm DB |
 | database | PGlite trên máy (dev, test, e2e), Postgres Neon khi lên mạng | dữ liệu sổ tay có dạng quan hệ; PGlite chạy ngay trong Node, không phải cài gì; server tự chạy migration (`drizzle/`) lúc khởi động |
 | auth | tự làm: khách tạo ngay khi mở game → liên kết Google OAuth (`/api/auth/google`); không có email + mật khẩu (bỏ từ 2026-12-01) | chơi ngay không cần đăng ký mà dữ liệu vẫn lên server; phiên là cookie httpOnly, DB chỉ lưu hash token |
-| offline | `OutboxRepository`: hàng đợi ghi trong localStorage | cá câu lúc mất mạng được giữ lại, gửi lại khi có mạng; id do client sinh nên gửi trùng cũng an toàn |
+| offline | `OutboxRepository`: hàng đợi ghi trong localStorage, bản sao tiến độ và ca đang mở | cá câu lúc mất mạng được giữ lại, gửi lại khi có mạng; id do client sinh nên gửi trùng cũng an toàn. Tiến độ: mở game lúc mất mạng thì chơi bản sao, có mạng lại thì gộp theo `src/game/sync.ts` |
 | payments / email | chưa có; xem issue #2 | không gửi email (đăng nhập bằng Google) |
 | jobs | vòng dọn trong server (`server/sweep.ts`): lần đầu sau 5 giây, rồi mỗi `SWEEP_INTERVAL_MIN` phút | xoá phiên hết hạn và tài khoản khách bỏ hoang theo lô |
 | test | Vitest (sim, repository, content, server trên PGlite trong bộ nhớ), Playwright (luồng chơi, chạy trên bản build thật) | lõi sim tất định nên test được mọi nhịp phao không cần trình duyệt |

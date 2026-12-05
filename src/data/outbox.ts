@@ -16,6 +16,20 @@ import {
 /** Giữ lại vài bảng xếp hạng đã tải để mất mạng vẫn xem được (kèm giờ tải). */
 const BOARDS_KEY = 'can-thu:boards:v1'
 const BOARDS_KEEP = 12
+/** Bản sao tiến độ lần cuối tải hay lưu trên máy này: mất mạng lúc mở game thì chơi tiếp từ đây. */
+const PLAYER_KEY = 'can-thu:player-cache:v1'
+/** Ca đang mở lần cuối biết được: mất mạng lúc tải lại trang giữa ca thì vẫn vào lại đúng ca đó. */
+const SESSION_KEY = 'can-thu:open-session:v1'
+
+/**
+ * Bản sao tiến độ trên máy. `version` = version trên server mà bản này dựa vào; `unsynced` = có thay đổi chưa lên
+ * server (mất mạng, đóng tab trước khi kịp lưu). Lần mở sau nối được server thì game/sync.ts quyết giữ bản nào.
+ */
+export interface PlayerCache extends StoredPlayer {
+  unsynced: boolean
+  /** lúc ghi (ms) */
+  at: number
+}
 
 /**
  * Hàng đợi ghi offline. Mọi lệnh ghi vào server đi qua đây: lưu xuống máy trước, gửi theo đúng thứ tự,
@@ -29,7 +43,7 @@ type Op =
   | { op: 'setCatchFate'; id: string; fate: CatchRecord['fate'] }
   | { op: 'recordSighting'; creatureId: string; locationId: string; seenAt: number }
 
-type Store = Pick<Storage, 'getItem' | 'setItem'>
+type Store = Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'removeItem'>>
 
 export class OutboxRepository implements GameRepository {
   readonly kind
@@ -111,6 +125,30 @@ export class OutboxRepository implements GameRepository {
   init() {
     return this.inner.init().then(() => this.flush())
   }
+
+  readPlayerCache(): PlayerCache | null {
+    try {
+      const c = JSON.parse(this.storage.getItem(PLAYER_KEY) ?? 'null') as PlayerCache | null
+      return c && typeof c.version === 'number' && typeof c.coins === 'number' && typeof c.xp === 'number' ? c : null
+    } catch {
+      return null
+    }
+  }
+  writePlayerCache(c: PlayerCache) {
+    try {
+      this.storage.setItem(PLAYER_KEY, JSON.stringify(c))
+    } catch {
+      /* đầy bộ nhớ: bỏ qua */
+    }
+  }
+  clearPlayerCache() {
+    try {
+      this.storage.removeItem?.(PLAYER_KEY)
+      this.storage.removeItem?.(SESSION_KEY)
+    } catch {
+      /* bỏ qua */
+    }
+  }
   loadPlayer() {
     return this.inner.loadPlayer()
   }
@@ -122,12 +160,38 @@ export class OutboxRepository implements GameRepository {
     const last = queued.at(-1)
     if (last?.op === 'startSession') return last.s
     if (last?.op === 'endSession') return null
-    return this.inner.openSession()
+    try {
+      const s = await this.inner.openSession()
+      this.keepSession(s)
+      return s
+    } catch (e) {
+      // mất mạng: ca đang mở lần cuối biết được trên máy này
+      const kept = this.keptSession()
+      if (kept !== undefined) return kept
+      throw e
+    }
+  }
+  private keepSession(s: SessionRecord | null) {
+    try {
+      this.storage.setItem(SESSION_KEY, JSON.stringify(s))
+    } catch {
+      /* bỏ qua */
+    }
+  }
+  private keptSession(): SessionRecord | null | undefined {
+    try {
+      const raw = this.storage.getItem(SESSION_KEY)
+      return raw === null ? undefined : (JSON.parse(raw) as SessionRecord | null)
+    } catch {
+      return undefined
+    }
   }
   startSession(s: SessionRecord) {
+    this.keepSession(s)
     return this.enqueue({ op: 'startSession', s })
   }
   endSession(id: string, endedAt: number, outcome: SessionOutcome, earnedCoins: number) {
+    this.keepSession(null)
     return this.enqueue({ op: 'endSession', id, endedAt, outcome, earnedCoins })
   }
   recordCatch(c: CatchRecord) {
@@ -191,10 +255,12 @@ export class OutboxRepository implements GameRepository {
     await this.flush()
     await this.inner.logout()
     this.save([])
+    this.clearPlayerCache()
   }
   async deleteAccount() {
     await this.inner.deleteAccount()
     this.save([])
+    this.clearPlayerCache()
     try {
       this.storage.setItem(BOARDS_KEY, '[]')
     } catch {

@@ -25,7 +25,7 @@ npm run check        # typecheck + lint + unit test + build + e2e: chạy trư�
 Không cần cài Postgres hay Docker. `npm run dev` gắn API (`server/app.ts`) vào Vite dev server, và DB là **PGlite** (Postgres biên dịch sang WASM, chạy ngay trong Node), dữ liệu nằm ở `.data/pglite`. Xoá thư mục đó là về DB trống. `PGLITE_DIR=memory` giữ DB trong bộ nhớ.
 
 - Mở game là có ngay tài khoản khách trên server (cookie phiên). Cách đăng nhập duy nhất là Google (không có email + mật khẩu): bảng Tài khoản cho liên kết khách với Google (giữ nguyên mọi thứ đã câu), đăng xuất, xoá tài khoản; máy khác bấm "Đã có tài khoản? Đăng nhập Google" ở màn chọn vé là thấy cùng sổ tay. Chưa đặt `GOOGLE_CLIENT_ID` thì chỉ chơi được bằng khách. Test server dùng Google giả (`fakeGoogle` trong `server/testing.ts`), không gọi mạng.
-- Mất mạng: ca câu và cá nằm trong hàng đợi trên máy, có mạng lại thì tự gửi.
+- Mất mạng: ca câu và cá nằm trong hàng đợi trên máy, có mạng lại thì tự gửi. Tiến độ có bản sao trên máy: mở game lúc mất mạng thì chơi tiếp từ đó, có mạng lại thì gộp với bản trên server (máy khác cũng đã lưu thì giữ bản nhiều kinh nghiệm hơn, báo người chơi, đổi được sang bản kia; `src/game/sync.ts`).
 - Bản production chạy thử trên máy: `npm run build && npm start` (http://localhost:8787).
 - Trang đo báo động: `/spike.html`. Bấm "Đo đầy đủ", chuyển sang ứng dụng khác, đợi 10 phút, rồi quay lại bấm "Chép kết quả JSON".
 - Đổi schema (`server/db/schema.ts`) thì chạy `npm run db:generate` để sinh migration mới trong `drizzle/`. Server tự chạy migration khi khởi động.

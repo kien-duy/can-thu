@@ -8,6 +8,7 @@ import {
   createRepository,
   type GameRepository,
   type HandbookEntry,
+  type StoredPlayer,
   OutboxRepository,
   type SessionRecord,
   type Sighting,
@@ -34,6 +35,7 @@ import { advanceQuests, bowlRecipeId, dailyQuests, type Quest, type QuestEvent }
 import * as K from './keepnet'
 import { biteMulsOf, dayKey } from './news'
 import * as P from './player'
+import { reconcile, type Snapshot } from './sync'
 import { errorText, isLang, kg as kgText, kgNum, nm, setLang, t as tr, tc, ticketLength, xu as xuText } from '../i18n'
 import { deviceDefaults, parsePrefs, type Prefs, readDevice } from './prefs'
 import { noteFightStart, noteShiftStart, setTips, useTips } from './tips'
@@ -119,6 +121,12 @@ interface Store {
   repoError?: string
   /** lần lưu tiến độ gần nhất hỏng (mất mạng, server lỗi): HUD báo "Chưa lưu được", lưu được thì về false */
   saveFailed: boolean
+  /**
+   * Tiến độ đang chơi lấy từ đâu. 'repo': đã tải từ server (hay bản lưu trên máy ở ?store=local). 'cache': mất mạng
+   * lúc mở game, chơi tiếp từ bản sao trên máy (data/outbox.ts), có mạng lại thì gộp (game/sync.ts). 'none': mất mạng
+   * mà máy chưa có bản sao: người chơi mặc định chỉ để câu thử, không lưu lên server, không cho mua đồ.
+   */
+  playerSource: 'repo' | 'cache' | 'none'
   booted: boolean
   player: P.PlayerState
   playerVersion: number
@@ -255,6 +263,7 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
   repo: createRepository(),
   booted: false,
   saveFailed: false,
+  playerSource: 'none',
   player: P.newPlayer(),
   playerVersion: 0,
   keepnet: [],
@@ -278,10 +287,35 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
 
   async boot() {
     const { repo } = get()
+    const outbox = repo instanceof OutboxRepository ? repo : null
+    // quay về từ Google đăng nhập: có thể đã sang tài khoản khác, bản sao trên máy là của tài khoản cũ
+    if (new URLSearchParams(location.search).get('google') === 'signed_in') outbox?.clearPlayerCache()
+    const cached = outbox?.readPlayerCache() ?? null
+    let reached = false
     try {
       await repo.init()
       const stored = await repo.loadPlayer()
-      if (stored) set({ player: P.parsePlayer({ ...(stored.state as object), coins: stored.coins, xp: stored.xp }), playerVersion: stored.version })
+      reached = true
+      set({ playerSource: 'repo' })
+      if (cached?.unsynced) {
+        // lần trước trên máy này còn tiến độ chưa lên server (mất mạng, đóng tab trước khi kịp lưu): gộp theo game/sync.ts
+        set({ player: fromStored(cached), playerVersion: cached.version })
+        unsynced = true
+        await settle(stored)
+      } else if (stored) adopt(stored)
+    } catch (e) {
+      const why = errText(e)
+      if (reached) set({ saveFailed: unsynced, repoError: tr('store.progressSaveFail', { why }) })
+      else if (cached) {
+        // mất mạng lúc mở game: chơi tiếp từ bản sao trên máy, có mạng lại thì gộp (reconnect)
+        set({ player: fromStored(cached), playerVersion: cached.version, playerSource: 'cache', repoError: tr('store.offlineCache') })
+        unsynced = cached.unsynced
+      } else {
+        // chưa có bản sao nào: người chơi mặc định chỉ để câu thử, không lưu, không cho mua đồ (apply)
+        set({ playerSource: 'none', repoError: tr('store.noServer', { why }) })
+      }
+    }
+    try {
       const open = await repo.openSession()
       if (open) {
         const recent = await repo.recentCatches(200)
@@ -292,11 +326,11 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
           shiftStats: parseStats(readPref(STATS_KEY), open.id) ?? emptyStats(),
         })
       }
-      set({ handbook: await repo.handbook(), sightings: await repo.sightings(), repoError: undefined })
+      set({ handbook: await repo.handbook(), sightings: await repo.sightings() })
       // bản lưu cũ (trước khi có thành tích): mở lại các bậc suy ra được từ sổ tay, báo gộp một lần
       checkAchievements('boot')
     } catch (e) {
-      set({ repoError: tr('store.noServer', { why: errText(e) }) })
+      if (get().playerSource === 'repo') set({ repoError: tr('store.shiftLoadFail', { why: errText(e) }) })
     }
     set({ booted: true })
     void get().refreshAccount()
@@ -310,12 +344,14 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     if (repo instanceof OutboxRepository) {
       // có mạng lại, và cứ 30 s: gửi hàng đợi, lưu lại tiến độ nếu lần trước hỏng
       addEventListener('online', () => void get().retrySync())
-      setInterval(() => void (repo.pending().length > 0 || get().saveFailed ? get().retrySync() : undefined), 30_000)
+      setInterval(() => void (repo.pending().length > 0 || get().saveFailed || get().playerSource !== 'repo' ? get().retrySync() : undefined), 30_000)
     }
   },
 
   async retrySync() {
     const { repo } = get()
+    // mở game lúc mất mạng: nối lại, tải tiến độ trên server rồi gộp (gửi luôn hàng đợi)
+    if (get().playerSource !== 'repo') return void (await reconnect())
     if (repo instanceof OutboxRepository) await repo.flush()
     if (get().saveFailed || saveTimer) {
       if (saveTimer) clearTimeout(saveTimer)
@@ -415,6 +451,12 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
     if ('ok' in r) {
       if (!r.ok) {
         get().toast(r.error, 'error')
+        return false
+      }
+      // chưa tải được tiến độ thật: không cho tiêu xu (mua đồ, sửa cần, mua mồi). Phí tự trừ (buộc lại thẻo) không
+      // đi qua nhánh này vì trả thẳng PlayerState.
+      if (get().playerSource === 'none' && r.state.coins < get().player.coins) {
+        get().toast(tr('store.notLoadedBuy'), 'error')
         return false
       }
       set({ player: r.state })
@@ -978,19 +1020,42 @@ function writePref(k: string, v: string) {
 const errText = (e: unknown) => errorText(e)
 
 /**
- * Cập nhật lời báo lỗi lưu sau một lần gửi: hàng đợi còn việc thì báo số việc chờ; tiến độ chưa lưu được thì giữ
- * lời báo đó (hàng đợi trống chưa có nghĩa là tiến độ đã lên server); chỉ xoá khi cả hai đều đã xong thật.
+ * Cập nhật lời báo lỗi lưu sau một lần gửi: hàng đợi còn việc thì báo số việc chờ; tiến độ chưa lưu được (hay chưa
+ * tải được từ server) thì giữ lời báo đó (hàng đợi trống chưa có nghĩa là tiến độ đã lên server); chỉ xoá khi đã
+ * xong thật.
  */
 function syncRepoError() {
-  const { repo, saveFailed, repoError } = useGame.getState()
+  const { repo, saveFailed, repoError, playerSource } = useGame.getState()
   const n = repo instanceof OutboxRepository ? repo.pending().length : 0
   if (n > 0 && repo instanceof OutboxRepository && repo.lastError) useGame.setState({ repoError: tr('store.offline', { n }) })
+  else if (playerSource === 'cache') useGame.setState({ repoError: tr('store.offlineCache') })
+  else if (playerSource === 'none') useGame.setState({ repoError: repoError ?? tr('hud.notLoaded') })
   else if (saveFailed) useGame.setState({ repoError: repoError ?? tr('hud.saveFail') })
   else useGame.setState({ repoError: undefined })
 }
 
-/** Lưu tiến độ, gom nhiều thay đổi thành một lần ghi (mặc định sau 3 s). */
+/** Có thay đổi tiến độ trên máy này chưa lên server (kể cả từ lần mở trước, đọc từ bản sao lúc mở game). */
+let unsynced = false
+/** Bản vừa gửi lần gần nhất: lệch version mà server đang giữ đúng bản này thì là lần gửi của mình mất câu trả lời. */
+let lastSent: Snapshot | undefined
+
+const snapOf = (p: P.PlayerState): Snapshot => {
+  const { coins, xp, ...state } = p
+  return { coins, xp, state }
+}
+const fromStored = (s: Snapshot) => P.parsePlayer({ ...(s.state as object), coins: s.coins, xp: s.xp })
+
+/** Ghi bản sao tiến độ trên máy (chỉ khi lưu lên server; người chơi mặc định lúc chưa tải được thì không ghi). */
+function cachePlayer() {
+  const { repo, player, playerVersion, playerSource } = useGame.getState()
+  if (!(repo instanceof OutboxRepository) || playerSource === 'none') return
+  repo.writePlayerCache({ version: playerVersion, ...snapOf(player), unsynced, at: Date.now() })
+}
+
+/** Lưu tiến độ, gom nhiều thay đổi thành một lần ghi (mặc định sau 3 s). Bản sao trên máy ghi ngay. */
 function scheduleSave(delayMs = 3000) {
+  unsynced = true
+  cachePlayer()
   if (saveTimer) clearTimeout(saveTimer)
   saveTimer = setTimeout(() => {
     saveTimer = undefined
@@ -1018,25 +1083,101 @@ async function savePlayer(): Promise<void> {
 }
 
 async function saveOnce() {
+  // mở game lúc mất mạng: chưa biết bản trên server, nối lại và gộp thay vì ghi thẳng
+  if (useGame.getState().playerSource !== 'repo') return void (await reconnect())
   const { repo, player, playerVersion } = useGame.getState()
-  const { coins, xp, ...state } = player
   try {
-    const v = await repo.savePlayer(playerVersion, { coins, xp, state })
-    if (v >= 0) {
-      const was = useGame.getState().saveFailed
-      useGame.setState({ playerVersion: v, saveFailed: false })
-      if (was) syncRepoError()
-      return
-    }
-    // máy khác vừa lưu bản mới hơn: lấy bản đó, không ghi đè
-    const stored = await repo.loadPlayer()
-    if (stored) {
-      useGame.setState({ player: P.parsePlayer({ ...(stored.state as object), coins: stored.coins, xp: stored.xp }), playerVersion: stored.version })
-      useGame.getState().toast(tr('store.otherDevice'))
-    }
+    lastSent = snapOf(player)
+    const v = await repo.savePlayer(playerVersion, lastSent)
+    if (v >= 0) return saved(v, player)
+    // lệch version: máy khác vừa lưu, hoặc lần gửi trước của mình tới nơi mà mất câu trả lời
+    await settle(await repo.loadPlayer())
   } catch (e) {
     useGame.setState({ saveFailed: true, repoError: tr('store.progressSaveFail', { why: errText(e) }) })
   }
+}
+
+/** Server đã nhận bản `sent` ở version v. */
+function saved(v: number, sent: P.PlayerState) {
+  const was = useGame.getState().saveFailed
+  useGame.setState({ playerVersion: v, saveFailed: false })
+  // đổi tiếp trong lúc đang gửi: vẫn còn phần chưa lên (lần lưu kế tiếp đã hẹn)
+  unsynced = useGame.getState().player !== sent
+  cachePlayer()
+  if (was) syncRepoError()
+}
+
+/** Dùng bản trên server, bỏ bản trên máy (chỉ khi máy này không có gì mới, hoặc người chơi đã được báo). */
+function adopt(server: StoredPlayer) {
+  useGame.setState({ player: fromStored(server), playerVersion: server.version })
+  unsynced = false
+  cachePlayer()
+}
+
+/** Gửi bản trên máy lên với expectedVersion này. Máy khác lại vừa lưu chen vào thì ném lỗi: lần thử sau gộp lại. */
+async function push(expected: number) {
+  useGame.setState({ playerVersion: expected })
+  const { repo, player } = useGame.getState()
+  lastSent = snapOf(player)
+  const v = await repo.savePlayer(expected, lastSent)
+  if (v < 0) throw new Error(tr('store.raced'))
+  saved(v, player)
+}
+
+/**
+ * Đã có bản trên server: quyết giữ bản nào theo game/sync.ts. Cả hai cùng đổi thì giữ một bản, báo người chơi bằng
+ * thông báo không tự tắt, có nút đổi sang bản kia (không bỏ lặng lẽ bản nào). Lỗi mạng thì ném.
+ */
+async function settle(server: StoredPlayer | null) {
+  const st = useGame.getState()
+  const r = reconcile({ snap: snapOf(st.player), base: st.playerVersion, unsynced }, server, lastSent)
+  if (r.kind === 'server') return void (server && adopt(server))
+  if (r.kind === 'push') return push(r.expected)
+  if (r.keep === 'local') {
+    const other = fromStored(server!)
+    await push(r.expected)
+    st.toast(tr('store.keptLocal'), 'ok', { sticky: true, action: { label: tr('store.useServer'), run: () => swapTo(other) } })
+  } else {
+    const mine = st.player
+    adopt(server!)
+    st.toast(tr('store.keptServer'), 'ok', { sticky: true, action: { label: tr('store.useLocal'), run: () => swapTo(mine) } })
+  }
+}
+
+/** Nút đổi sang bản kia sau khi gộp: dùng bản đó và lưu đè lên server. */
+function swapTo(p: P.PlayerState) {
+  useGame.setState({ player: p })
+  scheduleSave(0)
+}
+
+let reconnecting: Promise<void> | null = null
+
+/**
+ * Mở game lúc mất mạng (đang chơi bản sao, hay người chơi mặc định): thử nối lại server, tải tiến độ trên đó rồi gộp
+ * (game/sync.ts). Người chơi mặc định thì lấy hẳn bản server. Không được thì giữ nguyên, lần sau thử tiếp.
+ */
+function reconnect(): Promise<void> {
+  reconnecting ??= (async () => {
+    const { repo } = useGame.getState()
+    try {
+      await repo.init()
+      const server = await repo.loadPlayer()
+      const was = useGame.getState().playerSource
+      useGame.setState({ playerSource: 'repo', repoError: undefined })
+      if (was === 'none') {
+        // tiến độ thật chưa từng nạp: bỏ người chơi mặc định (xu, cấp câu thử chưa được tính, đã báo lúc mở)
+        if (server) adopt(server)
+        useGame.getState().toast(tr('store.loadedNow'))
+      } else await settle(server)
+      useGame.setState({ saveFailed: false, handbook: await repo.handbook(), sightings: await repo.sightings() })
+    } catch (e) {
+      if (useGame.getState().playerSource === 'repo') useGame.setState({ saveFailed: true, repoError: tr('store.progressSaveFail', { why: errText(e) }) })
+    } finally {
+      reconnecting = null
+      syncRepoError()
+    }
+  })()
+  return reconnecting
 }
 
 // rời tab, đóng tab, tải lại trang: lưu ngay phần đang chờ
