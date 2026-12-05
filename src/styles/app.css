@@ -1203,6 +1203,15 @@ button[aria-busy='true'] {
   font-size: 12px;
   color: var(--text-muted);
 }
+/* màn hẹp (iPhone SE 320 px): "30 phút" không gãy hai dòng, nút vé thấp lại để vẫn ở màn đầu */
+@media (max-width: 359px) {
+  .ticket {
+    padding: 12px 4px;
+  }
+  .ticket strong {
+    font-size: 16px;
+  }
+}
 .more {
   position: relative;
 }

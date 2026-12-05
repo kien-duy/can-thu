@@ -174,8 +174,6 @@ export function ShiftPicker() {
             )
           })}
         </div>
-        <Blurb text={tc(loc, 'summary')} name={nm(loc)} />
-        <p className="muted">{t('pick.today', { ...weatherNow(w, localHour(now)), water: num(w.waterTempC, { max: 1 }), n: loc.species.length })}</p>
         {!open ? (
           <p className="warn">{t('pick.needLevel', { n: loc.minLevel, level })}</p>
         ) : loc.tickets.length > 0 ? (
@@ -212,6 +210,10 @@ export function ShiftPicker() {
             {t('pick.go', { loc: nm(loc) })}
           </button>
         )}
+        {/* mô tả hồ, thời tiết hôm nay nằm dưới nút vé: màn điện thoại thấp (360×640) có thẻ hướng dẫn bước 1
+            thì nút vé vẫn ở màn đầu, không phải cuộn mới thấy việc chính */}
+        <Blurb text={tc(loc, 'summary')} name={nm(loc)} />
+        <p className="muted">{t('pick.today', { ...weatherNow(w, localHour(now)), water: num(w.waterTempC, { max: 1 }), n: loc.species.length })}</p>
         <RodHint locId={loc.id} rodId={player.equipped.rod} />
         <PriceTable key={loc.id} locId={loc.id} />
       </section>

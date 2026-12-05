@@ -75,7 +75,8 @@ function viewFor(step: StepId, c: ReturnType<typeof useCtx>): View {
         lines: [tr('tut.ticket.why'), tk ? tr('tut.ticket.body', { loc: nm(first), d: ticketLength(tk.hours), price: xu(tk.priceXu) }) : tr('tut.ticket.free', { loc: nm(first) })],
         targets: [{ ids: tk ? [`ticket-${tk.hours}`] : ['go-free'] }, { ids: [`loc-${first.id}`], how: tr('tut.ticket.pickLoc', { loc: nm(first) }) }],
         actions: [],
-        avoid: ['.loc-row', '[data-testid="loc-blurb"]', '.ticket-row'],
+        // mô tả hồ nằm dưới nút vé: thẻ được đè lên đó, khỏi cuộn màn chọn chỗ mất cả tiêu đề, thẻ hồ trên điện thoại thấp
+        avoid: ['.loc-row', '.ticket-row'],
       }
     }
     case 'sound': {
@@ -437,8 +438,9 @@ function Coach({ step, view, panelOpen, t }: { step: StepId; view: View; panelOp
         }
       }
       if (!panelOpen) {
+        // nút chính nằm dưới màn chọn chỗ (hộp thoại đang mở) thì chẳng bấm được: thẻ đè lên cũng được
         const primary = visibleEl('primary')
-        if (primary) keep.push({ box: boxOf(primary.getBoundingClientRect()), w: 4 })
+        if (primary && (!modal || modal.contains(primary))) keep.push({ box: boxOf(primary.getBoundingClientRect()), w: 4 })
         if (view.line) {
           const fl = visibleEl('float-view') ?? visibleEl('float-slot')
           if (fl) keep.push({ box: boxOf(fl.getBoundingClientRect()), w: 4 })
@@ -480,6 +482,13 @@ function Coach({ step, view, panelOpen, t }: { step: StepId; view: View; panelOp
       {say}
     </p>
   )
+  // bước không có nút nào khác: "Tắt hướng dẫn" lên dòng "Bước n/7", thẻ thấp hơn một hàng nút (màn điện thoại thấp)
+  const quitInHead = step !== 'done' && view.actions.length === 0
+  const quitBtn = (
+    <button type="button" className="link coach__quit" data-testid="coach-quit" onClick={quit}>
+      {t('tut.quit')}
+    </button>
+  )
   const style: CSSProperties = pos ? { left: pos.x, top: pos.y, width: pos.w } : { visibility: 'hidden', left: 0, top: 0 }
   return (
     <>
@@ -494,6 +503,7 @@ function Coach({ step, view, panelOpen, t }: { step: StepId; view: View; panelOp
           {pos?.arrow && <span className={`coach__arrow coach__arrow--${pos.arrow.side}`} aria-hidden="true" style={{ [pos.arrow.side === 'top' || pos.arrow.side === 'bottom' ? 'left' : 'top']: pos.arrow.at }} />}
           <div className="coach__head">
             {counted && <span className="coach__count small">{t('tut.stepOf', { n, total: COUNTED })}</span>}
+            {quitInHead && quitBtn}
             <button type="button" className="ghost coach__x" aria-label={t('tut.collapse')} title={t('tut.collapse')} onClick={() => setCollapsed(true)}>
               <span aria-hidden="true">–</span>
             </button>
@@ -505,49 +515,47 @@ function Coach({ step, view, panelOpen, t }: { step: StepId; view: View; panelOp
               {l}
             </p>
           ))}
-          <div className="coach__actions">
-            {view.actions.includes('next') && (
-              <button type="button" className="primary" data-testid="coach-next" onClick={() => sendTutorial({ type: 'next' })}>
-                {t('tut.next')}
-              </button>
-            )}
-            {view.actions.includes('finish') && (
-              <button type="button" className="primary" data-testid="coach-next" onClick={() => sendTutorial({ type: 'next' })}>
-                {t('tut.finish')}
-              </button>
-            )}
-            {view.actions.includes('help') && (
-              <button
-                type="button"
-                className="ghost"
-                data-testid="coach-help"
-                onClick={() => {
-                  sendTutorial({ type: 'next' })
-                  useGame.getState().openPanel('help')
-                }}
-              >
-                {t('tut.openHelp')}
-              </button>
-            )}
-            {view.actions.includes('sound') && (
-              <button
-                type="button"
-                className="primary"
-                data-testid="coach-sound"
-                onClick={() => {
-                  const g = useGame.getState()
-                  g.apply((p) => soundBottom(p, g.cfg.location))
-                }}
-              >
-                {t('rig.sound')}
-              </button>
-            )}
-            {step !== 'done' && (
-              <button type="button" className="link coach__quit" data-testid="coach-quit" onClick={quit}>
-                {t('tut.quit')}
-              </button>
-            )}
-          </div>
+          {!quitInHead && (
+            <div className="coach__actions">
+              {view.actions.includes('next') && (
+                <button type="button" className="primary" data-testid="coach-next" onClick={() => sendTutorial({ type: 'next' })}>
+                  {t('tut.next')}
+                </button>
+              )}
+              {view.actions.includes('finish') && (
+                <button type="button" className="primary" data-testid="coach-next" onClick={() => sendTutorial({ type: 'next' })}>
+                  {t('tut.finish')}
+                </button>
+              )}
+              {view.actions.includes('help') && (
+                <button
+                  type="button"
+                  className="ghost"
+                  data-testid="coach-help"
+                  onClick={() => {
+                    sendTutorial({ type: 'next' })
+                    useGame.getState().openPanel('help')
+                  }}
+                >
+                  {t('tut.openHelp')}
+                </button>
+              )}
+              {view.actions.includes('sound') && (
+                <button
+                  type="button"
+                  className="primary"
+                  data-testid="coach-sound"
+                  onClick={() => {
+                    const g = useGame.getState()
+                    g.apply((p) => soundBottom(p, g.cfg.location))
+                  }}
+                >
+                  {t('rig.sound')}
+                </button>
+              )}
+              {step !== 'done' && quitBtn}
+            </div>
+          )}
         </div>
       )}
     </>

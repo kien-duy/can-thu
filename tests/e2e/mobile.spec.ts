@@ -81,18 +81,11 @@ test('điện thoại: mọi cỡ màn đều vừa, nút đủ to, mặc địn
   test.setTimeout(90_000)
   const ctx = await phone(browser, browserName)
   const page = await ctx.newPage()
-  // màn chọn vé lần đầu (thẻ hướng dẫn bước 1 đang mở) ở 390×664 (iPhone 13 có thanh Safari): nút vé nằm trong màn mà
-  // không phải cuộn. Chromium (Pixel 7 cao 839) cũng đo ở cỡ này để bắt lỗi trước khi tới CI WebKit
+  // màn thấp (iPhone 13 có thanh Safari); màn chọn vé lần đầu có thẻ hướng dẫn đo ở test sau
   await page.setViewportSize({ width: 390, height: 664 })
   await page.goto('/?fast=1&seed=3&store=local')
   // nút dạng chữ ("Cách chơi", "Chỉ xem đồ") cũng đủ 44 px
   await expectFits(page, ['[data-testid=ticket-1]', '[data-testid=picker-help]', '[data-testid=picker-browse]'])
-  // vừa cả khi hộp chưa cuộn (thẻ hướng dẫn có thể đã tự cuộn hộp, trên WebKit có khi đang cuộn dở lúc đo)
-  const unscrolled = await page.getByTestId('ticket-1').evaluate((el) => {
-    const box = el.closest('.dialog')!
-    return { bottom: el.getBoundingClientRect().bottom + box.scrollTop, edge: box.getBoundingClientRect().bottom }
-  })
-  expect(unscrolled.bottom, 'nút vé nằm dưới mép hộp khi chưa cuộn ở 390×664').toBeLessThanOrEqual(unscrolled.edge + 0.5)
   await page.getByTestId('ticket-1').tap()
   await expect(app(page)).toHaveAttribute('data-shift', 'on')
   // chưa lưu cài đặt nào, màn cảm ứng: kéo cá bằng ngón tay
@@ -118,6 +111,38 @@ test('điện thoại: mọi cỡ màn đều vừa, nút đủ to, mặc địn
   await expect(page.getByTestId('device-note')).toContainText('rê ngón tay')
   await expectFits(page, ['.sheet__head .ghost', '.sheet .seg__opt', '.sheet .info__btn'])
   await ctx.close()
+})
+
+test('điện thoại: người mới mở game trên màn thấp thấy nút vé ngay, không phải cuộn', async ({ browser, browserName }) => {
+  test.setTimeout(90_000)
+  // 360×640 (Android nhỏ), 390×664 (iPhone 13 có thanh Safari). Chromium cũng đo hai cỡ này để bắt lỗi trước CI WebKit
+  for (const size of [
+    { width: 360, height: 640 },
+    { width: 390, height: 664 },
+  ]) {
+    const ctx = await phone(browser, browserName)
+    // người mới hẳn: chưa có bản lưu hướng dẫn, thẻ hướng dẫn bước 1 tự mở (playwright.config tắt sẵn hướng dẫn)
+    // mặt cắt 2D cho nhẹ máy test
+    await ctx.addInitScript(() => {
+      localStorage.removeItem('can-thu:tutorial')
+      localStorage.setItem('can-thu:prefs', JSON.stringify({ scene: '2d' }))
+    })
+    const page = await ctx.newPage()
+    await page.setViewportSize(size)
+    await page.goto('/?fast=1&seed=3&store=local')
+    await expect(page.getByTestId('coach')).toHaveAttribute('data-step', 'ticket')
+    const where = `${size.width}×${size.height}`
+    // nút vé vừa hộp khi chưa cuộn (thẻ hướng dẫn có thể đã tự cuộn hộp, trên WebKit có khi đang cuộn dở lúc đo)
+    const unscrolled = await page.getByTestId('ticket-1').evaluate((el) => {
+      const box = el.closest('.dialog')!
+      return { bottom: el.getBoundingClientRect().bottom + box.scrollTop, edge: box.getBoundingClientRect().bottom }
+    })
+    expect(unscrolled.bottom, `nút vé nằm dưới mép hộp khi chưa cuộn ở ${where}`).toBeLessThanOrEqual(unscrolled.edge + 0.5)
+    // thẻ hướng dẫn đã chỗ xong: nút vé vẫn trong màn, đủ to, thẻ không đè lên hàng vé, hàng thẻ hồ
+    await expect(page.getByTestId('ticket-1')).toBeInViewport({ ratio: 1 })
+    await expect(async () => expectFits(page, ['[data-testid=ticket-1]', '[data-testid=coach-quit]'], ['[data-testid=coach]', '.ticket-row', '.loc-row'])).toPass()
+    await ctx.close()
+  }
 })
 
 test('điện thoại: chơi một ca bằng ngón tay, quăng, giật, rê để kéo, vớt', async ({ browser, browserName }) => {

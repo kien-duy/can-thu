@@ -259,3 +259,11 @@
   border-left: 0;
   border-bottom: 0;
 }
+
+/* "Tắt hướng dẫn" trên dòng "Bước n/7" (bước không có nút nào khác): sát bên trái nút thu gọn */
+.coach__head > .coach__quit {
+  margin-left: auto;
+}
+.coach__head > .coach__quit + .coach__x {
+  margin-left: 0;
+}
