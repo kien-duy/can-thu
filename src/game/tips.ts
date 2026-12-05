@@ -22,16 +22,21 @@ export interface Tips {
   fights: number
   /** đã gợi ý cửa sổ nổi (một lần, chỉ trên máy có Document Picture-in-Picture) */
   pipTipped: boolean
+  /**
+   * Đồ trang trí đã có lúc người chơi xem tab Trang trí lần gần nhất: món có thêm sau đó (vd. thành tích tặng) thì
+   * nút Cửa hàng có chấm "mới". null = chưa ghi lần nào (máy mới, bản lưu cũ): lấy đồ đang có làm mốc, không báo.
+   */
+  looksSeen: string[] | null
+  /** khách đã bấm "Không hỏi lại" ở lời mời liên kết Google: không bao giờ mời nữa trên máy này */
+  linkPromptOff: boolean
 }
 
-export const DEFAULT_TIPS: Tips = { castCoached: false, prepOpened: false, soundTipOff: false, keyUses: 0, floatCollapsed: false, shifts: 0, fights: 0, pipTipped: false }
+export const DEFAULT_TIPS: Tips = { castCoached: false, prepOpened: false, soundTipOff: false, keyUses: 0, floatCollapsed: false, shifts: 0, fights: 0, pipTipped: false, looksSeen: null, linkPromptOff: false }
 
 /** Câu được chừng này con thì thôi nhắc dò đáy (người chơi đã quen, nhắc nữa thành phiền). */
 export const SOUND_TIP_CATCHES = 3
 /** Bấm phím tắt chừng này lần thì ẩn dòng phím tắt dưới nút chính. */
 export const KBD_HIDE_AFTER = 12
-/** Nút Chuẩn bị hiện cả chữ trong chừng này ca đầu, sau đó chỉ còn icon. */
-export const PREP_LABEL_SHIFTS = 3
 /** Lời hướng dẫn dòng cần bằng chữ trong trận kéo chỉ hiện ở chừng này trận đầu, sau đó chỉ còn tín hiệu hình. */
 export const FIGHT_TEXT_FIGHTS = 2
 /** Đếm tới đây thì thôi (đủ để mọi ngưỡng ở trên đã qua, khỏi ghi localStorage mãi). */
@@ -50,7 +55,22 @@ export function parseTips(raw: unknown): Tips {
     shifts: count(r.shifts),
     fights: count(r.fights),
     pipTipped: bool(r.pipTipped),
+    looksSeen: Array.isArray(r.looksSeen) ? r.looksSeen.filter((x): x is string => typeof x === 'string') : null,
+    linkPromptOff: bool(r.linkPromptOff),
   }
+}
+
+/** Đồ trang trí mới có từ lần xem tab Trang trí gần nhất (chấm "mới" trên nút Cửa hàng). */
+export function newLooks(owned: readonly string[], seen: readonly string[] | null): string[] {
+  return seen ? owned.filter((id) => !seen.includes(id)) : []
+}
+
+/**
+ * Có mời khách liên kết Google không: chỉ khi server bật Google, người chơi là khách, đã xong ít nhất một ca và có
+ * tiến độ thật (điểm kinh nghiệm > 0: đã câu được cá), và chưa bấm "Không hỏi lại".
+ */
+export function linkPromptDue(a: { guest: boolean; google: boolean; shifts: number; xp: number; off: boolean }): boolean {
+  return a.guest && a.google && !a.off && a.shifts >= 1 && a.xp > 0
 }
 
 /** Có nhắc dò đáy không: chưa dò đáy ở hồ này, chưa mở Chuẩn bị lần nào, chưa tắt nhắc, chưa câu được vài con. */
@@ -60,9 +80,6 @@ export function soundTipDue(tips: Tips, sounded: boolean, caught: number): boole
 
 /** Còn hiện dòng phím tắt không: chỉ trong ca đầu tiên, và thôi sớm hơn nếu đã bấm phím đủ KBD_HIDE_AFTER lần. */
 export const showKeys = (tips: Tips) => tips.keyUses < KBD_HIDE_AFTER && tips.shifts <= 1
-
-/** Nút Chuẩn bị còn hiện chữ không (trong PREP_LABEL_SHIFTS ca đầu, kể cả trước ca đầu tiên). */
-export const showPrepLabel = (tips: Tips) => tips.shifts <= PREP_LABEL_SHIFTS
 
 /** Trận kéo đang diễn ra còn hiện lời hướng dẫn bằng chữ không (trong FIGHT_TEXT_FIGHTS trận đầu). */
 export const showFightText = (tips: Tips) => tips.fights <= FIGHT_TEXT_FIGHTS
@@ -83,10 +100,12 @@ function load(): Tips {
 
 export const useTips = create<Tips>(() => load())
 
+const same = (a: unknown, b: unknown) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]))
+
 /** Ghi một phần (bỏ qua nếu không đổi gì, để bấm phím không ghi localStorage liên tục). */
 export function setTips(p: Partial<Tips>) {
   const cur = useTips.getState()
-  if ((Object.keys(p) as (keyof Tips)[]).every((k) => cur[k] === p[k])) return
+  if ((Object.keys(p) as (keyof Tips)[]).every((k) => same(cur[k], p[k]))) return
   const next = { ...cur, ...p }
   useTips.setState(next)
   try {

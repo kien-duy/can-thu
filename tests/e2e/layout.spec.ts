@@ -111,6 +111,9 @@ test('máy tính bảng dọc 768 px: hàng nút trên cùng một hàng, không
   await expect(app(page)).toHaveAttribute('data-shift', 'on')
   const tops = await page.evaluate(() => Array.from(document.querySelectorAll('.topbar__actions > *')).map((e) => Math.round(e.getBoundingClientRect().top)))
   expect(new Set(tops).size, `hàng nút: ${tops.join(', ')}`).toBe(1)
+  // nút có chữ (issue #19) không lòi ra ngoài mép phải
+  const right = await page.evaluate(() => Math.max(...Array.from(document.querySelectorAll('.topbar__actions > *')).map((e) => e.getBoundingClientRect().right)))
+  expect(right).toBeLessThanOrEqual(768)
   await expectTidy(page, { apart: ['.topbar'] })
 })
 

@@ -5,7 +5,7 @@ import { useCamView } from './game/cameraView'
 import { useSeatWalk } from './game/seatWalk'
 import { seatIdAt } from './game/player'
 import { useGame } from './game/store'
-import { showPrepLabel, useTips } from './game/tips'
+import { newLooks, setTips, useTips } from './game/tips'
 import { t as tr, useLang, useT } from './i18n'
 import { waitStatus } from './sim/game'
 import { AccountPanel } from './ui/AccountPanel'
@@ -152,9 +152,15 @@ export function App() {
   const scene3d = view === '3d' && scene === '3d'
   // nhắc dò đáy đang hiện (lúc chờ quăng): chấm sáng trên nút Chuẩn bị chỉ chỗ cần bấm
   const soundTip = useSoundTip() && (phase === 'ready' || phase === 'result')
-  // nút Chuẩn bị hiện cả chữ trong vài ca đầu; các nút khác chỉ icon (tên ở tooltip, chữ ẩn cho trình đọc màn hình)
-  const prepLabel = useTips(showPrepLabel)
   const seat = useGame((s) => (s.session ? seatIdAt(s.player, locationOf(s.session.locationId)) : ''))
+  // chấm "mới" trên nút Cửa hàng: có đồ trang trí mới (vd. thành tích tặng) từ lần xem tab Trang trí gần nhất; bấm
+  // thì mở thẳng tab Trang trí. Máy chưa có mốc (lần đầu, bản lưu cũ): lấy đồ đang có làm mốc, không báo.
+  const looksOwned = useGame((s) => s.player.cosmetics.owned)
+  const looksSeen = useTips((s) => s.looksSeen)
+  const looksNew = newLooks(looksOwned, looksSeen).length > 0
+  useEffect(() => {
+    if (booted && looksSeen === null) setTips({ looksSeen: [...looksOwned] })
+  }, [booted, looksSeen, looksOwned])
   useGameLoop()
   useKeyboard()
   useNewsAutoOpen()
@@ -255,34 +261,34 @@ export function App() {
       <header className="topbar" ref={topbarRef}>
         <StatusCard />
         <nav className="topbar__actions" aria-label={t('app.menu')}>
-          <button
-            type="button"
-            className={`ghost ico-btn${prepLabel ? '' : ' ico-btn--icon'}`}
-            onClick={() => open('tray')}
-            data-testid="open-tray"
-            data-label={prepLabel ? 'on' : 'off'}
-            title={t('app.prep')}
-            data-attention={soundTip ? 'on' : undefined}
-          >
+          {/* bốn nút chính luôn có chữ ngắn (icon một mình khó đoán, tooltip không chạy trên màn cảm ứng) */}
+          <button type="button" className="ghost ico-btn" onClick={() => open('tray')} data-testid="open-tray" title={t('app.prep')} data-attention={soundTip ? 'on' : undefined}>
             <IconPrep />
-            <span className={prepLabel ? 'ico-btn__label' : 'sr-only'}>{t('app.prep')}</span>
+            <span className="ico-btn__label">{t('app.prep')}</span>
           </button>
-          <button type="button" className="ghost ico-btn ico-btn--icon" onClick={() => open('handbook')} data-testid="open-handbook" title={t('app.handbook')}>
+          <button type="button" className="ghost ico-btn" onClick={() => open('handbook')} data-testid="open-handbook" title={t('app.handbook')}>
             <IconBook />
-            <span className="sr-only">{t('app.handbook')}</span>
+            {/* tiếng Anh "Handbook" không vừa ô điện thoại: màn hẹp dùng chữ ngắn (tiếng Việt hai chữ như nhau) */}
+            <span className="ico-btn__label ico-btn__label--long">{t('app.handbook')}</span>
+            <span className="ico-btn__label ico-btn__label--short">{t('app.handbookShort')}</span>
           </button>
-          <button type="button" className="ghost ico-btn ico-btn--icon" onClick={() => open('quests')} data-testid="open-quests" title={t('app.quests')}>
+          <button type="button" className="ghost ico-btn" onClick={() => open('quests')} data-testid="open-quests" title={t('app.quests')}>
             <IconQuest />
-            <span className="sr-only">{t('app.quests')}</span>
+            <span className="ico-btn__label">{t('app.quests')}</span>
             {claimable > 0 && (
               <span className="badge" aria-label={t('app.claimable', { n: claimable })}>
                 {claimable}
               </span>
             )}
           </button>
-          <button type="button" className="ghost ico-btn ico-btn--icon" onClick={() => open('shop')} data-testid="open-shop" title={t('app.shop')}>
+          <button type="button" className="ghost ico-btn" onClick={() => (looksNew ? useGame.getState().openShop('looks') : open('shop'))} data-testid="open-shop" title={t('app.shop')}>
             <IconShop />
-            <span className="sr-only">{t('app.shop')}</span>
+            <span className="ico-btn__label">{t('app.shop')}</span>
+            {looksNew && (
+              <span className="badge badge--dot" data-testid="shop-new">
+                <span className="sr-only">{t('app.shopNew')}</span>
+              </span>
+            )}
           </button>
           {/* cửa sổ nổi: đang mở thì bấm lần nữa để đóng */}
           {PIP && (wideScreen || pipOpen) && (
@@ -299,9 +305,9 @@ export function App() {
             </button>
           )}
           <details className="more" ref={moreRef}>
-            <summary className="ghost ico-btn ico-btn--icon" data-testid="more" title={t('app.more')}>
+            <summary className="ghost ico-btn" data-testid="more" title={t('app.more')}>
               <IconMore />
-              <span className="sr-only">{t('app.more')}</span>
+              <span className="ico-btn__label">{t('app.more')}</span>
             </summary>
             {/* ba nhóm: cảnh và góc nhìn; tiến độ; cài đặt và tài khoản. Kết thúc ca để riêng cuối cùng */}
             <div className="more__menu card ico-menu" onClick={() => closeMore(true)}>

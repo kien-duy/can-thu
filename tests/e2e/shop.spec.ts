@@ -86,3 +86,44 @@ test('thử đồ trang trí: mặc thử không mua, không lưu; bỏ thử th
   await expect(page.locator('.float-view')).toHaveAttribute('data-float-skin', 'phao_keo_ngot')
   await expect(page.getByTestId('tab-looks')).toBeVisible()
 })
+
+test('đồ trang trí mới (thành tích tặng): chấm "mới" trên nút Cửa hàng, bấm thì mở thẳng tab Trang trí, xem rồi thì tắt', async ({ page }) => {
+  await enterShift(page)
+  await expect(page.getByTestId('shop-new')).toHaveCount(0)
+  await page.evaluate(() => {
+    type S = { getState(): { player: { cosmetics: { owned: string[] } } }; setState(p: unknown): void }
+    const g = (globalThis as unknown as { __canThu: S }).__canThu
+    const p = g.getState().player
+    g.setState({ player: { ...p, cosmetics: { ...p.cosmetics, owned: [...p.cosmetics.owned, 'phao_tre_moc'] } } })
+  })
+  await expect(page.getByTestId('shop-new')).toBeAttached()
+  await page.getByTestId('open-shop').click()
+  await expect(page.getByTestId('tab-looks')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByTestId('looks-count-float')).toHaveText('đã có 1/6')
+  await expect(page.getByTestId('looks-count-shade')).toHaveText('đã có 0/3')
+  await page.getByTestId('sheet-close').click()
+  await expect(page.getByTestId('shop-new')).toHaveCount(0)
+  // mở lại: về thẻ mặc định như cũ
+  await page.getByTestId('open-shop').click()
+  await expect(page.getByTestId('tab-gear')).toHaveAttribute('aria-selected', 'true')
+})
+
+for (const width of [360, 375]) {
+  test(`${width} px: năm nút thanh trên có chữ, không tràn, không cắt chữ`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 760 })
+    await enterShift(page)
+    const r = await page.evaluate(() =>
+      ['open-tray', 'open-handbook', 'open-quests', 'open-shop', 'more'].map((id) => {
+        const el = document.querySelector<HTMLElement>(`[data-testid=${id}]`)!
+        const label = Array.from(el.querySelectorAll<HTMLElement>('.ico-btn__label')).find((x) => x.getClientRects().length > 0)!
+        const b = el.getBoundingClientRect()
+        return { id, text: label?.textContent, cut: !!label && label.scrollWidth > label.clientWidth + 1, right: b.right, visible: !!label }
+      }),
+    )
+    for (const x of r) {
+      expect(x.visible, x.id).toBe(true)
+      expect(x.cut, `${x.id} "${x.text}" bị cắt`).toBe(false)
+      expect(x.right, x.id).toBeLessThanOrEqual(width)
+    }
+  })
+}

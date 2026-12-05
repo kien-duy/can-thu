@@ -98,29 +98,27 @@ async function seenShifts(page: import('@playwright/test').Page, n: number) {
   }, n)
 }
 
-test('menu trên: chỉ icon (tên ở tooltip và cho trình đọc màn hình); Chuẩn bị có chữ trong 3 ca đầu', async ({ page }) => {
+test('menu trên: Chuẩn bị, Sổ tay, Nhiệm vụ, Cửa hàng, Thêm luôn có chữ ngắn cạnh icon', async ({ page }) => {
   await enterShift(page)
   for (const [id, name] of [
+    ['open-tray', 'Chuẩn bị'],
     ['open-handbook', 'Sổ tay'],
     ['open-quests', 'Nhiệm vụ'],
     ['open-shop', 'Cửa hàng'],
+    ['more', 'Thêm'],
   ] as const) {
     await expect(page.getByTestId(id)).toHaveAttribute('title', name)
-    await expect(page.getByRole('button', { name })).toBeVisible()
+    await expect(page.getByTestId(id).locator('.ico-btn__label:visible')).toHaveText(name)
   }
-  await expect(page.getByTestId('more')).toHaveAttribute('title', 'Thêm')
-  const prep = page.getByTestId('open-tray')
-  await expect(prep).toHaveAttribute('data-label', 'on')
-  await expect(prep.locator('.ico-btn__label')).toBeVisible()
   // ca đầu: còn dòng phím tắt
   await expect(page.getByTestId('controls-hint')).toBeVisible()
 })
 
-test('từ ca thứ 4: nút Chuẩn bị chỉ còn icon, chấm sáng nhắc dò đáy vẫn còn', async ({ page }) => {
+test('từ ca thứ 4: nút Chuẩn bị vẫn có chữ, chấm sáng nhắc dò đáy vẫn còn', async ({ page }) => {
   await seenShifts(page, 3)
   await enterShift(page)
   const prep = page.getByTestId('open-tray')
-  await expect(prep).toHaveAttribute('data-label', 'off')
+  await expect(prep.locator('.ico-btn__label')).toBeVisible()
   await expect(prep).toHaveAttribute('title', 'Chuẩn bị')
   await expect(page.getByRole('button', { name: 'Chuẩn bị' })).toBeVisible()
   await expect(prep).toHaveAttribute('data-attention', 'on')
@@ -132,7 +130,6 @@ test('từ ca thứ hai: dòng phím tắt ẩn hẳn dù chưa bấm phím lầ
   await enterShift(page)
   await expect(app(page)).toHaveAttribute('data-phase', 'ready')
   await expect(page.getByTestId('controls-hint')).toHaveCount(0)
-  await expect(page.getByTestId('open-tray')).toHaveAttribute('data-label', 'on')
 })
 
 test('thẻ trạng thái: một hàng icon + số, bấm thì mở chi tiết (thời tiết đủ chữ, nhiệt độ nước, rọng có kg, nơi lưu)', async ({ page }) => {

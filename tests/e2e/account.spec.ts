@@ -120,3 +120,35 @@ test('quay về từ Google: huỷ thì chỉ báo nhẹ, không báo lỗi; l�
   await expired.getByRole('button', { name: 'Thử lại' }).click()
   await expect(page).toHaveURL(/\/api\/auth\/google$/)
 })
+
+test('khách xong ca đầu có câu được cá: màn chọn hồ mời liên kết Google một lần; "Không hỏi lại" thì không mời nữa', async ({ page }) => {
+  await page.route('**/api/auth/config', (r) => r.fulfill({ json: { google: true } }))
+  // đã xong một ca trên máy này
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('can-thu:tips')) localStorage.setItem('can-thu:tips', JSON.stringify({ shifts: 1 }))
+  })
+  await page.goto('/?fast=1')
+  await expect(app(page)).toHaveAttribute('data-repo', 'server')
+  await expect(page.getByTestId('ticket-1')).toBeVisible({ timeout: 15_000 })
+  // chưa có tiến độ thật (chưa câu được con nào): chưa mời
+  await expect(page.getByTestId('link-prompt')).toHaveCount(0)
+  await page.evaluate(() => {
+    type S = { getState(): { player: { xp: number } }; setState(p: unknown): void }
+    const g = (globalThis as unknown as { __canThu: S }).__canThu
+    g.setState({ player: { ...g.getState().player, xp: 40 } })
+  })
+  await expect(page.getByTestId('link-prompt')).toBeVisible()
+  await expect(page.getByTestId('link-prompt-go')).toHaveText('Liên kết Google')
+  await page.getByTestId('link-prompt-off').click()
+  await expect(page.getByTestId('link-prompt')).toHaveCount(0)
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('can-thu:tips')!).linkPromptOff)).toBe(true)
+  await page.reload()
+  await expect(page.getByTestId('ticket-1')).toBeVisible({ timeout: 15_000 })
+  await page.evaluate(() => {
+    type S = { getState(): { player: { xp: number } }; setState(p: unknown): void }
+    const g = (globalThis as unknown as { __canThu: S }).__canThu
+    g.setState({ player: { ...g.getState().player, xp: 40 } })
+  })
+  await expect(page.getByTestId('coins')).toBeVisible()
+  await expect(page.getByTestId('link-prompt')).toHaveCount(0)
+})

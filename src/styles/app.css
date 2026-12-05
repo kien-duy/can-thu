@@ -4321,3 +4321,81 @@ button[aria-busy='true'] {
     justify-content: center;
   }
 }
+
+/* ---------------------------------------------------------------- Thanh trên: nút có chữ (issue #19) */
+/* chấm đếm, chấm "mới" nằm góc nút cả khi nút có chữ: không làm nút rộng ra khi số hiện/ẩn */
+.topbar__actions .ico-btn .badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  margin: 0;
+}
+.badge--dot {
+  min-width: 12px;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+@media (max-width: 640px) {
+  .topbar__actions .ico-btn .badge {
+    right: -2px;
+  }
+}
+.looks-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.looks-head .small {
+  font-weight: 400;
+}
+/* lời mời liên kết Google ở màn chọn hồ (một lần, sau ca đầu có tiến độ) */
+.link-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--water) 10%, var(--bg));
+}
+.link-prompt p {
+  flex: 1 1 240px;
+  margin: 0;
+}
+.link-prompt__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ico-btn__label--short {
+  display: none;
+}
+/* màn hẹp hơn máy tính (điện thoại, máy tính bảng dọc, điện thoại xoay ngang): chữ ngắn; từ 641 px thì nút gọn hơn và
+   "Thêm" chỉ còn icon (chữ vẫn cho trình đọc màn hình), để cả hàng vừa cạnh thẻ trạng thái */
+@media (max-width: 1023px) {
+  .ico-btn__label--long {
+    display: none;
+  }
+  .ico-btn__label--short {
+    display: inline;
+  }
+}
+@media (min-width: 641px) and (max-width: 1023px) {
+  .topbar__actions {
+    gap: 6px;
+  }
+  .topbar__actions .ico-btn {
+    gap: 4px;
+    padding: 4px 8px;
+  }
+  .topbar__actions .more summary .ico-btn__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}

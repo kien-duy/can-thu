@@ -5,6 +5,7 @@ import { medal } from '../game/achievements'
 import * as C from '../game/cosmetics'
 import * as P from '../game/player'
 import { useGame } from '../game/store'
+import { setTips } from '../game/tips'
 import { nm, t as tr, tc, useT, xu } from '../i18n'
 import { BoxShop } from './BoxShop'
 import { CoinBadge } from './CoinBadge'
@@ -186,6 +187,9 @@ function Looks({ back }: { back: string | null }) {
   const apply = useGame((s) => s.apply)
   const toast = useGame((s) => s.toast)
   const t = useT()
+  // đã xem tab Trang trí: đồ đang có thành mốc, tắt chấm "mới" trên nút Cửa hàng (App.tsx)
+  const owned = player.cosmetics.owned
+  useEffect(() => setTips({ looksSeen: [...owned] }), [owned])
   // vừa thôi thử (bảng mở lại): focus và cuộn tới dòng món vừa thử, không về đầu bảng. Chạy trước useDialogFocus của
   // Sheet (effect con chạy trước cha), nên Sheet thấy focus đã ở trong bảng thì để nguyên
   useEffect(() => {
@@ -201,7 +205,13 @@ function Looks({ back }: { back: string | null }) {
       </p>
       {C.SLOTS.map((slot) => (
         <section key={slot}>
-          <h3>{C.slotLabel(slot)}</h3>
+          <h3 className="looks-head">
+            {C.slotLabel(slot)}
+            {/* đã có bao nhiêu món ở ô này (cả đồ thưởng thành tích) */}
+            <span className="muted small" data-testid={`looks-count-${slot}`}>
+              {t('shop.ownedCount', { n: COSMETICS.filter((c) => c.slot === slot && owned.includes(c.id)).length, total: COSMETICS.filter((c) => c.slot === slot).length })}
+            </span>
+          </h3>
           <ul className="choice-list ico-list">
             {COSMETICS.filter((c) => c.slot === slot).map((c) => {
               const owned = player.cosmetics.owned.includes(c.id)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bump, DEFAULT_TIPS, FIGHT_TEXT_FIGHTS, KBD_HIDE_AFTER, parseTips, PREP_LABEL_SHIFTS, showFightText, showKeys, showPrepLabel, SOUND_TIP_CATCHES, soundTipDue } from './tips'
+import { bump, DEFAULT_TIPS, FIGHT_TEXT_FIGHTS, KBD_HIDE_AFTER, linkPromptDue, newLooks, parseTips, showFightText, showKeys, SOUND_TIP_CATCHES, soundTipDue } from './tips'
 
 describe('hướng dẫn người mới', () => {
   it('bản lưu thiếu hoặc hỏng thì về mặc định', () => {
@@ -32,17 +32,12 @@ describe('hướng dẫn người mới', () => {
     expect(parseTips({ shifts: -2, fights: 'x' })).toMatchObject({ shifts: 0, fights: 0 })
     expect(parseTips({ shifts: 4.9, fights: 2 })).toMatchObject({ shifts: 4, fights: 2 })
   })
-  it('nút Chuẩn bị có chữ trong 3 ca đầu, từ ca thứ 4 chỉ còn icon', () => {
+  it('bump đếm từng ca', () => {
     let tips = DEFAULT_TIPS
-    expect(showPrepLabel(tips)).toBe(true) // chưa vào ca nào (màn chọn hồ)
-    for (let i = 1; i <= PREP_LABEL_SHIFTS; i++) {
+    for (let i = 1; i <= 4; i++) {
       tips = bump(tips, 'shifts')
       expect(tips.shifts).toBe(i)
-      expect(showPrepLabel(tips)).toBe(true)
     }
-    tips = bump(tips, 'shifts')
-    expect(PREP_LABEL_SHIFTS).toBe(3)
-    expect(showPrepLabel(tips)).toBe(false)
   })
   it('lời hướng dẫn trận kéo bằng chữ chỉ ở 2 trận đầu', () => {
     let tips = DEFAULT_TIPS
@@ -60,5 +55,35 @@ describe('hướng dẫn người mới', () => {
     expect(tips.shifts).toBe(99)
     expect(bump(tips, 'shifts')).toBe(tips)
     expect(tips.fights).toBe(0)
+  })
+})
+
+describe('chấm "mới" trên nút Cửa hàng', () => {
+  it('chưa ghi mốc (null): không báo; có mốc thì báo món có thêm sau đó', () => {
+    expect(newLooks(['a', 'b'], null)).toEqual([])
+    expect(newLooks(['a', 'b'], ['a'])).toEqual(['b'])
+    expect(newLooks(['a'], ['a'])).toEqual([])
+  })
+  it('đọc bản lưu: looksSeen hỏng thì về null, mục lạ bị bỏ', () => {
+    expect(parseTips({}).looksSeen).toBeNull()
+    expect(parseTips({ looksSeen: 'x' }).looksSeen).toBeNull()
+    expect(parseTips({ looksSeen: ['a', 3, 'b'] }).looksSeen).toEqual(['a', 'b'])
+  })
+})
+
+describe('lời mời liên kết Google', () => {
+  const base = { guest: true, google: true, shifts: 1, xp: 30, off: false }
+  it('khách, server bật Google, xong một ca có câu được cá: mời', () => {
+    expect(linkPromptDue(base)).toBe(true)
+  })
+  it('không mời: chưa xong ca nào, chưa có tiến độ, đã bấm không hỏi lại, đã liên kết, server không bật Google', () => {
+    expect(linkPromptDue({ ...base, shifts: 0 })).toBe(false)
+    expect(linkPromptDue({ ...base, xp: 0 })).toBe(false)
+    expect(linkPromptDue({ ...base, off: true })).toBe(false)
+    expect(linkPromptDue({ ...base, guest: false })).toBe(false)
+    expect(linkPromptDue({ ...base, google: false })).toBe(false)
+  })
+  it('"Không hỏi lại" được lưu (đọc lại từ localStorage vẫn là true)', () => {
+    expect(parseTips(JSON.parse(JSON.stringify({ ...DEFAULT_TIPS, linkPromptOff: true }))).linkPromptOff).toBe(true)
   })
 })

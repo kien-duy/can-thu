@@ -8,6 +8,7 @@ import { GAME_HOUR_MS } from '../sim/speed'
 import { weatherNow } from '../game/labels'
 import { weatherLook } from '../game/crossSection'
 import { missedOf, shiftVerdict } from '../game/shiftStats'
+import { linkPromptDue, setTips, useTips } from '../game/tips'
 import { nm, num, tc, ticketLength, useT, xu } from '../i18n'
 import { localHour, weatherFor } from '../sim/world'
 import { FishArt } from './art/FishArt'
@@ -44,6 +45,10 @@ export function ShiftPicker() {
   const guest = useGame((s) => s.account?.mode === 'guest')
   const repo = useGame((s) => s.repo)
   const google = useGoogleEnabled(repo)
+  // lời mời liên kết Google (một lần): sau ca đầu có tiến độ thật, tới khi khách bấm "Không hỏi lại"
+  const shifts = useTips((s) => s.shifts)
+  const linkOff = useTips((s) => s.linkPromptOff)
+  const invite = linkPromptDue({ guest, google, shifts, xp: player.xp, off: linkOff })
   const [pick, setPick] = useState(LOCATIONS[0]!.id)
   const level = levelOf(player.xp)
   const loc = locationOf(pick)
@@ -109,6 +114,21 @@ export function ShiftPicker() {
             </>
           )}
         </p>
+        {invite && (
+          <div className="link-prompt" role="note" data-testid="link-prompt">
+            <p className="small">
+              <strong>{t('link.title')}</strong> {t('link.body')}
+            </p>
+            <div className="link-prompt__actions">
+              <button type="button" className="primary" data-testid="link-prompt-go" onClick={() => void repo.linkGoogle()}>
+                {t('acc.linkGoogle')}
+              </button>
+              <button type="button" className="ghost" data-testid="link-prompt-off" onClick={() => setTips({ linkPromptOff: true })}>
+                {t('link.never')}
+              </button>
+            </div>
+          </div>
+        )}
         <div className="loc-row" role="radiogroup" aria-label={t('pick.locations')}>
           {LOCATIONS.map((l, i) => {
             const locked = !canFishAt(player, l)

@@ -84,7 +84,7 @@ async function expectNoOverflow(page: Page) {
     if (document.documentElement.scrollWidth > innerWidth + 0.5) out.push(`page scrolls sideways: ${document.documentElement.scrollWidth} > ${innerWidth}`)
     // chấm đếm trên nút icon (vd. số nhiệm vụ nhận thưởng được) cố ý lòi ra góc nút, không phải chữ tràn: ẩn tạm khi đo.
     // Trước đây test hỏng ngẫu nhiên khi một nhiệm vụ vừa xong đúng lúc đo ("Quests1").
-    const badges = Array.from(document.querySelectorAll<HTMLElement>('.ico-btn--icon .badge'))
+    const badges = Array.from(document.querySelectorAll<HTMLElement>('.topbar__actions .badge'))
     for (const b of badges) b.style.display = 'none'
     for (const el of Array.from(document.querySelectorAll<HTMLElement>('button, summary, [role=tab], .loc-card, .ticket, .status > div, .meter, .toast, .sheet__head, .tag'))) {
       const b = el.getBoundingClientRect()
