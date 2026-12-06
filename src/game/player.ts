@@ -502,7 +502,7 @@ export const HOOK_NET = 'net:'
 export const netHookId = (speciesId: string) => HOOK_NET + speciesId
 
 /**
- * Cá trong rọng làm mồi được ở hồ `locId` (LiveBait.fromCatch: Sông Amazon, con tới 2 kg), gom theo loài. Mỗi loài
+ * Cá trong rọng làm mồi được ở hồ `locId` (LiveBait.fromCatch: Sông Amazon, con tới 5 kg), gom theo loài. Mỗi loài
  * xếp con nhẹ nhất trước (móc con nhẹ trước, để dành con to); các loài xếp theo con nhẹ nhất của loài.
  */
 export function netBaits(net: readonly NetFish[], locId: string | undefined): { speciesId: string; fish: NetFish[] }[] {

@@ -44,10 +44,10 @@ describe('mồi cá sống chỉ ở Sông Amazon', () => {
 })
 
 describe('dùng cá vừa câu làm mồi', () => {
-  it('cá tới 2 kg ở Sông Amazon làm mồi được; cá to hơn, hay ở hồ khác, thì không', () => {
+  it('cá tới 5 kg ở Sông Amazon làm mồi được; cá to hơn, hay ở hồ khác, thì không', () => {
     expect(catchBaitFor('song_amazon', 400)?.id).toBe('ca_moi')
-    expect(catchBaitFor('song_amazon', 2000)?.id).toBe('ca_moi')
-    expect(catchBaitFor('song_amazon', 2001)).toBeUndefined()
+    expect(catchBaitFor('song_amazon', 5000)?.id).toBe('ca_moi')
+    expect(catchBaitFor('song_amazon', 5001)).toBeUndefined()
     expect(catchBaitFor('ho_dong_xanh', 400)).toBeUndefined()
   })
 
@@ -55,9 +55,9 @@ describe('dùng cá vừa câu làm mồi', () => {
 
 describe('cá trong rọng làm mồi sống (Sông Amazon)', () => {
   const f = (id: string, speciesId: string, weightG: number): NetFish => ({ id, speciesId, weightG })
-  const net = [f('a', 'piranha', 900), f('b', 'piranha', 300), f('c', 'surubim', 1500), f('d', 'piranha', 600), f('e', 'surubim', 250), f('big', 'piranha', 2500)]
+  const net = [f('a', 'piranha', 900), f('b', 'piranha', 300), f('c', 'surubim', 1500), f('d', 'piranha', 600), f('e', 'surubim', 250), f('big', 'piranha', 6000)]
 
-  it('mỗi loài một dòng, số con bằng số cá làm mồi được trong rọng; con nhẹ trước; cá trên 2 kg không tính', () => {
+  it('mỗi loài một dòng, số con bằng số cá làm mồi được trong rọng; con nhẹ trước; cá trên 5 kg không tính', () => {
     const rows = netBaits(net, 'song_amazon')
     expect(rows.map((r) => r.speciesId)).toEqual(['surubim', 'piranha'])
     expect(rows[0]!.fish.map((x) => x.id)).toEqual(['e', 'c'])

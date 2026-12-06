@@ -55,7 +55,7 @@ export interface EconConfig {
   /** móc mồi sống (id trong bait.json liveBaits) thay cho viên mồi từ chậu; tiền mồi = giá hộp / số lần móc mỗi hộp */
   live?: string
   /**
-   * Móc cá trong rọng làm mồi (Sông Amazon, con tới 2 kg, con nhẹ nhất trước); rọng chưa có con nào thì móc `live`
+   * Móc cá trong rọng làm mồi (Sông Amazon, con tới 5 kg, con nhẹ nhất trước); rọng chưa có con nào thì móc `live`
    * hoặc chậu. Con đem làm mồi không bán: tiền bán của nó tính vào `netBaitXu`, không vào `sold`.
    */
   netBait?: boolean

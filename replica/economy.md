@@ -747,3 +747,15 @@ Trước khi đổi: mỗi lần móc cá mồi chỉ thêm ~25 xu tiền bán s
 | nửa idle, sau | 123 | -538 | 116 |
 
 Sau khi đổi, mỗi lần móc cá mồi thêm ~49 xu tiền bán (gấp đôi giá con cá nhỏ đem làm mồi). Tổng lãi giờ của cách dùng cá trong rọng chỉ nhích ~55 xu/h vì Sông Amazon ít cá nhỏ (2,8 con/h). Người nửa idle móc cá mồi mua lỗ nặng hơn (xô đắt hơn), như trước vẫn không nên.
+
+### Nới cá làm mồi lên 5 kg (2026-12-06)
+
+Chủ dự án nới `fromCatch.maxG` từ 2 lên 5 kg, giữ nguyên các số khác. Đo 300 ca, vé 2 giờ, móc con nhẹ nhất trong rọng mỗi lần quăng:
+
+| 2 h | tôm sống | cá trong rọng (hết thì tôm) | cá trong rọng (hết thì cá mồi mua) |
+|---|---:|---:|---:|
+| chăm | 1.776 | 1.664 (7,3 con/h, 469 xu bỏ bán) | 2.040 |
+| nửa idle nhanh | 858 | 708 | 548 |
+| nửa idle | 211 | 156 | -647 |
+
+Cá 2–5 kg (hoàng đế, chìm trắng, ngân long, surubim nhỏ) bán được 50–130 xu một con, hơn phần cá khủng một lần móc cá mồi kéo về (~49 xu), nên móc hết cá trong rọng thì lỗ hơn móc tôm. Chủ dự án chọn giữ: người chơi tự chọn loài ở Mồi móc; piranha (6 xu/kg, tới 1,5 kg) làm mồi vẫn lời, cá 2–5 kg là đánh đổi tiền lấy cơ hội cá khủng. Muốn móc cá 5 kg cũng lời thì phải cá khủng ×10 và giá gấp đôi nữa (xô cá mồi lên ~600 xu); chưa làm.

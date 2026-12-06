@@ -552,7 +552,7 @@ test.describe('ảnh duyệt Sông Amazon', () => {
 
 /**
  * Mồi cá sống (chủ dự án yêu cầu 2026-12-05): chỉ ở Sông Amazon. Mua xô cá mồi ở Cửa hàng → Mồi, hoặc móc cá trong rọng
- * (tới 2 kg, chọn ở Mồi móc, con nhẹ nhất trước); cá sấu có khi đớp mất con cá mồi.
+ * (tới 5 kg, chọn ở Mồi móc, con nhẹ nhất trước); cá sấu có khi đớp mất con cá mồi.
  */
 test.describe('mồi cá sống', () => {
   type Live = { getState(): { player: { liveStock: Record<string, number>; hookBait: string }; keepnet: { id: string }[] } }
@@ -593,8 +593,8 @@ test.describe('mồi cá sống', () => {
       const s = (globalThis as unknown as { __canThu: { getState(): { session: { id: string } }; setState(p: object): void } }).__canThu
       const sessionId = s.getState().session.id
       const rec = (id: string, speciesId: string, weightG: number) => ({ id, sessionId, speciesId, locationId: 'song_amazon', weightG, caughtAt: Date.now(), localHour: 9, weatherKind: 'sunny', bait: {}, rig: {}, fate: 'kept' })
-      // con 2,5 kg quá cỡ làm mồi
-      s.setState({ keepnet: [rec('p900', 'piranha', 900), rec('p300', 'piranha', 300), rec('p2500', 'piranha', 2500)] })
+      // con 6 kg quá cỡ làm mồi
+      s.setState({ keepnet: [rec('p900', 'piranha', 900), rec('p300', 'piranha', 300), rec('p6000', 'hoang_de', 6000)] })
     })
     await page.getByTestId('open-tray').click()
     await page.getByTestId('tab-bait').click()
@@ -605,7 +605,7 @@ test.describe('mồi cá sống', () => {
     await page.getByTestId('sheet-close').click()
     await expect(page.getByTestId('bait-chip')).toHaveAttribute('data-live', 'ca_moi')
     await castLine(page)
-    await expect.poll(async () => (await live(page)).keepnet.map((c) => c.id).sort()).toEqual(['p2500', 'p900'])
+    await expect.poll(async () => (await live(page)).keepnet.map((c) => c.id).sort()).toEqual(['p6000', 'p900'])
     expect((await live(page)).player.hookBait).toBe('net:piranha')
   })
 

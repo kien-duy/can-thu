@@ -249,7 +249,7 @@
     {
       "id": "ca_moi",
       "nameVi": "Cá mồi sống",
-      "note": "Xô cá con còn sống, móc qua lưng cho cá còn bơi. Chỉ dùng ở Sông Amazon: cá khủng (hải tượng, trê khổng lồ, rô sông Nile) mê cá sống, nhưng cá sấu cũng mê, có khi đớp mất mồi. Cá câu được tới 2 kg cũng làm mồi được.",
+      "note": "Xô cá con còn sống, móc qua lưng cho cá còn bơi. Chỉ dùng ở Sông Amazon: cá khủng (hải tượng, trê khổng lồ, rô sông Nile) mê cá sống, nhưng cá sấu cũng mê, có khi đớp mất mồi. Cá câu được tới 5 kg cũng làm mồi được.",
       "priceXu": 205,
       "hooksPerBox": 5,
       "axes": {
@@ -270,11 +270,11 @@
         "sizeShift": 0.2
       },
       "fromCatch": {
-        "maxG": 2000
+        "maxG": 5000
       },
       "en": {
         "name": "Live baitfish",
-        "note": "A bucket of small live fish, hooked through the back so they keep swimming. Amazon River only: monster fish (arapaima, giant catfish, Nile perch) love live fish, but so do caimans, which sometimes grab the bait. Fish you catch up to 2 kg can be used as bait too."
+        "note": "A bucket of small live fish, hooked through the back so they keep swimming. Amazon River only: monster fish (arapaima, giant catfish, Nile perch) love live fish, but so do caimans, which sometimes grab the bait. Fish you catch up to 5 kg can be used as bait too."
       }
     }
   ],

@@ -19,10 +19,10 @@ const shrimpPlayer = soundBottom({ ...newPlayer(), liveStock: { tom_song: 50 }, 
 const giant = (id: string) => ['very_rare', 'legendary'].includes(speciesOf(id).rarity)
 
 describe('mồi cá sống: nội dung', () => {
-  it('chỉ dùng ở Sông Amazon, là mồi cá, làm được từ cá câu được tới 2 kg', () => {
+  it('chỉ dùng ở Sông Amazon, là mồi cá, làm được từ cá câu được tới 5 kg', () => {
     expect(caMoi.onlyAt).toEqual(['song_amazon'])
     expect(caMoi.fish).toBeDefined()
-    expect(caMoi.fromCatch?.maxG).toBe(2000)
+    expect(caMoi.fromCatch?.maxG).toBe(5000)
     expect(amazon.caiman?.baitTake).toBeDefined()
     // mồi sống khác không đổi gì
     for (const id of ['giun', 'tom_song', 'tep']) {
