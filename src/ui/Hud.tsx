@@ -1,9 +1,9 @@
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from 'react'
-import { liveBaitOf, rodOf } from '../content'
+import { liveBaitOf, rodOf, speciesOf } from '../content'
 import { activeTitle } from '../game/achievements'
 import { actionFor, announceFor, hintIsAnnounced, steerCue } from '../game/hints'
 import { chumSpotsOf } from '../game/chum'
-import { chumLevels, hasHookBait, levelOf, liveOnHook } from '../game/player'
+import { chumLevels, hasHookBait, levelOf, liveOnHook, netBaitOnHook, netBaits } from '../game/player'
 import { readDevice } from '../game/prefs'
 import { bowlLabel, clockLabel, dayPart, weatherNow } from '../game/labels'
 import { kg, useGame } from '../game/store'
@@ -336,12 +336,15 @@ export function ActionBar() {
   const game = useGame((s) => s.game)
   const now = useGame((s) => s.now)
   const press = usePrimaryPress()
-  const hasBait = useGame((s) => hasHookBait(s.player, s.session?.locationId ?? s.cfg.location.id))
+  const hasBait = useGame((s) => hasHookBait(s.player, s.session?.locationId ?? s.cfg.location.id, s.keepnet))
   const soundTip = useSoundTip()
   const bowl = useGame((s) => s.player.bowl)
   // mồi sống đang móc (thay cho chậu): tên và số lần móc còn trong hộp
-  const liveId = useGame((s) => liveOnHook(s.player, s.session?.locationId ?? s.cfg.location.id)?.id)
-  const liveLeft = useGame((s) => (liveId ? (s.player.liveStock[liveId] ?? 0) : 0))
+  const liveId = useGame((s) => liveOnHook(s.player, s.session?.locationId ?? s.cfg.location.id, s.keepnet)?.id)
+  // móc cá trong rọng (Sông Amazon): tên loài và số con loài đó còn làm mồi được
+  const netFish = useGame((s) => netBaitOnHook(s.player, s.session?.locationId ?? s.cfg.location.id, s.keepnet))
+  const netLeft = useGame((s) => (netFish ? (netBaits(s.keepnet, s.session?.locationId ?? s.cfg.location.id).find((b) => b.speciesId === netFish.speciesId)?.fish.length ?? 0) : 0))
+  const liveLeft = useGame((s) => (netFish ? netLeft : liveId ? (s.player.liveStock[liveId] ?? 0) : 0))
   const fightStyle = useGame((s) => s.prefs.fightStyle)
   const thiefHere = useGame((s) => !!s.session && !!THIEVES.locations[s.session.locationId])
   const chumB = useGame((s) => chumLevels(s.player, s.cfg.location.id, Math.floor(s.now / 5000) * 5000).bottom)
@@ -399,7 +402,7 @@ export function ActionBar() {
   }
   const live = liveId ? liveBaitOf(liveId) : undefined
   const hookUses = live ? liveLeft : (bowl?.uses ?? 0)
-  const baitName = live ? nm(live) : bowl ? bowlLabel(bowl.label) : ''
+  const baitName = netFish ? nm(speciesOf(netFish.speciesId)) : live ? nm(live) : bowl ? bowlLabel(bowl.label) : ''
   const baitFull = live || bowl ? t('hud.bait', { name: baitName, n: hookUses }) : ''
   return (
     <section className={`action${fighting ? ' action--fight' : ''}`}>
@@ -580,7 +583,7 @@ function CastCoach() {
 function Announcer() {
   const game = useGame((s) => s.game)
   const now = useGame((s) => s.now)
-  const hasBait = useGame((s) => hasHookBait(s.player, s.session?.locationId ?? s.cfg.location.id))
+  const hasBait = useGame((s) => hasHookBait(s.player, s.session?.locationId ?? s.cfg.location.id, s.keepnet))
   const sounded = !useSoundTip() // cùng điều kiện với ActionBar: lời đọc trùng đúng lời gợi ý trên màn hình
   const fightStyle = useGame((s) => s.prefs.fightStyle)
   const unlock = useGame((s) => s.unlockSay)

@@ -846,9 +846,6 @@ export const vi = {
   'catch.aria': 'Câu được cá',
   'catch.title': 'Câu được!',
   'catch.keepnet': '{kg} kg · vào rọng',
-  'catch.toBait': 'Làm mồi câu',
-  'catch.toBaitNote': 'Móc con cá này làm mồi sống để câu cá khủng',
-  'catch.baited': 'Đã móc làm mồi',
   'catch.new': 'Loài mới!',
   'catch.newPage': 'Trang mới trong sổ tay',
   'catch.record': 'Kỷ lục mới!',
@@ -862,7 +859,6 @@ export const vi = {
   'book.trophy': '{name}: con từ {kg} kg.',
   'book.trophyDone': 'Bạn đã câu được một con.',
   'store.legend': 'Cá huyền thoại! {name} đã vào sổ tay.',
-  'store.catchToBait': 'Đã móc con {name} làm mồi sống. Lần quăng tới dùng mồi này.',
   // Nhiệm vụ
   'quest.reset': 'Làm mới lúc 0 giờ',
   'quest.progressOf': 'Tiến độ: {name}',

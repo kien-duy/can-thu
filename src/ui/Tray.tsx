@@ -430,7 +430,8 @@ function LiveRow({ species }: { species: readonly Species[] }) {
   const toast = useGame((s) => s.toast)
   const t = useT()
   const locId = useGame((s) => s.session?.locationId ?? s.cfg.location.id)
-  const onHook = P.liveOnHook(player, locId)
+  const keepnet = useGame((s) => s.keepnet)
+  const onHook = P.liveOnHook(player, locId, keepnet)
   // mồi sống còn hộp (dùng được ở hồ này): hộp nhiều lần móc nhất
   const have = [...BAIT.liveBaits].filter((l) => (player.liveStock[l.id] ?? 0) > 0 && P.liveAllowedAt(l, locId)).sort((a, b) => (player.liveStock[b.id] ?? 0) - (player.liveStock[a.id] ?? 0))[0]
   const choose = () => {
@@ -469,17 +470,22 @@ function HookBaitPick() {
   const t = useT()
   const id = useId()
   const locId = useGame((s) => s.session?.locationId ?? s.cfg.location.id)
-  const live = P.liveOnHook(player, locId)
-  const cur = live ? live.id : P.HOOK_BOWL
+  const keepnet = useGame((s) => s.keepnet)
+  const live = P.liveOnHook(player, locId, keepnet)
+  const netFish = P.netBaitOnHook(player, locId, keepnet)
+  const cur = netFish ? P.netHookId(netFish.speciesId) : live ? live.id : P.HOOK_BOWL
   // mồi chỉ dùng ở vài hồ (cá mồi sống: Sông Amazon) thì chỉ hiện ở đó
   const here = BAIT.liveBaits.filter((l) => P.liveAllowedAt(l, locId))
+  // cá trong rọng làm mồi được (Sông Amazon, con tới 2 kg): mỗi loài một lựa chọn, số con bằng số đang có trong rọng
+  const fromNet = P.netBaits(keepnet, locId)
   const opts = [
     { id: P.HOOK_BOWL, name: t('bait.hookBowl'), left: player.bowl?.uses ?? 0 },
     ...here.map((l) => ({ id: l.id, name: nm(l), left: player.liveStock[l.id] ?? 0 })),
+    ...fromNet.map((b) => ({ id: P.netHookId(b.speciesId), name: nm(speciesOf(b.speciesId)), left: b.fish.length })),
   ]
-  const anyLive = here.some((l) => (player.liveStock[l.id] ?? 0) > 0)
+  const anyLive = here.some((l) => (player.liveStock[l.id] ?? 0) > 0) || fromNet.length > 0
   const choose = (o: (typeof opts)[number]) => {
-    if (o.id !== cur && apply((p) => P.chooseHookBait(p, o.id, locId))) toast(t('bait.hookChosen', { name: o.name.toLowerCase() }))
+    if (o.id !== cur && apply((p) => P.chooseHookBait(p, o.id, locId, keepnet))) toast(t('bait.hookChosen', { name: o.name.toLowerCase() }))
   }
   return (
     <section className="hook-bait" data-testid="hook-bait" data-current={cur}>

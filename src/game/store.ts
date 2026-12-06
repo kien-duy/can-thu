@@ -112,10 +112,8 @@ export interface CatchCard {
   isRecord: boolean
   /** vừa lên cấp này (không lên cấp thì không có) */
   levelUp?: number
-  /** id con cá trong rọng (CatchRecord.id), để "Làm mồi" lấy đúng con */
+  /** id con cá trong rọng (CatchRecord.id) */
   catchId?: string
-  /** đã đem con này làm mồi (Sông Amazon: cá mồi sống) */
-  baited?: true
 }
 
 interface Store {
@@ -260,11 +258,6 @@ interface Store {
   throwChum(mode?: ChumMode): void
   setPrefs(p: Partial<Prefs>): void
   claimQuest(q: Quest): void
-  /**
-   * Đem con cá trên thẻ "Câu được!" làm mồi (mồi sống có `fromCatch`, Sông Amazon): con cá rời rọng, ghi số phận
-   * 'released' (không bán, không lấy kinh nghiệm thả), cộng một lần móc cá mồi sống và chọn luôn mồi đó.
-   */
-  catchToBait(): void
   questsNow(): Quest[]
   endShiftEarly(): void
   /**
@@ -451,13 +444,13 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
   },
 
   dispatch(e) {
-    const { cfg, game, alerts, player, session } = get()
+    const { cfg, game, alerts, player, session, keepnet } = get()
     if (e.type === 'charge' || e.type === 'strike' || e.type === 'reel') alerts.unlockAudio()
     if (e.type === 'charge' && (!session || get().shiftOver)) return
     // bóng cây ở chỗ ngồi làm nước mát hơn lúc trưa nắng
     const water = session ? seatWaterTempC(seatOf(locationOf(session.locationId), player.seats[session.locationId]), session.weather.waterTempC, e.type === 'release' ? e.hour : 12, session.weather.kind) : 27
     // tin chợ cá của ngày mở ca (game/news.ts): có tin "mùa chép béo" thì chép cắn nhiều hơn chút
-    const ev: GameEvent = e.type === 'release' ? { ...e, setup: P.setupFor(player, cfg.location, water, e.t, session?.weather.kind, session ? biteMulsOf(dayKey(session.startedAt)) : undefined, session?.weather.flood) } : e
+    const ev: GameEvent = e.type === 'release' ? { ...e, setup: P.setupFor(player, cfg.location, water, e.t, session?.weather.kind, session ? biteMulsOf(dayKey(session.startedAt)) : undefined, session?.weather.flood, keepnet) } : e
     const next = reduce(cfg, game, ev)
     if (next === game) return
     set({ game: next, now: e.t })
@@ -691,17 +684,6 @@ export const useGame: UseBoundStore<StoreApi<Store>> = create<Store>((set, get) 
   questsNow() {
     const { player, now } = get()
     return dailyQuests(dayKey(now), P.levelOf(player.xp))
-  },
-
-  catchToBait() {
-    const { catchCard: card, keepnet, session, repo } = get()
-    if (!card?.catchId || card.baited || !session) return
-    const rec = keepnet.find((c) => c.id === card.catchId)
-    if (!rec) return
-    if (!get().apply((p) => P.catchToBait(p, session.locationId, rec.weightG))) return
-    set({ keepnet: keepnet.filter((c) => c !== rec), catchCard: { ...card, baited: true } })
-    void repo.setCatchFate(rec.id, 'released').catch(() => undefined)
-    get().toast(tr('store.catchToBait', { name: nm(speciesOf(rec.speciesId)).toLowerCase() }))
   },
 
   claimQuest(q) {
@@ -1387,9 +1369,15 @@ function onTransition(prev: GameState, next: GameState) {
   const st = useGame.getState()
   if (prev.phase === 'charging' && next.phase === 'sinking' && next.bite) {
     const locId = st.session?.locationId ?? st.cfg.location.id
-    castLive = P.liveOnHook(st.player, locId)
+    castLive = P.liveOnHook(st.player, locId, st.keepnet)
     castBowl = castLive ? null : st.player.bowl && st.player.bowl.uses > 0 ? st.player.bowl : null
-    st.apply((p) => P.useBait(p, locId))
+    // móc cá trong rọng (Sông Amazon): con nhẹ nhất của loài đã chọn rời rọng, không bán, không lấy kinh nghiệm thả
+    const bait = P.netBaitOnHook(st.player, locId, st.keepnet)
+    st.apply((p) => P.useBait(p, locId, st.keepnet))
+    if (bait) {
+      useGame.setState({ keepnet: st.keepnet.filter((c) => c.id !== bait.id) })
+      void st.repo.setCatchFate(bait.id, 'released').catch(() => undefined)
+    }
     // mỗi đợt cá rỉa lại báo một lần nữa: người đang làm việc lỡ đợt trước vẫn được gọi về. Sông Amazon ('wild'): chỉ
     // tiếng vây cá quẫy lúc cá vờn, lúc cá cắn không báo gì (alerts/plan.ts)
     st.alerts.schedule(biteAlerts(next.bite, st.cfg.location.alertStyle))
@@ -1474,7 +1462,7 @@ async function saveCatch(g: GameState) {
   const fish = g.result.fish
   const session = st.session!
   const player = st.player
-  const live = castBowl === undefined ? P.liveOnHook(player, session.locationId) : castLive
+  const live = castBowl === undefined ? P.liveOnHook(player, session.locationId, st.keepnet) : castLive
   const bowl = live ? null : castBowl === undefined ? player.bowl : castBowl
   const recipeId = bowlRecipeId(bowl)
   const record: CatchRecord = {

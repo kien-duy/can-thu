@@ -847,9 +847,6 @@ export const en: Dict = {
   'catch.aria': 'Fish caught',
   'catch.title': 'Fish landed!',
   'catch.keepnet': '{kg} kg · into the keepnet',
-  'catch.toBait': 'Use as bait',
-  'catch.toBaitNote': 'Hook this fish as live bait for a monster',
-  'catch.baited': 'Hooked as bait',
   'catch.new': 'New species!',
   'catch.newPage': 'New handbook page',
   'catch.record': 'New personal best!',
@@ -863,7 +860,6 @@ export const en: Dict = {
   'book.trophy': '{name}: {kg} kg or more.',
   'book.trophyDone': 'You have landed one.',
   'store.legend': 'A legendary fish! {name} is now in your handbook.',
-  'store.catchToBait': 'The {name} is on the hook as live bait for your next cast.',
   // Nhiệm vụ
   'quest.reset': 'Resets at midnight',
   'quest.progressOf': 'Progress: {name}',

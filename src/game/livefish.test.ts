@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { locationOf } from '../content'
-import { buyLiveBait, catchBaitFor, catchToBait, chooseHookBait, hasHookBait, HOOK_BOWL, liveOnHook, newPlayer, type Op, type PlayerState, setupFor, useBait } from './player'
+import { buyLiveBait, catchBaitFor, chooseHookBait, hasHookBait, HOOK_BOWL, liveOnHook, netBaitOnHook, netBaits, type NetFish, netHookId, newPlayer, type Op, type PlayerState, setupFor, useBait } from './player'
 
 const amazon = locationOf('song_amazon')
 const pond = locationOf('ho_dong_xanh')
@@ -51,15 +51,44 @@ describe('dùng cá vừa câu làm mồi', () => {
     expect(catchBaitFor('ho_dong_xanh', 400)).toBeUndefined()
   })
 
-  it('cộng một lần móc và chọn luôn cá mồi; không tốn xu', () => {
+})
+
+describe('cá trong rọng làm mồi sống (Sông Amazon)', () => {
+  const f = (id: string, speciesId: string, weightG: number): NetFish => ({ id, speciesId, weightG })
+  const net = [f('a', 'piranha', 900), f('b', 'piranha', 300), f('c', 'surubim', 1500), f('d', 'piranha', 600), f('e', 'surubim', 250), f('big', 'piranha', 2500)]
+
+  it('mỗi loài một dòng, số con bằng số cá làm mồi được trong rọng; con nhẹ trước; cá trên 2 kg không tính', () => {
+    const rows = netBaits(net, 'song_amazon')
+    expect(rows.map((r) => r.speciesId)).toEqual(['surubim', 'piranha'])
+    expect(rows[0]!.fish.map((x) => x.id)).toEqual(['e', 'c'])
+    expect(rows[1]!.fish.map((x) => x.id)).toEqual(['b', 'd', 'a'])
+    expect(netBaits(net, 'ho_dong_xanh')).toEqual([])
+    expect(netBaits(net, undefined)).toEqual([])
+  })
+
+  it('chọn loài trong rọng: móc con nhẹ nhất, như cá mồi sống; không tốn hộp, không tốn xu', () => {
     const p = newPlayer()
-    const q = must(catchToBait(p, 'song_amazon', 600))
-    expect(q.liveStock.ca_moi).toBe(1)
-    expect(q.hookBait).toBe('ca_moi')
-    expect(q.coins).toBe(p.coins)
-    expect(must(catchToBait(q, 'song_amazon', 900)).liveStock.ca_moi).toBe(2)
-    expect(catchToBait(p, 'song_amazon', 5000).ok).toBe(false)
-    expect(catchToBait(p, 'ho_dong_xanh', 600).ok).toBe(false)
-    expect(must(chooseHookBait(q, HOOK_BOWL)).hookBait).toBe(HOOK_BOWL)
+    expect(chooseHookBait(p, netHookId('piranha'), 'song_amazon', []).ok).toBe(false)
+    expect(chooseHookBait(p, netHookId('piranha'), 'ho_dong_xanh', net).ok).toBe(false)
+    const q = must(chooseHookBait(p, netHookId('piranha'), 'song_amazon', net))
+    expect(q.hookBait).toBe('net:piranha')
+    expect(netBaitOnHook(q, 'song_amazon', net)?.id).toBe('b')
+    expect(liveOnHook(q, 'song_amazon', net)?.id).toBe('ca_moi')
+    expect(setupFor(q, amazon, 28, 0, undefined, undefined, undefined, net).live?.id).toBe('ca_moi')
+    expect(hasHookBait({ ...q, bowl: null }, 'song_amazon', net)).toBe(true)
+    const after = take(q, 'song_amazon', net)
+    expect(after.liveStock).toEqual(q.liveStock)
+    expect(after.coins).toBe(q.coins)
+    expect(after.hookBait).toBe('net:piranha')
+  })
+
+  it('móc con cuối của loài thì lưỡi quay về chậu; rọng hết loài đó thì không còn mồi cá', () => {
+    const q = must(chooseHookBait(newPlayer(), netHookId('surubim'), 'song_amazon', net))
+    const one = [f('e', 'surubim', 250)]
+    expect(take(q, 'song_amazon', one).hookBait).toBe(HOOK_BOWL)
+    expect(liveOnHook(q, 'song_amazon', [])).toBeUndefined()
+    expect(hasHookBait({ ...q, bowl: null }, 'song_amazon', [])).toBe(false)
+    // sang hồ khác: không móc cá trong rọng
+    expect(liveOnHook(q, 'ho_dong_xanh', net)).toBeUndefined()
   })
 })

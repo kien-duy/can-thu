@@ -72,7 +72,7 @@ function PipBody({ win }: { win: Window }) {
   const lang = useLang()
   const game = useGame((s) => s.game)
   const now = useGame((s) => s.now)
-  const hasBait = useGame((s) => hasHookBait(s.player, s.session?.locationId ?? s.cfg.location.id))
+  const hasBait = useGame((s) => hasHookBait(s.player, s.session?.locationId ?? s.cfg.location.id, s.keepnet))
   const shiftOn = useGame((s) => !!s.session)
   const shiftOver = useGame((s) => s.shiftOver)
   const player = useGame((s) => s.player)

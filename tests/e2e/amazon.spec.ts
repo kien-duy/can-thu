@@ -551,8 +551,8 @@ test.describe('ảnh duyệt Sông Amazon', () => {
 })
 
 /**
- * Mồi cá sống (chủ dự án yêu cầu 2026-12-05): chỉ ở Sông Amazon. Mua xô cá mồi ở Cửa hàng → Mồi, hoặc lấy con cá vừa
- * câu (tới 2 kg) làm mồi từ thẻ "Câu được!"; cá sấu có khi đớp mất con cá mồi.
+ * Mồi cá sống (chủ dự án yêu cầu 2026-12-05): chỉ ở Sông Amazon. Mua xô cá mồi ở Cửa hàng → Mồi, hoặc móc cá trong rọng
+ * (tới 2 kg, chọn ở Mồi móc, con nhẹ nhất trước); cá sấu có khi đớp mất con cá mồi.
  */
 test.describe('mồi cá sống', () => {
   type Live = { getState(): { player: { liveStock: Record<string, number>; hookBait: string }; keepnet: { id: string }[] } }
@@ -586,24 +586,29 @@ test.describe('mồi cá sống', () => {
     await expect(page.getByTestId('hint')).toContainText('Cá sấu đớp mất')
   })
 
-  test('thẻ "Câu được!": con cá nhỏ làm mồi được, rời rọng, móc luôn', async ({ page }) => {
+  test('cá trong rọng hiện ở Mồi móc, mỗi loài một dòng; quăng là móc con nhẹ nhất, con đó rời rọng', async ({ page }) => {
     await enterAmazon(page)
     await page.evaluate(() => {
       const s = (globalThis as unknown as { __canThu: { getState(): { session: { id: string } }; setState(p: object): void } }).__canThu
       const sessionId = s.getState().session.id
-      const rec = { id: 'e2e-ca', sessionId, speciesId: 'piranha', locationId: 'song_amazon', weightG: 500, caughtAt: Date.now(), localHour: 9, weatherKind: 'sunny', bait: {}, rig: {}, fate: 'kept' }
-      s.setState({ keepnet: [rec], catchCard: { id: 999, catchId: 'e2e-ca', speciesId: 'piranha', weightG: 500, isNew: false, isRecord: false } })
+      const rec = (id: string, speciesId: string, weightG: number) => ({ id, sessionId, speciesId, locationId: 'song_amazon', weightG, caughtAt: Date.now(), localHour: 9, weatherKind: 'sunny', bait: {}, rig: {}, fate: 'kept' })
+      // con 2,5 kg quá cỡ làm mồi
+      s.setState({ keepnet: [rec('p900', 'piranha', 900), rec('p300', 'piranha', 300), rec('p2500', 'piranha', 2500)] })
     })
-    await page.getByTestId('catch-to-bait').click()
-    await expect(page.getByTestId('catch-baited')).toBeVisible()
-    const st = await live(page)
-    expect(st.player.liveStock.ca_moi).toBe(1)
-    expect(st.player.hookBait).toBe('ca_moi')
-    expect(st.keepnet).toHaveLength(0)
+    await page.getByTestId('open-tray').click()
+    await page.getByTestId('tab-bait').click()
+    const opt = page.getByTestId('hook-net:piranha')
+    await expect(opt).toContainText('2')
+    await opt.click()
+    await expect(page.getByTestId('hook-bait')).toHaveAttribute('data-current', 'net:piranha')
+    await page.getByTestId('sheet-close').click()
     await expect(page.getByTestId('bait-chip')).toHaveAttribute('data-live', 'ca_moi')
+    await castLine(page)
+    await expect.poll(async () => (await live(page)).keepnet.map((c) => c.id).sort()).toEqual(['p2500', 'p900'])
+    expect((await live(page)).player.hookBait).toBe('net:piranha')
   })
 
-  test('hồ khác: không có lựa chọn cá mồi, thẻ "Câu được!" không có nút làm mồi', async ({ page }) => {
+  test('hồ khác: không có lựa chọn cá mồi, cá trong rọng không làm mồi', async ({ page }) => {
     await seedAngler(page)
     await page.goto('/?fast=1&seed=3&store=local')
     await page.getByTestId('loc-ho_dong_xanh').click()
@@ -618,9 +623,10 @@ test.describe('mồi cá sống', () => {
       const s = (globalThis as unknown as { __canThu: { getState(): { session: { id: string } }; setState(p: object): void } }).__canThu
       const sessionId = s.getState().session.id
       const rec = { id: 'e2e-ca', sessionId, speciesId: 'ro_phi_den', locationId: 'ho_dong_xanh', weightG: 500, caughtAt: Date.now(), localHour: 9, weatherKind: 'sunny', bait: {}, rig: {}, fate: 'kept' }
-      s.setState({ keepnet: [rec], catchCard: { id: 999, catchId: 'e2e-ca', speciesId: 'ro_phi_den', weightG: 500, isNew: false, isRecord: false } })
+      s.setState({ keepnet: [rec] })
     })
-    await expect(page.getByTestId('catch-card')).toBeVisible()
-    await expect(page.getByTestId('catch-to-bait')).toHaveCount(0)
+    await page.getByTestId('open-tray').click()
+    await page.getByTestId('tab-bait').click()
+    await expect(page.getByTestId('hook-net:ro_phi_den')).toHaveCount(0)
   })
 })

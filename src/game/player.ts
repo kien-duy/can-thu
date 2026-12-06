@@ -5,7 +5,7 @@
  */
 import { z } from 'zod'
 import { BAIT, boxOf, floatOf, GEAR, THIEVES, hookOf, ingredientOf, type LiveBait, liveBaitOf, type Location, LOCATIONS, lineOf, rigOf, rodOf, STALL, type StallItem } from '../content'
-import type { WeatherKind } from '../data/types'
+import type { CatchRecord, WeatherKind } from '../data/types'
 import type { Phase, Result } from '../sim/game'
 import { seatOf, seatsOf } from '../sim/seat'
 import type { ChumLevels, ChumMode } from '../sim/chum'
@@ -417,8 +417,17 @@ export function topUpAndMix(p: PlayerState, scoops: Record<string, number>, labe
   return mixBowl(q, scoops, label)
 }
 
-/** Mỗi lần quăng móc một viên mồi (chậu) hoặc một con mồi sống. Hết chậu thì lưỡi không mồi. `locId`: hồ đang câu. */
-export function useBait(p: PlayerState, locId?: string): PlayerState {
+/**
+ * Mỗi lần quăng móc một viên mồi (chậu) hoặc một con mồi sống. Hết chậu thì lưỡi không mồi. `locId`: hồ đang câu.
+ * Móc cá trong rọng (`net`): không trừ hộp; con cá rời rọng do store lo (store.ts onTransition), ở đây chỉ quay lưỡi
+ * về chậu khi đó là con cuối của loài.
+ */
+export function useBait(p: PlayerState, locId?: string, net: readonly NetFish[] = []): PlayerState {
+  const fish = netBaitOnHook(p, locId, net)
+  if (fish) {
+    const left = netBaits(net, locId).find((b) => b.speciesId === fish.speciesId)!.fish.length - 1
+    return left > 0 ? p : { ...p, hookBait: HOOK_BOWL }
+  }
   const live = liveOnHook(p, locId)
   if (live) {
     const left = (p.liveStock[live.id] ?? 0) - 1
@@ -440,9 +449,16 @@ export function buyLiveBait(p: PlayerState, id: string): Op {
   return ok({ ...p, coins: p.coins - l.priceXu, liveStock: { ...p.liveStock, [id]: (p.liveStock[id] ?? 0) + l.hooksPerBox } })
 }
 
-/** Chọn mồi móc: HOOK_BOWL (chậu đang trộn) hoặc một mồi sống còn trong hộp (mồi chỉ dùng ở vài hồ: phải đang ở đó). */
-export function chooseHookBait(p: PlayerState, choice: string, locId?: string): Op {
+/**
+ * Chọn mồi móc: HOOK_BOWL (chậu đang trộn), một mồi sống còn trong hộp (mồi chỉ dùng ở vài hồ: phải đang ở đó), hoặc
+ * một loài cá trong rọng `net` (netHookId) làm được mồi ở hồ này.
+ */
+export function chooseHookBait(p: PlayerState, choice: string, locId?: string, net: readonly NetFish[] = []): Op {
   if (choice === HOOK_BOWL) return ok({ ...p, hookBait: HOOK_BOWL })
+  if (choice.startsWith(HOOK_NET)) {
+    const sp = choice.slice(HOOK_NET.length)
+    return netBaits(net, locId).some((b) => b.speciesId === sp) ? ok({ ...p, hookBait: choice }) : fail(tr('err.notBait'))
+  }
   const l = liveBaitOf(choice)
   if (!l) return fail(tr('err.noIngredient'))
   if (!liveAllowedAt(l, locId)) return fail(tr('err.liveOnlyAt', { name: nm(l), loc: l.onlyAt!.map((x) => nm(LOCATIONS.find((y) => y.id === x)!)).join(', ') }))
@@ -459,15 +475,19 @@ export function liveAllowedAt(l: Pick<LiveBait, 'onlyAt'>, locId: string | undef
  * Mồi sống đang móc (đang chọn, còn trong hộp, và dùng được ở hồ `locId`); không có = móc từ chậu. Cá mồi sống chỉ
  * dùng ở Sông Amazon: ở hồ khác lưỡi quay về chậu, lựa chọn vẫn giữ cho lần sau ra sông.
  */
-export function liveOnHook(p: PlayerState, locId?: string): LiveBait | undefined {
+export function liveOnHook(p: PlayerState, locId?: string, net: readonly NetFish[] = []): LiveBait | undefined {
   if (p.hookBait === HOOK_BOWL) return undefined
+  if (p.hookBait.startsWith(HOOK_NET)) {
+    const fish = netBaitOnHook(p, locId, net)
+    return fish && locId ? catchBaitFor(locId, fish.weightG) : undefined
+  }
   const l = liveBaitOf(p.hookBait)
   return l && (p.liveStock[l.id] ?? 0) > 0 && liveAllowedAt(l, locId) ? l : undefined
 }
 
 /** Lần quăng tới có mồi trên lưỡi không (mồi sống còn hộp, hoặc chậu còn lần móc). */
-export function hasHookBait(p: PlayerState, locId?: string): boolean {
-  return !!liveOnHook(p, locId) || (!!p.bowl && p.bowl.uses > 0)
+export function hasHookBait(p: PlayerState, locId?: string, net: readonly NetFish[] = []): boolean {
+  return !!liveOnHook(p, locId, net) || (!!p.bowl && p.bowl.uses > 0)
 }
 
 /** Mồi sống làm được từ cá vừa câu ở hồ `locId` (LiveBait.fromCatch): con nặng tới maxG. Không có thì undefined. */
@@ -475,14 +495,34 @@ export function catchBaitFor(locId: string, weightG: number): LiveBait | undefin
   return BAIT.liveBaits.find((l) => l.fromCatch && weightG <= l.fromCatch.maxG && liveAllowedAt(l, locId))
 }
 
+/** Con cá trong rọng, đủ để làm mồi (CatchRecord) */
+export type NetFish = Pick<CatchRecord, 'id' | 'speciesId' | 'weightG'>
+/** Lựa chọn mồi móc là cá trong rọng: `net:<speciesId>` (netHookId) */
+export const HOOK_NET = 'net:'
+export const netHookId = (speciesId: string) => HOOK_NET + speciesId
+
 /**
- * Dùng con cá vừa câu làm mồi: cộng một lần móc mồi cá sống và chọn luôn mồi đó cho lần quăng tới. Con cá rời rọng
- * (store.ts catchToBait), không bán, không thả lấy kinh nghiệm.
+ * Cá trong rọng làm mồi được ở hồ `locId` (LiveBait.fromCatch: Sông Amazon, con tới 2 kg), gom theo loài. Mỗi loài
+ * xếp con nhẹ nhất trước (móc con nhẹ trước, để dành con to); các loài xếp theo con nhẹ nhất của loài.
  */
-export function catchToBait(p: PlayerState, locId: string, weightG: number): Op {
-  const l = catchBaitFor(locId, weightG)
-  if (!l) return fail(tr('err.notBait'))
-  return ok({ ...p, liveStock: { ...p.liveStock, [l.id]: (p.liveStock[l.id] ?? 0) + 1 }, hookBait: l.id })
+export function netBaits(net: readonly NetFish[], locId: string | undefined): { speciesId: string; fish: NetFish[] }[] {
+  if (!locId) return []
+  const by = new Map<string, NetFish[]>()
+  for (const f of net) {
+    if (!catchBaitFor(locId, f.weightG)) continue
+    const list = by.get(f.speciesId)
+    if (list) list.push(f)
+    else by.set(f.speciesId, [f])
+  }
+  const rows = [...by].map(([speciesId, fish]) => ({ speciesId, fish: fish.sort((a, b) => a.weightG - b.weightG || a.id.localeCompare(b.id)) }))
+  return rows.sort((a, b) => a.fish[0]!.weightG - b.fish[0]!.weightG || a.speciesId.localeCompare(b.speciesId))
+}
+
+/** Con cá sẽ móc ở lần quăng tới khi đang chọn một loài trong rọng: con nhẹ nhất của loài đó. Không có thì undefined. */
+export function netBaitOnHook(p: PlayerState, locId: string | undefined, net: readonly NetFish[]): NetFish | undefined {
+  if (!p.hookBait.startsWith(HOOK_NET)) return undefined
+  const sp = p.hookBait.slice(HOOK_NET.length)
+  return netBaits(net, locId).find((b) => b.speciesId === sp)?.fish[0]
 }
 
 // ---------------------------------------------------------------- cân phao
@@ -597,19 +637,19 @@ export function claimQuest(p: PlayerState, q: Quest): Op {
 }
 
 /** Mồi trên lưỡi cho Setup: mồi sống (vị và loại mồi) hoặc chậu mồi trộn. */
-function hookSetup(p: PlayerState, locId: string): Pick<Setup, 'bait' | 'live'> {
-  const live = liveOnHook(p, locId)
+function hookSetup(p: PlayerState, locId: string, net: readonly NetFish[]): Pick<Setup, 'bait' | 'live'> {
+  const live = liveOnHook(p, locId, net)
   if (live) return { bait: live.axes, live }
   return { bait: p.bowl && p.bowl.uses > 0 ? p.bowl.axes : null }
 }
 
 /** `biteMul`: hệ số cắn theo loài từ tin chợ cá của ngày bắt đầu ca (game/news.ts biteMulsOf). */
-/** `flood`: ngày mưa lũ (Weather.flood) của ca đang câu. */
-export function setupFor(p: PlayerState, loc: Location, waterTempC: number, t = 0, weather?: WeatherKind, biteMul?: Readonly<Record<string, number>>, flood?: boolean): Setup {
+/** `flood`: ngày mưa lũ (Weather.flood) của ca đang câu. `net`: cá trong rọng (móc làm mồi được ở Sông Amazon). */
+export function setupFor(p: PlayerState, loc: Location, waterTempC: number, t = 0, weather?: WeatherKind, biteMul?: Readonly<Record<string, number>>, flood?: boolean, net: readonly NetFish[] = []): Setup {
   const rod = rodOf(p.equipped.rod)
   const line = lineOf(p.equipped.line)
   return {
-    ...hookSetup(p, loc.id),
+    ...hookSetup(p, loc.id, net),
     rig: rigOf(p.equipped.rig),
     float: floatOf(p.equipped.float),
     line,

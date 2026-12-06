@@ -376,7 +376,7 @@ export const LiveBaitSchema = z.object({
    * cá sấu có khi đớp mất con cá mồi (src/sim/caiman.ts planBaitTake).
    */
   fish: z.object({ rareMul: z.number().min(1).max(10), sizeShift: unit }).optional(),
-  /** dùng cá vừa câu được làm mồi (một con = một lần móc): con nặng tới `maxG` (src/game/player.ts catchToBait) */
+  /** cá trong rọng làm mồi được (một con = một lần móc, con nhẹ nhất trước): con nặng tới `maxG` (src/game/player.ts netBaits) */
   fromCatch: z.object({ maxG: z.number().int().positive() }).optional(),
   en: enNameNote,
 })

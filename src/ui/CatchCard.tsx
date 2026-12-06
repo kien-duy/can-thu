@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { speciesOf } from '../content'
 import { kg, useGame } from '../game/store'
-import { catchBaitFor } from '../game/player'
 import { estimateLengthCm, lengthLabelCm } from '../game/specimen'
 import { nm, num, useLang, useT } from '../i18n'
 import { FishArt } from './art/FishArt'
@@ -25,9 +24,6 @@ export function CatchCard() {
   const [hidden, setHidden] = useState<number | undefined>()
   const t = useT()
   const lang = useLang()
-  const catchToBait = useGame((s) => s.catchToBait)
-  // Sông Amazon: con cá nhỏ vừa câu làm mồi sống được (bait.json fromCatch)
-  const baitable = useGame((s) => !!s.catchCard?.catchId && !!s.session && !!catchBaitFor(s.session.locationId, s.catchCard.weightG))
   useEffect(() => {
     if (!card) return
     const id = card.id
@@ -78,25 +74,6 @@ export function CatchCard() {
               <span data-testid="catch-length">{t('catch.length', { n: num(lengthLabelCm(lengthCm)) })}</span>
             </p>
           </div>
-          {baitable &&
-            (card.baited ? (
-              <p className="art-catch__tags" data-testid="catch-baited">
-                <span className="art-catch__tag">{t('catch.baited')}</span>
-              </p>
-            ) : (
-              <button
-                type="button"
-                className="ghost ghost--small"
-                data-testid="catch-to-bait"
-                title={t('catch.toBaitNote')}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  catchToBait()
-                }}
-              >
-                {t('catch.toBait')}
-              </button>
-            ))}
           {(card.isNew || card.isRecord || card.levelUp) && (
             <p className="art-catch__tags">
               {card.isNew && (
