@@ -564,6 +564,7 @@ test.describe('mồi cá sống', () => {
     await page.getByTestId('open-shop').click()
     await page.getByTestId('tab-bait').click()
     await page.getByTestId('buy-live-ca_moi').click()
+    await page.getByTestId('confirm-buy-yes').click() // xô cá mồi 205 xu: qua ngưỡng hỏi lại
     await expect(page.getByTestId('shop-live-ca_moi')).toContainText('5')
     await page.getByTestId('sheet-close').click()
     await page.getByTestId('open-tray').click()

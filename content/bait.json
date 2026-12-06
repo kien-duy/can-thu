@@ -250,7 +250,7 @@
       "id": "ca_moi",
       "nameVi": "Cá mồi sống",
       "note": "Xô cá con còn sống, móc qua lưng cho cá còn bơi. Chỉ dùng ở Sông Amazon: cá khủng (hải tượng, trê khổng lồ, rô sông Nile) mê cá sống, nhưng cá sấu cũng mê, có khi đớp mất mồi. Cá câu được tới 2 kg cũng làm mồi được.",
-      "priceXu": 90,
+      "priceXu": 205,
       "hooksPerBox": 5,
       "axes": {
         "fishy": 1.0,
@@ -266,7 +266,7 @@
         "song_amazon"
       ],
       "fish": {
-        "rareMul": 3,
+        "rareMul": 8,
         "sizeShift": 0.2
       },
       "fromCatch": {

@@ -23,12 +23,13 @@ describe('ngưỡng hỏi lại', () => {
     expect(needsConfirm(CONFIRM_MIN_XU)).toBe(true)
     expect(needsConfirm(CONFIRM_MIN_XU - 1)).toBe(false)
   })
-  it('đồ đắt (ô, cần, dây, thùng) phải hỏi; gói nguyên liệu, hộp mồi sống thì không', () => {
+  it('đồ đắt (ô, cần, dây, thùng, xô cá mồi) phải hỏi; gói nguyên liệu, hộp mồi sống rẻ thì không', () => {
     expect(needsConfirm(priceOf(newPlayer(), { kind: 'cosmetic', id: 'o_xanh' }))).toBe(true)
     expect(needsConfirm(priceOf(newPlayer(), { kind: 'gear', gear: 'lines', id: 'day_15' }))).toBe(true)
     expect(needsConfirm(priceOf(newPlayer(), { kind: 'box', id: 'thung_nap' }))).toBe(true)
     for (const i of BAIT.ingredients) expect(needsConfirm(priceOf(newPlayer(), { kind: 'ingredient', id: i.id }))).toBe(false)
-    for (const l of BAIT.liveBaits) expect(needsConfirm(priceOf(newPlayer(), { kind: 'live', id: l.id }))).toBe(false)
+    // xô cá mồi (Sông Amazon) 205 xu từ 2026-12-06: qua ngưỡng nên hỏi như đồ đắt
+    for (const l of BAIT.liveBaits) expect(needsConfirm(priceOf(newPlayer(), { kind: 'live', id: l.id }))).toBe(l.id === 'ca_moi')
   })
   it('shortOf: số xu còn thiếu', () => {
     expect(shortOf({ ...newPlayer(), coins: 30 }, 100)).toBe(70)

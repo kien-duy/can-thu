@@ -730,3 +730,20 @@ Loài mới (cỡ / xu mỗi kg / trọng số): surubim 2–25 kg / 18 / 1; dou
 
 Cá mồi (2 h, chăm): 162 kg/h so với 108 kg/h khi móc tôm sống; tiền mồi 723 xu/h so với 142. Nửa idle móc cá mồi thì lỗ vì mỗi lần quăng tốn 18 xu mà ít khi giật kịp.
 
+
+## Sông Amazon: cá trong rọng làm mồi, cá khủng đáng móc mồi cá (2026-12-06)
+
+Chủ dự án yêu cầu: cá câu được (tới 2 kg) tự hiện ở Mồi móc, và cá khủng phải đủ lời để bù số cá con đem làm mồi. Đo bằng `econAverage` với `netBait: true` (móc con nhẹ nhất trong rọng, rọng hết cá nhỏ thì móc tôm sống; con làm mồi không bán, tiền bán của nó trừ khỏi lãi). Cấp 8, cần 50H, dây 6.0, lưỡi 12, vé 2 giờ.
+
+Trước khi đổi: mỗi lần móc cá mồi chỉ thêm ~25 xu tiền bán so với móc tôm, trong khi con cá nhỏ đem làm mồi bán được ~23 xu, nên dùng cá của mình làm mồi chỉ hoà vốn (1.848 so với 1.818 xu/h). Người chăm có ~2,8 con tới 2 kg mỗi giờ.
+
+Đổi: cá rất hiếm và huyền thoại cắn ×8 khi móc cá sống (×3 trước); giá cá khủng ×1,5: rô sông Nile 10 → 15, hải tượng 8 → 12, piraíba 7 → 11, jaú 7 → 11 xu/kg; xô cá mồi 90 → 205 xu / 5 con để mua ở Cửa hàng vẫn quanh mức đã duyệt (2.211). Xô 205 xu qua ngưỡng hỏi lại 100 xu nên mua có hộp xác nhận.
+
+| 2 h | tôm sống | cá mồi mua | cá trong rọng (hết thì tôm) |
+|---|---:|---:|---:|
+| chăm, trước | 1.818 | 2.211 | 1.848 |
+| chăm, sau | 1.856 | 2.326 (2.226 với 300 ca) | 1.911 |
+| nửa idle nhanh, sau | 819 | 748 | 813 |
+| nửa idle, sau | 123 | -538 | 116 |
+
+Sau khi đổi, mỗi lần móc cá mồi thêm ~49 xu tiền bán (gấp đôi giá con cá nhỏ đem làm mồi). Tổng lãi giờ của cách dùng cá trong rọng chỉ nhích ~55 xu/h vì Sông Amazon ít cá nhỏ (2,8 con/h). Người nửa idle móc cá mồi mua lỗ nặng hơn (xô đắt hơn), như trước vẫn không nên.

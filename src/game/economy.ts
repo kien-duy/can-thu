@@ -28,7 +28,7 @@ import { autoFate, type KeptFish, mustRelease, releaseXp, saleValueAt } from './
 import { templateBowlVi } from './labels'
 import { mainMixSpecies, templateMix } from './recipes'
 import { biteMulsOf, dayKey } from './news'
-import { catchXp, chumLevels, isFreeRod, newPlayer, type PlayerState, repairCost, salePrice, setupFor, snapCost, soundBottom, throwChum, useBait, wearRod } from './player'
+import { catchXp, chumLevels, HOOK_BOWL, isFreeRod, netBaits, netHookId, newPlayer, type PlayerState, repairCost, salePrice, setupFor, snapCost, soundBottom, throwChum, useBait, wearRod } from './player'
 
 export type PlayStyle = 'diligent' | 'idle' | 'idleFast'
 /** Cách người chơi trộn mồi: bài cố định trong bait.json, "Tự động trộn" (80 %), tự trộn tay sát nhất (gần 100 %). */
@@ -54,6 +54,11 @@ export interface EconConfig {
   news?: boolean
   /** móc mồi sống (id trong bait.json liveBaits) thay cho viên mồi từ chậu; tiền mồi = giá hộp / số lần móc mỗi hộp */
   live?: string
+  /**
+   * Móc cá trong rọng làm mồi (Sông Amazon, con tới 2 kg, con nhẹ nhất trước); rọng chưa có con nào thì móc `live`
+   * hoặc chậu. Con đem làm mồi không bán: tiền bán của nó tính vào `netBaitXu`, không vào `sold`.
+   */
+  netBait?: boolean
 }
 
 export interface EconResult {
@@ -67,6 +72,10 @@ export interface EconResult {
   repair: number
   /** buộc lại thẻo, lưỡi sau mỗi lần mất thẻo (snapCost, hồ có `snapCostXu`) và mua lại cần bị gãy (mọi hồ) */
   gear: number
+  /** tiền bán của số cá trong rọng đã đem làm mồi (EconConfig.netBait): đã trừ khỏi `sold` */
+  netBaitXu: number
+  /** số con cá trong rọng đã đem làm mồi */
+  netBaited: number
   /** số lần gãy cần */
   rodBreaks: number
   net: number
@@ -238,7 +247,9 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
   let gear = 0
   let rodBreaks = 0
   let hooks = 0
-  const kept: (KeptFish & { at: number })[] = []
+  let netBaitXu = 0
+  let netBaited = 0
+  const kept: (KeptFish & { at: number; id: string })[] = []
   let t = t0
   const hourAt = (x: number) => (startHour + Math.floor((x - t0) / 3_600_000)) % 24
   const refill = () => {
@@ -259,9 +270,20 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
     const power = powerForDistance(loc.castDistanceM, throwM, rod.castBonusM)
     let s: GameState = reduce(cfg, { ...initialState(t), casts: Math.floor(rng() * 1e6) }, { type: 'charge', t })
     const rel = t + Math.max(0.2, power) * CHARGE_FULL_MS
-    s = reduce(cfg, s, { type: 'release', t: rel, hour: hourAt(rel), setup: setupFor(p, loc, water, rel, weather.kind, biteMul, weather.flood) })
-    p = takeBait(p, loc.id)
-    if (c.live) hooks++
+    // móc cá trong rọng: con nhẹ nhất (loài của nó), rọng hết cá nhỏ thì móc mồi thường
+    const netNow = c.netBait ? netBaits(kept, loc.id) : []
+    const lightest = netNow.map((b) => b.fish[0]!).sort((a, b) => a.weightG - b.weightG)[0]
+    const hookBait = lightest ? netHookId(lightest.speciesId) : c.live ?? HOOK_BOWL
+    if (p.hookBait !== hookBait) p = { ...p, hookBait }
+    s = reduce(cfg, s, { type: 'release', t: rel, hour: hourAt(rel), setup: setupFor(p, loc, water, rel, weather.kind, biteMul, weather.flood, kept) })
+    p = takeBait(p, loc.id, kept)
+    if (lightest) {
+      kept.splice(kept.findIndex((k) => k.id === lightest.id), 1)
+      const xu = salePrice(lightest.speciesId, lightest.weightG, loc.saleFactor, newsDay)
+      sold -= xu
+      netBaitXu += xu
+      netBaited++
+    } else if (c.live) hooks++
     else uses++
     const bite = s.bite!
     if (bite.empty) {
@@ -334,7 +356,7 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
       const f = s.result.fish
       fish++
       grams += f.weightG
-      kept.push({ speciesId: f.speciesId, weightG: f.weightG, at: f.caughtAt })
+      kept.push({ id: `${seed}-${fish}`, speciesId: f.speciesId, weightG: f.weightG, at: f.caughtAt })
       sold += salePrice(f.speciesId, f.weightG, loc.saleFactor, newsDay)
     } else missed++
     t += REBAIT_MS
@@ -355,6 +377,8 @@ export function simulateEconShift(c: EconConfig, seed: number): EconResult {
     repair,
     gear,
     rodBreaks,
+    netBaitXu,
+    netBaited,
     net: sold - ticket - bait - repair - gear,
     bites,
     missed,
@@ -401,11 +425,14 @@ export interface EconAverage {
   stolenPerHour: number
   stolenXuPerHour: number
   stolenShare: number
+  /** EconConfig.netBait: số cá trong rọng đem làm mồi và tiền bán bỏ qua, mỗi giờ thật */
+  netBaitedPerHour: number
+  netBaitXuPerHour: number
 }
 
 /** Trung bình qua `n` ca (seed 1..n). */
 export function econAverage(c: EconConfig, n = 100): EconAverage {
-  const sum = { ms: 0, fish: 0, kg: 0, sold: 0, ticket: 0, bait: 0, repair: 0, gear: 0, rodBreaks: 0, net: 0, bites: 0, missed: 0, catchXp: 0, releaseXpOld: 0, releaseXp: 0, autoSold: 0, autoXp: 0, autoReleased: 0, stolen: 0, stolenXu: 0, thieves: 0 }
+  const sum = { ms: 0, fish: 0, kg: 0, sold: 0, ticket: 0, bait: 0, repair: 0, gear: 0, rodBreaks: 0, net: 0, bites: 0, missed: 0, catchXp: 0, releaseXpOld: 0, releaseXp: 0, autoSold: 0, autoXp: 0, autoReleased: 0, stolen: 0, stolenXu: 0, thieves: 0, netBaitXu: 0, netBaited: 0 }
   let losses = 0
   for (let seed = 1; seed <= n; seed++) {
     const r = simulateEconShift(c, seed)
@@ -437,6 +464,8 @@ export function econAverage(c: EconConfig, n = 100): EconAverage {
     stolenPerHour: sum.stolen / h,
     stolenXuPerHour: sum.stolenXu / h,
     stolenShare: sum.sold ? sum.stolenXu / sum.sold : 0,
+    netBaitedPerHour: sum.netBaited / h,
+    netBaitXuPerHour: sum.netBaitXu / h,
   }
 }
 

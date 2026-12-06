@@ -2661,7 +2661,7 @@
       "loose": 0.1
     },
     "tempSensitivity": 0.3,
-    "priceXuPerKg": 8,
+    "priceXuPerKg": 12,
     "fight": {
       "power": 1.0,
       "stamina": 1.0,
@@ -2763,7 +2763,7 @@
       "loose": 0.1
     },
     "tempSensitivity": 0.3,
-    "priceXuPerKg": 7,
+    "priceXuPerKg": 11,
     "fight": {
       "power": 1.0,
       "stamina": 1.0,
@@ -3371,7 +3371,7 @@
       "loose": 0.1
     },
     "tempSensitivity": 0.3,
-    "priceXuPerKg": 7,
+    "priceXuPerKg": 11,
     "fight": {
       "power": 1.0,
       "stamina": 0.95,
@@ -3646,7 +3646,7 @@
       "loose": 0.2
     },
     "tempSensitivity": 0.3,
-    "priceXuPerKg": 10,
+    "priceXuPerKg": 15,
     "fight": {
       "power": 0.95,
       "stamina": 0.85,
