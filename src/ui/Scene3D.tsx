@@ -2078,7 +2078,9 @@ export function Scene3D() {
   const walkFrom = useSeatWalk((s) => (s.phase === 'pending' ? s.from : null))
   const shownSeat = walkFrom ?? seatKind
   useEffect(() => watchSeatChanges(), [])
-  const covered = useGame((s) => s.panel !== null || s.shiftOver || !s.session) // có bảng che: vẽ thưa lại
+  // có bảng che: vẽ thưa lại. Đang thử đồ thì bảng Cửa hàng còn mở nhưng ẩn đi, camera phải lượn sang người câu: vẽ
+  // đủ khung (trước đây ban ngày camera đứng yên, không thấy người câu; ban đêm có thứ khác gọi vẽ nên vẫn chạy)
+  const covered = useGame((s) => (s.panel !== null && !s.tryOn) || s.shiftOver || !s.session)
   const weather = useGame((s) => weatherLook(s.session?.weather))
   const night = isNight(hour)
   // trời, sương theo giờ và thời tiết (cùng cách chia ngày/hoàng hôn/đêm với mặt cắt 2D)
