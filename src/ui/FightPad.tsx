@@ -16,6 +16,8 @@ export function FightPad() {
   // phía cần rê sang lúc này (ngược hướng cá chạy): vùng đó sáng nhấp nháy, cùng tín hiệu với nút ◀/▶
   const cue = useGame((s) => steerCue(s.game))
   const [aim, setAim] = useState(0)
+  // vạch ngắm chỉ hiện khi đang chạm (hoặc chuột đã rê vào mặt kéo); không thì nó thành một gạch đứng giữa màn
+  const [aimShown, setAimShown] = useState(false)
   /** ngón (hoặc chuột) chạm sau cùng; chỉ nhấc ngón này mới là thả tay */
   const pressed = useRef<number | null>(null)
   // chỉ gửi khi rê sang vùng khác, để chuột đứng yên không giành quyền với phím A/D
@@ -26,6 +28,7 @@ export function FightPad() {
     const r = e.currentTarget.getBoundingClientRect()
     const a = aimAt(e.clientX, r.left, r.width)
     setAim(a)
+    setAimShown(true)
     const side = sideFromAim(a)
     if (side !== sent.current) {
       sent.current = side
@@ -35,6 +38,7 @@ export function FightPad() {
   const lift = (e: PointerEvent<HTMLDivElement>) => {
     if (pressed.current !== e.pointerId) return
     pressed.current = null
+    if (e.pointerType !== 'mouse') setAimShown(false)
     primaryUp()
   }
   const zone = `${(1 - DRAG_DEAD_ZONE) * 50}%`
@@ -66,7 +70,7 @@ export function FightPad() {
     >
       <span className={`fight-pad__zone fight-pad__zone--left${rodSide === -1 ? ' is-active' : ''}${cue === -1 ? ' is-cue' : ''}`} style={{ width: zone }} />
       <span className={`fight-pad__zone fight-pad__zone--right${rodSide === 1 ? ' is-active' : ''}${cue === 1 ? ' is-cue' : ''}`} style={{ width: zone }} />
-      <span className="fight-pad__aim" style={{ left: `${(aim + 1) * 50}%` }} />
+      {aimShown && <span className="fight-pad__aim" data-testid="fight-pad-aim" style={{ left: `${(aim + 1) * 50}%` }} />}
     </div>
   )
 }

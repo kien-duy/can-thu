@@ -23,8 +23,11 @@ test('kiểu kéo "rê": chọn trong Cài đặt, rê để dòng cần, một 
   const pad = page.getByTestId('fight-pad')
   const box = (await pad.boundingBox())!
   const y = box.y + box.height * 0.4
+  // chưa chạm thì không có vạch ngắm đứng giữa màn
+  await expect(page.getByTestId('fight-pad-aim')).toHaveCount(0)
   await page.mouse.move(box.x + box.width * 0.1, y)
   await expect(pad).toHaveAttribute('data-rod-side', '-1')
+  await expect(page.getByTestId('fight-pad-aim')).toBeVisible()
   await page.mouse.move(box.x + box.width * 0.9, y, { steps: 4 })
   await expect(pad).toHaveAttribute('data-rod-side', '1')
   await page.mouse.move(box.x + box.width * 0.5, y, { steps: 2 })
