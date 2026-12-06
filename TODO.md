@@ -455,6 +455,13 @@ Chủ dự án muốn thêm cá khủng ở Sông Amazon (ví dụ cá rô sông
 - [ ] 🙋 Hình cá mồi sống: biểu tượng xô cá (`src/ui/icons/ItemArt.tsx` `ca_moi`) vẽ tạm. Ở 2D cá sấu đớp ở chỗ lưỡi câu (sát đáy khi mồi nằm đáy), không phải ở mặt nước; ở chế độ nhanh (`?fast=1`) cả cảnh chỉ chừng 2,5 s. Cá sấu ở 2D to gấp đôi cá sấu mắc câu (chủ dự án muốn to hơn, 2026-12-06: `CAIMAN_TAKE_2D` 2,4), mõm ngậm đúng viên mồi ở lưỡi. Lưỡi câu vẫn vẽ viên mồi tròn như mồi chậu, chưa vẽ con cá mồi. Muốn đớp sát mặt nước hay cảnh dài hơn thì nói
 - [ ] 🙋 Cá mồi sống chưa đưa vào cấu hình đo chuẩn của Amazon (`ECON_SETUPS` vẫn móc tôm sống): muốn mục tiêu lãi/h của Amazon tính theo cá mồi thì đổi
 
+## 22. Asset miễn phí của 00gamedevs.com cho cảnh quanh hồ (2026-12-06)
+
+Chủ dự án muốn làm đẹp cảnh quanh hồ bằng asset miễn phí ở https://00gamedevs.com/en/. Đã khảo sát, chủ dự án chốt **không dùng, giữ Kenney**; không đổi gì trong game.
+
+- [x] Khảo sát (xong 2026-12-06). Trang này không có gói model GLB/FBX/OBJ: mỗi vật thể trong mục Objects là một file mã Three.js (`Download .js`, ~80 KB chưa nén, phần lớn là bộ chạy dùng chung, cần đúng three 0.187.0 như game đang dùng), dựng hình bằng code lúc chạy. Giấy phép MIT (cho dùng thương mại, sửa, phân phối lại trong repo public; ghi công tùy chọn; phải giữ lời giấy phép MIT của 00GameDevs và của three.js trong file). Vật hợp cảnh hồ: Pine tree (11.486 tam giác), Round canopy tree (8.028), Watercolor Tree 1/2 (7.330 / 9.378), Watercolor Bush (3.388), Grass clump (870), Flower clump (924), Angular rock (1.644), Wooden fence (7.812), Roof module (7.816), Wooden table / chair / crate / barrel (8.780 / 2.380 / 5.920 / 7.864); hiệu ứng cỏ gió "Windswept Meadow" (384–512 khóm, shader riêng). Lý do không dùng: cây Kenney đang dùng chỉ 50–200 tam giác (`tree_fat` 50, `tree_oak` 196), quanh hồ ~48 cây, thay bằng cây 8–11 nghìn tam giác thì nặng gấp 50–100 lần, điện thoại không chịu nổi; shader "vẽ tay" (`ShaderMaterial` không nhận đèn, không có sương mù) nên ban đêm không tối đi và không chìm vào sương như phần còn lại; nét màu nước lệch với kiểu khối phẳng (`flatShading`) của cảnh
+- [ ] 🙋 Nếu sau này muốn dùng: hợp nhất là vài vật ít bản sao gần chỗ ngồi (hàng rào gỗ, thùng gỗ, thùng tròn ở bến hay quán), lấy hình rồi thay vật liệu bằng `MeshStandardMaterial` theo bảng màu trong `src/ui/scene3d/kit.tsx` (ăn đèn ngày đêm, có sương), tắt ở mức đồ hoạ thấp; ~3 file .js thêm vào chunk cảnh 3D. Ghi vào `ASSETS.md` kèm lời giấy phép MIT
+
 ## Ghi chú cho lần làm tiếp
 
 - Chạy trước mỗi lần push: `npm run typecheck && npm run lint && npm test && npm run build && npx playwright test --project=chromium --project=webkit`. Firefox không mở được trong Playwright trên máy này (lỗi môi trường); CI có chạy Firefox.
